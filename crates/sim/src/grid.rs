@@ -137,6 +137,8 @@ pub struct Damage {
     pub isolated: Vec<Embedded>,
     pub outcomes: Vec<(GridPos, DamageOutcome)>,
     pub blasts: Vec<Blast>,
+    /// Raised floors broken through. Their debris is still in the air.
+    pub fallen: Vec<Fallen>,
 }
 
 /// A city system embedded in a part, with its own owner and value. The system's owner
@@ -162,6 +164,8 @@ pub use surfaces::{
 };
 
 mod blast;
+mod collapse;
+pub use collapse::{DECK_HP, Fallen, GLASS_HP, PROP_HP, WOOD_PROP_HP};
 
 /// What covers a cell's floor (ADR 0010). Timed surfaces carry the rounds they have left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,7 +286,10 @@ impl TileGridBuilder {
     pub(crate) fn rooms(&mut self, rooms: Option<crate::assembly::Assembly>) {
         self.grid.rooms = rooms;
     }
-    pub fn build(self) -> TileGrid {
+    /// The finished map. Raised floors can fall from here on (`collapse`).
+    pub fn build(mut self) -> TileGrid {
+        self.grid.terrain.collapses = true;
+        self.grid.hang(|_| true);
         self.grid
     }
 }
@@ -395,7 +402,19 @@ impl TileGrid {
     pub fn observed_terrain(&self, visible: impl IntoIterator<Item = GridPos>) -> Self {
         let mut scratch = Self::new(self.width, self.depth, self.levels);
         scratch.terrain.enabled = self.terrain.enabled;
-        scratch.remember(self, visible);
+        let visible: std::collections::BTreeSet<GridPos> = visible.into_iter().collect();
+        scratch.remember(self, visible.iter().copied());
+        scratch.terrain.collapses = self.terrain.collapses;
+        scratch.terrain.hung = self.terrain.hung.intersection(&visible).copied().collect();
+        scratch.terrain.folded = self
+            .terrain
+            .folded
+            .iter()
+            .filter(|(p, _)| visible.contains(p))
+            .map(|(p, slab)| (*p, slab.clone()))
+            .collect();
+        // Whoever sees a floor sees where it ends.
+        scratch.hang(|p| visible.contains(&p) || (self.get(p).is_none() && !self.folded(p)));
         scratch
     }
 
@@ -453,6 +472,7 @@ impl TileGrid {
 
     fn damage_into(&mut self, p: GridPos, amount: u16, out: &mut Damage) {
         let barrel = self.device(p) == Some(Device::Barrel);
+        let broken_floor = self.get(p).is_some_and(|c| c.kind == PartKind::Floor);
         let mut outcome = self.damage_part(p, amount);
         if let DamageOutcome::Destroyed { released, .. } = &mut outcome {
             if self.switched(p)
@@ -470,6 +490,13 @@ impl TileGrid {
             } => Some(e.system),
             _ => None,
         };
+        if self.collapses()
+            && p.z > 0
+            && broken_floor
+            && matches!(outcome, DamageOutcome::Destroyed { .. })
+        {
+            out.fallen.extend(self.open_hole(p));
+        }
         out.outcomes.push((p, outcome));
         if let Some(system) = released {
             if barrel && system == EmbeddedSystem::GasTank {

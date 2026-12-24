@@ -248,7 +248,9 @@ fn clearing_the_breach_charges_one_graft_and_offers_no_vatborn_body() {
     assert_eq!(plan.graft, Some(Graft::Bulwark));
     let (report, _) = orders::run(
         plan,
-        city.start_operation(plan),
+        // On the sturdier old map stray shots break none of Amarant's glass, so the graft is
+        // the whole bill.
+        city.start_operation(plan).without_collapse(),
         orders::Strategy {
             loud: true,
             ..Default::default()

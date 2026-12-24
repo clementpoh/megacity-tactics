@@ -45,6 +45,9 @@ impl TileGrid {
         if t.enabled {
             h.write_u64(0x54455252);
         }
+        if t.collapses && self.dims().2 > 1 {
+            h.write_u64(0x46414c4c);
+        }
         for (tag, cells) in [
             (1, &t.pools),
             (2, &t.switches),

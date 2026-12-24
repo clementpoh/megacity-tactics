@@ -1739,7 +1739,7 @@ fn a_blast_that_would_hit_civilians_asks_for_a_second_click() {
     assert_eq!(placed(&app), 0);
     assert!(app.world().resource::<BattleSim>().log().is_empty());
     assert!(shows(&mut app, "Confirm?"));
-    assert!(shows(&mut app, "1 civilian in the blast"));
+    assert!(shows(&mut app, "1 civilian in danger"));
     // Looking at another action withdraws the question.
     press(&mut app, KeyCode::ArrowUp);
     press(&mut app, KeyCode::ArrowDown);

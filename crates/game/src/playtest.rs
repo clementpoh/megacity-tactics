@@ -29,7 +29,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 41;
 /// The first version whose squad starts in pairs by turn order.
 const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
@@ -189,6 +189,9 @@ pub(crate) struct Layout {
     /// People run out through a hazard, and a fleeing crowd draws scrutiny (ADR 0028).
     #[serde(default)]
     counts_unrest: bool,
+    /// Furniture and glass break easily, and raised floors fall (ADR 0055). Since version 41.
+    #[serde(default)]
+    collapses: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -253,6 +256,11 @@ impl Layout {
         } else {
             state.without_unrest()
         };
+        let state = if self.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -311,6 +319,7 @@ impl Layout {
             persistent_exits: start.persistent_exits(),
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
+            collapses: grid.collapses(),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -1093,6 +1102,8 @@ pub(crate) struct TrialStart {
     pub uses_cover: bool,
     /// People run out through a hazard, and who fled draws scrutiny (ADR 0028).
     pub counts_unrest: bool,
+    /// Raised floors fall, and furniture and glass break easily (ADR 0055).
+    pub collapses: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -1104,6 +1115,7 @@ impl TrialStart {
             commands: vec![],
             uses_cover: true,
             counts_unrest: true,
+            collapses: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -1132,6 +1144,7 @@ pub(crate) fn trial_commands(
         commands,
         uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
         counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
+        collapses: state.grid().collapses(),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -1345,6 +1358,7 @@ fn read_recording(
             .with_legacy_injuries()
             .with_impact_rules(ImpactRules::Original)
             .with_amphibious_silt(false)
+            .without_collapse()
     } else {
         let location = site
             .as_deref()
@@ -1565,6 +1579,7 @@ fn read_recording(
                         .with_legacy_injuries()
                         .with_impact_rules(ImpactRules::Original)
                         .with_amphibious_silt(false)
+                        .without_collapse()
                 },
                 |l| l.start(plan),
             )
@@ -1880,6 +1895,27 @@ mod targeting_recordings {
         assert!(battle.uses_cover());
         assert!(old == Layout::capture(plan.city_seed, &restored));
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
+    fn attempts_from_before_collapse_keep_their_sturdy_map() {
+        use sim::grid::{Material, PartKind};
+        for plan in areas() {
+            let start = plan.start();
+            let current = Layout::capture(plan.city_seed, &start);
+            assert_eq!(state_hash(&current.start(plan)), state_hash(&start));
+            let mut json = serde_json::to_value(&current).unwrap();
+            json.as_object_mut().unwrap().remove("collapses");
+            let old: Layout = serde_json::from_value(json).unwrap();
+            let restored = old.start(plan);
+            assert!(!restored.grid().collapses());
+            assert!(restored.grid().iter().all(|(_, part)| {
+                part.is_none_or(|p| {
+                    p.kind != PartKind::Wall || p.material != Material::Glass || p.hp == 20
+                })
+            }));
+            assert!(old == Layout::capture(plan.city_seed, &restored));
+            assert_ne!(state_hash(&restored), state_hash(&start));
+        }
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {

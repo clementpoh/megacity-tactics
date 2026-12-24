@@ -239,13 +239,15 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
             layout.remove("survivor");
             layout.remove("uses_cover");
             layout.remove("counts_unrest");
+            layout.remove("collapses");
             layout.insert("prone_landings".into(), true.into());
             layout.insert("haymakers".into(), true.into());
             let start = sim::replay::SimState::trial(TrialKind::LastTram)
                 .unwrap()
                 .1
                 .without_cover_seeking()
-                .without_unrest();
+                .without_unrest()
+                .without_collapse();
             header["start_hash"] = state_hash(&start).into();
         }
         std::fs::write(&file, format!("{header}\n")).unwrap();

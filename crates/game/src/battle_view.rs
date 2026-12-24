@@ -309,6 +309,11 @@ impl BattleSim {
         } else {
             state.without_unrest()
         };
+        let state = if start.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
         self.begin(
             plan,
             if start.extraction {
@@ -1533,7 +1538,9 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::BattleOver => "The battle is over. Open the mission menu to restart.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
-            BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
+            BattleError::NotTargetable => {
+                "Not a target: only walls and props can be attacked. A charge can bring down a raised floor."
+            }
             BattleError::UnknownCivilian => "No civilian like that nearby.",
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",

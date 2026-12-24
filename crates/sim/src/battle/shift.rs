@@ -218,6 +218,7 @@ pub(crate) fn excavation(who: Changed, brief: Brief, seed: u64, heat: u32) -> Si
     for exit in [at(0, 4), at(0, 10), at(11, 4)] {
         map.exit(exit);
     }
+    map.soften(|_| false);
     let mut grid = map.build();
     if brief.worker == Worker::InCustody {
         grid.open_door(GATE);

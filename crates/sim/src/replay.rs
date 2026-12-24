@@ -149,6 +149,14 @@ impl SimState {
         }
         self
     }
+    /// Restore a map from before furniture and glass broke easily and floors could fall
+    /// (ADR 0055). Only a starting state can select old rules.
+    pub fn without_collapse(mut self) -> Self {
+        if self.tick == 0 {
+            self.grid.forget_collapse();
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {

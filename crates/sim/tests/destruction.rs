@@ -280,7 +280,9 @@ fn golden_prototype_water_main_burst() {
             Unit::new(ENEMY, Side::Enemy, at(20, 20), 10, 1),
         ]),
         0,
-    );
+    )
+    // Recorded before ADR 0055. Old recordings must keep reaching this hash.
+    .without_collapse();
     let end_turns = || {
         [
             Command::Battle(BattleCommand::EndTurn),
