@@ -15,7 +15,7 @@ pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Topic, adjacent_topic, step};
+pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
 pub(super) use files::{board, live_finding, research};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -58,7 +58,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
-    Research,
+    Research(Shelf),
     Board {
         board: sim::boards::Board,
         /// The chosen question.
@@ -152,6 +152,7 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    Graft(SoldierId),
     /// Open the case board at the current act.
     CaseBoard,
     Board(sim::boards::Board),
@@ -1431,8 +1432,8 @@ pub(super) fn show_city(
             ui.laboratory(&mut commands, &city.campaign);
             return;
         }
-        if selection.office == OfficePage::Research {
-            ui.research(&mut commands, &city);
+        if let OfficePage::Research(shelf) = selection.office {
+            ui.research(&mut commands, &city, shelf);
             return;
         }
         if let OfficePage::Board {

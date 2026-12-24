@@ -29,7 +29,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 37;
+const VERSION: u8 = 38;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
 const CHANGED: u8 = 37;
 /// The first version to record what is on the belt.
@@ -38,6 +38,8 @@ const BELTS: u8 = 33;
 const NAMED: u8 = 36;
 /// The first version whose dead drop their gear.
 const SALVAGE: u8 = 35;
+/// The first version that can field an agent with muscle grafts.
+const GRAFTS: u8 = 38;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -548,6 +550,9 @@ struct Header {
     /// Finished research the squad was briefed on, by project number. Since v30.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     research: Vec<String>,
+    /// Agents with muscle grafts, by number. Since v38.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    grafted: Vec<u64>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -846,6 +851,12 @@ enum CommandDef {
         #[serde(with = "GridPosDef")]
         at: GridPos,
     },
+    Stim {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
     Take {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -903,6 +914,7 @@ impl Recorder {
             conditions: None,
             squad: None,
             research: Vec::new(),
+            grafted: Vec::new(),
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -971,6 +983,11 @@ impl Recorder {
                 let taught = l.briefing().projects();
                 taught.map(|p| p.code().into()).collect()
             }),
+            grafted: (mission.lineup.into_iter())
+                .flat_map(sim::soldiers::Lineup::members)
+                .filter(|s| s.grafted)
+                .map(|s| s.id.0)
+                .collect(),
             layout: Some(Layout::capture(mission.city_seed, start)),
             reserved: match mission.response {
                 sim::city::ResponseRules::Teams { visitor, host } if trial.is_none() => {
@@ -1128,6 +1145,7 @@ fn read_recording(
         conditions,
         squad,
         research,
+        grafted,
         layout,
         version,
         site,
@@ -1145,6 +1163,10 @@ fn read_recording(
         .filter(|taught| taught.is_empty() || (version >= 30 && squad.is_some()))
         .map(sim::projects::Briefing::of)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid research"))?;
+    let fielded = |id: &u64| squad.iter().flatten().any(|s| s.0 == *id);
+    if !grafted.is_empty() && (version < GRAFTS || !grafted.iter().all(fielded)) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid grafts"));
+    }
     let crew = crew
         .map(|key| {
             sim::crews::Crew::from_key(&key)
@@ -1402,6 +1424,7 @@ fn read_recording(
                         aim,
                         toughness,
                         credit,
+                        grafted: grafted.contains(&id),
                         knacks: sim::soldiers::Knacks::checked([
                             a,
                             b,
@@ -1671,6 +1694,50 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("crew");
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert_eq!(gear(&replay_file(&path).unwrap()), None);
+    }
+
+    #[test]
+    fn a_recording_keeps_who_has_grafts() {
+        use sim::soldiers::{FIELD_SIZE, Lineup, Soldier};
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(district).unwrap();
+        let squad = plan.lineup.unwrap();
+        let mut slots = [None; FIELD_SIZE];
+        for (i, soldier) in squad.members().enumerate() {
+            slots[i] = Some(Soldier {
+                grafted: i == 1,
+                ..soldier
+            });
+        }
+        let kits = std::array::from_fn(|i| {
+            let kit = squad.loadout(UnitId(i as u16 + 1));
+            kit.unwrap_or_default()
+        });
+        plan.lineup = Some(Lineup::checked(slots).unwrap().with_loadouts(kits));
+        let start = city.start_operation(plan);
+        let grafted = |s: &SimState| {
+            let units = s.battle().unwrap().units().filter(|u| u.grafted());
+            units.map(|u| u.id()).collect::<Vec<_>>()
+        };
+        assert_eq!(grafted(&start), [UnitId(2)]);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let mut files = fs::read_dir(dir.path()).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&start));
+        assert_eq!(grafted(&actual), [UnitId(2)]);
+
+        let text = fs::read_to_string(&path).unwrap();
+        let mut header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        header["version"] = 36.into();
+        fs::write(&path, format!("{header}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "older games had no grafts");
     }
 
     #[test]
@@ -1946,6 +2013,7 @@ mod targeting_recordings {
                 at: sim::prototype_map::WATER_MAIN_AT,
             },
             Command::Subdue { unit, target },
+            Command::Stim { unit, target },
             Command::Restrain { unit, target },
             Command::SubdueCivilian {
                 unit,

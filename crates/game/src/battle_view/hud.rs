@@ -1695,15 +1695,20 @@ impl Layout<'_> {
                             let tint = if left > 0 { WHITE } else { MUTED };
                             p.spawn(f.label(format!("Armour {left}"), 13., tint, true));
                         }
+                        if let Some(shots) = unit.charge() {
+                            let tint = if shots > 0 { WHITE } else { GOLD };
+                            p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                        }
+                        let load = if unit.grafted() { "" } else { " · 2× move" };
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
-                                format!("{} · 2× move", super::field_name(battle, patient.id())),
+                                format!("{}{load}", super::field_name(battle, patient.id())),
                                 13.,
                                 GOLD,
                                 true,
                             ));
                         } else if let Some(c) = battle.crowd().passenger(unit.id()) {
-                            p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
+                            p.spawn(f.label(format!("C{}{load}", c.id().0), 13., GOLD, true));
                         }
                     });
                 });
@@ -1793,7 +1798,10 @@ impl Layout<'_> {
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
-                        f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                        let mode = sim::ranged::ShotMode::Standard;
+                        if active.is_some_and(|u| u.gun(mode).is_some()) {
+                            f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                        }
                     }
                     if let Some(u) = active.filter(|u| !battle.carrying(u.id())) {
                         let title = if u.kneeling() { "Stand" } else { "Kneel" };

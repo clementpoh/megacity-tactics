@@ -72,7 +72,20 @@ Clement agreed to build human research from day one and technology from captured
 
 **Live findings are built** for the Window, Silt, Stoker and Vatborn, with the [price and effects in ADR 0027](0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive).
 
-The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
+The Stoker's Heat cell and the Vatborn's Muscle grafts followed the same day, in the note below. S1, S2 and S5 wait for evidence and belt items.
+
+## Implementation note (2026-12-24): Stoker and Vatborn technology
+
+Clement agreed to give the creatures that had no technology one of their own. That is Heat cell (H4) for the Stoker and Muscle grafts (H6) for the Vatborn. Both needed a human half first, so the Pax cell carbine (C4) and the Amarant field stim (C8) are built with them. The picks come from the research web. How they work is Claude's choice and open to review:
+
+- **C4 and C8 open on the first item the Bureau gets hold of,** as this record intended for conventional projects. Buying one is enough, and losing it afterwards does not close the project.
+- **Heat cell removes the cell carbine's shot limit.** It does not end the Wellspring dependency yet, because cells have no recharge price yet.
+- **Muscle grafts is a decision about a person,** made once for each agent in their file. It costs funds and days off duty and cannot be undone.
+- **The Vatborn's own strengths are what the agent gets:** weight does not slow them, and they shove further.
+- **House Amarant's anger is a single fall in standing** when the research is finished. Repeating it for each operation would punish the player for using what they paid for.
+- **The operation adds no laboratory exposure of its own.** The project already has the usual price in exposure and spread.
+
+Considered: grafts as a piece of armour, which any agent could put on and take off, so nobody would be changed by it. Grafts for the whole squad at once, which removes the choice.
 
 ## Implementation note (2026-12-24): case boards
 

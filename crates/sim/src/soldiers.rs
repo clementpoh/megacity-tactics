@@ -25,6 +25,9 @@ pub const LEGACY_FIELD_SIZE: usize = 4;
 pub const ROSTER_LIMIT: usize = 6;
 pub const RECRUIT_COST: i32 = 40;
 pub const RECOVERY_DAYS: u64 = 2;
+/// Funds for one agent's muscle grafts, and days off duty afterwards (research H6).
+pub const GRAFT_COST: i32 = 15;
+pub const GRAFT_DAYS: u64 = 3;
 pub const REFLEX_CAP: u8 = 6;
 pub const AIM_CAP: u8 = 30;
 pub const PROFICIENCY_CAP: u8 = 10;
@@ -145,6 +148,8 @@ pub struct Soldier {
     pub knacks: Knacks,
     /// A qualifying hit toward the next point carries across debriefs.
     pub credit: u8,
+    /// Has muscle grafts (research H6). For good.
+    pub grafted: bool,
 }
 impl Soldier {
     pub(crate) fn green(id: u64) -> Self {
@@ -156,6 +161,7 @@ impl Soldier {
             proficiency: Proficiency::default(),
             knacks: Knacks::default(),
             credit: 0,
+            grafted: false,
         }
     }
     /// With `drilled`, a hit counts double until Aim reaches half its cap, and so does a
@@ -471,6 +477,16 @@ impl Roster {
             return false;
         };
         member.loadout = member.loadout.with(item);
+        true
+    }
+    /// Take a ready agent off duty for the operation. False if they cannot have it.
+    pub(crate) fn graft(&mut self, id: SoldierId, day: u64) -> bool {
+        let fit = |m: &&mut Member| m.soldier.id == id && !m.soldier.grafted && m.ready_day <= day;
+        let Some(member) = self.members.iter_mut().find(fit) else {
+            return false;
+        };
+        member.soldier.grafted = true;
+        member.ready_day = day.saturating_add(GRAFT_DAYS);
         true
     }
     /// The next applicant. Founders who have not joined yet apply first, with the same

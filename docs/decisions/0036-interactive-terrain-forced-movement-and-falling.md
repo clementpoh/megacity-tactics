@@ -273,3 +273,5 @@ Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consiste
 ## Resistance to knockback
 
 Natural weight (currently the Vatborn) and heavy armour each confer the same one-tile reduction. They never stack. Apply it once to the total distance before checking the first tile. This prevents a shove from being attempted against a heavy unit, saving AP and the hit roll. Blast damage still applies, including existing effects at the centre, but a one-tile push cannot move a heavy survivor. A two-tile Haymaker moves them one tile, with normal collision and landing rules. No reduction applies to vertical fall height. Multi-tile creatures remain immovable. The unit builder can supply heavy armour for scenarios. Campaign loadouts remain future work.
+
+**Muscle grafts** ([ADR 0016](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology)) give a shove two tiles of force. The same reduction applies, so a grafted agent moves a heavy target one tile. A wall, a drop or another body ends the push early, as it does for a Haymaker.
