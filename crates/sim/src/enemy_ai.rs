@@ -24,6 +24,8 @@
 //!    With no lead, patrol or wait.
 //! 7. Someone with a gun who sees a target walks to the best position in reach, preferring
 //!    cover, and shoots from there (`gunner`). They fight hand to hand only when cornered.
+//!    A drilled one keeps its last shot for Guard, and holds its lane when it only hears
+//!    the squad (ADR 0022). A Window with a gun fires from where it stands (ADR 0021).
 //! 8. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
@@ -43,12 +45,14 @@ pub use gunner::MIN_SHOT;
 /// any short detour, so enemies go round; finite, so they still cross when they must.
 pub const HAZARD_DETOUR: u32 = 40;
 
-/// Whether `p` holds a surface that hurts a unit standing in it (ADR 0010).
-fn is_hazard(grid: &TileGrid, p: GridPos) -> bool {
-    matches!(
-        grid.surface(p),
-        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. })
-    )
+/// Whether `p` holds a surface that hurts `me` (ADR 0010). A sealed suit walks through
+/// live water (ADR 0022).
+fn is_hazard(grid: &TileGrid, me: &Unit, p: GridPos) -> bool {
+    match grid.surface(p) {
+        Some(Surface::Fire { .. }) => true,
+        Some(Surface::ElectrifiedWater { .. }) => !me.is_insulated(),
+        Some(Surface::Water) | None => false,
+    }
 }
 
 /// Directions tried for a step, in a fixed order. Earlier directions win ties.
@@ -168,6 +172,15 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         }
         let seen = nearest_enemy(grid, &work, me_id, me_side);
         let lead = work.lead(me_id);
+        if seen.is_none()
+            && let Some(orders) = gunner::hold(&work, me_id)
+        {
+            for order in orders {
+                if !take(&mut work, &mut plan, order) {
+                    return plan;
+                }
+            }
+        }
         if seen.is_none() && lead.is_some_and(|p| p == pos || in_melee_reach(grid, pos, p)) {
             let facing = work.facing(me_id).turned_right().turned_right();
             if !take(
@@ -292,7 +305,11 @@ fn silt_route(
                 return None;
             }
             let cost = u32::from(battle.movement_cost(grid, me.id(), p, q)?);
-            let hazard = if is_hazard(grid, q) { HAZARD_DETOUR } else { 0 };
+            let hazard = if is_hazard(grid, me, q) {
+                HAZARD_DETOUR
+            } else {
+                0
+            };
             Some(cost + hazard + u32::from(!crate::silt::is_water(grid, q)))
         },
     )
@@ -325,7 +342,13 @@ fn step_toward(
         from,
         goal,
         |p| p != goal && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))),
-        |p| if is_hazard(grid, p) { HAZARD_DETOUR } else { 0 },
+        |p| {
+            if is_hazard(grid, actor, p) {
+                HAZARD_DETOUR
+            } else {
+                0
+            }
+        },
     )
     .and_then(|path| path.steps.first().copied())
     .filter(|next| *next != goal)

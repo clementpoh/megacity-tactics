@@ -9,6 +9,9 @@ const KIND_TAG: u64 = 0x5117;
 const WEAPON_TAG: u64 = 0x9EA0;
 /// Marks a chosen loadout and the armour left (ADR 0024).
 const LOADOUT_TAG: u64 = 0x4C4F_4144;
+/// Marks an enemy's own suit, and one trained to go on Guard (ADR 0022).
+const SUIT_TAG: u64 = 0x5355_4954;
+const DRILL_TAG: u64 = 0x4452_494C;
 /// Marks what is left on a belt (ADR 0024).
 const BELT_TAG: u64 = 0x4245_4C54;
 /// Marks finished research taken into the mission (ADR 0016).
@@ -122,6 +125,14 @@ impl Unit {
                     h.write_u64(item as u64);
                 }
             }
+        }
+        if self.worn != crate::equipment::Armour::None {
+            h.write_u64(SUIT_TAG);
+            h.write_u64(self.worn as u64);
+            h.write_u64(u64::from(self.armour));
+        }
+        if self.drilled {
+            h.write_u64(DRILL_TAG);
         }
         if !self.briefing.is_empty() {
             h.write_u64(BRIEFING_TAG);

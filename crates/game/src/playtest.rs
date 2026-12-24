@@ -281,6 +281,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         ("market", Market, Wing::Service, Task::Containment),
         ("excavation", Excavation, Wing::Front, Task::Investigation),
         ("pax", Glasshouse, Wing::Front, Task::Evacuation),
+        ("patrol", Plaza, Wing::Front, Task::Investigation),
     ]
     .into_iter()
     .map(|(name, area, wing, task)| {
@@ -291,6 +292,17 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         let mut plan = preview(location, task);
         if name == "pax" {
             plan.team = Some(sim::sites::PAX);
+        }
+        if name == "patrol" {
+            // Late in a campaign, in a district the sleeper has reached (ADR 0021, 0022).
+            plan.issue = Some(sim::issue::Issue {
+                employer: sim::sites::PAX,
+                grade: sim::issue::Grade::Full,
+            });
+            plan.conditions = Some(sim::pressure::Conditions {
+                spread: sim::pressure::INFILTRATED,
+                ..Default::default()
+            });
         }
         (name, plan)
     })
@@ -376,6 +388,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         stoker: None,
         large_stoker: false,
         conditions: Some(Default::default()),
+        issue: None,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -408,8 +421,50 @@ struct RecordedSoldier(
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct RecordedIssue {
+    employer: u8,
+    grade: RecordedGrade,
+}
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RecordedGrade {
+    Street,
+    House,
+    Full,
+}
+impl From<sim::issue::Issue> for RecordedIssue {
+    fn from(issue: sim::issue::Issue) -> Self {
+        use sim::issue::Grade;
+        Self {
+            employer: issue.employer.0,
+            grade: match issue.grade {
+                Grade::Street => RecordedGrade::Street,
+                Grade::House => RecordedGrade::House,
+                Grade::Full => RecordedGrade::Full,
+            },
+        }
+    }
+}
+impl From<RecordedIssue> for sim::issue::Issue {
+    fn from(issue: RecordedIssue) -> Self {
+        use sim::issue::Grade;
+        Self {
+            employer: FactionId(issue.employer),
+            grade: match issue.grade {
+                RecordedGrade::Street => Grade::Street,
+                RecordedGrade::House => Grade::House,
+                RecordedGrade::Full => Grade::Full,
+            },
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Header {
+    /// Who equipped the patrol (ADR 0022). Since v32.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    issue: Option<RecordedIssue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -739,6 +794,7 @@ impl Recorder {
 
     pub(crate) fn set_study(&mut self, study: Study, start: &SimState) {
         self.header = Some(Header {
+            issue: None,
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -781,6 +837,7 @@ impl Recorder {
             .and_then(|b| b.trial())
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
+            issue: mission.issue.map(Into::into),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -967,6 +1024,7 @@ fn read_recording(
         ));
     }
     let Header {
+        issue,
         east_ward,
         trial,
         reserved,
@@ -1070,6 +1128,11 @@ fn read_recording(
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })
+        || issue.is_some_and(|i| {
+            version < 32
+                || conditions.is_none()
+                || !sim::factions::TEAMS.contains(&FactionId(i.employer))
+        })
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1105,6 +1168,7 @@ fn read_recording(
             || (kind == Study::Vatborn && version < 16)
             || squad.is_some()
             || conditions.is_some()
+            || issue.is_some()
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1302,6 +1366,7 @@ fn read_recording(
                     sim::city::StokerIntel::Unstudied
                 }
             }),
+            issue: issue.map(Into::into),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -1423,6 +1488,50 @@ mod targeting_recordings {
                 actual.battle().unwrap().responders().len(),
                 if version == 20 { 0 } else { 2 }
             );
+        }
+    }
+
+    #[test]
+    fn a_recording_keeps_the_employers_kit() {
+        let plan = sections().find(|(name, _)| *name == "patrol").unwrap().1;
+        let start = plan.start();
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        recorder.append(Command::EndTurn);
+        drop(recorder);
+        let path = fs::read_dir(dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut expected = start;
+        sim::replay::apply(
+            &mut expected,
+            &sim::replay::Command::Battle(Command::EndTurn),
+        )
+        .unwrap();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&expected));
+        assert_eq!(actual.battle().unwrap().issue(), plan.issue);
+
+        // An older file cannot name a kit, and nobody else can hand one out.
+        let text = fs::read_to_string(&path).unwrap();
+        let (header, log) = text.split_once('\n').unwrap();
+        let header: serde_json::Value = serde_json::from_str(header).unwrap();
+        for (field, value) in [
+            ("version", serde_json::json!(31)),
+            (
+                "issue",
+                serde_json::json!({"employer": 200, "grade": "full"}),
+            ),
+        ] {
+            let mut altered = header.clone();
+            altered[field] = value;
+            fs::write(&path, format!("{altered}\n{log}")).unwrap();
+            assert!(replay_file(&path).is_err(), "{field}");
         }
     }
 

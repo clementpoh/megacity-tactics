@@ -1156,6 +1156,9 @@ fn sync_civilians(
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
+        if c.weapon().is_some() {
+            e.insert(Holstered);
+        }
         if let Some(assets) = &assets {
             assets.dress(&mut e, None, actor_look(look, c.affiliation()));
         }
@@ -1881,8 +1884,12 @@ fn draw_highlights(
         draw_cell(storey, &mut gizmos, p, hud::MINT);
     }
     for watcher in battle.units().filter(|u| {
-        u.side() == Side::Squad
-            && (u.watching() || (aim.overlay.watch && Some(u.id()) == battle.active()))
+        match u.side() {
+            Side::Squad => u.watching() || (aim.overlay.watch && Some(u.id()) == battle.active()),
+            // An employer can drill its patrol to hold a lane (ADR 0022).
+            Side::Enemy => u.watching() && u.cells().any(|p| memory.visible.contains(&p)),
+            Side::Faction(_) => false,
+        }
     }) {
         targeting::watch_field(grid, &memory, watcher, aim.overlay.watch).draw(
             &mut gizmos,
@@ -2377,21 +2384,25 @@ type FigureModels<'w, 's> = Query<
         Option<&'static UnitMarker>,
         Has<CarbineEquipped>,
         Has<PistolEquipped>,
+        Has<Holstered>,
     ),
     With<WalkMotion>,
 >;
 
+#[allow(clippy::too_many_arguments)]
 fn start_figure_player(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
     models: FigureModels,
+    sim: Option<Res<BattleSim>>,
     children: Query<&Children>,
     players: Query<(), With<AnimationPlayer>>,
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, look, marker, armed, pistol))) = (assets, models.get(entity))
+    let (Some(assets), Ok((model, look, marker, armed, pistol, holstered))) =
+        (assets, models.get(entity))
     else {
         return;
     };
@@ -2450,28 +2461,35 @@ fn start_figure_player(
             Visibility::Inherited,
         ));
     }
-    if pistol
-        && let Some(marker) = marker
-        && let Some(hand) = children
+    let held = |name: &str| {
+        children
             .iter_descendants(entity)
-            .find(|&child| names.get(child).is_ok_and(|n| n.as_str() == "forearm_R"))
-    {
-        let grip = commands
-            .spawn((
-                ChildOf(hand),
-                GunVisual(marker.0, PISTOL_MUZZLE),
-                PISTOL_GRIP,
-                Visibility::Inherited,
-            ))
-            .id();
-        for (size, at) in PISTOL_PARTS {
-            commands.spawn((
-                ChildOf(grip),
-                Mesh3d(assets.pistol.0.clone()),
-                MeshMaterial3d(assets.pistol.1.clone()),
-                Transform::from_translation(at).with_scale(size),
-            ));
+            .find(|&child| names.get(child).is_ok_and(|n| n.as_str() == name))
+    };
+    if pistol && let Some(marker) = marker {
+        let gun = sim
+            .as_ref()
+            .and_then(|sim| sim.battle()?.unit(marker.0)?.weapon());
+        let model = if gun == Some(sim::ranged::MARKSMAN_RIFLE) {
+            &LONG_GUN
+        } else {
+            &PISTOL
+        };
+        // A Window lets the gun hang from a stiff arm. It has no elbow to raise.
+        let hand = held("forearm_R")
+            .map(|hand| (hand, PISTOL_GRIP))
+            .or_else(|| held("window_arm_right").map(|arm| (arm, DANGLING_GRIP)));
+        if let Some((hand, grip)) = hand {
+            model.spawn(
+                &mut commands,
+                &assets,
+                hand,
+                (GunVisual(marker.0, model.muzzle), grip),
+            );
         }
+    }
+    if holstered && let Some(belt) = held("pelvis") {
+        PISTOL.spawn(&mut commands, &assets, belt, HOLSTER);
     }
 }
 
@@ -2492,16 +2510,77 @@ fn sync_kits(
     }
 }
 
+/// A resident with a pistol on the hip. Anyone can see it (ADR 0021).
+#[derive(Component)]
+struct Holstered;
+
 /// A held gun and its muzzle in the gun's own space. Shots leave from there.
 #[derive(Component)]
 struct GunVisual(UnitId, Vec3);
 
+/// A gun made of plain blocks, pointing along +Z from the hand.
+struct GunModel {
+    parts: &'static [(Vec3, Vec3)],
+    muzzle: Vec3,
+}
+
+impl GunModel {
+    fn spawn(
+        &self,
+        commands: &mut Commands,
+        assets: &UnitAssets,
+        parent: Entity,
+        root: impl Bundle,
+    ) {
+        let grip = commands
+            .spawn((ChildOf(parent), root, Visibility::Inherited))
+            .id();
+        for &(size, at) in self.parts {
+            commands.spawn((
+                ChildOf(grip),
+                Mesh3d(assets.pistol.0.clone()),
+                MeshMaterial3d(assets.pistol.1.clone()),
+                Transform::from_translation(at).with_scale(size),
+            ));
+        }
+    }
+}
+
 /// A slide and a grip, small enough to read as a sidearm next to the carbine.
-const PISTOL_PARTS: [(Vec3, Vec3); 2] = [
-    (Vec3::new(0.026, 0.032, 0.125), Vec3::new(0., 0.022, 0.045)),
-    (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
-];
-const PISTOL_MUZZLE: Vec3 = Vec3::new(0., 0.022, 0.11);
+const PISTOL: GunModel = GunModel {
+    parts: &[
+        (Vec3::new(0.026, 0.032, 0.125), Vec3::new(0., 0.022, 0.045)),
+        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
+    ],
+    muzzle: Vec3::new(0., 0.022, 0.11),
+};
+/// A stock, a long barrel and a scope, to stand out from a pistol across the street.
+const LONG_GUN: GunModel = GunModel {
+    parts: &[
+        (Vec3::new(0.026, 0.042, 0.20), Vec3::new(0., 0.022, 0.03)),
+        (Vec3::new(0.014, 0.014, 0.26), Vec3::new(0., 0.030, 0.25)),
+        (Vec3::new(0.022, 0.060, 0.10), Vec3::new(0., 0.004, -0.11)),
+        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
+        (Vec3::new(0.020, 0.020, 0.09), Vec3::new(0., 0.058, 0.04)),
+    ],
+    muzzle: Vec3::new(0., 0.030, 0.38),
+};
+/// Barrel down, on the front of the right hip where the jacket does not hide it.
+const HOLSTER: Transform = Transform {
+    translation: Vec3::new(0.052, 0.045, 0.058),
+    rotation: Quat::from_xyzw(
+        std::f32::consts::FRAC_1_SQRT_2,
+        0.,
+        0.,
+        std::f32::consts::FRAC_1_SQRT_2,
+    ),
+    scale: Vec3::ONE,
+};
+/// In the right palm of a Window, barrel to the floor.
+const DANGLING_GRIP: Transform = Transform {
+    translation: Vec3::new(0.105, -0.085, 0.040),
+    ..HOLSTER
+};
 /// In the palm at the end of the right forearm bone, with the barrel along the forearm and
 /// upright once the arm is raised.
 const PISTOL_GRIP: Transform = Transform {
@@ -3320,6 +3399,47 @@ mod tests {
                 )),
             "{text}"
         );
+    }
+
+    #[test]
+    fn hover_shows_who_is_armed_and_who_pays_but_never_who_is_a_window() {
+        use sim::civilians::Nature;
+        let mut plan = crate::playtest::sections()
+            .find(|(name, _)| *name == "patrol")
+            .unwrap()
+            .1;
+        let names = prototype_faction_names();
+        let hover = |sim: &BattleSim, at: GridPos| {
+            let mut memory = FogMemory::default();
+            memory.visible.insert(at);
+            let mut aim = ShotHover::default();
+            inspection::describe(sim, &memory, &names, at, &mut aim);
+            aim.text.unwrap()
+        };
+        let (mut person, mut window) = (false, false);
+        for seed in 0..24 {
+            plan.seed = seed;
+            let sim = BattleSim::new(plan.start());
+            let b = sim.battle().unwrap();
+            let gunman = b
+                .units()
+                .find(|u| u.side() == Side::Enemy && u.weapon().is_some())
+                .unwrap();
+            let text = hover(&sim, gunman.pos());
+            let turned = gunman.kind() == UnitKind::Window;
+            assert!(text.contains("Pistol") && text.contains("Vest"), "{text}");
+            assert_eq!(text.contains("Aims badly"), turned, "{text}");
+            assert_eq!(text.contains("Drilled"), !turned, "{text}");
+            assert_eq!(text.contains("Hired by Pax"), !turned, "{text}");
+            for c in b.crowd().present() {
+                let text = hover(&sim, c.pos());
+                assert_eq!(text.contains("Carries a pistol"), c.weapon().is_some());
+                assert!(!text.contains("Window"), "{text}");
+                person |= c.weapon().is_some() && c.nature() == Nature::Human;
+                window |= c.weapon().is_some() && c.nature() == Nature::Window;
+            }
+        }
+        assert!(person && window);
     }
 
     #[test]
