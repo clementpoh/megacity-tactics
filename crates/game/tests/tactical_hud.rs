@@ -774,6 +774,41 @@ fn mode_switches_are_free_and_watch_ends_the_activation() {
 }
 
 #[test]
+fn one_key_kneels_and_stands_and_the_button_follows() {
+    let mut app = battle();
+    let says = |app: &mut App, text: &str| {
+        let world = app.world_mut();
+        world.query::<&Text>().iter(world).any(|t| t.0 == text)
+    };
+    assert!(says(&mut app, "Kneel") && !says(&mut app, "Stand"));
+    press(&mut app, KeyCode::KeyK);
+    app.update();
+    assert!(says(&mut app, "Stand") && !says(&mut app, "Kneel"));
+    assert!(shows(&mut app, "3 / 6 AP"));
+    let world = app.world_mut();
+    let tags = world
+        .query_filtered::<&Name, With<ImageNode>>()
+        .iter(world)
+        .filter(|n| n.as_str() == "Kneeling")
+        .count();
+    assert!(tags > 0, "the turn order shows the posture as a symbol");
+    press(&mut app, KeyCode::KeyK);
+    app.update();
+    assert!(says(&mut app, "Kneel"));
+    assert!(shows(&mut app, "2.5 / 6 AP"));
+    let sim = app.world().resource::<BattleSim>();
+    let unit = sim.battle().unwrap().active().unwrap();
+    let orders = sim
+        .log()
+        .iter()
+        .map(|c| format!("{c:?}"))
+        .collect::<Vec<_>>();
+    assert_eq!(orders.len(), 2);
+    assert!(orders[0].contains("Kneel") && orders[1].contains("Stand"));
+    assert!(!sim.battle().unwrap().unit(unit).unwrap().kneeling());
+}
+
+#[test]
 fn stoker_study_shows_discovery_and_records_the_same_encounter_after_restart() {
     use sim::{
         battle::{HeatOrgan, UnitKind},
@@ -928,7 +963,7 @@ fn keyboard_only_rebinding_controls_the_cursor_and_target_cycle() {
     // change a key without needing a pointer or a real window.
     for key in [
         Escape, KeyB, ArrowRight, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown,
-        Enter,
+        ArrowDown, Enter,
     ] {
         press(&mut app, key);
     }

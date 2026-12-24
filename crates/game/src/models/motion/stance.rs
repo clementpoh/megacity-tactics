@@ -71,9 +71,12 @@ pub(crate) struct Stance {
     injury: f32,
     pub(super) aiming: f32,
     braced: f32,
+    kneeling: f32,
     pivots: [Entity; 5],
     /// The right shoulder and elbow of someone with a sidearm.
     sidearm: [Entity; 2],
+    /// The hips, then the knee of the raised left leg and of the right leg on the floor.
+    kneel: [Entity; 3],
     generation: Option<u64>,
     last_target: f32,
     turn_start: f32,
@@ -85,6 +88,14 @@ pub(crate) struct Stance {
 }
 
 const STEP: f32 = 0.15;
+// One knee on the floor. The thighs are 0.21 long and the shins 0.15, so with these
+// angles the front boot stays flat and the back knee meets the floor.
+const KNEEL_SINK: f32 = 0.16;
+const KNEEL_BACK: f32 = 0.06;
+const FRONT_THIGH: f32 = 1.33;
+const FRONT_SHIN: f32 = -1.33;
+const BACK_THIGH: f32 = -0.05;
+const BACK_SHIN: f32 = -1.42;
 const SIDEARM_RAISE: f32 = 1.45;
 /// Which way the right forearm points while idle, folded in front of the chest.
 const FOLDED_FOREARM: Vec3 = Vec3::new(0.453, 0.374, 0.809);
@@ -154,8 +165,11 @@ impl Stance {
         commands.entity(root).insert(
             Transform::from_scale(scale).with_translation(Vec3::Y * (0.40 * (scale.y - 1.))),
         );
+        let hips = pivot(commands, root, "hips");
         let [body, neck, left, right] =
-            ["balance", "look", "step_L", "step_R"].map(|name| pivot(commands, root, name));
+            ["balance", "look", "step_L", "step_R"].map(|name| pivot(commands, hips, name));
+        let left_knee = pivot(commands, left, "knee_L");
+        let right_knee = pivot(commands, right, "knee_R");
         let elbow = pivot(commands, body, "guard");
         // Agents hold a carbine in both hands, so only a sidearm moves one arm alone.
         let arm = pivot(commands, body, "sidearm");
@@ -174,8 +188,11 @@ impl Stance {
                 "forearm_R" => right_forearm,
                 "forearm_L" => elbow,
                 "head" => neck,
-                "thigh_L" | "shin_L" | "knee_fold_L" | "foot_L" => left,
-                "thigh_R" | "shin_R" | "knee_fold_R" | "foot_R" => right,
+                "pelvis" => hips,
+                "thigh_L" => left,
+                "shin_L" | "knee_fold_L" | "foot_L" => left_knee,
+                "thigh_R" => right,
+                "shin_R" | "knee_fold_R" | "foot_R" => right_knee,
                 _ => continue,
             };
             commands.entity(bone).insert(ChildOf(pivot));
@@ -185,8 +202,10 @@ impl Stance {
             injury: 0.,
             aiming: 0.,
             braced: 0.,
+            kneeling: 0.,
             pivots: [body, neck, left, right, elbow],
             sidearm: [arm, reach],
+            kneel: [hips, left_knee, right_knee],
             generation: None,
             last_target: 0.,
             turn_start: 0.,
@@ -202,6 +221,11 @@ impl Stance {
         let blend = 1. - (-14. * dt).exp();
         self.aiming += (f32::from(aiming) - self.aiming) * blend;
         self.braced += (f32::from(braced) - self.braced) * blend;
+    }
+
+    /// Go down on one knee, or get up again. Takes about a third of a second.
+    pub(crate) fn kneel(&mut self, down: bool, dt: f32) {
+        self.kneeling += (f32::from(down) - self.kneeling) * (1. - (-10. * dt).exp());
     }
 
     pub(crate) fn set_health(&mut self, hp: u16, start: u16) {
@@ -249,6 +273,42 @@ impl Stance {
         self.turn_time = (self.turn_time + dt).min(2. * STEP);
         self.turned = angle(heading - self.turn_start);
         self.speed = speed;
+    }
+
+    /// Fold the legs onto one knee, after `pose` has placed the feet.
+    /// The front boot stays flat and the back shin lies along the floor.
+    pub(super) fn settle(&self, transforms: &mut Query<&mut Transform, With<Pivot>>) {
+        let [_, _, left, right, _] = self.pivots;
+        let [hips, left_knee, right_knee] = self.kneel;
+        let k = self.kneeling;
+        if let Ok(mut hips) = transforms.get_mut(hips) {
+            *hips = Transform::from_xyz(-KNEEL_BACK * k, -KNEEL_SINK * k, 0.);
+        }
+        for (hip, knee, thigh, shin, at) in [
+            (
+                left,
+                left_knee,
+                FRONT_THIGH,
+                FRONT_SHIN,
+                Vec3::new(0.027, -0.2, 0.),
+            ),
+            (
+                right,
+                right_knee,
+                BACK_THIGH,
+                BACK_SHIN,
+                Vec3::new(-0.002, -0.203, 0.),
+            ),
+        ] {
+            if let Ok([mut hip, mut knee]) = transforms.get_many_mut([hip, knee]) {
+                *hip = *hip
+                    * around(
+                        Vec3::new(-0.008, 0.01, 0.),
+                        Quat::from_rotation_z(thigh * k),
+                    );
+                *knee = around(at, Quat::from_rotation_z(shin * k));
+            }
+        }
     }
 
     /// Aim the sidearm: 0 keeps the arm folded, 1 points it ahead.

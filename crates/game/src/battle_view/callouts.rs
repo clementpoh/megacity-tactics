@@ -105,6 +105,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         | Event::Displaced { .. }
         | Event::Moved { .. }
         | Event::Stood { .. }
+        | Event::Knelt { .. }
+        | Event::Rose { .. }
         | Event::Drying { .. }
         | Event::Reaction { .. }
         | Event::Operated { .. }

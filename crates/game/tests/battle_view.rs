@@ -128,8 +128,9 @@ fn model_app(state: SimState, draw_map: bool) -> App {
     }
     app.add_plugins(BattlePlugin {
         state,
-        // Leave enough time for these tests to issue enemy commands by hand.
-        enemy_delay: Duration::from_secs(10),
+        // Leave enough time for these tests to issue enemy commands by hand. Each frame spent
+        // waiting for a model to load counts 20 ms, so a slow load must not run this out.
+        enemy_delay: Duration::from_secs(600),
     });
     app.finish();
     app.cleanup();

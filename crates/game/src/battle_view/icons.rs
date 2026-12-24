@@ -90,6 +90,8 @@ sheet! {
     Subdue,
     Restrain,
     Sidearm,
+    Kneel,
+    Stand,
 }
 
 impl Icon {
@@ -117,6 +119,7 @@ impl Icon {
             Cross => Self::Stairs,
             Delay => Self::DelayTurn,
             Watch => Self::Guard,
+            Kneel => Self::Kneel,
             End => Self::EndTurn,
             Left => Self::FaceLeft,
             Right => Self::FaceRight,

@@ -43,6 +43,10 @@ impl Unit {
 
     /// A plate and the flank bonus use the same origin, including at a seam.
     pub fn melee_chance(&self, from: GridPos, contact: GridPos) -> u8 {
+        // Someone on one knee cannot step back (ADR 0052).
+        if self.kneeling() {
+            return BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100);
+        }
         if self.kind != UnitKind::Bulwark {
             return hit_chance(from, contact, self.facing);
         }
