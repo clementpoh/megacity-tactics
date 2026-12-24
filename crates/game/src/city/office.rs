@@ -163,7 +163,7 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 }
                 RoomStatus::Sealed(r) => format!("Needs {}", r.name()),
                 RoomStatus::Wrecked => "Wrecked in the raid   ·   Closed until repaired".into(),
-                RoomStatus::Open if room == Room::Quarters && c.opening_file().is_some() => {
+                RoomStatus::Open if room == Room::Quarters && lost_tomas(c) => {
                     "Tomas’s bunk is empty".into()
                 }
                 RoomStatus::Open if holding && room == Room::Containment => {
@@ -176,6 +176,11 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
         }
     };
     (caption, None)
+}
+
+/// Campaigns begun before ADR 0054 keep Tomas's empty bunk.
+fn lost_tomas(c: &Campaign) -> bool {
+    c.opening_file().is_some() && c.changed() == sim::city::Changed::Tomas
 }
 
 pub(super) fn ledger_width(size: Vec2) -> f32 {
@@ -290,9 +295,7 @@ impl Layer {
             Self::Packed(r) => status(r) != RoomStatus::Open,
             Self::Repairs(r) => matches!(status(r), RoomStatus::Restoring(_)),
             Self::Open(r) => status(r) == RoomStatus::Open,
-            Self::Keepsake => {
-                c.opening_file().is_some() && status(Room::Quarters) == RoomStatus::Open
-            }
+            Self::Keepsake => lost_tomas(c) && status(Room::Quarters) == RoomStatus::Open,
             Self::Undug(d) => hq.depth() < d,
             Self::Uncut(d) => hq.depth() < d && order != Some(Order::Dig(d)),
             Self::Digging(d) => order == Some(Order::Dig(d)),
@@ -567,7 +570,7 @@ mod tests {
         assert!(!desk(&c, 4).0.contains("Tomas"));
         assert!(!Layer::Building.visible(&c, Screen::Map));
 
-        let mut opening = Campaign::opening(sim::city::PROTOTYPE_SEED);
+        let mut opening = Campaign::opening_without_tomas(sim::city::PROTOTYPE_SEED);
         let plan = opening.mission().unwrap();
         let mut state = opening.start_operation(plan);
         let withdraw = sim::battle::Command::Abandon {

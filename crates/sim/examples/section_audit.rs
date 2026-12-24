@@ -34,6 +34,8 @@ fn main() -> Result<(), String> {
                 raid: None,
                 stoker: None,
                 large_stoker: false,
+                opening: None,
+                changed: sim::city::Changed::Silva,
                 issue: None,
                 crew: None,
                 salvage: false,

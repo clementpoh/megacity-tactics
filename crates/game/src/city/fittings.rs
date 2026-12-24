@@ -1146,7 +1146,7 @@ mod tests {
             scenes.insert(scene);
         }
         // Standalone studies use the same catalogue but have no campaign address.
-        let orchard = sim::orchard::mission();
+        let orchard = sim::orchard::mission(sim::orchard::Party::Four);
         let grid = orchard.grid();
         for (p, part) in grid.iter() {
             let Some(part) = part else { continue };

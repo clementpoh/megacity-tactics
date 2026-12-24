@@ -20,6 +20,7 @@ pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub(crate) use loadout::difference;
 pub(in crate::city) use loadout::{Rack, step};
+pub(in crate::city) use research::Shelf;
 use sim::{battle::Outcome, sites::Area};
 
 pub(in crate::city) const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -129,13 +130,20 @@ fn bulwark_brief(c: &Campaign) -> &'static str {
     }
 }
 
-fn passage_brief(lead: sim::battle::taps::Lead) -> &'static str {
-    match lead {
-        sim::battle::taps::Lead::Okoro => {
+fn passage_brief(who: sim::city::Changed, lead: sim::battle::taps::Lead) -> &'static str {
+    use sim::{battle::taps::Lead, city::Changed};
+    match (who, lead) {
+        (Changed::Tomas, Lead::Okoro) => {
             "Okoro says Tomas went back for four others. His badge just opened a service lift."
         }
-        sim::battle::taps::Lead::Manifest => {
+        (Changed::Tomas, Lead::Manifest) => {
             "The meal manifest led us to a service lift. Someone just used Tomas’s badge."
+        }
+        (_, Lead::Okoro) => {
+            "Okoro says someone held the lift door. A badge from the same crew just opened a service lift."
+        }
+        (_, Lead::Manifest) => {
+            "The meal manifest led us to a service lift. Someone just used a badge from the missing crew."
         }
     }
 }
@@ -157,10 +165,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
                 return format!("The Early Ward · {address}. {}",crate::battle_view::early_ward::briefing(person));
             }
             if let Some(brief)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.third_shift){
-                return format!("Below · The Third Shift. Rescue P. Das at B42. {}",crate::battle_view::shift::briefing(brief));
+                return format!("Below · The Third Shift. Rescue P. Das at B42. {}",crate::battle_view::shift::briefing(c.changed(), brief));
             }
             if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
-                return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
+                return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(c.changed(), lead));
             }
             let graft = c.incident(district).filter(|a| a.location == location).and_then(|a| a.graft);
             if graft == Some(sim::city::Graft::Bulwark) {
@@ -290,6 +298,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             };
             format!("{bill}{late} Open Staff and outposts at HQ to see who and what we pay for.")
         }
+        GraftsKnown { standing } => format!(
+            "Grafting is our method and our property. We learn that the Bureau now practises it on its own staff, and we did not hear it from the Bureau. We will remember that when you next need us. Standing {}.",
+            signed(standing)
+        ),
         ClueFiled { clue, .. } => {
             let (name, words) = board::evidence(clue);
             format!("{name}. {words} It is on the case board at HQ.")
@@ -453,7 +465,7 @@ impl Layout {
                         true,
                     ));
                     p.spawn(self.label(
-                        if let Some(person)=a.early_ward {crate::battle_view::early_ward::briefing(person)}else if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l)))},
+                        if let Some(person)=a.early_ward {crate::battle_view::early_ward::briefing(person)}else if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(c.changed(), brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(c.changed(), l)))},
                         15.,
                         INK,
                         true,
@@ -584,10 +596,20 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
-                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
-                        let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
-                        p.spawn(self.label(title,14.,CORAL,true));
-                        self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
+                        let lost = c.changed() == sim::city::Changed::Tomas;
+                        if lost {
+                            p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
+                        }
+                        let title = file.encounter.map_or_else(
+                            || if lost {"Tomas missing · Orchard Row lift"} else {"Inspection crew · Orchard Row"}.to_owned(),
+                            crate::battle_view::passage::outcome,
+                        );
+                        p.spawn(self.label(title,14.,SEAL,true));
+                        if lost {
+                            self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
+                        } else {
+                            self.button(p, Action::Inspectors, "Crew file");
+                        }
                     });
                 let finding = match (file.search.radio,file.search.contact) {
                     (true,true) => "Radio voice recognised · Silt sighted",
@@ -603,6 +625,7 @@ impl Layout {
                 p.spawn(self.label(format!("{account} · {finding}"),13.,INK,false));
                 let lead = match c.inspector_disposition() {
                     None => "J. Okoro signed for a meal after departure. Check the Caisson tunnels.",
+                    Some(Disposition::Rescued) if c.changed() != sim::city::Changed::Tomas => "J. Okoro safe · Four inspectors missing. “Someone held the door. I didn’t look back.”",
                     Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
                     Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
                 };
@@ -1243,7 +1266,10 @@ impl Layout {
             ),
             Some(Evicted { outpost, .. }) => (house(outpost.landlord()), "EVICTED"),
             Some(FindingSoldOn { .. }) => (desk("Field intelligence"), "LEAKED"),
+            Some(LicencePaid { .. }) => (desk("Licences"), "PAID"),
+            Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
+            Some(GraftsKnown { .. }) => (house(sim::prototype_map::BIOTECH_HOUSE), "OBJECTION"),
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
             Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),
             Some(FalseLead { .. }) => (desk("Evidence office"), "FALSE LEAD"),

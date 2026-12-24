@@ -3,7 +3,7 @@
 use sim::{
     battle::{
         Command,
-        shift::{self, Brief, Das, Roll, Tomas},
+        shift::{self, Brief, Das, Roll, Worker},
         taps::{GATE, Identification, LAST, LIFT, Lead, Ledger, Order, Passage, bay},
     },
     city::{
@@ -79,7 +79,59 @@ fn walk_to(s: &mut SimState, target: GridPos) {
 }
 
 #[test]
-fn ignored_manifest_returns_and_the_log_identifies_tomas_without_a_founder() {
+fn the_seed_casts_a_worker_nobody_can_rescue_and_keeps_to_it() {
+    use sim::city::Changed;
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..64 {
+        let c = Campaign::opening(seed);
+        let who = c.changed();
+        assert_eq!(who, Campaign::opening(seed).changed());
+        assert_eq!(Changed::decode(who.code()), Some(who));
+        let inspector = who.inspector().unwrap();
+        assert!(!matches!(inspector, Inspector::Okoro | Inspector::Das));
+        seen.insert(inspector.name());
+    }
+    assert_eq!(seen.len(), 3);
+    assert_eq!(Changed::decode(None), Some(Changed::Tomas));
+    assert_eq!(Changed::decode(Some(9)), None);
+}
+
+#[test]
+fn the_worker_walks_the_same_route_whoever_is_cast_and_ren_cannot_name_them() {
+    use sim::{battle::taps::Identification::LiftLog, city::Changed};
+    let sorties = [Changed::Tomas, Changed::Silva, Changed::Yip, Changed::Bell].map(|who| {
+        let mut plan = replacement().launch(Building::Caisson.district()).unwrap();
+        // The first hire is Ren.
+        assert_eq!(
+            plan.lineup.unwrap().at(UNIT).unwrap().id,
+            sim::soldiers::REN
+        );
+        plan.changed = who;
+        let mut s = plan.start();
+        walk(&mut s, LIFT);
+        let met = s.battle().unwrap().two_taps().unwrap();
+        let mut route = Vec::new();
+        while s.battle().unwrap().two_taps().unwrap().passage != Passage::Departed {
+            send(&mut s, Command::EndTurn);
+            route.push(s.battle().unwrap().two_taps().unwrap().passage);
+        }
+        (who, met.who, met.identified, route)
+    });
+    for (cast, met, identified, route) in &sorties {
+        assert_eq!(cast, met);
+        assert_eq!(route, &sorties[0].3);
+        // Only Tomas had ridden a lift with Ren.
+        let expected = if *cast == Changed::Tomas {
+            Identification::Ren
+        } else {
+            LiftLog
+        };
+        assert_eq!(*identified, Some(expected));
+    }
+}
+
+#[test]
+fn ignored_manifest_returns_and_the_log_identifies_the_worker_without_a_founder() {
     let mut c = replacement();
     let district = Building::Caisson.district();
     for _ in 0..INCIDENT_DAYS {
@@ -111,7 +163,7 @@ fn ignored_manifest_returns_and_the_log_identifies_tomas_without_a_founder() {
     }
     let t = s.battle().unwrap().two_taps().unwrap();
     assert_eq!(t.passage, Passage::Departed);
-    assert_eq!(t.ledger, Ledger::WithTomas);
+    assert_eq!(t.ledger, Ledger::Taken);
     assert!(t.traced);
     send(&mut s, Command::Abandon { unit: UNIT });
     c.debrief(&mission_report(&s, plan.context)).unwrap();
@@ -144,7 +196,7 @@ fn holding_the_last_lift_recovers_the_stolen_ledger_without_tracing_or_winning()
     }
     assert_eq!(
         s.battle().unwrap().two_taps().unwrap().ledger,
-        Ledger::WithTomas
+        Ledger::Taken
     );
     send(&mut s, hold);
     let b = s.battle().unwrap();
@@ -165,6 +217,18 @@ fn holding_the_last_lift_recovers_the_stolen_ledger_without_tracing_or_winning()
         Some(Finding::LocalSearch)
     );
     assert_eq!(c.opening_file().unwrap().encounter, Some(t));
+    // The custody goes on the worker's own entry, and on nobody else's.
+    let worker = c.changed().inspector().unwrap();
+    assert_eq!(c.inspector_file(worker), Some(Finding::InCustody));
+    // Their badge opens the gate below from the start.
+    await_shift(&mut c);
+    c.recruit().unwrap();
+    let plan = c.launch(Building::Caisson.district()).unwrap();
+    let s = c.start_operation(plan);
+    let below = s.battle().unwrap().third_shift().unwrap();
+    assert_eq!(below.brief.worker(), Worker::InCustody);
+    assert_eq!(below.who, c.changed());
+    assert_eq!(s.grid().get(shift::GATE).unwrap().kind, PartKind::Floor);
 }
 
 #[test]
@@ -246,7 +310,7 @@ fn emergency_reaches_das_without_a_sighting_and_keeps_the_first_encounter() {
     let mut s = c.start_operation(plan);
     let b = s.battle().unwrap();
     let initial = b.third_shift().unwrap();
-    assert_eq!(initial.brief.tomas(), Tomas::Unseen);
+    assert_eq!(initial.brief.worker(), Worker::Unseen);
     assert!(!b.objective().markers(b).contains(&shift::POST));
     for p in [shift::GATE, shift::ENTRY] {
         assert_eq!(s.grid().get(p).unwrap().kind, PartKind::Wall);
@@ -293,7 +357,7 @@ fn emergency_reaches_das_without_a_sighting_and_keeps_the_first_encounter() {
 }
 
 #[test]
-fn free_tomas_opens_the_gate_then_takes_only_an_unsecured_roll() {
+fn a_free_worker_opens_the_gate_then_takes_only_an_unsecured_roll() {
     let mut c = replacement();
     let district = Building::Caisson.district();
     let plan = c.launch(district).unwrap();
@@ -320,7 +384,9 @@ fn free_tomas_opens_the_gate_then_takes_only_an_unsecured_roll() {
     let plan = c.launch(district).unwrap();
     let mut s = c.start_operation(plan);
     let brief = s.battle().unwrap().third_shift().unwrap().brief;
-    assert_eq!(brief.tomas(), Tomas::Free);
+    let worker = c.changed().inspector().unwrap();
+    assert_eq!(c.inspector_file(worker), Some(Finding::Sighted));
+    assert_eq!(brief.worker(), Worker::Free);
     assert!(brief.traced() && !brief.ledger());
     assert_eq!(s.grid().get(shift::ENTRY).unwrap().kind, PartKind::Floor);
     let mut early = c.start_operation(plan);
@@ -341,17 +407,17 @@ fn free_tomas_opens_the_gate_then_takes_only_an_unsecured_roll() {
     until_round(&mut s, 8);
     let taken = s.battle().unwrap().third_shift().unwrap();
     assert_eq!(taken.gallery(8), None);
-    assert_eq!(taken.roll, Roll::Tomas);
+    assert_eq!(taken.roll, Roll::Taken);
     assert!(!taken.read);
     walk_to(&mut s, shift::DESK);
     let copy = s.battle().unwrap().third_shift().unwrap();
     assert!(copy.read);
-    assert_eq!(copy.roll, Roll::Tomas);
+    assert_eq!(copy.roll, Roll::Taken);
     send(&mut s, Command::Abandon { unit: UNIT });
     c.debrief(&mission_report(&s, plan.context)).unwrap();
     check_report(&mut c, Returnees::Porter);
     let case = c.opening_file().unwrap().below.unwrap();
-    assert_eq!(case.shift.roll, Roll::Tomas);
+    assert_eq!(case.shift.roll, Roll::Taken);
     assert!(case.shift.read);
 }
 
@@ -479,7 +545,7 @@ fn shift_recordings_keep_all_seven_combinations_of_prior_leads() {
         assert_eq!(brief.code(), code);
         assert_eq!(brief.traced(), matches!(code, 2 | 4 | 6));
         assert_eq!(brief.ledger(), code >= 3);
-        assert_eq!(brief.tomas() == Tomas::InCustody, code >= 5);
+        assert_eq!(brief.worker() == Worker::InCustody, code >= 5);
     }
     assert_eq!(Brief::decode(7), None);
 }

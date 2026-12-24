@@ -7,7 +7,7 @@
 
 mod awareness;
 mod belt;
-pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, THROW_AP, THROW_RANGE};
+pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -17,6 +17,8 @@ pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
 pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
 mod casualties;
+#[cfg(test)]
+mod creature_tests;
 mod encoding;
 mod encounters;
 mod footprint;
@@ -46,8 +48,8 @@ mod terrain;
 pub mod trial;
 pub mod ward;
 pub use terrain::{
-    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SLAM_DAMAGE, STAND_AP, beyond,
-    fall_damage,
+    GRAFTED_SHOVE_TILES, HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SHOVE_TILES,
+    SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
 };
 
 use crate::ap::{Ap, UNITS_PER_AP};
@@ -304,6 +306,8 @@ pub struct Unit {
     worn: crate::equipment::Armour,
     drilled: bool,
     armour: u16,
+    /// Shots left in a cell carbine, or `None` for a gun that never runs dry.
+    charge: Option<u8>,
     /// What is left on the belt.
     belt: [crate::equipment::Belt; 2],
     sighting: Option<spotting::Sighting>,
@@ -345,6 +349,7 @@ impl Unit {
             worn: crate::equipment::Armour::None,
             drilled: false,
             armour: 0,
+            charge: None,
             belt: Default::default(),
             sighting: None,
             reactions: 0,
@@ -614,6 +619,11 @@ pub enum Command {
         unit: UnitId,
         at: GridPos,
     },
+    /// Get an adjacent downed agent back on their feet with a field stim (ADR 0027).
+    Stim {
+        unit: UnitId,
+        target: UnitId,
+    },
     /// Take gear from the floor into its slot, and leave what the slot held (ADR 0024). A
     /// belt item names the slot it goes into.
     Take {
@@ -641,6 +651,8 @@ pub enum BattleError {
     HandsFull,
     Unavailable,
     ResistsShove,
+    /// The cell carbine has no shots left.
+    EmptyCell,
     /// The agent has to stand up first (ADR 0052).
     Kneeling,
     NotActive,
@@ -1530,6 +1542,7 @@ impl Battle {
             }
             Command::Throw { unit, at } => self.throw(grid, effects, unit, at),
             Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
+            Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
@@ -1538,6 +1551,9 @@ impl Battle {
                 self.require_active(unit)?;
                 let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
                 let weapon = actor.weapon().ok_or(BattleError::Unavailable)?;
+                if actor.gun(ShotMode::Standard).is_none() {
+                    return Err(BattleError::EmptyCell);
+                }
                 let capacity = actor.guard_capacity();
                 let ap = self
                     .ap_of(unit)
@@ -1560,6 +1576,9 @@ impl Battle {
                 }
                 let (from, damage) =
                     self.fire(grid, effects, unit, at, Some(ShotMode::Standard), None)?;
+                if roll == AttackRoll::Hit && self.carries_current(unit, None) {
+                    Self::discharge(grid, effects, &[at]);
+                }
                 if roll == AttackRoll::Hit || matches!(command, Command::ShootPart { .. }) {
                     self.impact(grid, effects, from, at, damage, PartHit::Direct);
                 } else {
@@ -2092,6 +2111,10 @@ impl Battle {
             });
         }
         use crate::ranged::Stray;
+        if self.carries_current(id, mode) {
+            let struck = self.earths(roll, victim);
+            Self::discharge(grid, effects, &struck);
+        }
         match roll {
             AttackRoll::Hit => self.hit_unit(effects, id, victim, damage, Contact::Direct(mode)),
             AttackRoll::Miss { cover: Some(at) } => {
@@ -2112,6 +2135,55 @@ impl Battle {
             AttackRoll::Miss { cover: None } | AttackRoll::Stray(Stray::Lost) => {}
         }
         Ok(())
+    }
+
+    /// Whether a shot from `id` came from a cell carbine. Its last shot counts too.
+    fn carries_current(&self, id: UnitId, mode: Option<ShotMode>) -> bool {
+        let gun = self.unit(id).and_then(Unit::weapon);
+        mode != Some(ShotMode::Sidearm) && gun.is_some_and(|w| w.electric)
+    }
+
+    fn discharge(grid: &mut TileGrid, effects: &mut ActionEffects, struck: &[GridPos]) {
+        let pools = struck.iter().map(|&p| (p, grid.discharge(p)));
+        if let Some((at, cells)) = pools.max_by_key(|&(_, cells)| cells)
+            && cells > 0
+        {
+            effects.events.push(Event::WaterLive { at, cells });
+        }
+    }
+
+    /// The cells that whatever this shot strikes stands on. Current from a cell carbine
+    /// reaches the water there.
+    fn earths(&self, roll: AttackRoll, victim: &Unit) -> Vec<GridPos> {
+        use crate::ranged::Stray;
+        match roll {
+            AttackRoll::Hit => victim.cells().collect(),
+            AttackRoll::Stray(Stray::Combatant(at, other)) => self
+                .unit(other)
+                .map_or_else(|| vec![at], |u| u.cells().collect()),
+            AttackRoll::Miss { cover: Some(at) }
+            | AttackRoll::Stray(Stray::Part(at) | Stray::Civilian(at)) => vec![at],
+            AttackRoll::Miss { cover: None } | AttackRoll::Stray(Stray::Lost) => Vec::new(),
+        }
+    }
+
+    /// The water that a hit on whatever stands on `cells` would make live, for a forecast.
+    /// Empty unless the gun that `mode` fires runs on a cell.
+    pub fn live_water(
+        &self,
+        grid: &TileGrid,
+        shooter: UnitId,
+        mode: ShotMode,
+        cells: impl IntoIterator<Item = GridPos>,
+    ) -> Vec<GridPos> {
+        let gun = self.unit(shooter).and_then(|u| u.gun(mode));
+        if !gun.is_some_and(|g| g.electric) {
+            return Vec::new();
+        }
+        let mut pool: Vec<_> = cells.into_iter().flat_map(|p| grid.pool_at(p)).collect();
+        pool.sort_unstable();
+        pool.dedup();
+        pool
     }
 
     /// Watch has already paid the standard cost when the turn ended.
@@ -2144,6 +2216,11 @@ impl Battle {
                 u.quickdraw_used = true;
             }
             self.set_ap(id, ap);
+        }
+        if weapon.electric
+            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        {
+            u.charge = u.charge.map(|shots| shots.saturating_sub(1));
         }
         face_target(&mut self.units, id, from, to);
         effects.acts.push(Act {

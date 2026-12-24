@@ -14,6 +14,9 @@ const SUIT_TAG: u64 = 0x5355_4954;
 const DRILL_TAG: u64 = 0x4452_494C;
 /// Marks what is left on a belt (ADR 0024).
 const BELT_TAG: u64 = 0x4245_4C54;
+/// Marks the shots left in a cell carbine, and an agent with muscle grafts (ADR 0016).
+const CHARGE_TAG: u64 = 0x4345_4C4C;
+const GRAFT_TAG: u64 = 0x4752_4654;
 /// Marks finished research taken into the mission (ADR 0016).
 const BRIEFING_TAG: u64 = 0x4252_4945;
 /// Marks an enemy knocked out or restrained (ADR 0027).
@@ -130,6 +133,13 @@ impl Unit {
             h.write_u64(SUIT_TAG);
             h.write_u64(self.worn as u64);
             h.write_u64(u64::from(self.armour));
+        }
+        if let Some(shots) = self.charge {
+            h.write_u64(CHARGE_TAG);
+            h.write_u64(u64::from(shots));
+        }
+        if self.grafted() {
+            h.write_u64(GRAFT_TAG);
         }
         if self.drilled {
             h.write_u64(DRILL_TAG);

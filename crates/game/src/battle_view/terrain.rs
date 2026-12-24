@@ -145,9 +145,14 @@ impl Item {
                         "Set down to wake or extract together"
                     };
                     aim.text = Some(format!(
-                        "{} · {} · 2× movement · {status}",
+                        "{} · {}{} · {status}",
                         self.title(),
-                        field_name(b, target)
+                        field_name(b, target),
+                        if actor.grafted() {
+                            ""
+                        } else {
+                            " · 2× movement"
+                        }
                     ));
                 }
                 Command::CarryCivilian { civilian, .. } => {
@@ -206,6 +211,14 @@ impl Item {
                     let mut text = self.title();
                     targeting::charge(&mut aim.overlay, sim, memory, at, &mut text);
                     aim.text = Some(text);
+                }
+                Command::Stim { target, .. } => {
+                    aim.text = Some(format!(
+                        "{} · {} · up at once at {} HP\nUsed up · Still needs days to recover",
+                        self.title(),
+                        field_name(b, target),
+                        sim::battle::STIM_HP
+                    ));
                 }
                 Command::Take { at, item, .. } => {
                     aim.text = Some(taking(b, actor, at, item, &self.title()));
@@ -374,6 +387,16 @@ fn taking(
             actor.armour()
         ));
     }
+    if let Gear::Main(main) = item
+        && main.weapon().electric
+        && !actor.briefing().has(sim::projects::Project::HeatCell)
+    {
+        let shots = b.dropped().iter().filter(|d| d.at == at && d.item == item);
+        text.push_str(&format!(
+            "\nShots left in its cell {}",
+            shots.map(|d| d.points).max().unwrap_or_default()
+        ));
+    }
     text.push_str("\nComes home with this agent, or if the squad holds the field");
     text
 }
@@ -540,6 +563,11 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             Icon::PlaceCharge,
             "Place breaching charge",
             sim::battle::PLACE_AP * UNITS_PER_AP,
+        ),
+        Command::Stim { .. } => (
+            Icon::Stabilise,
+            "Field stim",
+            sim::battle::STIM_AP * UNITS_PER_AP,
         ),
         Command::Take { .. } => (Icon::PickUp, "Take", sim::battle::TAKE_AP * UNITS_PER_AP),
         Command::Watch { .. } => (Icon::Guard, "Guard", shot(ShotMode::Standard)),
@@ -716,7 +744,7 @@ pub(super) fn choices(
             return None;
         }
         add(Command::BreakRail { unit, deck, to });
-        if actor.weapon().is_some() {
+        if actor.gun(ShotMode::Standard).is_some() {
             add(Command::ShootRail { unit, deck, to });
         }
         (
@@ -862,7 +890,7 @@ pub(super) fn choices(
             if b.extraction_enabled() && b.trial().is_none() && g.is_exit(at) {
                 add(Command::Extract { unit });
             }
-            if !b.carrying(unit) && actor.weapon().is_some() {
+            if !b.carrying(unit) && actor.gun(ShotMode::Standard).is_some() {
                 add(Command::Watch { unit });
             }
             add(Command::Delay { unit });
@@ -884,7 +912,7 @@ pub(super) fn choices(
             if near {
                 add(Command::AttackPart { unit, at });
             }
-            if actor.weapon().is_some() {
+            if actor.gun(ShotMode::Standard).is_some() {
                 add(Command::TerrainShot { unit, at });
             }
         }
@@ -912,6 +940,23 @@ pub(super) fn choices(
                 .then_some(throw)
             };
             items.extend(order.map(|cmd| item(sim, memory, actor, cmd)));
+            if actor.holds(Belt::FieldStim) {
+                let patients = b.units().filter(|u| u.pos() == at);
+                let stims = patients
+                    .map(|u| Command::Stim {
+                        unit,
+                        target: u.id(),
+                    })
+                    .filter(|&cmd| {
+                        !matches!(
+                            b.check(g, cmd),
+                            Err(BattleError::NotSquad
+                                | BattleError::Unavailable
+                                | BattleError::NotAdjacent)
+                        )
+                    });
+                items.extend(stims.map(|cmd| item(sim, memory, actor, cmd)));
+            }
         }
         let heading = match fixture {
             Some(Fixture::Device(Device::Cart)) => "Trolley",
@@ -1085,8 +1130,18 @@ fn forecast(
             {
                 aim.overlay.sound(deck, sim::civilians::Noise::Crash);
             }
-            for &event in &events {
+            // A hard shove takes several steps. Only where they end is news.
+            let mut origin = None;
+            for (i, &event) in events.iter().enumerate() {
                 use sim::events::Event;
+                if let Event::Displaced { from, to, .. } = event {
+                    origin.get_or_insert(from);
+                    let onward =
+                        |e: &Event| matches!(e, Event::Displaced { from, .. } if *from == to);
+                    if from.z == to.z && events[i + 1..].iter().any(onward) {
+                        continue;
+                    }
+                }
                 match event {
                     Event::Displaced { from, to, damage } if memory.visible.contains(&to) => {
                         aim.landing = Some(to);
@@ -1099,7 +1154,7 @@ fn forecast(
                         if from.z != to.z {
                             text.push_str(&format!(" · {damage} damage"));
                         }
-                        if let Some(u) = b.units().find(|u| u.pos() == from) {
+                        if let Some(u) = b.units().find(|u| Some(u.pos()) == origin) {
                             text.push_str(&targeting::landing_note(&events, u.id()));
                         }
                         if let Some(surface) = g.surface(to) {
@@ -1443,6 +1498,94 @@ mod tests {
         assert_eq!((victim.hp(), victim.armour()), (3, 0));
         assert!(forecast(&sim, Icon::Subdue).contains("100% hit · unconscious for 3 turns"));
         assert!(forecast(&sim, Icon::Melee).ends_with("100% hit · 2 damage"));
+    }
+
+    #[test]
+    fn a_field_stim_is_offered_beside_a_downed_agent() {
+        use sim::equipment::{Belt, Loadout};
+        let (medic, patient, foe) = (UnitId(1), UnitId(2), UnitId(3));
+        let mut map = TileGridBuilder::new(9, 3, 1);
+        for x in 0..9 {
+            for y in 0..3 {
+                map.place(
+                    GridPos { x, y, z: 0 },
+                    MapPart {
+                        kind: PartKind::Floor,
+                        material: Material::Concrete,
+                        hp: 20,
+                        owner: None,
+                        value: 0,
+                        embedded: None,
+                    },
+                );
+            }
+        }
+        let kit = Loadout {
+            belt: [Belt::FieldStim, Belt::None],
+            ..Loadout::default()
+        };
+        let battle = Battle::new(vec![
+            // The enemy goes first, from behind.
+            Unit::with_facing(foe, Side::Enemy, cell(4, 0), 8, 9, Facing::West),
+            Unit::with_facing(medic, Side::Squad, cell(2, 0), 10, 5, Facing::East)
+                .with_loadout(kit),
+            Unit::with_facing(patient, Side::Squad, cell(3, 0), 1, 4, Facing::West),
+        ]);
+        let state = SimState::mission(map.build(), 0, battle, 0).with_extraction(None);
+        let mut sim = BattleSim::new(state);
+        let names = crate::results::prototype_faction_names();
+        let menu = |sim: &BattleSim| {
+            let mut memory = FogMemory::default();
+            memory.refresh(sim);
+            let menu = choices(
+                sim,
+                &memory,
+                &names,
+                cell(3, 0),
+                None,
+                None,
+                ShotMode::Standard,
+            );
+            let menu = menu.unwrap();
+            let stim = menu.items.iter().position(|i| i.name == "Field stim");
+            stim.map(|i| {
+                let mut aim = ShotHover::default();
+                menu.items[i].preview(sim, &memory, &names, &mut aim);
+                (
+                    i,
+                    menu.selected,
+                    menu.items[i].commands[0],
+                    aim.text.unwrap(),
+                )
+            })
+        };
+        sim.send(Command::Attack {
+            unit: foe,
+            target: patient,
+        });
+        assert!(
+            sim.battle()
+                .unwrap()
+                .unit(patient)
+                .unwrap()
+                .down()
+                .is_some()
+        );
+        sim.send(Command::EndTurn);
+        let (at, first, order, text) = menu(&sim).expect("a downed agent beside the medic");
+        assert_ne!(at, first, "never the default order");
+        assert!(text.contains("up at once at 4 HP"), "{text}");
+        sim.send(order);
+        assert_eq!(sim.refusal(), None);
+        assert!(
+            sim.battle()
+                .unwrap()
+                .unit(patient)
+                .unwrap()
+                .down()
+                .is_none()
+        );
+        assert!(menu(&sim).is_none(), "used up");
     }
 
     #[test]

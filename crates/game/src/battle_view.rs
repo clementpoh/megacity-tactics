@@ -219,6 +219,12 @@ impl BattleSim {
         self.study == Some(Study::Orchard)
     }
 
+    /// Only campaigns begun before ADR 0054 lose Tomas at the lift.
+    pub(crate) fn lost_tomas(&self) -> bool {
+        self.plan
+            .is_some_and(|p| p.opening == Some(sim::orchard::Party::Six))
+    }
+
     pub(crate) fn is_orchard(&self) -> bool {
         self.plan.is_some_and(MissionPlan::is_opening)
             || matches!(
@@ -244,7 +250,7 @@ impl BattleSim {
             _ => study.start(),
         };
         if let Some(recorder) = &mut self.recorder {
-            recorder.set_study(study, &self.start);
+            recorder.set_study(study, sim::orchard::Party::Four, &self.start);
         }
         self.restart();
     }
@@ -532,17 +538,17 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
-fn founder_name(id: UnitId) -> Option<&'static str> {
-    sim::soldiers::FOUNDERS
-        .get(usize::from(id.0.checked_sub(1)?))
-        .copied()
+/// Who sits in this seat of a standalone Orchard Row.
+pub(crate) fn founder(id: UnitId) -> Option<sim::soldiers::SoldierId> {
+    let seats = sim::orchard::Party::Four.seats(false);
+    *seats.get(usize::from(id.0.checked_sub(1)?))?
 }
 
 /// Standalone searches have founder badges without a campaign roster.
 pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> String {
     search
-        .and_then(|_| founder_name(id))
-        .map_or_else(|| format!("S{}", id.0), str::to_owned)
+        .and_then(|_| founder(id))
+        .map_or_else(|| format!("S{}", id.0), |badge| badge.name())
 }
 
 /// Resolve from the dispatch, even after the agent has left the turn queue.
@@ -1513,6 +1519,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the patient down first.",
             BattleError::ResistsShove => "Too heavy to shove.",
+            BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
             BattleError::Kneeling => "Stand up first.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
@@ -2199,6 +2206,7 @@ fn draw_highlights(
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
+            | Command::Stim { .. }
             | Command::StabiliseCivilian { .. }
             | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),

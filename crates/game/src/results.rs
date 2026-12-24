@@ -552,7 +552,12 @@ pub fn show_results(
                 3..3,
                 [
                     format!("Arcade  ·  Bystanders safe  {safe}"),
-                    "Bureau  ·  Tomas missing at the lift.".into(),
+                    if sim.as_deref().is_some_and(BattleSim::lost_tomas) {
+                        "Bureau  ·  Tomas missing at the lift."
+                    } else {
+                        "Inspection lift  ·  Came up empty, then stopped answering."
+                    }
+                    .into(),
                     "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
                 ],
             );

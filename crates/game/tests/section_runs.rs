@@ -290,6 +290,8 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
         }
         assert!(sim.state().civilian_health());
         let legacy = match mission {
+            // Files this old sent six to Orchard Row.
+            Mission::Study(Study::Orchard) => sim::orchard::mission(sim::orchard::Party::Six),
             Mission::Study(_) => sim.start().clone(),
             Mission::Trial(kind) => sim::replay::SimState::trial(kind).unwrap().1,
         }
@@ -303,6 +305,9 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
         let mut header: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         header["version"] = version.into();
+        if mission == Mission::Study(Study::Orchard) {
+            header["site"] = "orchard".into();
+        }
         if mission == Mission::Trial(TrialKind::EastWard) {
             header["east_ward"] = true.into();
             header.as_object_mut().unwrap().remove("trial");
@@ -328,24 +333,24 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
 fn orchard_evacuation_replays_and_restarts_on_the_platform() {
     evacuate_orchard(
         megacity_tactics::playtest::Study::Orchard,
-        sim::orchard::mission(),
+        sim::orchard::mission(sim::orchard::Party::Four),
     );
 }
 
 #[test]
-fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
+fn all_four_can_finish_the_search_and_replay_the_evacuation() {
     use bevy::prelude::{
         App, ChildOf, Children, ImageNode, MinimalPlugins, Name, Text, With, Without,
     };
     let replay = evacuate_orchard(
         megacity_tactics::playtest::Study::OrchardSearch,
-        sim::orchard::search().with_extraction(None),
+        sim::orchard::search(sim::orchard::Party::Four).with_extraction(None),
     );
     let b = replay.battle().unwrap();
     assert!(b.objective().search().unwrap().contact);
     use sim::battle::withdrawal::Fate;
     let field = b.field_report().unwrap();
-    assert_eq!(field.agents.len(), 5);
+    assert_eq!(field.agents.len(), 4);
     assert!(
         field
             .agents
@@ -372,12 +377,8 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
     let mut portraits = world.query_filtered::<&ChildOf, (With<ImageNode>, Without<Name>)>();
     assert_eq!(portraits.iter(world).count(), field.agents.len());
     assert!(report.contains(&format!("Bystanders safe  {safe}")));
-    assert!(report.contains("Tomas missing"));
-    for ((_, fate), name) in field
-        .agents
-        .iter()
-        .zip(["Sera", "Imani", "Ren", "Cass", "Vale"])
-    {
+    assert!(report.contains("Came up empty"));
+    for ((_, fate), name) in field.agents.iter().zip(["Sera", "Tomas", "Imani", "Vale"]) {
         let fate = format!("{fate:?}");
         assert!(
             portraits.iter(world).any(|parent| {

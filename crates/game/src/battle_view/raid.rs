@@ -88,7 +88,7 @@ mod tests {
         let [order, hint, left] = orders(b, raid);
         assert_eq!(order, "Keep the raiders away from the captive.");
         assert!(hint.starts_with("Basement 2"), "{hint}");
-        assert_eq!(left, "Raiders left  5");
+        assert_eq!(left, "Raiders left  4");
         assert_eq!(
             outcome(raid, Some(Outcome::SquadWon)),
             "The office held. You still have the captive."

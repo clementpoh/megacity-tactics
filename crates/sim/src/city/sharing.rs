@@ -1,5 +1,6 @@
 //! Which faction knows which finding, and trading one away (ADR 0016, "Sharing"). The Bureau
-//! is paid once for each finding, in funds, favour or gear. Whoever learns it may sell it on.
+//! is paid by one faction for each finding, in funds, favour, gear or a weekly licence fee.
+//! Whoever learns it may sell it on.
 use super::*;
 use crate::equipment::Pouch;
 use crate::factions::{Cooperation, TEAMS};
@@ -16,6 +17,9 @@ pub const FRIEND_RESALE_CHANCE: u8 = 20;
 pub const RESALE_SPREAD: u8 = 10;
 /// Standing with whoever the finding belongs to, once another faction has it.
 pub const EXPOSED_OWNER_STANDING: i32 = -5;
+
+/// Days between the fees of a licence, the first one included.
+pub const LICENCE_DAYS: u64 = 7;
 
 /// A finished finding that a faction would want.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,6 +99,13 @@ impl Knowledge {
         }
     }
 
+    /// What a licence pays each time: a third of the price. Only for what the Bureau
+    /// invented. Nobody can license somebody else's pattern, or what is inside a creature.
+    pub fn fee(self) -> Option<i32> {
+        let invented = matches!(self.track(), Track::Starting | Track::Hybrid);
+        (invented && self.owner().is_none()).then(|| self.price() / 3)
+    }
+
     pub fn favour(self) -> i32 {
         match self.track() {
             Track::Starting => 2,
@@ -116,16 +127,28 @@ pub enum Payment {
     Favour,
     /// The faction's own make (`Campaign::spare`).
     Gear,
+    /// Its fee every week, for as long as the faction keeps it to itself and stays on
+    /// speaking terms (`Knowledge::fee`).
+    Licence,
 }
 
 impl Payment {
-    pub const ALL: [Self; 3] = [Self::Funds, Self::Favour, Self::Gear];
+    pub const ALL: [Self; 4] = [Self::Funds, Self::Favour, Self::Gear, Self::Licence];
+}
+
+/// One faction paying to use a finding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Licence {
+    pub holder: FactionId,
+    /// The day of the next fee.
+    pub due: u64,
 }
 
 /// Who has a finding besides the Bureau and its owner.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Audience {
     traded: bool,
+    licence: Option<Licence>,
     known: BTreeMap<FactionId, Learned>,
 }
 
@@ -181,6 +204,16 @@ impl Campaign {
         self.audiences.get(&finding).is_some_and(|a| a.traded)
     }
 
+    /// Who is paying to use a finding, if anyone still is.
+    pub fn licence(&self, finding: Knowledge) -> Option<Licence> {
+        self.audiences.get(&finding).and_then(|a| a.licence)
+    }
+
+    /// Whether `faction` still deals with the Bureau.
+    fn deals(&self, faction: FactionId) -> bool {
+        Cooperation::from_standing(self.standing(faction)) == Cooperation::Open
+    }
+
     /// `faction` gets a finding from the Bureau, paid for or not. Whoever owns it takes
     /// offence once, a finding about the horror costs secrecy, and the faction may sell it on.
     pub(super) fn learns(&mut self, faction: FactionId, finding: Knowledge) {
@@ -212,23 +245,23 @@ impl Campaign {
         if matches!(finding, Knowledge::Project(p) if self.papers_stolen(p)) {
             return Vec::new();
         }
-        let deals = |f| Cooperation::from_standing(self.standing(f)) == Cooperation::Open;
         TEAMS
             .into_iter()
-            .filter(|&f| deals(f) && !self.knows(f, finding))
+            .filter(|&f| self.deals(f) && !self.knows(f, finding))
             .collect()
     }
 
-    /// The gear a faction makes and would part with: the first kind the Bureau can run out of.
+    /// The gear a faction makes and would part with: the cheapest kind the Bureau can run out of.
     pub fn spare(&self, faction: FactionId) -> Option<Item> {
-        Item::all().find(|&item| {
+        let spare = Item::all().filter(|&item| {
             let first = !matches!(item, Item::Belt(Pouch::Second, _));
             let maker = makers::patrol_maker(item).and_then(makers::Maker::faction);
             first
                 && maker == Some(faction)
                 && item.stock().is_some()
                 && self.supply(item) != Supply::Unlimited
-        })
+        });
+        spare.min_by_key(|&item| makers::price(item))
     }
 
     /// The chance in percent that `faction` sells a finding on. Friends keep a confidence
@@ -269,8 +302,12 @@ impl Campaign {
         if self.traded(finding) {
             return Err(CityError::AlreadyShared);
         }
-        let no_gear = payment == Payment::Gear && self.spare(faction).is_none();
-        if !self.takers(finding).contains(&faction) || no_gear {
+        let offered = match payment {
+            Payment::Funds | Payment::Favour => true,
+            Payment::Gear => self.spare(faction).is_some(),
+            Payment::Licence => finding.fee().is_some(),
+        };
+        if !self.takers(finding).contains(&faction) || !offered {
             return Err(CityError::NoTrade);
         }
         Ok(())
@@ -292,9 +329,16 @@ impl Campaign {
                 let item = self.spare(faction).ok_or(CityError::NoTrade)?;
                 self.web.receive(item, finding.pieces());
             }
+            Payment::Licence => {}
         }
         self.learns(faction, finding);
-        self.audiences.entry(finding).or_default().traded = true;
+        let licence = (payment == Payment::Licence).then(|| Licence {
+            holder: faction,
+            due: self.day().saturating_add(LICENCE_DAYS),
+        });
+        let audience = self.audiences.entry(finding).or_default();
+        audience.traded = true;
+        audience.licence = licence;
         self.remember(&[]);
         Ok(())
     }
@@ -334,7 +378,42 @@ impl Campaign {
                 seller,
                 buyer,
             });
+            if self.licence(finding).is_some_and(|l| l.holder == seller) {
+                self.end_licence(finding, seller, events);
+            }
         }
+        self.collect_fees(events);
+    }
+
+    /// A holder that no longer deals with the Bureau stops paying for good.
+    fn collect_fees(&mut self, events: &mut Vec<CityEvent>) {
+        let day = self.day();
+        let licences: Vec<_> = self
+            .audiences
+            .iter()
+            .filter_map(|(&finding, a)| Some((finding, a.licence?, finding.fee()?)))
+            .collect();
+        for (finding, Licence { holder, due }, amount) in licences {
+            if !self.deals(holder) {
+                self.end_licence(finding, holder, events);
+            } else if day >= due {
+                self.funding = self.funding.saturating_add(amount);
+                self.audiences.entry(finding).or_default().licence = Some(Licence {
+                    holder,
+                    due: day.saturating_add(LICENCE_DAYS),
+                });
+                events.push(CityEvent::LicencePaid {
+                    finding,
+                    holder,
+                    amount,
+                });
+            }
+        }
+    }
+
+    fn end_licence(&mut self, finding: Knowledge, holder: FactionId, events: &mut Vec<CityEvent>) {
+        self.audiences.entry(finding).or_default().licence = None;
+        events.push(CityEvent::LicenceEnded { finding, holder });
     }
 
     fn resale_roll(&self, finding: Knowledge, seller: FactionId) -> u64 {
@@ -417,6 +496,30 @@ mod tests {
         c.learns(PAX, plate);
         c.share(plate, SENATE, Payment::Funds).unwrap();
         assert_eq!(c.standing(CAISSON), before + EXPOSED_OWNER_STANDING);
+    }
+
+    #[test]
+    fn a_holder_that_turns_hostile_stops_paying_for_good() {
+        let mut c = studied(1);
+        c.web.complete(Project::Signals);
+        let signals = Knowledge::Project(Project::Signals);
+        c.share(signals, PAX, Payment::Licence).unwrap();
+        let friendly = c.clone();
+        c.add_standing(PAX, HOSTILE - c.standing(PAX));
+        let mut news = Vec::new();
+        c.collect_fees(&mut news);
+        let ended = CityEvent::LicenceEnded {
+            finding: signals,
+            holder: PAX,
+        };
+        assert_eq!(news, [ended]);
+        // Making up does not bring it back, and nobody else pays for the finding.
+        c.add_standing(PAX, friendly.standing(PAX) - c.standing(PAX));
+        assert!(c.licence(signals).is_none() && c.traded(signals));
+        c.heat.advance(HOURS_PER_DAY * LICENCE_DAYS);
+        news.clear();
+        c.collect_fees(&mut news);
+        assert_eq!(news, []);
     }
 
     #[test]

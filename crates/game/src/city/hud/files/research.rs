@@ -2,10 +2,11 @@
 //! A project that nothing has opened yet is not listed.
 use super::*;
 use sim::{
+    battle::GRAFTED_SHOVE_TILES,
     city::{CityError, Knowledge, ProjectStatus},
     equipment::{Armour, Item},
     headquarters::Room,
-    projects::{Project, SIGNALS_DAYS, Track},
+    projects::{GRAFT_STANDING, Project, SIGNALS_DAYS, Track},
 };
 
 pub(in crate::city) fn name(project: Project) -> &'static str {
@@ -22,6 +23,10 @@ pub(in crate::city) fn name(project: Project) -> &'static str {
         Project::LinkedSights => "Linked sights",
         Project::SealedSuit => "Sealed suit",
         Project::BulwarkPlate => "Bulwark plate",
+        Project::CellCarbine => "Cell pattern",
+        Project::FieldStims => "Field stims",
+        Project::HeatCell => "Heat cell",
+        Project::MuscleGrafts => "Muscle grafts",
     }
 }
 
@@ -47,6 +52,60 @@ pub(in crate::city) fn gives(project: Project) -> String {
         Project::LinkedSights => "Shoot at what a teammate sees, if the bullet can reach".into(),
         Project::SealedSuit => armour(Armour::SealedSuit, " · Live water does not knock you down"),
         Project::BulwarkPlate => armour(Armour::BulwarkPlate, " · Does not slow the wearer"),
+        Project::CellCarbine => "A cell carbine for anyone who wants one".into(),
+        Project::FieldStims => "Field stims for every belt".into(),
+        Project::HeatCell => "Cell carbines never run out of shots".into(),
+        Project::MuscleGrafts => format!(
+            "Operate on an agent: plate and a carried person no longer slow them, and they shove {GRAFTED_SHOVE_TILES} tiles · House Amarant {GRAFT_STANDING}"
+        ),
+    }
+}
+
+/// The two pages of the research sheet. Every project at once is taller than the window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::city) enum Shelf {
+    #[default]
+    Gear,
+    Creatures,
+}
+
+impl Shelf {
+    fn tracks(self) -> [Track; 2] {
+        match self {
+            Self::Gear => [Track::Starting, Track::Conventional],
+            Self::Creatures => [Track::Unknown, Track::Hybrid],
+        }
+    }
+
+    fn listed(self, c: &Campaign) -> impl Iterator<Item = Project> {
+        Project::ALL.into_iter().filter(move |p| {
+            self.tracks().contains(&p.track()) && c.project(*p) != ProjectStatus::Hidden
+        })
+    }
+
+    /// The page to turn to, once something has opened a project on it.
+    pub(in crate::city) fn other(self, c: &Campaign) -> Option<Self> {
+        let other = match self {
+            Self::Gear => Self::Creatures,
+            Self::Creatures => Self::Gear,
+        };
+        other.listed(c).next().map(|_| other)
+    }
+
+    /// The button that turns to this page, and how much is waiting there.
+    fn label(self, c: &Campaign) -> String {
+        let title = match self {
+            Self::Gear => "Gear and training",
+            Self::Creatures => "Creatures",
+        };
+        match self
+            .listed(c)
+            .filter(|p| c.project(*p) == ProjectStatus::Open)
+            .count()
+        {
+            0 => title.into(),
+            open => format!("{title} · {open} to do"),
+        }
     }
 }
 
@@ -96,6 +155,7 @@ impl Layout {
         commands: &mut Commands,
         city: &CityLayer,
         names: &FactionNames,
+        shelf: Shelf,
     ) {
         let c = &city.campaign;
         self.wide_sheet(commands, 820., |p| {
@@ -121,17 +181,23 @@ impl Layout {
                     work += &format!("    ·    {place} on {}", name(project));
                 }
             }
-            p.spawn(self.label(
-                format!("Day {}    ·    {} funds    ·    {work}", c.day(), c.funding()),
-                15.,
-                INK,
-                true,
-            ));
-            for track in Track::ALL {
-                let listed: Vec<_> = Project::ALL
-                    .into_iter()
-                    .filter(|p| p.track() == track && c.project(*p) != ProjectStatus::Hidden)
-                    .collect();
+            p.spawn(Node {
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(8.)
+            })
+            .with_children(|p| {
+                p.spawn(self.label(
+                    format!("Day {}    ·    {} funds    ·    {work}", c.day(), c.funding()),
+                    15.,
+                    INK,
+                    true,
+                ));
+                if let Some(other) = shelf.other(c) {
+                    self.button(p, Action::Next, other.label(c));
+                }
+            });
+            for track in shelf.tracks() {
+                let listed: Vec<_> = shelf.listed(c).filter(|p| p.track() == track).collect();
                 if listed.is_empty() {
                     continue;
                 }

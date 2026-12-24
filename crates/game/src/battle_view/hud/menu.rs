@@ -478,7 +478,7 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
             lines.push(crate::battle_view::shift::record(r.shift).into());
         }
         if let Some(t) = field.taps {
-            lines.push(crate::battle_view::passage::outcome(t).into());
+            lines.push(crate::battle_view::passage::outcome(t));
             lines.push(crate::battle_view::passage::evidence(t));
         }
         for (id, fate) in field

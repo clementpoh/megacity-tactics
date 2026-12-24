@@ -1,0 +1,17 @@
+Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly two separate pieces of field kit side by side, one per half of the image. They belong with the kit in Image 1 (guns) and Image 2 (field kit).
+
+Subject, from left to right:
+1. An energy carbine: the compact carbine from the top left of Image 1, same ivory body, housing, stock and sight. In place of its straight magazine hangs a dark cell with a window of glowing pale cyan bars. A small row of the same bars shows charge on the side of the body, and three thin cyan rings sit round the barrel.
+2. A field stim: a sturdy hand-held injector. An ivory barrel with a green liquid behind a long window, dark finger grips, a red plunger and a short steel needle.
+
+Composition: strict side view. The carbine points right and lies level. The injector is tilted with its needle up and to the right. Each piece is centred in its half, fills most of its width, and has wide empty space around it. Nothing touches or crosses the middle. No grid lines, frames, shadows on the ground, hands or people.
+
+Finish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.
+
+Light and palette: even front light. Warm ivory, blue-grey, dark navy, steel, pale cyan, clear green, one touch of red. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, labels, muzzle flash, bullets, real-world brand shapes, medical crosses, extra items.
+
+Output: one wide image, 16:9.

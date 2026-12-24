@@ -23,7 +23,7 @@ use sim::{
     },
     headquarters::Room,
     heat::DistrictId,
-    makers::{self, CHARGE_PRICE, Maker, PRICE},
+    makers::{self, CELL_PRICE, CHARGE_PRICE, Maker, PRICE, STIM_PRICE},
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
     replay::{Command as Step, SimState, apply, replay, state_hash},
@@ -269,6 +269,8 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
     for item in Item::all() {
         let expected = match item {
             Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
+            Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
+            Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
             _ if SOLD.contains(&item) => Ok(PRICE),
             _ => Err(CityError::NotForSale),
         };
@@ -728,7 +730,8 @@ fn codes_name_one_project_each_and_every_parent_can_be_reached() {
         assert_eq!(Project::from_code(p.code()), Some(p));
         assert!(p.cost() > 0 && p.days() > 0);
         assert!(p.parents().iter().all(|parent| *parent < p));
-        assert_eq!(p.track() == Track::Hybrid, p.parents().len() == 2);
+        let studied = usize::from(p.case_study().is_some());
+        assert_eq!(p.track() == Track::Hybrid, p.parents().len() + studied == 2);
     }
 }
 
@@ -736,7 +739,7 @@ proptest! {
     /// Any orders at all: the engineers hold one project, nothing finishes before its
     /// parents, and funding only pays for orders that were accepted.
     #[test]
-    fn the_web_never_skips_a_step(orders in prop::collection::vec(0usize..14, 1..60)) {
+    fn the_web_never_skips_a_step(orders in prop::collection::vec(0usize..18, 1..60)) {
         let mut c = silt_on_file();
         for order in orders {
             let funds = c.funding();

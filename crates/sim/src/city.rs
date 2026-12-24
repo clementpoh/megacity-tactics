@@ -37,7 +37,7 @@ mod casework;
 pub use casework::Link;
 mod opening;
 use crate::battle::taps::Lead;
-pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
+pub use opening::{Changed, FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
     Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
@@ -67,6 +67,7 @@ use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::issue::{Grade, Issue};
 use crate::objectives::Task;
+use crate::orchard::Party;
 use crate::outposts::Outpost;
 use crate::pressure::{self, Conditions, Pressure};
 use crate::projects::Project;
@@ -230,6 +231,10 @@ impl ResponseRules {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    /// The first case, with the party it takes. `None` for every later mission.
+    pub opening: Option<Party>,
+    /// Who works below. Only Two Taps and The Third Shift show them (ADR 0054).
+    pub changed: Changed,
     pub graft: Option<Graft>,
     /// The office itself, when raiders are at the door.
     pub raid: Option<crate::office::Defence>,
@@ -346,6 +351,21 @@ pub enum CityEvent {
         seller: FactionId,
         buyer: FactionId,
     },
+    /// The week's fee for using a finding.
+    LicencePaid {
+        finding: Knowledge,
+        holder: FactionId,
+        amount: i32,
+    },
+    /// The holder sold the finding on, or no longer deals with the Bureau.
+    LicenceEnded {
+        finding: Knowledge,
+        holder: FactionId,
+    },
+    /// House Amarant learned what the Bureau made from its Vatborn.
+    GraftsKnown {
+        standing: i32,
+    },
     /// Evidence for a case board arrived.
     ClueFiled {
         clue: Clue,
@@ -450,6 +470,8 @@ pub enum CityError {
     SupplierRefuses,
     /// Research has to make the item first.
     NotInvented,
+    /// Only an agent who is ready for duty can have muscle grafts, and only once.
+    NotFit,
     /// The project is finished, under way or not open yet.
     NoProject,
     /// The Bureau has already been paid for the finding.
@@ -505,8 +527,8 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
-        if self.is_opening() {
-            return crate::orchard::campaign_search();
+        if let Some(party) = self.opening {
+            return crate::orchard::campaign_search(party);
         }
         if let Some(defence) = self.raid {
             let mut state = self.prepare(defence.start(self.seed));
@@ -520,11 +542,19 @@ impl MissionPlan {
         }
         if let Some(brief) = self.third_shift {
             return self.prepare(crate::battle::shift::excavation(
-                brief, self.seed, self.heat,
+                self.changed,
+                brief,
+                self.seed,
+                self.heat,
             ));
         }
         if let Some(lead) = self.two_taps {
-            return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
+            return self.prepare(crate::battle::taps::concourse(
+                self.changed,
+                lead,
+                self.seed,
+                self.heat,
+            ));
         }
         let build = if self.response != ResponseRules::Original {
             Location::operation_in
@@ -550,7 +580,7 @@ impl MissionPlan {
     }
     /// Replay an opening recorded before the lift shutters were solid.
     pub fn start_unguarded_opening(self) -> crate::replay::SimState {
-        if self.is_opening() {
+        if self.opening == Some(Party::Six) {
             crate::orchard::unguarded_campaign_search()
         } else {
             self.start()
@@ -1147,6 +1177,8 @@ impl Campaign {
             contact: incident.contact,
             stoker,
             large_stoker: false,
+            opening: None,
+            changed: self.changed(),
             issue: None,
             crew: None,
             salvage: false,
@@ -1301,7 +1333,12 @@ impl Campaign {
         {
             return Err(CityError::WrongSquad);
         }
-        if taps.map(|t| t.lead) != plan.two_taps {
+        if taps.map(|t| t.lead) != plan.two_taps
+            || taps
+                .map(|t| t.who)
+                .or(shift.map(|s| s.shift.who))
+                .is_some_and(|who| who != plan.changed)
+        {
             return Err(CityError::WrongSquad);
         }
         if opening != search.is_some()
@@ -1784,6 +1821,9 @@ impl crate::battle::trial::TrialKind {
             raid: None,
             stoker: None,
             large_stoker: false,
+            opening: None,
+            // Trials never show the worker, and their recordings do not name one.
+            changed: Changed::Tomas,
             issue: None,
             crew: None,
             salvage: false,
