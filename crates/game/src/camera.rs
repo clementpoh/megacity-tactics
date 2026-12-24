@@ -44,13 +44,16 @@ pub(crate) fn squad_centre<'a>(units: impl Iterator<Item = &'a sim::battle::Unit
 
 /// How the camera orbits its focus: a yaw about the vertical, a fixed downward pitch, and a
 /// distance. The opening view looks across the squad toward the street.
-#[derive(Resource, Clone, Copy, Debug)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct CameraRig {
     elevation: f32,
     yaw: f32,
     pitch: f32,
     distance: f32,
 }
+
+/// Yaw 0 is the original view: behind-left, so x and z are both negative.
+const BASE_YAW: f32 = std::f32::consts::FRAC_PI_4 * 5.0;
 
 impl CameraRig {
     /// Keep the opening focus on the squad even when all levels are drawn.
@@ -85,14 +88,17 @@ impl CameraRig {
     pub fn ease_toward(&mut self, target: &CameraRig, dt: f32) -> bool {
         self.elevation = ease(self.elevation, target.elevation, dt);
         self.distance = ease(self.distance, target.distance, dt);
+        self.pitch = ease(self.pitch, target.pitch, dt);
         let gap = target.shortest_yaw_gap(self.yaw);
         self.yaw = (self.yaw + gap - ease(gap, 0.0, dt)).rem_euclid(std::f32::consts::TAU);
         let moving = (self.elevation - target.elevation).abs() > 1e-3
             || (self.distance - target.distance).abs() > 1e-3
+            || (self.pitch - target.pitch).abs() > 1e-3
             || target.shortest_yaw_gap(self.yaw).abs() > 1e-3;
         if !moving {
             self.elevation = target.elevation;
             self.distance = target.distance;
+            self.pitch = target.pitch;
             self.yaw = target.yaw;
         }
         moving
@@ -108,6 +114,25 @@ impl CameraRig {
         d
     }
 
+    /// Look almost straight down from high enough to fit a `width` by `depth` map in a window
+    /// of this `aspect`, turned to the nearest edge of the map so its walls stand upright.
+    pub fn look_down(&mut self, width: f32, depth: f32, aspect: f32) {
+        use std::f32::consts::FRAC_PI_2;
+        // Straight down leaves no upright direction, so stop just short of it.
+        self.pitch = 88_f32.to_radians();
+        self.yaw = (((self.yaw + BASE_YAW) / FRAC_PI_2).round() * FRAC_PI_2 - BASE_YAW)
+            .rem_euclid(std::f32::consts::TAU);
+        let (x, _) = self.screen_right();
+        let (across, along) = if x.abs() > 0.5 {
+            (width, depth)
+        } else {
+            (depth, width)
+        };
+        // The default lens is 45 degrees tall. The margin leaves room for the legend.
+        let tall = 2. * std::f32::consts::FRAC_PI_8.tan();
+        self.distance = (along / tall).max(across / (tall * aspect.max(0.1))) * 1.2;
+    }
+
     /// Orbit the camera about the focus by `radians` of yaw.
     pub fn rotate(&mut self, radians: f32) {
         self.yaw = (self.yaw + radians).rem_euclid(std::f32::consts::TAU);
@@ -116,9 +141,7 @@ impl CameraRig {
     /// Where the camera sits relative to its focus, (x, y, z), derived from the rig.
     pub fn offset(&self) -> (f32, f32, f32) {
         let flat = self.distance * self.pitch.cos();
-        // Yaw 0 is the original view: behind-left, so x and z are both negative.
-        let base = std::f32::consts::FRAC_PI_4 * 5.0;
-        let a = base + self.yaw;
+        let a = BASE_YAW + self.yaw;
         (
             flat * a.cos(),
             self.distance * self.pitch.sin(),

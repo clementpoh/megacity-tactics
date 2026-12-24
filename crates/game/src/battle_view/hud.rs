@@ -630,6 +630,7 @@ pub(super) struct Snapshot {
     prompts: Vec<(Prompt, String)>,
     cursor: bool,
     knacks: Vec<sim::soldiers::Knack>,
+    crew: Option<sim::crews::Crew>,
     hint_left: bool,
     tile_left: Option<f32>,
     help: bool,
@@ -659,7 +660,8 @@ pub(super) fn render(
     results: Option<Res<MissionResults>>,
     mut previous: Local<Option<Snapshot>>,
 ) {
-    let visible = paused.is_none() && results.is_none_or(|r| r.0.is_none());
+    let visible =
+        paused.is_none() && menu.overview().is_none() && results.is_none_or(|r| r.0.is_none());
     let battle = sim.battle().filter(|_| visible);
     let size = windows
         .single()
@@ -677,6 +679,7 @@ pub(super) fn render(
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
         knacks: aim.knacks.clone(),
+        crew: aim.crew,
         hint: aim.text.clone().or_else(|| {
             aim.prompts
                 .is_empty()
@@ -738,8 +741,7 @@ pub(super) fn render(
                 },
             ))
             .with_children(|top| {
-                let levels = sim.state().grid().dims().2;
-                ui.header(top, battle, sim.location(), levels);
+                ui.header(top, battle, &sim);
                 if !state.help {
                     ui.civic(top, &sim);
                 }
@@ -794,18 +796,13 @@ impl Layout<'_> {
         super::founder_name(unit.id())
     }
 
-    fn header(
-        &self,
-        commands: &mut ChildSpawnerCommands,
-        battle: &Battle,
-        location: Option<sim::sites::Location>,
-        levels: u8,
-    ) {
+    fn header(&self, commands: &mut ChildSpawnerCommands, battle: &Battle, sim: &BattleSim) {
         let f = self.assets;
+        let grid = sim.state().grid();
         let level = match (self.orchard, self.state.level) {
             (true, Some(0)) => "Gallery".to_string(),
             (true, Some(1)) => "Concourse".to_string(),
-            _ => floor_label(location, self.state.level),
+            _ => floor_label(sim.location(), self.state.level),
         };
         commands
             .spawn(panel(Node {
@@ -817,7 +814,7 @@ impl Layout<'_> {
                 ..row(4.)
             }))
             .with_children(|p| {
-                self.floors(p, levels);
+                self.floors(p, grid.dims().2);
                 p.spawn(Node {
                     padding: UiRect::horizontal(px(8)),
                     ..column(1.)
@@ -861,6 +858,11 @@ impl Layout<'_> {
                     .with_children(|p| {
                         if !self.tight && squad {
                             self.portrait(p, battle, unit, if self.orchard { 30. } else { 38. });
+                        }
+                        if !self.tight
+                            && let Some(crew) = super::known_crew(battle, grid, unit)
+                        {
+                            p.spawn(self.symbols.patch(crew, 30.));
                         }
                         p.spawn(Node {
                             align_items: AlignItems::Center,
@@ -1564,6 +1566,10 @@ impl Layout<'_> {
                         true,
                     ));
                 });
+                if let Some((next, more)) = Band::next(report.scrutiny) {
+                    let next = if next == Band::High { "high" } else { "medium" };
+                    p.spawn(f.label(format!("{more} more to {next}"), 13., MUTED, false));
+                }
                 p.spawn(f.label(press, 14., WHITE, false));
                 p.spawn(Node {
                     justify_content: JustifyContent::SpaceBetween,
@@ -1578,6 +1584,14 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) = super::harm_line(sim.state(), &report) {
+                    p.spawn(f.label(line, 13., CORAL, true));
+                }
+                if let Some(b) = sim.battle() {
+                    for charge in b.charges() {
+                        p.spawn(f.label(super::charge_line(b, charge.placer, charge.round), 13., GOLD, true));
+                    }
+                }
                 if let Some(line) = fled_line(sim.state()) {
                     p.spawn(f.label(line, 13., GOLD, false));
                 }
@@ -1776,6 +1790,8 @@ impl Layout<'_> {
                     }
                     f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
                     f.button(p, Action::End, &self.state.keys, "End turn", layout);
+                } else if active.is_some_and(|u| u.side() == Side::Enemy) && !narrow {
+                    f.hint(p, &[self.state.keys.key(Bind::End).into()], "Hold to skip");
                 }
             });
     }
@@ -1801,8 +1817,9 @@ impl Layout<'_> {
             ..column(if short { 3. } else { 6. })
         };
         let background = BackgroundColor(Color::srgb(0.04, 0.105, 0.14));
-        let legend = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
-        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
+        let legend =
+            "MAP KEY    ·    Green tile 3+ AP left    ·    Faint yellow 1–2    ·    Hollow red 0";
+        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Orange afraid    ·    Purple witness";
         commands
             .spawn((HudRoot, Panel, card, background))
             .with_children(|p| {
@@ -1977,8 +1994,13 @@ impl Layout<'_> {
                             } else {
                                 14.
                             };
-                            if i == 0 && !self.state.knacks.is_empty() {
+                            if i == 0
+                                && (self.state.crew.is_some() || !self.state.knacks.is_empty())
+                            {
                                 p.spawn(row(6.)).with_children(|p| {
+                                    if let Some(crew) = self.state.crew {
+                                        p.spawn(self.symbols.patch(crew, size + 10.));
+                                    }
                                     for &k in &self.state.knacks {
                                         p.spawn(self.icons.icon(k, size + 4., GOLD));
                                     }

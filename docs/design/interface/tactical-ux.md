@@ -22,7 +22,8 @@ This page covers what the player sees before and after an action. Check the [rul
 - **Agent rescue.** Use an adjacent casualty’s menu to carry them. Bleeding continues. The route preview includes doubled movement costs. Use the carrier’s menu for first aid or an empty adjacent tile for **Set down**.
 
 - **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. The up and down buttons at the left of the turn order do the same with a click, and dim at the top and bottom floors. A map with one level has no buttons. From the automatic view, the first step counts from the active agent's floor. Levels above the selected floor are hidden.
-- **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
+- **Reach overlay:** reachable tiles are filled by AP left: a full green tile for 3 or more, a faint yellow one for 1 to 2 and a hollow red one for 0. Solid frames mark what the agent can attack, break or evacuate.
+- **Solid markers** ([`paint.rs`](../../../crates/game/src/battle_view/paint.rs)). Everything drawn over the map is a filled shape with a dark edge, so it reads at any zoom and on pale floors. Only the squad's own pointers show through scenery.
 - **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
 - **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop.
 - **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
@@ -30,12 +31,12 @@ This page covers what the player sees before and after an action. Check the [rul
 - **Fog of war** (ADR 0013): enemies out of sight are hidden. Seen terrain, bodies and dropped gear are remembered.
 - **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
 - **Camera** supports pan, zoom and rotation. See [camera focus](#camera-focus) for agents and objectives.
-- **Local controls** have cyan crosses. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
-- **Paced enemy turns** (350 ms per command) and a confirmed restart in the Esc menu.
+- **Local controls** have cyan studs. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
+- **Paced enemy turns** (350 ms per command, with [faster settings](#camera-follow)) and a confirmed restart in the Esc menu.
 
 ### Tactical action icons
 
-The tile menu, targeting panel, footer, controls and battle key bindings share 74 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
+The tile menu, targeting panel, footer, controls and battle key bindings share 75 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
 
 The menu chooses each symbol together with its action. A hidden bridge, hatch or utility line gets a neutral toggle until the squad can see the other end. Evacuating a civilian, handing over a patient and extracting an agent have distinct symbols.
 
@@ -52,6 +53,7 @@ The preview shows what a click would do, using the current battle state each fra
 ### Move
 
 - **Built** under [ADR 0040](../../decisions/0040-tactical-targeting.md). Hover to preview the route and remaining AP. Hold Alt over the agent or destination for a blue outline of known sight, an arrival arrow, visible civilians and shot chances. A dashed line marks sight alone. One amber bar at an edge indicates a half-cover part, two indicate full cover. The shot preview accounts for corners and adjacent attackers.
+- **Built: Guard warning.** Steps that a visible enemy on Guard covers turn red with a ring at each one, and the panel says "May draw a Guard shot" with the enemy's number. A guard the squad cannot see is never hinted at. The AP left assumes such a shot misses.
 - **Steps past the unit's AP** are drawn red, and the cell shows "Not enough AP".
 
 ### Shoot a unit
@@ -80,6 +82,16 @@ Carbine   61%   2 AP
 
 **Built.** Shift-hover a visible wall or prop to preview the Standard hit chance, AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
 
+### Placed charges
+
+**Built.** After an agent places a charge, the cells its blast reaches stay washed in orange behind a dashed edge until it goes off. The mission panel says whose turn sets it off, and whether that is this round or the next. Only cells in sight are marked.
+
+### Civilians in a blast
+
+**Built.** An order whose blast would hit civilians asks before it goes ahead. The first click or Enter changes nothing. The panel then reads "2 civilians in the blast · choose again to go ahead", and a second click on the same order gives it. Pointing at or selecting something else withdraws the question. With no civilians in the blast, one click is enough.
+
+This covers placing a breaching charge, and shooting or striking a part that would explode. Only civilians in sight count, so the question never reveals anyone. A charge goes off a turn later, so the count is of who stands there now. Steam harms nobody and asks nothing. A miss that sets something off is an accident and does not ask either.
+
 ### Civilians and down units
 
 **Built.** Hover or select a civilian for an evacuation order. A bleeding agent shows a countdown and a stabilisation prompt when reachable. A [Medic](../knacks.md#playable) sees the immediate revival effect. See [rescue and recovery](../soldiers.md#in-the-campaign).
@@ -96,6 +108,7 @@ See [civilian harm and transport](../tactical.md#civilian-harm) for costs and de
 
 - **Down units** swap health for a countdown: red pips for the turns left to stabilise them, grey for the turns until they wake. A restrained unit shows the restraint symbol alone.
 - **Statuses** such as burning, prone and marked sit above the pips as the symbols the turn order uses, with the turns left.
+- **Armour** has its own row of small open squares above the health pips, one per point. Spent points go dark.
 - **Civilians** show pips only when they are hurt, burning or down.
 
 ### Callouts
@@ -118,14 +131,24 @@ A click that would be refused shows its reason from `explain` before the click, 
 
 ## Camera focus
 
-Press **Y** to focus the active agent or **O** to cycle objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks. [Camera follow and speed controls](proposals.md#camera-follow-and-speed) are proposals.
+Press **Y** to focus the active agent or **O** to cycle objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks.
+
+### Camera follow
+
+**Built.** The [camera glides](../../../crates/game/src/battle_view/follow.rs) to each agent as their turn starts, and to each enemy action the squad can see when it is not already near the middle of the view. Something the squad cannot see never moves the camera. The player can pan away at any time. A mission keeps its own opening shot.
+
+Hold **Space** during an enemy turn to skip through it. The mission menu (**Esc**) sets enemy turns to normal, fast or instant, and turns the following on or off. Both are kept in `saves/settings.json`. A shot the squad can see is always played in full, at any speed.
+
+### Overview
+
+**Built.** Press **M** to see the whole map from above, one floor at a time. Agents are discs, enemies in sight are diamonds, civilians in sight are small dots, objectives are hollow rings, charges are crosses, and known exits are gold squares. The floor keys change floor. Click a spot to go there, or press **M**, **Esc** or right-click to return to the same view. Enemy turns wait while it is open.
 
 ## Guard (Watch in ADR 0023)
 
 - **Built.** Hover Guard to check the AP cost and area. The amber dashed line follows the visible boundary within the agent's front arc and range. Turn with Q or E first.
 - Click Guard or press G to pay for one standard shot and end the activation. A gold eye and boundary show the watch until it runs out, the agent becomes incapacitated or their next turn starts. [Sentinel](../knacks.md#playable) permits a second reaction.
 - Enemy movement pauses at the step that triggers a reaction. The log shows the reacting agent, target, chance and result.
-- Enemy AI choosing Guard and [route warnings for known enemy guards](proposals.md#movement) remain proposals.
+- Some patrols are drilled to hold a lane on Guard. A red dashed area shows the ones in sight, and [routes warn about them](#move).
 
 ## Kneeling
 
@@ -136,7 +159,9 @@ Press **Y** to focus the active agent or **O** to cycle objective markers. Both 
 
 ## Noise, fear and scrutiny
 
-Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civilians who flee off the map add 1 scrutiny ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The scrutiny panel shows how many fled and what that added.
+Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civilians who flee off the map add 1 scrutiny ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The scrutiny panel shows how many fled and what that added, how far off the next band is, and how many civilians are hurt, harmed on purpose or dead.
+
+**Civilian colours.** Orange marks someone running in fear who has not seen a horror. Green is someone the squad sent out, and purple is a witness. Fear spreading through a crowd shows as orange moving outward.
 
 - **Hearing preview.** Amber dashes mark the possible reach of gunfire, crashes and explosions in the preview. Each floor of separation costs four tiles of hearing distance. Count visible civilians and enemies once across overlapping areas. An unturned Window looks like any other civilian. The preview never predicts who will flee.
 - **Scrutiny change on hover.** The panel shows what the act would add: "+1 gunfire (first shot this round)", or "+0 (already fired this round)", "+2 system burst", "+2 deliberate harm". Civilians who would flee and leave are not counted ahead, since that depends on the civilian phase.

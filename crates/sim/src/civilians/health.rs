@@ -230,6 +230,11 @@ impl Crowd {
         }
     }
 
+    /// People the squad harmed on purpose who are still alive, each counted once.
+    pub fn harmed_on_purpose(&self) -> usize {
+        self.deliberate.len()
+    }
+
     /// Surviving injuries, including evacuees and people who later turned.
     pub fn hurt(&self) -> usize {
         self.present

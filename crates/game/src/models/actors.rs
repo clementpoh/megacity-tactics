@@ -28,6 +28,7 @@ pub(crate) enum Accent {
     Active,
     Burning,
     Leaving,
+    Afraid,
     Witness,
 }
 
@@ -87,6 +88,7 @@ impl Accent {
             Self::Active => Color::srgb(0.98, 0.78, 0.28),
             Self::Burning => Color::srgb(0.95, 0.33, 0.16),
             Self::Leaving => Color::srgb(0.47, 0.90, 0.45),
+            Self::Afraid => Color::srgb(1., 0.55, 0.12),
             Self::Witness => Color::srgb(0.71, 0.40, 0.91),
         })
     }
@@ -100,6 +102,13 @@ pub(crate) struct FinishPart {
     surface: SurfaceFinish,
     actor: Entity,
     original: Handle<StandardMaterial>,
+}
+
+impl FinishPart {
+    /// The cloth under any wear or status colour. Dyeing it keeps both on top.
+    pub(super) fn cloth(&mut self) -> &mut Handle<StandardMaterial> {
+        &mut self.original
+    }
 }
 
 enum SurfaceFinish {
@@ -232,5 +241,47 @@ pub(crate) fn apply_actor_finishes(
         if material.0 != *want {
             material.0 = want.clone();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::people::{Dye, dye};
+
+    #[test]
+    fn a_dyed_coat_is_the_cloth_that_wear_goes_on() {
+        let mut app = App::new();
+        app.insert_resource(Assets::<StandardMaterial>::default())
+            .add_systems(Update, dye);
+        let plain = (app.world_mut())
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial::default());
+        let actor = app.world_mut().spawn_empty().id();
+        let coat = app
+            .world_mut()
+            .spawn((
+                Dye(0x6e2b2b),
+                MeshMaterial3d(plain.clone()),
+                FinishPart {
+                    surface: SurfaceFinish::Wear(0.45),
+                    actor,
+                    original: plain.clone(),
+                },
+            ))
+            .id();
+        app.update();
+        let worn = app.world().get::<FinishPart>(coat).unwrap();
+        let shown = app
+            .world()
+            .get::<MeshMaterial3d<StandardMaterial>>(coat)
+            .unwrap();
+        assert_ne!(shown.0, plain);
+        assert_eq!(worn.original, shown.0);
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        assert_eq!(
+            materials.get(&shown.0).unwrap().base_color,
+            Color::srgb_u8(0x6e, 0x2b, 0x2b)
+        );
     }
 }

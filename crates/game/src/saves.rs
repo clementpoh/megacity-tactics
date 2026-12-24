@@ -1088,6 +1088,11 @@ pub fn install_opening(app: &mut App, path: PathBuf) -> io::Result<()> {
     install_seeded(app, path, true, PROTOTYPE_SEED)
 }
 
+/// Write a small settings file in one step, so a crash never leaves half of one.
+pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
+    replace(path, &serde_json::to_vec_pretty(value)?)
+}
+
 fn replace(path: &Path, data: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

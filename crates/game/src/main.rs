@@ -107,6 +107,12 @@ fn main() -> std::io::Result<()> {
             default()
         });
     app.insert_resource(keys);
+    let (settings, problem) =
+        megacity_tactics::settings::Settings::load("saves/settings.json".into());
+    if let Some(problem) = problem {
+        eprintln!("Cannot load saves/settings.json ({problem}). Using the defaults.");
+    }
+    app.insert_resource(settings);
     app.add_plugins(
         DefaultPlugins
             .set(AssetPlugin {

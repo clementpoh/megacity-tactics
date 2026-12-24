@@ -12,7 +12,6 @@ These ideas extend the playable interface. Some examples combine existing feedba
 - **Ghost (later).** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
 - **Sight from the ghost (later).** Keep the existing Alt preview visible when the ghost appears so the player can check for potential witnesses before moving.
 - **Cover from there (later).** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
-- **Watch danger.** Once enemies can watch, route steps that enter a known enemy watcher's area are marked, with "May draw a watch shot".
 
 ### Target status
 
@@ -31,14 +30,13 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 ### Throw or place
 
-**Partly playable.** Right-click a tile and choose the throw or the charge to see its area, who is in it and what would break. A placed charge keeps a red marker on its own cell. The second click for civilians, the outlined blast after placing and picking from a strip are proposed.
+**Partly playable.** Right-click a tile and choose the throw or the charge to see its area, who is in it and what would break. A placed charge keeps its [blast area on the map](tactical-ux.md#placed-charges) until it goes off. A charge whose blast would hit civilians [asks for a second click](tactical-ux.md#civilians-in-a-blast). Picking from a strip is proposed.
 
 **Proposed.** Picking a [belt item](#equipment-in-the-battle) would start a preview at the target cell.
 
 - **Throws** need a visible cell in range (ADR 0028), land exactly, and roll nothing. The blast or cloud area is outlined using the sim's blast spread, which walls stop (ADR 0026).
 - In the area, the panel lists units hit and the damage, parts that break, systems released and chains, fire cells, and **civilians in the area**.
-- **Civilians in an area make it deliberate.** ADR 0028 counts area harm as deliberate once the preview listed the civilians and the player confirmed. So an area that holds civilians needs a second click, and the panel says "2 civilians in the blast: deliberate harm. Click again to throw." Without civilians, one click.
-- **Placed charges** show their fuse: "Goes off next round at S2's turn" (ADR 0028), with the blast area kept outlined on the map until it goes.
+- **Civilians in an area make it deliberate.** ADR 0028 counts area harm as deliberate once the preview listed the civilians and the player confirmed. The [second click](tactical-ux.md#civilians-in-a-blast) is built. The extra scrutiny for it is not: the sim still counts all blast harm as accidental.
 
 ### Civilians, down units and pickups
 
@@ -53,7 +51,7 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 [Pips and callouts](tactical-ux.md#health-on-the-unit) are built. These parts are not:
 
-- **Armour.** A second row of pips for armour points, and an "Armour holds" callout, once ADR 0024's armour exists. No body diagram: ADR 0024 settled on no location damage.
+- **Armour that holds.** An "Armour holds" callout. The [armour pips](tactical-ux.md#health-on-the-unit) already show what is left. No body diagram: ADR 0024 settled on no location damage.
 - **Fire beside a down unit.** Flash the pips it is about to take off (ADR 0028).
 - **Weapon statuses.** Callouts such as "Slowed" and "Disarmed", once weapons cause them.
 
@@ -61,12 +59,12 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast chains, fear and harm categories.
 
-## Camera follow and speed
+## Camera follow
 
-- **At the start of each squad turn**, the camera glides to the active unit and its level. The player can pan away; the next turn recentres.
-- **During enemy turns**, the camera follows each action the squad can see. Actions out of sight are not followed (that would leak fog); the log may say "Gunfire to the north" when an unseen act is loud enough for the squad to hear it, using the same hearing radius as civilians and enemies (ADR 0025, 0028).
-- **Watch shots** pause the follow briefly on the shooter and target so the player sees the interrupt.
-- **Enemy turn speed:** hold Space during enemy turns to skip to the end; a setting picks normal, fast or instant.
+[Following turns and enemy turn speed](tactical-ux.md#camera-follow) are built. These parts are not:
+
+- **Unseen gunfire.** The log may say "Gunfire to the north" when an unseen act is loud enough for the squad to hear it, using the same hearing radius as civilians and enemies (ADR 0025, 0028).
+- **Watch shots** pause the follow briefly on the shooter as well as the target, so the player sees both ends of the interrupt.
 
 ## Equipment in the battle
 
@@ -78,12 +76,6 @@ Choosing gear before a mission has [its own agreed screen](../equipment.md#the-e
 - **Choosing a weapon:** the click uses the obvious weapon (main gun to shoot, secondary to strike); the hover panel names it. If both slots hold guns, use the weapon selected on the strip. Its shortcut is undecided.
 - **Belt items:** Select a belt item on the strip. Shortcuts remain undecided. The cursor then previews the [throw or placement](#throw-or-place). Esc or right click disarms.
 - **Ammunition** (main game only): a magazine counter on the weapon icon and a Reload button, 1 AP. Nothing in the prototype.
-
-## Fear and harm on the HUD
-
-- **Civilian colours:** add orange for afraid and fleeing, next to white calm, green evacuating and purple witness. Fear spreading one ring per round (ADR 0025) then shows as a wave.
-- **HUD scrutiny line:** add the next band's threshold ("4 to high"). The fled count is built.
-- **Harm on the HUD:** a count of civilians harmed, split into accidental, deliberate and deaths, as the results screen will show (ADR 0028).
 
 ## Mission results
 
@@ -120,12 +112,12 @@ Further tooltip detail proposed for the full interface includes the following.
 - **Backspace undoes the active unit's last move,** as long as nothing new was learned. A mission is a seed plus a command log, so undo is the replay without the last command.
 - A move can be undone only if it revealed no new cell, unit or civilian, drew no roll (a watch shot it triggered rolls), and the turn has not passed. Attacks, throws, breaks, evacuations, stabilise and restrain cannot be undone.
 - Undone commands stay in the playtest record, marked undone, so a bug report still replays what the player did.
-- With undo for moves, moves need no confirm click. The confirms that remain are the rule-driven ones: [area harm to civilians](#throw-or-place) and [attacks on civilians](#civilians-down-units-and-pickups).
+- With undo for moves, moves need no confirm click. The confirms that remain are the rule-driven ones: [area harm to civilians](tactical-ux.md#civilians-in-a-blast) and [attacks on civilians](#civilians-down-units-and-pickups).
 
-## Overview and settings
+## Settings
 
-- **Proposed overview** (M). The camera zooms to fit the whole map, top-down, with the viewed level drawn and squad, known enemies, civilians, exits and placed charges marked. Click a spot to move there and close it. A corner minimap waits for bigger maps.
-- **Settings.** Key rebinding is built. Enemy turn speed, edge scrolling and camera speeds remain proposals.
+- Key rebinding, enemy turn speed and following turns are built. Edge scrolling and camera speeds remain proposals.
+- A corner minimap waits for maps too big for the [overview](tactical-ux.md#overview).
 
 ## Proposed shortcuts
 
@@ -136,17 +128,13 @@ Further tooltip detail proposed for the full interface includes the following.
 | Shift + click | Direct shots at map parts are built. Finishing a down unit or deliberately attacking a civilian would need a warning. |
 | Undecided | Show all known enemy threat |
 | Backspace | Undo last move |
-| M | Map overview |
-| Space (hold, enemy turn) | Skip the enemy turn |
 
 ## Still waiting on rules
 
 - **Campaign withdrawal.** The [standalone trials](../campaign.md#standalone-playtests) allow individual exits. The proposed campaign interface would warn about agents and gear left behind.
 - **Backpack items** (ADR 0024): each gets its own verb and preview when built.
-- **Enemy watch AI:** the [danger markers](#movement) wait for it.
 
 ## Open questions
 
 - Should undo exist on every difficulty?
 - Is it right that a captive can wait at headquarters only while Containment has a place?
-- Is a second click enough for area harm to civilians, or should it be a held key so it can't be done by a double click?
