@@ -22,6 +22,7 @@ mod creature_tests;
 mod encoding;
 mod encounters;
 mod footprint;
+mod formation;
 mod gear;
 mod insight;
 pub mod rescue;
