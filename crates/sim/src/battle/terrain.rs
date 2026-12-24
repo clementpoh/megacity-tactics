@@ -174,7 +174,8 @@ impl Battle {
             e.events.push(Event::Moved { unit: id, to });
             self.hurt_at(e, to, land.damage);
             if self.unit(id).is_some_and(|u| u.down.is_none()) {
-                let shock = Self::surface_status(g, to) == Some(Status::KnockedDown);
+                let shock = Self::surface_status(g, to) == Some(Status::KnockedDown)
+                    && !self.unit(id).is_some_and(Unit::is_insulated);
                 let hard_fall = if self.impact_rules == ImpactRules::Original {
                     matches!(land.effective_levels, 1 | 2)
                 } else {

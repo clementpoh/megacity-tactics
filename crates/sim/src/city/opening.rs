@@ -207,7 +207,7 @@ impl Campaign {
                 team: None,
                 contact: None,
                 graft: None,
-                days_left: INCIDENT_DAYS,
+                days_left: self.case_days(),
             },
         );
         events.push(CityEvent::IncidentOpened {
@@ -270,7 +270,7 @@ impl Campaign {
                 stance,
                 contact: None,
                 team: None,
-                days_left: INCIDENT_DAYS,
+                days_left: self.case_days(),
             },
         );
         events.push(CityEvent::IncidentOpened {

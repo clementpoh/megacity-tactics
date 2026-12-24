@@ -8,7 +8,7 @@ Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and 
 
 ## What you can play
 
-Open an agent's file at headquarters, or squad review before a mission, and press **E**. Keys 1 to 9 pick an item and the left and right arrows change agent. A choice stays with the agent until you change it. Nobody can change gear during a mission.
+Open an agent's file at headquarters, or squad review before a mission, and press **E**. Keys 1 to 9 pick one of the first nine items, a click picks any of them, and the left and right arrows change agent. A choice stays with the agent until you change it. Nobody can change gear during a mission.
 
 | Slot | Item | What it does | Stores |
 | --- | --- | --- | --- |
@@ -20,8 +20,12 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
 | Armour | None | | |
 | | Vest | Stops the first 3 damage | Unlimited |
+| | Composite vest | Stops the first 4 damage | 3, after [Lean composites](research.md#what-you-can-research) |
+| | Sealed suit | Stops the first 4 damage. Live water does not knock the wearer down | 2, after Sealed suit |
+| | Bulwark plate | Stops the first 6 damage. Resists shoves like plate, with no slower steps | 2, after Bulwark plate |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 
+- **Research adds to the stores.** Gear that nobody has invented is not listed. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
 - **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
@@ -44,7 +48,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 **Rules for the screen** (proposed)
 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
-- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. This needs the armoury below, because no research unlocks gear yet.
+- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Marking a card as new, licences and recovered gear are not.
 - **One picture for each item, used everywhere.** The research page, the equipment screen, the Catalogue and the battle use the same picture. A research project can show its item before the project is finished.
 - **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles).
 - **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name.

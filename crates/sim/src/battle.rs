@@ -19,6 +19,7 @@ mod encoding;
 mod encounters;
 mod footprint;
 mod gear;
+mod insight;
 pub mod rescue;
 pub mod withdrawal;
 pub use footprint::Footprint;
@@ -289,6 +290,7 @@ pub struct Unit {
     /// The unit's gun, if it has one (ADR 0023). `None` by default: melee only.
     weapon: Option<crate::ranged::Weapon>,
     loadout: Option<crate::equipment::Loadout>,
+    briefing: crate::projects::Briefing,
     armour: u16,
     sighting: Option<spotting::Sighting>,
     reactions: u8,
@@ -325,6 +327,7 @@ impl Unit {
             facing: crate::fog::Facing::All,
             weapon: None,
             loadout: None,
+            briefing: crate::projects::Briefing::default(),
             armour: 0,
             sighting: None,
             reactions: 0,
@@ -1410,7 +1413,7 @@ impl Battle {
                     return Err(BattleError::Unavailable);
                 }
                 let (from, damage) =
-                    self.fire(grid, effects, unit, deck, Some(ShotMode::Standard))?;
+                    self.fire(grid, effects, unit, deck, Some(ShotMode::Standard), None)?;
                 if roll == AttackRoll::Hit {
                     effects.part_damage(deck, Some(from), grid.strike_rail(deck, to, damage));
                     effects.events.push(Event::Rail { at: deck });
@@ -1477,7 +1480,7 @@ impl Battle {
                     return Err(BattleError::NotTargetable);
                 }
                 let (from, damage) =
-                    self.fire(grid, effects, unit, at, Some(ShotMode::Standard))?;
+                    self.fire(grid, effects, unit, at, Some(ShotMode::Standard), None)?;
                 if roll == AttackRoll::Hit || matches!(command, Command::ShootPart { .. }) {
                     self.impact(grid, effects, from, at, damage, PartHit::Direct);
                 } else {
@@ -2000,7 +2003,7 @@ impl Battle {
             self.unit(id).ok_or(BattleError::UnknownUnit)?,
             victim,
         );
-        let (from, damage) = self.fire(grid, effects, id, at, mode)?;
+        let (from, damage) = self.fire(grid, effects, id, at, mode, Some(victim))?;
         if roll != AttackRoll::Hit {
             effects.events.push(Event::Missed {
                 attacker: id,
@@ -2038,11 +2041,16 @@ impl Battle {
         id: UnitId,
         to: GridPos,
         mode: Option<ShotMode>,
+        victim: Option<&Unit>,
     ) -> Result<(GridPos, u16), BattleError> {
         let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
         let from = actor.pos;
-        let weapon = crate::ranged::sight_with(grid, actor, to, mode.unwrap_or_default())
-            .map_err(|_| BattleError::OutOfRange)?;
+        // A teammate's eyes help with a chosen shot, never with a reaction.
+        let weapon = match (mode, victim) {
+            (Some(mode), Some(victim)) => crate::ranged::aim_at(grid, self, actor, victim, mode),
+            _ => crate::ranged::sight_with(grid, actor, to, mode.unwrap_or_default()),
+        }
+        .map_err(|_| BattleError::OutOfRange)?;
         if let Some(mode) = mode {
             let ap = self
                 .ap_of(id)
@@ -2108,9 +2116,10 @@ impl Battle {
         contact: Contact,
     ) {
         let target = victim.id;
-        let impact = self
-            .unit(attacker)
-            .map_or(amount, |actor| victim.impact_damage(actor.pos, amount));
+        let impact = self.unit(attacker).map_or(amount, |actor| match contact {
+            Contact::Direct(Some(mode)) => victim.shot_damage(actor, mode, amount),
+            _ => victim.impact_damage(actor.pos, amount),
+        });
         let damage = victim.hp.min(self.soak(target, impact, effects));
         // A shot that armour stops still landed.
         let landed = impact > 0 && victim.hp > 0;

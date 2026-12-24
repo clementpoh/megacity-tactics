@@ -86,7 +86,7 @@ The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanen
 
 ### Training doctrine
 
-The proposed starting project S6 in the [research web](research.md#starting-projects-6) follows [ADR 0029](../decisions/0029-soldier-progression.md). After completion, each qualifying deed counts double towards a stat while it is below half its ceiling. Keep the mission limits. The Bureau retains the project after staff losses. It grants no qualification, extra course credit or second knack deed. Mentorship cannot multiply the award again.
+**Playable** as a [research project](research.md#what-you-can-research). S6 follows [ADR 0029](../decisions/0029-soldier-progression.md). After completion, each qualifying deed counts double towards a stat while it is below half its ceiling. Keep the mission limits. The Bureau retains the project after staff losses. It grants no qualification, extra course credit or second knack deed. Mentorship cannot multiply the award again.
 
 For Aim, the accelerated rate ends at +30 ÷ 2 = +15. Starting at zero, two qualifying hits give 2 × 2 ÷ 2 = +2 Aim with doctrine or 2 ÷ 2 = +1 without it. At an assumed four hits each mission, the +4 mission limit permits reaching +15 in four missions with doctrine or eight without it. The [replacement trials](relationships.md#playtest-the-replacement-squad) should measure actual progress.
 

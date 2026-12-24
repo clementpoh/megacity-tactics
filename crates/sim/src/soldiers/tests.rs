@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     battle::{ATTACK_DAMAGE, Command, Side, Unit},
-    city::{Campaign, CityError, MissionPlan},
+    city::{Campaign, CityError, MissionPlan, Supply},
     grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder},
     ranged::{self, CARBINE},
     replay::{self, SimState, apply_with_roll, state_hash},
@@ -251,7 +251,7 @@ fn debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once() {
 fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     let (mut c, _) = Campaign::prototype();
     c.equip(SoldierId(1), PLATE).unwrap();
-    assert_eq!(c.roster().in_stores(PLATE), Some(0));
+    assert_eq!(c.supply(PLATE), Supply::Limited { free: 0, owned: 1 });
     let plan = launch(&mut c);
     assert_eq!(c.recruit(), Err(CityError::MissionUnderway));
     let mut s = plan.start();
@@ -272,8 +272,8 @@ fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     assert_eq!(c.roster().losses(), 4);
     assert_eq!(c.memorial().count(), 4);
     assert_eq!(
-        c.roster().in_stores(PLATE),
-        Some(1),
+        c.supply(PLATE),
+        Supply::Limited { free: 1, owned: 1 },
         "the dead leave their gear"
     );
     let d = c
@@ -298,12 +298,12 @@ fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
 
 #[test]
 fn aim_credit_and_stat_caps_hold_across_missions() {
-    let s = Soldier::green(1).veteran(1);
+    let s = Soldier::green(1).veteran(1, false);
     assert_eq!((s.aim, s.credit), (0, 1));
-    let s = s.veteran(1);
+    let s = s.veteran(1, false);
     assert_eq!((s.aim, s.credit), (1, 0));
-    assert_eq!(s.veteran(42).aim, 5);
-    let s = (0..40).fold(s, |s, _| s.veteran(8));
+    assert_eq!(s.veteran(42, false).aim, 5);
+    let s = (0..40).fold(s, |s, _| s.veteran(8, false));
     assert_eq!((s.aim, s.toughness), (30, 10));
     let (mut c, _) = Campaign::prototype();
     c.recruit().unwrap();
@@ -858,7 +858,7 @@ fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_id
     c.debrief(&report).unwrap();
     assert_eq!(c.roster().losses(), 0);
     assert_eq!(c.roster().missing().len(), STARTING_AGENTS);
-    assert_eq!(c.roster().in_stores(PLATE), Some(1));
+    assert_eq!(c.supply(PLATE), Supply::Limited { free: 1, owned: 1 });
     assert_eq!(c.memorial().count(), 0);
     assert_eq!(c.roster().recovery_target(first.district), Some(lost.id));
     assert_eq!(
@@ -984,4 +984,22 @@ fn a_missing_case_stays_open_until_death_or_return_even_with_a_full_roster() {
     assert!(roster.candidate(3).is_none());
     assert!(roster.missing().is_empty());
     assert_eq!(roster.losses(), 0);
+}
+
+#[test]
+fn drills_double_growth_below_half_the_cap_and_keep_the_mission_limits() {
+    let green = Soldier::green(1);
+    let taught = green.veteran(2, true);
+    assert_eq!((taught.aim, taught.toughness), (2, 2));
+    let slow = green.veteran(2, false);
+    assert_eq!((slow.aim, slow.toughness), (1, 1));
+    assert_eq!(green.veteran(42, true).aim, AIM_PER_MISSION);
+
+    // Fourteen is still below half of thirty. The next hit earns one point as usual.
+    let mut s = green;
+    s.aim = AIM_CAP / 2 - 1;
+    s.toughness = TOUGHNESS_CAP / 2;
+    let s = s.veteran(2, true);
+    assert_eq!((s.aim, s.credit), (AIM_CAP / 2, 1));
+    assert_eq!(s.toughness, TOUGHNESS_CAP / 2 + 1);
 }

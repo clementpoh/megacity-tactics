@@ -6,6 +6,7 @@ use crate::{
     },
     equipment::{Item, Loadout},
     heat::DistrictId,
+    projects::{Briefing, GREEN_MULTIPLIER, Project},
     turn::UnitId,
 };
 
@@ -150,15 +151,27 @@ impl Soldier {
             credit: 0,
         }
     }
-    fn veteran(mut self, hits: u8) -> Self {
-        let total = self.credit.saturating_add(hits);
-        self.aim = (self.aim + (total / AIM_HITS_PER_POINT).min(AIM_PER_MISSION)).min(AIM_CAP);
-        self.credit = if self.aim == AIM_CAP || total / AIM_HITS_PER_POINT >= AIM_PER_MISSION {
-            0
-        } else {
-            total % AIM_HITS_PER_POINT
-        };
-        self.toughness = (self.toughness + 1).min(TOUGHNESS_CAP);
+    /// With `drilled`, a hit counts double until Aim reaches half its cap, and so does a
+    /// mission survived for Toughness (ADR 0029). The mission limits still hold.
+    fn veteran(mut self, hits: u8, drilled: bool) -> Self {
+        let mut credit = self.credit;
+        let mut gained = 0;
+        for _ in 0..hits {
+            let green = drilled && self.aim + gained < AIM_CAP / 2;
+            credit += if green { GREEN_MULTIPLIER } else { 1 };
+            gained += credit / AIM_HITS_PER_POINT;
+            credit %= AIM_HITS_PER_POINT;
+            if gained >= AIM_PER_MISSION || self.aim + gained >= AIM_CAP {
+                gained = gained.min(AIM_PER_MISSION).min(AIM_CAP - self.aim);
+                credit = 0;
+                break;
+            }
+        }
+        self.aim += gained;
+        self.credit = if self.aim == AIM_CAP { 0 } else { credit };
+        let green = drilled && self.toughness < TOUGHNESS_CAP / 2;
+        let survived = if green { GREEN_MULTIPLIER } else { 1 };
+        self.toughness = (self.toughness + survived).min(TOUGHNESS_CAP);
         self
     }
 }
@@ -178,6 +191,7 @@ pub struct Lineup {
     growth: Growth,
     /// `None` for a dispatch from before loadouts, where every agent had the same issue.
     loadouts: Option<[Loadout; FIELD_SIZE]>,
+    briefing: Briefing,
 }
 impl Lineup {
     // Only the authored search can have a vacant seat in the middle.
@@ -189,6 +203,7 @@ impl Lineup {
             }),
             growth: Growth::Specialists,
             loadouts: None,
+            briefing: Briefing::default(),
         }
     }
     pub(crate) fn is_opening(self) -> bool {
@@ -211,6 +226,7 @@ impl Lineup {
             slots: [Some(scout), Some(Soldier::green(2)), None, None, None, None],
             growth: Growth::Spotting,
             loadouts: None,
+            briefing: Briefing::default(),
         }
     }
 
@@ -242,6 +258,7 @@ impl Lineup {
             slots,
             growth: Growth::Specialists,
             loadouts: None,
+            briefing: Briefing::default(),
         })
     }
     pub fn tracks_proficiency(self) -> bool {
@@ -266,6 +283,14 @@ impl Lineup {
     pub fn pre_loadouts(mut self) -> Self {
         self.loadouts = None;
         self
+    }
+    /// Send the squad out with this finished research.
+    pub fn briefed(mut self, briefing: Briefing) -> Self {
+        self.briefing = briefing;
+        self
+    }
+    pub fn briefing(self) -> Briefing {
+        self.briefing
     }
     pub fn has_loadouts(self) -> bool {
         self.loadouts.is_some()
@@ -420,25 +445,12 @@ impl Roster {
         }
         Lineup::checked(slots).map(|l| l.outfitted(&self.members))
     }
-    /// How many of `item` nobody on the roster holds, or `None` if it never runs short.
-    pub fn in_stores(&self, item: Item) -> Option<usize> {
-        let held = self
-            .members
-            .iter()
-            .filter(|m| m.loadout.carries(item))
-            .count();
-        Some(item.stock()?.saturating_sub(held))
-    }
     /// Swap `item` into its slot. The old item goes back to the stores. False if the agent
-    /// is unknown or the stores have none left.
+    /// is unknown. The campaign checks the stores.
     pub(crate) fn equip(&mut self, id: SoldierId, item: Item) -> bool {
-        let spare = self.in_stores(item) != Some(0);
         let Some(member) = self.members.iter_mut().find(|m| m.soldier.id == id) else {
             return false;
         };
-        if !spare && !member.loadout.carries(item) {
-            return false;
-        }
         member.loadout = member.loadout.with(item);
         true
     }
@@ -558,7 +570,16 @@ impl Service {
         wounded: bool,
         earned: Proficiency,
     ) -> Self {
-        let mut after = before.veteran(hits);
+        Self::trained(before, hits, wounded, earned, false)
+    }
+    fn trained(
+        before: Soldier,
+        hits: u8,
+        wounded: bool,
+        earned: Proficiency,
+        drilled: bool,
+    ) -> Self {
+        let mut after = before.veteran(hits, drilled);
         after.proficiency = before.proficiency.trained(earned);
         Self {
             before,
@@ -583,11 +604,12 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
             };
             match returning {
                 Some(u) => {
-                    let mut service = Service::returned_with_practice(
+                    let mut service = Service::trained(
                         before,
                         u.hits(),
                         u.was_downed(),
                         u.practice(),
+                        lineup.briefing().has(Project::Training),
                     );
                     if let Some(after) = &mut service.after {
                         after.knacks = u.pending_knacks();

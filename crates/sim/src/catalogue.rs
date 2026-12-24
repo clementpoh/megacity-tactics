@@ -15,6 +15,7 @@ use crate::grid::{
     Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS, Surface,
     VENT_STEAM_ROUNDS,
 };
+use crate::projects::Project;
 use crate::ranged::{CARBINE, ShotMode};
 use crate::silt::{DRY_FACTOR, DRY_LIMIT, SILT_HP};
 use crate::windows::{WINDOW_HP, WINDOW_INITIATIVE};
@@ -104,6 +105,10 @@ pub enum Fact {
     OrganStoppedByAimedHit,
 
     FrontPlate,
+    /// Findings from the research web (ADR 0016).
+    AimedShotFindsGap,
+    MarkedInACrowd,
+    MarkedUnderWater,
 
     PunchTiles(u16),
     HaymakerTiles(u16),
@@ -134,6 +139,8 @@ pub enum Learned {
     /// `Card::experience` defeats.
     Experience,
     Study,
+    /// One project of the research web, such as a creature's own study.
+    Finding(Project),
     ExperienceOrStudy,
 }
 
@@ -253,6 +260,11 @@ impl Card {
                 line(Sight, "0020.water", DryStepFactor(DRY_FACTOR)),
                 line(Experience, "0020.dry", DryTurnsToLive(DRY_LIMIT)),
                 line(Experience, "0020.live", KilledByLiveWater),
+                line(
+                    Learned::Finding(Project::SiltSample),
+                    "0016.pools",
+                    MarkedUnderWater,
+                ),
             ],
             Self::Window => vec![
                 line(Sight, "0021.turn", Hp(WINDOW_HP)),
@@ -260,6 +272,11 @@ impl Card {
                 melee(),
                 line(Experience, "0021.turn", TurnsOnWitnessingHorror),
                 line(Experience, "0021.shared", SharesSight),
+                line(
+                    Learned::Finding(Project::WindowAutopsy),
+                    "0016.tell",
+                    MarkedInACrowd,
+                ),
             ],
             Self::Stoker => vec![
                 line(Sight, "0040.stoker", Hp(STOKER_HP)),
@@ -286,6 +303,11 @@ impl Card {
                 line(ExperienceOrStudy, "0046.plate", FrontPlate),
                 line(ExperienceOrStudy, "0046.water", KilledByLiveWater),
                 line(Study, "0046.loss", AmarantLoss(BULWARK_VALUE)),
+                line(
+                    Learned::Finding(Project::PlateGraft),
+                    "0016.gap",
+                    AimedShotFindsGap,
+                ),
             ],
             Self::Vatborn => vec![
                 line(Sight, "0047.body", Hp(VATBORN_HP)),

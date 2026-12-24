@@ -387,7 +387,7 @@ mod tests {
             let bio = roster.biography(s.id);
             assert_eq!(bio.strength + bio.resolve, 2);
             seen.insert((s.aim, s.toughness, s.reflex));
-            let veteran = (0..10).fold(s, |s, _| s.veteran(8));
+            let veteran = (0..10).fold(s, |s, _| s.veteran(8, false));
             assert_eq!((veteran.aim, veteran.toughness), (AIM_CAP, TOUGHNESS_CAP));
         }
         assert_eq!(seen, [(3, 0, 0), (0, 1, 0), (0, 0, 1)].into());

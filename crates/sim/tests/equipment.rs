@@ -4,7 +4,7 @@
 use proptest::prelude::*;
 use sim::{
     battle::{ATTACK_DAMAGE, Battle, BattleError, Command, SUBDUE_DAMAGE, Side, Unit, UnitKind},
-    city::{Campaign, CityError},
+    city::{Campaign, CityError, Supply},
     civilians::{Affiliation, Civilian, CivilianId, Movement},
     equipment::{
         Armour, BULK_STEP, Item, Loadout, MainWeapon, PLATE_POINTS, Secondary, UNARMED_DAMAGE,
@@ -459,18 +459,18 @@ fn the_stores_run_out_and_a_swap_returns_the_old_item() {
     let (mut c, _) = Campaign::prototype();
     let [a, b, d] = [1, 2, 3].map(SoldierId);
     let rifle = Item::Main(MainWeapon::MarksmanRifle);
-    assert_eq!(c.roster().in_stores(rifle), Some(2));
+    assert_eq!(c.supply(rifle), Supply::Limited { free: 2, owned: 2 });
     c.equip(a, rifle).unwrap();
     c.equip(b, rifle).unwrap();
-    assert_eq!(c.roster().in_stores(rifle), Some(0));
+    assert_eq!(c.supply(rifle), Supply::Limited { free: 0, owned: 2 });
     assert_eq!(c.equip(d, rifle), Err(CityError::OutOfStock));
     // Choosing what you already hold changes nothing.
     c.equip(a, rifle).unwrap();
     c.equip(a, Item::Main(MainWeapon::Carbine)).unwrap();
     c.equip(d, rifle).unwrap();
     assert_eq!(
-        c.roster().in_stores(Item::Secondary(Secondary::Knife)),
-        None
+        c.supply(Item::Secondary(Secondary::Knife)),
+        Supply::Unlimited
     );
 }
 
@@ -514,7 +514,7 @@ fn a_loadout_persists_and_deploys_with_its_owner() {
 proptest! {
     /// Armour and hit points together lose exactly the damage dealt, and armour goes first.
     #[test]
-    fn armour_goes_before_hit_points(armour in 0usize..3, hits in 1usize..4) {
+    fn armour_goes_before_hit_points(armour in 0..Armour::ALL.len(), hits in 1usize..4) {
         let armour = Armour::ALL[armour];
         let mut s = scene(with(Item::Armour(armour)), 5);
         let mut dealt = 0;
