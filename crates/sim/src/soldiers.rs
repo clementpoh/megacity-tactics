@@ -44,7 +44,7 @@ pub enum Down {
     Restrained,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SoldierId(pub u64);
 // Keep the six original badges distinct from ordinary starters and applicants.
 const FOUNDER_BASE: u64 = 1 << 32;
@@ -462,12 +462,13 @@ impl Roster {
     pub fn losses(&self) -> u64 {
         self.losses
     }
+    /// Agents fit for duty on `day`.
+    pub fn ready(&self, day: u64) -> impl Iterator<Item = Soldier> {
+        let fit = self.members.iter().filter(move |m| m.ready_day <= day);
+        fit.map(|m| m.soldier)
+    }
     pub fn lineup(&self, day: u64) -> Option<Lineup> {
-        let mut ready = self
-            .members
-            .iter()
-            .filter(|m| m.ready_day <= day)
-            .map(|m| m.soldier);
+        let mut ready = self.ready(day);
         Lineup::checked::<FIELD_SIZE>(std::array::from_fn(|_| ready.next()))
             .map(|l| l.outfitted(&self.members))
     }

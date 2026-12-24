@@ -151,6 +151,21 @@ impl Campaign {
         }
     }
 
+    /// Work in a wrecked room waits for the repair and is not lost.
+    pub(super) fn hold_up_work(&mut self) {
+        for room in Room::ALL
+            .into_iter()
+            .filter(|&r| self.headquarters.wrecked(r))
+        {
+            let bureau = &self.bureau;
+            for (project, ready) in &mut self.web.working {
+                if project.track().room() == Some(room) && !bureau.has_placed(*project) {
+                    *ready = ready.saturating_add(1);
+                }
+            }
+        }
+    }
+
     /// Stop unfinished work. What it cost is gone, and it can be started again.
     pub(super) fn abandon(&mut self, project: Project) {
         self.web.working.remove(&project);

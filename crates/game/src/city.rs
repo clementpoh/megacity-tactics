@@ -215,6 +215,12 @@ fn city_keys(
                 _ if pressed(DISTRICTS[2]) => Disclosure::Publish,
                 _ => return,
             };
+            // Nobody outside is told about a fight in our own office.
+            let policy = if plan.raid.is_some() {
+                Disclosure::Suppress
+            } else {
+                policy
+            };
             if policy == Disclosure::Selective && preview.has_testimony() {
                 selection.recipients = true;
                 return;
@@ -920,6 +926,17 @@ fn city_keys(
             };
             return;
         }
+        if click == Some(Action::StandAside) {
+            let outcome = city.campaign.stand_aside();
+            if outcome.is_ok()
+                && let Some(slot) = save.as_mut()
+            {
+                slot.stand_aside();
+            }
+            city.record(outcome);
+            *selection = Selection::default();
+            return;
+        }
         // Dossiers can only dispatch to the incident shown on the open file.
         if let (Screen::File(site), Some(Action::Launch(index) | Action::Review(index))) =
             (selection.screen, click)
@@ -1072,6 +1089,8 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     for (i, d) in c.districts().iter().enumerate() {
         let state = if let Some(days) = c.closed_for(d.id) {
             format!("closed: Pax Mutual inquiry, {}", days_text(days))
+        } else if c.incident(d.id).is_some() && c.raid_today().is_some() {
+            "RAIDERS AT OUR OFFICE".to_string()
         } else if let Some(incident) = c.incident(d.id) {
             format!(
                 "{} ({}), {} left",
@@ -1165,6 +1184,42 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 crate::results::counted(item, count)
             )
         }
+        CityEvent::RaidWarning(target) => format!(
+            "Raiders are coming to our office tomorrow for {}.",
+            hud::raid::wanted(c, target)
+        ),
+        CityEvent::RaidCalledOff => {
+            "What the raiders wanted has left the office. Nobody is coming.".into()
+        }
+        CityEvent::RaidersArrived(target) => format!(
+            "Raiders are at our office door. They want {}.",
+            hud::raid::wanted(c, target)
+        ),
+        CityEvent::RaidOver { target, taken } => match (target, taken) {
+            (sim::city::Target::Captive(_), true) => {
+                "The raiders left our office with the captive.".into()
+            }
+            (sim::city::Target::Papers(project), true) => format!(
+                "The raiders left with our papers on {}. We still know the work, but have nothing left to trade.",
+                hud::research::name(project)
+            ),
+            (_, false) => "The office held. The raiders left with nothing.".into(),
+        },
+        CityEvent::StaffKilled(id) => format!(
+            "{} was killed in the raid on our office.",
+            hud::bureau::full_name(c, id)
+        ),
+        CityEvent::StaffWounded(id) => format!(
+            "{} was wounded in the raid and is off work for {}.",
+            hud::bureau::full_name(c, id),
+            days_text(sim::city::STAFF_RECOVERY_DAYS)
+        ),
+        CityEvent::RoomWrecked(room) => format!(
+            "The raid wrecked {}. It stays closed until we repair it for {} funds.",
+            room.name(),
+            c.headquarters()
+                .price(sim::headquarters::Order::Restore(room))
+        ),
         CityEvent::GearRecovered { item, count } => {
             format!(
                 "New in the stores · {}",
@@ -1463,6 +1518,7 @@ pub fn dug_line(depth: u8) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::RaidersAtDoor => "raiders are at the office door · deal with them first",
         CityError::NoCell => "captives need a place · open HQ, Captives",
         CityError::NoCaptive => "that choice is not open for this captive",
         CityError::NothingToLearn => "there is nothing more to learn from this captive",
@@ -3097,6 +3153,98 @@ mod tests {
         assert_eq!(kit(&app), Armour::Vest, "looking is free");
         click(&mut app, Action::Equip(plate));
         assert_eq!(kit(&app), Armour::Plate);
+    }
+
+    /// Nobody answers a call until the maker of a copied design sends raiders for it.
+    #[test]
+    fn a_raid_on_the_office_is_fought_or_conceded_and_survives_a_reload() {
+        use sim::{headquarters::Room, projects::Project, sites::Building};
+        let dir = tempfile::tempdir().unwrap();
+        let load = |name: &str| {
+            let mut app = city_app();
+            crate::saves::install(&mut app, dir.path().join(name)).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = load("raid.json");
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Restore(Room::Quarters));
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Wait);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Restore(Room::Workshop));
+        click(&mut app, Action::Back);
+        for _ in 0..60 {
+            let c = campaign(&app);
+            if c.raid_today().is_some() {
+                break;
+            }
+            let copied = [Project::GunPattern, Project::PlatePattern];
+            if let Some(&next) = copied.iter().find(|&&p| c.can_research(p).is_ok()) {
+                click(&mut app, Action::Office);
+                click(&mut app, Action::ResearchDesk);
+                click(&mut app, Action::Research(next));
+                click(&mut app, Action::Back);
+                click(&mut app, Action::Back);
+            }
+            click(&mut app, Action::Wait);
+        }
+        let raid = campaign(&app).raid_today().expect("raiders came");
+        let sim::city::Target::Papers(project) = raid.target else {
+            panic!("nobody is in the cells")
+        };
+        for copy in ["aside.json", "old.json"] {
+            std::fs::copy(dir.path().join("raid.json"), dir.path().join(copy)).unwrap();
+        }
+
+        // The door comes before the day.
+        let day = campaign(&app).day();
+        click(&mut app, Action::Wait);
+        assert_eq!(campaign(&app).day(), day);
+        click(&mut app, Action::File(Building::Office));
+        let page = hud_text(&mut app).join("\n");
+        assert!(page.contains(hud::research::name(project)), "{page}");
+        click(&mut app, Action::Launch(0));
+        let mission = campaign(&app).mission().expect("defending");
+        assert!(mission.raid.is_some());
+
+        // Resume the fight, hold the house and close the file.
+        let mut app = load("raid.json");
+        assert_eq!(campaign(&app).mission(), Some(mission));
+        win(&mut app.world_mut().resource_mut::<BattleSim>(), false);
+        let battle = app.world().resource::<BattleSim>();
+        let report = battle.dispatch(mission).unwrap().report();
+        assert!(report.as_ref().is_some_and(|r| r.raid.is_some()));
+        app.world_mut().resource_mut::<MissionResults>().0 = report;
+        app.update();
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        let mut app = load("raid.json");
+        let c = campaign(&app);
+        assert_eq!((c.day(), c.raid_today()), (day + 1, None));
+        assert!(!c.papers_stolen(project));
+        app.update();
+
+        // Stand aside instead.
+        let mut app = load("aside.json");
+        click(&mut app, Action::File(Building::Office));
+        click(&mut app, Action::StandAside);
+        assert!(campaign(&app).papers_stolen(project));
+        let c = campaign(&load("aside.json"));
+        assert!(c.papers_stolen(project));
+        assert_eq!((c.day(), c.raid_today()), (day, None));
+
+        // A journal from before raids keeps its history, and gets its first letter later.
+        let path = dir.path().join("old.json");
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 43.into();
+        std::fs::write(&path, old.to_string()).unwrap();
+        let mut app = load("old.json");
+        assert_eq!(campaign(&app).raid_expected(), None);
+        click(&mut app, Action::Wait);
+        assert!(campaign(&app).raid_expected().is_some());
+        assert_eq!(campaign(&load("old.json")), campaign(&app));
     }
 
     #[test]

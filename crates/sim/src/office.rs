@@ -3,16 +3,17 @@
 use crate::{
     battle::{
         Battle, Side, Unit,
-        raid::{Prize, Raid},
+        raid::{Custody, Prize, Raid},
     },
     civilians::{Affiliation, Civilian, CivilianId},
     fog::Facing,
     grid::{GridPos, Material, PartKind, TileGrid, TileGridBuilder},
     headquarters::Room,
     prototype_map::part,
-    ranged::{CARBINE, PISTOL},
+    ranged::CARBINE,
     replay::SimState,
-    soldiers::{Lineup, Soldier},
+    soldiers::{Lineup, Soldier, SoldierId},
+    staff::{Employee, Profession},
     turn::UnitId,
 };
 
@@ -178,55 +179,167 @@ pub fn shelf(prize: Prize) -> GridPos {
     }
 }
 
+/// The house's own floors. The street is at the top.
+pub fn floor_name(level: u8) -> String {
+    match STREET.checked_sub(level) {
+        Some(depth @ 1..) => format!("Basement {depth}"),
+        _ => "Street floor".into(),
+    }
+}
+
+/// Staff who can be in the building at once. Any others are out when the raiders come.
+pub const HOUSE_STAFF: usize = 6;
+/// Raiders in a raid.
+const RAIDERS: u16 = 5;
+/// One staff member's civilian id is this plus their place in `Defence::staff`.
+const FIRST_STAFF: u16 = 20;
+/// A room is wrecked once this fraction of its furniture and partitions is gone.
+const WRECKED_SHARE: usize = 3;
+
+/// The office as a raid finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Defence {
+    pub prize: Prize,
+    /// Which of `Room::ALL` are open.
+    pub rooms: [bool; 4],
+    pub staff: [Option<Employee>; HOUSE_STAFF],
+}
+
+impl Defence {
+    fn restored(self) -> Vec<Room> {
+        let rooms = Room::ALL.into_iter().zip(self.rooms);
+        rooms.filter(|(_, open)| *open).map(|(r, _)| r).collect()
+    }
+
+    /// The building with its people at their posts and the raiders on the doorstep. The caller
+    /// deploys the squad, which leaves only the posts it has agents for.
+    pub(crate) fn start(self, seed: u64) -> SimState {
+        let grid = house(&self.restored());
+        let mut units: Vec<_> = POSTS
+            .into_iter()
+            .zip(1_u8..)
+            .map(|(post, i)| {
+                let id = UnitId(i.into());
+                Unit::with_facing(id, Side::Squad, post, 10, 12 - i, Facing::North)
+                    .with_weapon(CARBINE)
+            })
+            .collect();
+        units.extend((0..RAIDERS).map(|i| {
+            let x = 10 + i;
+            Unit::with_facing(
+                UnitId(10 + i),
+                Side::Enemy,
+                at(x, 0, STREET),
+                8,
+                u8::try_from(8 - i).unwrap_or(1),
+                Facing::South,
+            )
+        }));
+        let staff = (FIRST_STAFF..)
+            .zip(self.staff)
+            .zip(DESKS)
+            .filter_map(|((id, employee), desk)| {
+                let desk = match employee?.profession {
+                    Profession::Medic => desk[0],
+                    Profession::Engineer => desk[1],
+                    Profession::Scientist => desk[2],
+                };
+                let id = CivilianId(id);
+                Some(Civilian::with_home(id, desk, Affiliation::Public, desk))
+            })
+            .collect();
+        let mut battle = Battle::with_civilians(units, staff);
+        battle.begin_raid(Raid::new(self.prize, shelf(self.prize), WAY_OUT));
+        let mut state = SimState::mission(grid, seed, battle, 0);
+        state.set_persistent_exits(true);
+        state
+    }
+}
+
+/// Where the squad waits: two at the street, two on the stairs and two by the cells and papers.
+const POSTS: [GridPos; 6] = [
+    at(4, 6, 2),
+    at(13, 6, 2),
+    at(12, 6, 1),
+    at(19, 6, 1),
+    at(12, 6, 0),
+    at(5, 6, 0),
+];
+/// For each place in the building: where a medic, an engineer or a scientist would be.
+const DESKS: [[GridPos; 3]; HOUSE_STAFF] = [
+    [at(12, 8, 1), at(18, 6, 1), at(4, 8, 0)],
+    [at(11, 8, 1), at(22, 6, 1), at(2, 8, 0)],
+    [at(13, 8, 1), at(18, 9, 1), at(6, 8, 0)],
+    [at(10, 8, 1), at(20, 9, 1), at(1, 8, 0)],
+    [at(14, 8, 1), at(22, 9, 1), at(3, 8, 0)],
+    [at(12, 6, 1), at(19, 9, 1), at(5, 8, 0)],
+];
+
+/// What a raid left behind.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Aftermath {
+    pub custody: Option<Custody>,
+    /// Places in `Defence::staff` whose people were killed.
+    pub dead: Vec<usize>,
+    pub hurt: Vec<usize>,
+    /// Rooms with a third or more of their fittings destroyed.
+    pub wrecked: Vec<Room>,
+}
+
+pub(crate) fn aftermath(state: &SimState) -> Option<Aftermath> {
+    let battle = state.battle()?;
+    let raid = battle.raid()?;
+    let crowd = battle.crowd();
+    let place = |c: &Civilian| c.id().0.checked_sub(FIRST_STAFF).map(usize::from);
+    let whole = house(&Room::ALL);
+    let wrecked = |room: &Room| {
+        let fittings: Vec<_> = whole
+            .iter()
+            .filter(|(p, part)| {
+                Bay::of(*p) == Some(Bay::Wing(*room)) && part.is_some_and(|part| part.blocks())
+            })
+            .map(|(p, _)| p)
+            .collect();
+        let gone = |p: &&GridPos| {
+            let part = state.grid().get(**p);
+            part.is_none_or(|part| part.kind == PartKind::Rubble)
+        };
+        fittings.iter().filter(gone).count() * WRECKED_SHARE >= fittings.len()
+    };
+    let living = crowd.present().iter().chain(crowd.evacuated());
+    Some(Aftermath {
+        custody: Some(raid.custody()),
+        dead: crowd.dead().iter().filter_map(place).collect(),
+        hurt: living.filter(|c| c.is_hurt()).filter_map(place).collect(),
+        wrecked: Room::ALL.into_iter().filter(wrecked).collect(),
+    })
+}
+
 /// A raid on a fully restored house, for playing on its own.
 pub fn mission(seed: u64) -> SimState {
-    let grid = house(&Room::ALL);
-    let mut units: Vec<_> = [
-        (4, 6, 2, Facing::North),
-        (13, 6, 2, Facing::North),
-        (12, 6, 1, Facing::North),
-        (19, 6, 1, Facing::North),
-    ]
-    .into_iter()
-    .zip(1_u8..)
-    .map(|((x, y, z, facing), i)| {
-        Unit::with_facing(
-            UnitId(i.into()),
-            Side::Squad,
-            at(x, y, z),
-            10,
-            12 - i,
-            facing,
-        )
-        .with_weapon(CARBINE)
-    })
-    .collect();
-    let raiders = [(12, 8), (11, 7), (13, 6), (10, 5), (14, 4)];
-    for (i, (x, initiative)) in (0_u16..).zip(raiders) {
-        let raider = Unit::with_facing(
-            UnitId(10 + i),
-            Side::Enemy,
-            at(x, 0, STREET),
-            8,
-            initiative,
-            Facing::South,
-        );
-        units.push(if i < 2 {
-            raider.with_weapon(PISTOL)
-        } else {
-            raider
-        });
-    }
-    let staff = [at(18, 8, 1), at(4, 8, 0), at(12, 8, 1)]
-        .into_iter()
-        .zip(20..)
-        .map(|(p, id)| Civilian::with_home(CivilianId(id), p, Affiliation::Public, p))
-        .collect();
-    let mut battle = Battle::with_civilians(units, staff);
+    let hire = |round, profession| {
+        Some(Employee {
+            id: SoldierId::professional(round, profession),
+            profession,
+        })
+    };
+    let defence = Defence {
+        prize: Prize::Captive,
+        rooms: [true; 4],
+        staff: [
+            hire(0, Profession::Engineer),
+            hire(0, Profession::Scientist),
+            hire(0, Profession::Medic),
+            None,
+            None,
+            None,
+        ],
+    };
+    let mut state = defence.start(seed);
     let squad = [1, 2, 3, 4].map(|id| Some(Soldier::green(id)));
     if let Some(squad) = Lineup::checked(squad) {
-        battle.deploy(squad);
+        state.deploy(squad);
     }
-    battle.begin_raid(Raid::new(Prize::Captive, shelf(Prize::Captive), WAY_OUT));
-    SimState::mission(grid, seed, battle, 0)
+    state.arm_raiders(None);
+    state
 }

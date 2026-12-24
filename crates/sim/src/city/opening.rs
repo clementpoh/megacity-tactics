@@ -43,6 +43,7 @@ impl Campaign {
             two_taps: None,
             contact: None,
             graft: None,
+            raid: None,
             stoker: None,
             large_stoker: false,
             issue: None,

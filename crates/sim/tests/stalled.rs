@@ -249,6 +249,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             two_taps: None,
             contact: None,
             graft: None,
+            raid: None,
             stoker: None,
             large_stoker: false,
             issue: None,

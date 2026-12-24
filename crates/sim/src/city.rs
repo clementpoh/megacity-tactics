@@ -47,6 +47,8 @@ mod questioning;
 pub use questioning::*;
 mod sharing;
 pub use sharing::*;
+mod raids;
+pub use raids::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -229,6 +231,8 @@ impl ResponseRules {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
     pub graft: Option<Graft>,
+    /// The office itself, when raiders are at the door.
+    pub raid: Option<crate::office::Defence>,
     pub response: ResponseRules,
     pub early_ward: Option<crate::battle::early_ward::Returnee>,
     pub third_shift: Option<crate::battle::shift::Brief>,
@@ -290,6 +294,18 @@ pub enum CityEvent {
         agent: SoldierId,
         lost: Item,
     },
+    /// A letter: raiders come tomorrow for this, unless it is gone by then.
+    RaidWarning(Target),
+    /// What they wanted is no longer here.
+    RaidCalledOff,
+    RaidersArrived(Target),
+    RaidOver {
+        target: Target,
+        taken: bool,
+    },
+    StaffKilled(SoldierId),
+    StaffWounded(SoldierId),
+    RoomWrecked(Room),
     /// Patrols across the city carry better gear from today.
     PatrolsEquipped(Grade),
     SpecimenFiled(SpecimenChoice),
@@ -466,6 +482,8 @@ pub enum CityError {
     NoIncident,
     /// A Pax Mutual inquiry keeps the agency out of the district.
     DistrictClosed,
+    /// Raiders are at the office door: nothing else can happen until they are dealt with.
+    RaidersAtDoor,
     /// A mission is already under way: debrief it first.
     MissionUnderway,
     /// There is no mission to debrief.
@@ -489,6 +507,11 @@ impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
         if self.is_opening() {
             return crate::orchard::campaign_search();
+        }
+        if let Some(defence) = self.raid {
+            let mut state = self.prepare(defence.start(self.seed));
+            state.arm_raiders(self.issue);
+            return state;
         }
         if let Some(person) = self.early_ward {
             return self.prepare(crate::battle::early_ward::hospital(
@@ -614,6 +637,7 @@ pub struct Campaign {
     audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
+    raids: raids::Raids,
     questions: questioning::Questions,
     next_captive: u32,
     creatures: crate::catalogue::Files,
@@ -687,6 +711,7 @@ impl Campaign {
             audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
+            raids: raids::Raids::default(),
             questions: questioning::Questions::default(),
             next_captive: 0,
             creatures: Default::default(),
@@ -776,11 +801,12 @@ impl Campaign {
         if !self.headquarters.allows(order, self.day()) {
             return Err(CityError::RoomUnavailable);
         }
-        if self.funding < order.price() {
+        let price = self.headquarters.price(order);
+        if self.funding < price {
             return Err(CityError::InsufficientFunds);
         }
         self.headquarters.start(order, self.day());
-        self.funding -= order.price();
+        self.funding -= price;
         Ok(())
     }
 
@@ -804,6 +830,10 @@ impl Campaign {
         self.pressure.aid_due
     }
     pub fn start_operation(&self, plan: MissionPlan) -> crate::replay::SimState {
+        if plan.raid.is_some() {
+            // There is nowhere to withdraw to.
+            return plan.start();
+        }
         plan.start()
             .with_extraction(self.roster.recovery_target(plan.district))
     }
@@ -858,12 +888,20 @@ impl Campaign {
     }
 
     pub fn incident(&self, district: DistrictId) -> Option<Incident> {
+        if district == Location::OFFICE.building().district()
+            && let Some(raid) = self.raid_case()
+        {
+            return Some(raid);
+        }
         self.incidents.get(&district).copied()
     }
 
     /// Days left on a district's inquiry, if it has one.
     pub fn closed_for(&self, district: DistrictId) -> Option<u32> {
-        self.closed.get(&district).copied()
+        self.closed
+            .get(&district)
+            .copied()
+            .filter(|_| self.raid_today().is_none())
     }
 
     pub fn record(&self, building: Building) -> Option<SiteRecord> {
@@ -894,6 +932,7 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()?;
         self.cells_ready()?;
         Ok(self.pass_day(true))
     }
@@ -1036,16 +1075,20 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        self.cells_ready()?;
+        let raid = self.raid_today();
+        if raid.is_none() {
+            self.cells_ready()?;
+        }
         if self.district(district).is_none() {
             return Err(CityError::UnknownDistrict);
         }
-        if self.closed.contains_key(&district) {
+        if raid.is_some() && district != Location::OFFICE.building().district() {
+            return Err(CityError::RaidersAtDoor);
+        }
+        if self.closed_for(district).is_some() {
             return Err(CityError::DistrictClosed);
         }
-        if !self.incidents.contains_key(&district) {
-            return Err(CityError::NoIncident);
-        }
+        let incident = self.incident(district).ok_or(CityError::NoIncident)?;
         let lineup = self
             .roster
             .lineup(self.day())
@@ -1053,14 +1096,21 @@ impl Campaign {
         let lineup = prepare(lineup)
             .ok_or(CityError::WrongSquad)?
             .briefed(self.briefing());
-        let incident = self
-            .incidents
-            .remove(&district)
-            .ok_or(CityError::NoIncident)?;
+        // The case that was waiting in the office's own district is still there afterwards.
+        if raid.is_none() {
+            self.incidents.remove(&district);
+        }
         let seed = self.rng.next_u64();
-        let plan = self
+        let mut plan = self
             .plan(district, incident, Some(lineup), modern, stoker, seed)
             .ok_or(CityError::UnknownDistrict)?;
+        if let Some(raid) = raid {
+            // Whatever is loose in the district is not in the house.
+            plan.raid = Some(self.defence(raid));
+            plan.conditions = modern.then(Conditions::default);
+            plan.stoker = None;
+            plan.heat = 0;
+        }
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1094,6 +1144,7 @@ impl Campaign {
             third_shift: incident.third_shift,
             two_taps: incident.two_taps,
             graft: incident.graft,
+            raid: None,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -1119,10 +1170,15 @@ impl Campaign {
     /// The historical launches skip this, so their patrols keep one pistol.
     fn equip_patrol(&mut self) -> Result<MissionPlan, CityError> {
         let mut plan = self.mission.ok_or(CityError::NoMission)?;
-        plan.issue = self.issue_for(plan);
-        plan.crew = self.employer(plan).and_then(|client| {
-            Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
-        });
+        if let Some(raid) = self.raid_today() {
+            plan.issue = Some(self.raid_issue(raid));
+            plan.crew = Some(raid.crew);
+        } else {
+            plan.issue = self.issue_for(plan);
+            plan.crew = self.employer(plan).and_then(|client| {
+                Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
+            });
+        }
         plan.salvage = true;
         self.mission = Some(plan);
         Ok(plan)
@@ -1284,6 +1340,15 @@ impl Campaign {
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.creatures.report(self.day(), &report.encounters);
         self.mission = None;
+        if let Some(defence) = plan.raid {
+            // Nobody outside owns the office or files a report on it, so there is no fee,
+            // no cover-up and no standing to settle.
+            self.settle_raid(defence, report, &mut events);
+            events.extend(self.end_day(MISSION_HOURS, true));
+            self.take_in(plan, report, None, false, &[], &mut events);
+            self.remember(&events);
+            return Ok(events);
+        }
         if let Some(choice) = custody {
             if choice == SpecimenChoice::Retain {
                 self.vatborn_research = Research::Recovered(plan.district);
@@ -1545,6 +1610,8 @@ impl Campaign {
         }
 
         self.settle_accounts(&mut events);
+        self.hold_up_work();
+        self.advance_raids(&mut events);
 
         let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;
         // Outside crews compete for cases still open after a day. Resolve in
@@ -1715,6 +1782,7 @@ impl crate::battle::trial::TrialKind {
             two_taps: None,
             contact: None,
             graft: None,
+            raid: None,
             stoker: None,
             large_stoker: false,
             issue: None,
