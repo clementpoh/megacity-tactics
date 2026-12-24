@@ -1194,6 +1194,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
+        CityError::NotForSale => "nobody sells that",
+        CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",
         CityError::OutOfStock => "none left in the stores",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",

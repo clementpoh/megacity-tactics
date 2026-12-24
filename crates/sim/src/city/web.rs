@@ -3,6 +3,7 @@
 use super::*;
 use crate::battle::UnitKind;
 use crate::equipment::Item;
+use crate::makers;
 use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
 use crate::soldiers::SoldierId;
 use std::collections::BTreeSet;
@@ -14,6 +15,8 @@ pub(super) struct Web {
     /// Projects under way, with the day each is ready.
     working: BTreeMap<Project, u64>,
     done: BTreeSet<Project>,
+    /// Items bought from their makers, on top of `Item::stock`.
+    bought: Vec<Item>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,7 +205,9 @@ impl Campaign {
         if item.pattern().is_some_and(|p| self.researched(p)) {
             return Supply::Unlimited;
         }
-        item.stock().map_or(Supply::Unlimited, |owned| {
+        item.stock().map_or(Supply::Unlimited, |issued| {
+            let bought = self.web.bought.iter().filter(|&&i| i == item).count();
+            let owned = issued.saturating_add(bought);
             let held = self
                 .roster
                 .members()
@@ -214,6 +219,33 @@ impl Campaign {
                 owned,
             }
         })
+    }
+
+    /// The price of one more `item` today. The error is the first thing in the way.
+    pub fn can_buy(&self, item: Item) -> Result<i32, CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        let price = makers::price(item).ok_or(CityError::NotForSale)?;
+        if self.supply(item) == Supply::Unlimited {
+            return Err(CityError::NotForSale);
+        }
+        let seller = makers::maker(item).and_then(|m| m.faction());
+        if seller.is_some_and(|f| self.standing(f) <= HOSTILE) {
+            return Err(CityError::SupplierRefuses);
+        }
+        if self.funding < price {
+            return Err(CityError::InsufficientFunds);
+        }
+        Ok(price)
+    }
+
+    /// Buy one from its maker, delivered at once. A refused order changes nothing.
+    pub fn buy(&mut self, item: Item) -> Result<(), CityError> {
+        let price = self.can_buy(item)?;
+        self.funding -= price;
+        self.web.bought.push(item);
+        Ok(())
     }
 
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.

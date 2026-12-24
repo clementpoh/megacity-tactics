@@ -147,7 +147,7 @@ Factions come in two tiers. The 8 to 10 major factions above have full agendas a
 
 | Organization | Patron | Role for the player | Horror angle |
 | --- | --- | --- | --- |
-| Greaves Ordnance (arms manufacturer; proposed name) | Founders' Reserve, which underwrote the founding garrison's arms | Sells ballistics and standard armour; buys what the agency manufactures; supplies the black market | Wants horror-derived tech to sell |
+| Greaves Ordnance (arms manufacturer) | Founders' Reserve, which underwrote the founding garrison's arms | [Sells guns and vests](equipment.md#makers-and-sellers) to everyone; buys what the agency manufactures; supplies the black market | Wants horror-derived tech to sell |
 | Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
 | University | Senate | Research partner that speeds up projects | Shared findings can leak |
 | Undercity gangs | Rivals of the police; hired by any faction for proxy work | Human enemies on missions; sometimes informants | Hear about the signs below first |

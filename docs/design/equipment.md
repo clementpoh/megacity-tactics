@@ -25,12 +25,34 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Bulwark plate | Stops the first 6 damage. Resists shoves like plate, with no slower steps | 2, after Bulwark plate |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 
+- **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
 - **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
 - **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.
 - **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour. So do missions already under way in an older save.
+
+## Makers and sellers
+
+Clement asked on 2026-12-24 for weapons to say who made them and who you buy them from, and agreed to the makers below the same day. An item is called by its maker and its plain name, such as "Greaves carbine". Separate product names were drafted and he then asked whether they were too much, so they are left out for now. The buying rules are Claude's proposal and their numbers are placeholders ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md#amendment-2026-12-24-makers-and-buying)).
+
+**Rules built, not yet on screen.** No page shows a maker or offers a sale yet.
+
+| Maker and seller | Free issue | Sold at 15 funds each |
+| --- | --- | --- |
+| Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle |
+| Pax Mutual | Pax stun baton | Pax suppressed pistol |
+| Caisson Syndicate | Caisson knife | Caisson plate |
+| Watershed Conservancy | | Not for sale: the Conservancy sealed suit that patrols wear |
+| The Bureau's own workshop | | Not for sale: composite vest, sealed suit and Bulwark plate, once researched |
+
+- **The maker is the seller.** Each item has one make, so there are no rival versions to compare.
+- **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
+- **Buying adds one to the stores at once,** between missions. It stays there like the rest of the stock.
+- **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
+- **Basic issue is always free,** so no quarrel leaves the squad unarmed.
+- **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
 
 ## The equipment screen
 
@@ -50,7 +72,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
 - **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Licences and recovered gear are not built.
 - **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. The Catalogue and the battle do not use it yet.
-- **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles). Not built: everything in the stores is the Bureau's own until licences exist.
+- **The faction shows on the card.** Its crest marks who [makes and sells](#makers-and-sellers) the item, so the choice stays [political](#principles). Not built on the card.
 - **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name. The sources are [the item sheet](../../art/ui/equipment.svg) and [the figure](../../art/ui/figure.svg), whose armour and main weapon are layers over one body. Run `python3 scripts/export_icons.py` after editing them. The secondary is not drawn on the figure.
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
@@ -125,7 +147,7 @@ No weapon is best at everything. Each trades killing power against bulk, noise, 
 
 | Weapon | Owner | Bulk | Shot AP | Damage | Accuracy | Optimal / max range | Loudness |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Suppressed pistol | Greaves Ordnance (licence) | Light (fits secondary) | 2 | 3 | 70 | 2 / 5 | Muffled |
+| Suppressed pistol | Pax Mutual | Light (fits secondary) | 2 | 3 | 70 | 2 / 5 | Muffled |
 | Pistol | Greaves Ordnance | Light (fits secondary) | 2 | 3 | 70 | 3 / 6 | Gunfire |
 | Carbine | Greaves Ordnance | Standard | 2 | 4 | 75 | 5 / 8 | Gunfire |
 | Marksman rifle | Greaves Ordnance | Standard | 3 | 6 | 85 | 8 / 8 | Gunfire |
@@ -235,11 +257,11 @@ A proposed test loadout for the inventory system. Names are placeholders.
 
 | Item | Slot | Owner family | What it does |
 | --- | --- | --- | --- |
-| Carbine | Main weapon | Arms manufacturer | 2 AP, 4 damage, 75 accuracy, optimal 5, max 8 (ADR 0023) |
-| Pistol | Main weapon or secondary | Arms manufacturer | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
-| Knife | Secondary | Arms manufacturer | 2 AP, 4 damage: today's melee attack, unchanged |
+| Carbine | Main weapon | Greaves Ordnance | 2 AP, 4 damage, 75 accuracy, optimal 5, max 8 (ADR 0023) |
+| Pistol | Main weapon or secondary | Greaves Ordnance | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
+| Knife | Secondary | Caisson Syndicate | 2 AP, 4 damage: today's melee attack, unchanged |
 | (Unarmed) | None, always available | None | 2 AP, 2 damage |
-| Patrol vest | Armour | Arms manufacturer | 3 armour points, normal move |
+| Patrol vest | Armour | Greaves Ordnance | 3 armour points, normal move |
 | Steam canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: releases steam in a radius of 1, which lasts as steam does (2 rounds) and blocks sight and witnessing (ADR 0010). No new cloud type: the prototype stays within its surface limit (Clement, 2026-12-17). |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 

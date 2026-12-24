@@ -80,16 +80,16 @@ At any time the queue shows only what is open. What a project needs is shown onc
 
 ## Who owns which gear
 
-Each gear family has one owner, so a loadout says whom the agency depends on. Six owners, seven families:
+Each gear family has one owner, so a loadout says whom the agency depends on. [Makers and sellers](equipment.md#makers-and-sellers) lists who makes each item. Six owners:
 
 | Owner | Family | Supply lever |
 | --- | --- | --- |
-| Greaves Ordnance (arms manufacturer) | Ballistics, standard armour | Magazines and armour repairs are bought from them |
-| Pax Mutual | Energy kit (on Wellspring cells), restraint | Licence; the Wellspring also meters the cells |
-| Caisson Syndicate | Breaching and engineering | Charges and tools come through crews |
+| Greaves Ordnance (arms manufacturer) | Ballistics, vests | Magazines and vest repairs are bought from them |
+| Pax Mutual | Energy kit (on Wellspring cells), restraint, suppressed weapons | Licence; the Wellspring also meters the cells |
+| Caisson Syndicate | Breaching and engineering, plate armour | Charges, tools and plate come through crews |
 | House Amarant | Medicine and biotech | Licence; Amarant sees who was treated |
 | Panorama | Drones and broadcast | Licence; Panorama sees what the drones film |
-| Watershed Conservancy | Pumps and foam | Licence; supply follows the water ration |
+| Watershed Conservancy | Pumps, foam and its crews' sealed suits | Licence; supply follows the water ration |
 
 The Wellspring Authority owns no gear family. It holds a bigger lever: every energy weapon runs on its cells, and it controls the city's power and gas.
 
@@ -101,7 +101,7 @@ Open on day one. Human tech, so they cost only time and money.
 | --- | --- | --- |
 | S1 | Forensics | More evidence recovered per mission |
 | S2 | Cordon and crowd kit | Smoke canisters, barriers and loudhailers that cut witnesses |
-| S3 | Lean composites | The agency's own armour, using less mine metal: no Greaves supply needed, but weaker than plate |
+| S3 | Lean composites | The agency's own armour, using less mine metal: no outside supply needed, but weaker than plate |
 | S4 | Signals | Earlier incident warnings from Pax and Panorama traffic |
 | S5 | Home-built charges | Breaching charges without Caisson supply, with a bigger, less controlled blast |
 | S6 | Training doctrine | Green soldiers learn faster: below half a stat's cap, each qualifying deed counts double (ADR 0029, [soldiers.md](soldiers.md)) |
@@ -125,7 +125,7 @@ A project appears when the agency first gets the family's item by any route (ADR
 | --- | --- | --- | --- | --- |
 | C1 | Carbine pattern | Ballistics | First Greaves gun | The agency makes its own guns and magazines |
 | C2 | Quiet rounds | Ballistics | C1 | Shots that raise no gunfire scrutiny, for less damage |
-| C3 | Plate pattern | Armour | First Greaves plate | Heavy armour made and repaired at home |
+| C3 | Plate pattern | Armour | First Caisson plate | Heavy armour made and repaired at home |
 | C4 | Cell carbine | Energy | First Pax cell weapon | A ranged shot that electrifies water |
 | C5 | Stun baton | Restraint | First Pax baton | Melee knockdown, for taking captives (ADR 0027) |
 | C6 | Shaped charges | Breaching | First Caisson charge | Breaks one wall with no blast on the far side |

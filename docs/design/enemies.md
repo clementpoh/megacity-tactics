@@ -169,6 +169,8 @@ The employer is the faction on the worst terms with the place you are called to,
 | Wellspring, Watershed, Amarant | Pistol and sealed suit | **Live water does nothing to it,** and it walks straight through | Don't count on an electrified puddle to hold it back |
 | Caisson | Pistol and plate | **Hard to shove and hard to wear down,** but slow | Keep your distance and keep moving |
 
+The utility and Amarant patrols wear the Watershed Conservancy's own sealed suit, not the one the Bureau invents. See [Makers and sellers](equipment.md#makers-and-sellers).
+
 The scripted cases, the opening and the standalone studies keep their own enemies. Nobody on a patrol kneels.
 
 Play one late patrol on its own with `cargo run -- --section patrol`.
@@ -178,7 +180,7 @@ Play one late patrol on its own with `cargo run -- --section patrol`.
 The first of these is built.
 
 - **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](narrative/story.md#technology-level)).
-- **The black market.** Gangs and the Lidless buy from the arms manufacturer. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](narrative/story.md#research-and-technology)) comes back in the fight.
+- **The black market.** Gangs and the Lidless buy from Greaves Ordnance. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](narrative/story.md#research-and-technology)) comes back in the fight.
 - **Horror-derived kit.** In acts 2 and 3, Skyward and House Amarant field hybrid gear: grafts and relics. Each piece is evidence for the research web.
 
 **Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.

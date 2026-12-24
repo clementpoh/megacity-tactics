@@ -342,6 +342,10 @@ pub enum CityError {
     NoReadySoldiers,
     WrongSquad,
     OutOfStock,
+    /// Nobody sells it, or the Bureau already makes its own.
+    NotForSale,
+    /// The maker will not deal with the Bureau at this standing.
+    SupplierRefuses,
     /// Research has to make the item first.
     NotInvented,
     /// The project is finished, under way or not open yet.
