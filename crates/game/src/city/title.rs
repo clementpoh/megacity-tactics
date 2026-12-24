@@ -90,6 +90,7 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
         ("Large Stoker", Scenario::Study(Study::LargeStoker)),
         ("Bulwark", Scenario::Study(Study::Bulwark)),
         ("Vatborn", Scenario::Study(Study::Vatborn)),
+        ("Raid on the office", Scenario::Study(Study::Office)),
     ];
     list.push(("Below — The Third Shift", Scenario::ThirdShift));
     list.push(("The Early Ward", Scenario::EarlyWard));

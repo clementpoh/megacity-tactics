@@ -328,6 +328,7 @@ fn staged(sim: &BattleSim) -> Plan<'_> {
         site: sim.location(),
         orchard: sim.is_orchard(),
         early_ward: sim.battle().is_some_and(|b| b.early_ward().is_some()),
+        office: sim.battle().is_some_and(|b| b.raid().is_some()),
         storey: sim.storey(),
         original: sim.start().grid(),
     }
@@ -351,6 +352,7 @@ fn no_generated_section_draws_a_wall_you_can_walk_or_see_through() {
                             site: Some(site),
                             orchard: false,
                             early_ward: false,
+                            office: false,
                             storey: Storey::for_area(site.area()),
                             original: state.grid(),
                         };

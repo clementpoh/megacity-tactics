@@ -48,7 +48,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Whether research or events gate the acts. Leaning toward research: the [case boards](research.md#case-boards) count the acts today, but nothing else in the city waits for one (see [Research structure](narrative/story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
 - [ ] Whether the player ever chooses which [conflicting account](narrative/story.md#accounts-that-disagree) the Bureau puts on file, and what each faction does about it.
 - [ ] Whether a false lead on a case board should be able to send the squad on a bad mission, as first proposed.
-- [ ] How a raid on the headquarters plays: who comes, what starts it and what the Bureau can lose (ADR 0017, agreed 2026-12-24, not built).
+- [ ] What starts a [raid on the headquarters](headquarters-raid.md), how often, and whether a day's warning is right (ADR 0017). The fight itself is playable on its own.
 - [ ] Campaign length in in-game days, which sets where the [calendar anchors](narrative/campaign-structure.md#calendar-anchors) fall and whether a second natural Dimming occurs (see [Station Zero](narrative/story.md#station-zero)).
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Refine the four [ending families](narrative/story.md#endings) and which factions back each.

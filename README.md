@@ -346,6 +346,10 @@ For the [Senate study](docs/design/fittings.md#senate-visual-study), use `senate
 for seven fixed views, `senate-live` for the tactical cameras and `senate-vote`
 for the staged roll call. Play the evacuation with `cargo run -- --section senate`.
 
+### Raid on the office
+
+Run `cargo run -- --section office`. Raiders come through the street door for the captive in Containment, two floors down. Press **O** to see what they are after. A raider has to end a turn beside it, and then runs for the street. Put them down and move an agent beside what they dropped to get it back. [The design page](docs/design/headquarters-raid.md) says what is built.
+
 ## Tactical view
 
 The upper right panel gives the objective and current progress. Gold arrows mark

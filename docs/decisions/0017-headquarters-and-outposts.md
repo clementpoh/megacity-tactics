@@ -51,4 +51,17 @@ Clement asked for outposts and staff "in parallel" with other work on 2026-12-24
 
 **Decided 2026-12-24:** new cases in an outpost's district wait one day longer for the Bureau, so where a lease is matters as well as what it does.
 
-**Decided 2026-12-24:** enemies can raid the headquarters. It comes after outposts and staff, as a defence mission inside the office with its own map and rules for losing rooms or people. Nothing is built yet.
+**Decided 2026-12-24:** enemies can raid the headquarters. It comes after outposts and staff, as a defence mission inside the office with its own map and rules for losing rooms or people.
+
+## Amendment 2026-12-24: raids on the headquarters (partly built)
+
+**Decided by Clement:** staff are in the building during a raid and can be killed for good. A wrecked room closes until it is repaired for half its price. This is not built.
+
+**Proposed, and playable on its own:** raiders come for one thing the Bureau chose to keep. Two rules make that a fight about a place and not a count of bodies:
+
+- **A raider has to end a turn beside the prize to take it.** Whoever has it stops fighting and runs for the street. If they go down, it drops, and an agent beside it takes it back.
+- **The raid is over when the prize is out or the raiders are.** Once the squad has it back, the raiders leave.
+
+The alternative was a last stand against a fixed number of raiders. It would have been simpler, but it would play like any other fight and give no reason to split the squad.
+
+[When they come to the office](../design/headquarters-raid.md) has the map, the numbers and the proposals still open: what starts a raid, the warning, and who defends.

@@ -703,7 +703,7 @@ pub(in crate::battle_view) fn draw(
             ))
             .with_children(|p| {
                 if let Some(level) = menu.overview().filter(|_| paused.is_none()) {
-                    let floor = floor_label(sim.location(), Some(level));
+                    let floor = floor_label(&sim, Some(level));
                     let levels = sim.state().grid().dims().2;
                     overview::legend(p, &f, &keys, &floor, levels);
                 } else {

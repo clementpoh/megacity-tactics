@@ -540,6 +540,11 @@ pub fn show_results(
             }
         }
 
+        if let Some(raid) = sim.as_deref().and_then(|s| s.battle()?.raid()) {
+            lines[0] = "MISSION RESULTS  /  Raid on the office".into();
+            lines[2] = crate::battle_view::raid::outcome(raid, report.outcome);
+        }
+
         if let Some(sim) = sim.as_deref()
             && let Some(location) = sim.location()
         {

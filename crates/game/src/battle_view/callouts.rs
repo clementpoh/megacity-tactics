@@ -3,6 +3,7 @@
 //! log holds the exact figures.
 use super::{feedback::Before, hud::HudAssets, *};
 use sim::{
+    battle::raid::Custody,
     events::Event,
     grid::{EmbeddedSystem, Surface},
     soldiers::Down,
@@ -102,6 +103,12 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
+        Event::Prize { custody, .. } => match custody {
+            Custody::Taken { by, .. } => (Over::Unit(by), "Has it", Tone::Harm, Note),
+            Custody::Dropped(at) => (Over::Cell(at), "Dropped", Tone::Plain, Note),
+            // The log says the rest: nobody in particular took it back or got away.
+            Custody::Kept(_) | Custody::Recovered | Custody::Lost => return None,
+        },
         // The crowd's own change says who was hurt, and the grid's says what broke.
         Event::StrayCivilian { .. }
         | Event::CivilianKnockedOut { .. }
@@ -112,6 +119,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         // The picture on the floor says it.
         | Event::DroppedGear { .. }
         | Event::Took { .. }
+        | Event::RaiderLeft { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
         | Event::Stood { .. }

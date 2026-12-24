@@ -45,6 +45,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |
 | `crates/sim/src/headquarters.rs` | Office restoration work orders (ADR 0033). |
 | `crates/sim/src/sites.rs`, `venues.rs`, `assembly.rs` | The city registry of properties, areas and sections (ADR 0033, 0034); the section maps built from plans and room kits (ADR 0032). |
+| `crates/sim/src/office.rs`, `battle/raid.rs` | The Bureau's own office as a map that follows the restored rooms, and the raid on it (ADR 0017): what the raiders want and who has it. `examples/raid_trial` plays it with scripted defenders. |
 | `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
 | `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |

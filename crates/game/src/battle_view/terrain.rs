@@ -971,7 +971,7 @@ pub(super) fn choices(
         || {
             format!(
                 "{}  ·  {}, {}",
-                hud::floor_label(sim.location(), Some(at.z)),
+                hud::floor_label(sim, Some(at.z)),
                 at.x,
                 at.y
             )

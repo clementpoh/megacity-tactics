@@ -28,9 +28,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 37;
+const VERSION: u8 = 38;
 /// The first recording whose patrols can use what the Bureau shared (ADR 0016).
 const GIFTS: u8 = 37;
+/// The raid on the office joined the standalone cases.
+const OFFICE_RAID: u8 = 38;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose patrols have a name.
@@ -74,11 +76,12 @@ pub enum Study {
     Orchard,
     OrchardSearch,
     Founders,
+    Office,
 }
 
 impl Study {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
@@ -86,12 +89,14 @@ impl Study {
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
+        Self::Office,
     ];
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(),
             Self::OrchardSearch => sim::orchard::search(),
             Self::Founders => sim::orchard::campaign_search(),
+            Self::Office => sim::office::mission(sim::office::SEED),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Stoker => sim::battle::stoker_study(),
@@ -110,6 +115,7 @@ impl Study {
     fn seed(self) -> u64 {
         match self {
             Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
+            Self::Office => sim::office::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             Self::Vatborn => sim::battle::VATBORN_SEED,
             _ => sim::battle::STUDY_SEED,
@@ -872,6 +878,7 @@ impl Recorder {
                     Study::Orchard => "orchard",
                     Study::OrchardSearch => "orchard-search",
                     Study::Founders => "orchard-founders",
+                    Study::Office => "office",
                     Study::Bulwark => "bulwark",
                     Study::Vatborn => "vatborn",
                     Study::Stoker | Study::LargeStoker => "stoker",
@@ -1220,6 +1227,7 @@ fn read_recording(
         Some("orchard") => Some(Study::Orchard),
         Some("orchard-search") => Some(Study::OrchardSearch),
         Some("orchard-founders") => Some(Study::Founders),
+        Some("office") => Some(Study::Office),
         Some("bulwark") => Some(Study::Bulwark),
         Some("vatborn") => Some(Study::Vatborn),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
@@ -1240,6 +1248,7 @@ fn read_recording(
             || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
             || (kind == Study::Bulwark && version < 15)
             || (kind == Study::Vatborn && version < 16)
+            || (kind == Study::Office && version < OFFICE_RAID)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()

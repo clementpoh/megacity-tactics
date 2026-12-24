@@ -211,6 +211,8 @@ impl Pending {
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
                 | Event::Took { .. }
+                | Event::Prize { .. }
+                | Event::RaiderLeft { .. }
                 | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }

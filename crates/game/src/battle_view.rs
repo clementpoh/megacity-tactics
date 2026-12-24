@@ -19,6 +19,7 @@ mod inspection;
 mod paint;
 pub(crate) mod passage;
 mod pips;
+pub(crate) mod raid;
 pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub use hud::HudInput;
