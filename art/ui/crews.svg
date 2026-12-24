@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="68" viewBox="0 0 340 68" fill="none">
+  <g id="Tallymen" transform="translate(2 2) scale(1.33333333)">
+    <path fill="#6e2b2b" d="M24 1L44 12.5V35.5L24 47L4 35.5V12.5Z"/>
+    <path stroke="#f3e2bd" stroke-width="1.6" stroke-dasharray="3 2" stroke-linejoin="round" d="M24 4.4L41 14.2V33.8L24 43.6L7 33.8V14.2Z"/>
+    <path stroke="#f3e2bd" stroke-width="3.2" stroke-linecap="round" d="M15.6 15V33M21.2 15V33M26.8 15V33M32.4 15V33M12.4 29.5L35.6 18.5"/>
+  </g>
+  <g id="Sumpers" transform="translate(70 2) scale(1.33333333)">
+    <path fill="#dcb23c" d="M24 1L44 12.5V35.5L24 47L4 35.5V12.5Z"/>
+    <path stroke="#26323a" stroke-width="1.6" stroke-dasharray="3 2" stroke-linejoin="round" d="M24 4.4L41 14.2V33.8L24 43.6L7 33.8V14.2Z"/>
+    <path fill="#26323a" d="M11 13.5H14.5V15.2H25.5A7.5 7.5 0 0 1 33 22.7V24H34.7V27.5H24.3V24H26V22.7A.5 .5 0 0 0 25.5 22.2H14.5V24H11Z"/>
+    <path fill="#26323a" d="M29.5 29.2C29.5 29.2 33.4 33.4 33.4 36A3.9 3.9 0 0 1 25.6 36C25.6 33.4 29.5 29.2 29.5 29.2Z"/>
+  </g>
+  <g id="Ferrymen" transform="translate(138 2) scale(1.33333333)">
+    <path fill="#2d6470" d="M24 1L44 12.5V35.5L24 47L4 35.5V12.5Z"/>
+    <path stroke="#f3e2bd" stroke-width="1.6" stroke-dasharray="3 2" stroke-linejoin="round" d="M24 4.4L41 14.2V33.8L24 43.6L7 33.8V14.2Z"/>
+    <path fill="#f3e2bd" d="M10.5 26.5H37.5L33 34H15ZM17 17.5H26V25H17Z"/>
+    <path stroke="#2d6470" stroke-width="1.6" d="M21.5 17.5V25M17 21.2H26"/>
+    <path stroke="#f3e2bd" stroke-width="2.8" stroke-linecap="round" d="M31.5 11.5V25"/>
+  </g>
+  <g id="QuietHours" transform="translate(206 2) scale(1.33333333)">
+    <path fill="#2b2947" d="M24 1L44 12.5V35.5L24 47L4 35.5V12.5Z"/>
+    <path stroke="#d9dbe6" stroke-width="1.6" stroke-dasharray="3 2" stroke-linejoin="round" d="M24 4.4L41 14.2V33.8L24 43.6L7 33.8V14.2Z"/>
+    <path fill="#d9dbe6" d="M27.5 11.5A13 13 0 1 0 35.8 30.2A10.6 10.6 0 1 1 27.5 11.5Z"/>
+    <path fill="#d9dbe6" d="M28.6 18.5A3.5 3.5 0 0 1 30.6 24.9L31.9 30H25.3L26.6 24.9A3.5 3.5 0 0 1 28.6 18.5Z"/>
+  </g>
+  <g id="OldGarrison" transform="translate(274 2) scale(1.33333333)">
+    <path fill="#6f6a3c" d="M24 1L44 12.5V35.5L24 47L4 35.5V12.5Z"/>
+    <path stroke="#f3e2bd" stroke-width="1.6" stroke-dasharray="3 2" stroke-linejoin="round" d="M24 4.4L41 14.2V33.8L24 43.6L7 33.8V14.2Z"/>
+    <path fill="#f3e2bd" fill-rule="evenodd" d="M13.5 12.5H18V16H21.7V12.5H26.3V16H30V12.5H34.5V20H32.5V35.5H15.5V20H13.5ZM20 35.5H28V27.5A4 4 0 0 0 20 27.5Z"/>
+  </g>
+</svg>
