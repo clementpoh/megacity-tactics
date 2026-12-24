@@ -1,0 +1,117 @@
+# Gangs and private forces
+
+[Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
+
+**Not built.** Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+
+The factions of Daymark do not send their own people to raid each other. They hire someone. Today those people are anonymous gunmen. Here they get names, habits and reasons of their own.
+
+## The five groups
+
+| Group | Who they are | What they do in a fight | Grudge (proposed) | Usual client (proposed) |
+| --- | --- | --- | --- | --- |
+| **Tallymen** (gang) | Debt collectors for ration loans | Drag a civilian towards an exit | Caisson Syndicate, whose hardship fund lends for nothing | Founders' Reserve |
+| **Sumpers** (gang) | Water thieves from the old tunnels | Break pipes and flood the floor | Watershed Conservancy, whose water they steal | Wellspring Authority |
+| **Ferrymen** (semi-criminal) | Smugglers who run the black market | Grab the goods and run | Panorama, which exposed one of their routes | Skyward |
+| **Quiet Hours** (private security) | Discreet guards for the rich, undercutting Pax | Hold a position, and leave when losses cost more than the contract | Pax Mutual | House Amarant |
+| **Old Garrison** (mercenaries) | Heirs of the founders' disbanded soldiers | Blow through walls, later in the campaign | The Senate, which disbanded them | Pax Mutual |
+
+**House security is separate.** Wellspring's wardens and the Conservancy's bailiffs wear their own colours and guard their own buildings. They are [rosters under a faction](factions.md#minor-organizations), and Pax remains the city's private police.
+
+## In the field
+
+The details in this section are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
+
+- **Tallymen: stop the one who is leaving.** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians.
+- **Sumpers: watch the floor.** One of them breaks a water main or a valve, and the ordinary [flooding rules](tactical.md) do the rest. Silt welcome the water, and a cut cable makes it deadly to everyone, the Sumpers included.
+- **Ferrymen: they are not here for you.** They want one marked crate. They shoot only when someone is in the way, and leave once they have it. The player can let them go, take the crate first or follow it home.
+- **Quiet Hours: make it expensive.** They hold one room, never chase, and keep a shot for Guard. When half of them are down they walk out, and the way is open. A stun baton counts as well as a bullet.
+- **Old Garrison: do not trust the wall.** One of them places a [breaching charge](equipment.md#what-you-can-play). It goes off at the start of their next turn, so the squad has a moment to move. They first appear on day 14, and bring one charge.
+
+**Still one gun on a patrol.** A second gunman in a trial raised late defeats from 6% to 34% ([results](playtests/campaign-results.md#better-equipped-patrols-on-2026-12-24)). A new behaviour is a difficulty increase too, so measure each one alone before adding the next.
+
+## Who sent them
+
+**You see the group. You do not see who paid.** Inspecting an enemy today names the employer from day 6. That gives away the one thing a [captive](campaign.md#captives) spends a day telling you.
+
+| What you have | What it tells you |
+| --- | --- |
+| Their clothes and habits | Which group it is, always |
+| Their usual client (proposed) | A guess. Any faction except the Senate can hire any group |
+| Their gear, from day 6 | A better guess. The client still pays for [the kit](enemies.md#what-you-meet-now), so sealed suits point to Wellspring, Watershed or Amarant |
+| A captive's statement | Proof, which can be shown or sold |
+
+The client is chosen as it is now: the faction on the worst terms with the raided address. The group is then drawn from those available, with the usual client's group more likely. A group never raids its own usual client.
+
+Caisson alone issues plate, so plate gives Caisson away. That can stay as an easy first deduction, or another faction can share the kit.
+
+**Captives (proposed).** Returning a gunman today earns standing with the employer, which would name them. This needs a small change to rules Clement has already confirmed:
+
+- **Return** opens once a statement has named the client. Everyone from that raid can then go home for standing.
+- **Ransom** is paid by the group itself. It brings the same funds and no standing.
+- **Sell** still costs standing with the client. The report says that word reached whoever hired them. Seeing whose standing fell is one way to find out, at a price.
+
+## A respectable front: Evenhand Household Credit
+
+**Agreed 2026-12-24:** on paper the Tallymen are a licensed lender with an office and polite staff, and the collectors are the same company after hours. The Bureau can deal with the lender openly until evidence ties it to the gang, then expose it or use it as leverage. The name, the loan, the evidence and the prices below are proposed.
+
+> **Evenhand Household Credit**
+>
+> *A little ahead, whenever you need it.*
+>
+> Ration credit in ten minutes. No visit from Pax. No questions about last month.
+
+Most of Evenhand is exactly what it looks like. Clerks who have never met a Tallyman lend water and power credit to families the bank turns away. Overdue accounts are passed to "field reconciliation", and nobody at the counter asks what that is. The Founders' Reserve funds the lender and calls it community outreach.
+
+**You can use it before you know.** When money is short, Evenhand offers the Bureau a loan: funds now, a larger sum back by a stated day. The offer shows both numbers. If you miss the day, the Tallymen call in the debt at your next case, and an outstanding loan is something they can tell Panorama about.
+
+**The link takes evidence.** Three things point at it, and any two are enough:
+
+1. A Tallyman's statement, which names a branch as well as a client.
+2. A ledger recovered from an Investigation, with the same account numbers as Evenhand's.
+3. A family who reported someone missing the week their loan fell due.
+
+Then it is a choice with no clean answer. Publishing exposes it, and the other two are kinds of leverage:
+
+| Choice | What you gain | What it costs |
+| --- | --- | --- |
+| **Publish it** | The gang loses its money and appears less often. Panorama and Caisson approve | The Reserve does not. Families lose the only lender who would see them |
+| **Take it to the Reserve** | Funds and standing. The Reserve quietly closes the collections desk | The gang finds another client, and the Reserve knows what you know |
+| **Keep it** | Your own loan is forgiven, and the Tallymen leave one case alone | If it comes out later, the Bureau hid it |
+
+**It also hides something worse.** People who owe money sometimes disappear, so a missing person in a poor ward has an ordinary explanation. Some of them were taken by the Tallymen and can be brought home. Others became [Windows](enemies.md), and the unpaid loan is why nobody looked.
+
+The other four groups do not need a front yet. One that is worked out in full should be more fun than five that are only signs on a door.
+
+## Between missions
+
+Proposed, and light on purpose.
+
+- **No standing meter.** Nine factions already make 36 pairs, and a tenth full faction would make 45. A group has its grudge, its usual client and at most one deal with the Bureau.
+- **The Ferrymen sell to you.** They stock the [scarce guns and plate](equipment.md#makers-and-sellers) at 25 funds, against 15 from the maker, and never refuse. That is the way round a maker who has stopped selling. Anything the Bureau sells to them can come back in enemy hands ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)).
+- **Damage follows the culprit.** The collateral tally does not ask who broke a pipe. Before the Sumpers are built it has to, or the Bureau pays for their work.
+- **A cover story.** The city already blames gangs for what it would rather not discuss. "It was the Sumpers" can explain a flooded floor that had something else in it.
+
+## What each group has noticed
+
+Drafts, one line each. They follow [the rule for unreliable accounts](narrative/story.md#accounts-that-disagree): people report what they saw and explain it badly.
+
+- **Tallymen:** some debtors come to the door smiling and pay in full. The collectors have stopped calling on them.
+- **Sumpers:** they no longer tap the deepest pipes. The old hands say the water pulls back.
+- **Ferrymen:** one sealed crate has been delivered four times. No one remembers collecting it.
+- **Quiet Hours:** the contract for one spire apartment asks the guards to face the wall.
+- **Old Garrison:** their oath names a door to be held. None of them knows where it is.
+
+## Order of building
+
+1. **Names and secrecy.** Show the group and hide the client, with the captive changes. This changes no difficulty.
+2. **Tallymen, Sumpers and Quiet Hours.** They play most differently from one another. Measure each alone.
+3. **Evenhand,** once the Tallymen are in the field.
+4. **Ferrymen and their market, then the Old Garrison.**
+
+## Open
+
+- Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
+- Whether returning a captive should wait for a statement, as proposed.
+- Whether an Evenhand loan is a tempting choice or only a trap. The player must see the price before accepting.
+- Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.

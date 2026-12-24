@@ -18,6 +18,10 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 [Design](../design/narrative/story.md#what-stays-unexplained)
 
+[0053 Gangs and private forces](0053-armed-groups.md) names the hired groups the squad fights and hides who paid them.
+
+[Design](../design/armed-groups.md)
+
 ## Squad and headquarters
 
 Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for research.
