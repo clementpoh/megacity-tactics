@@ -1133,6 +1133,7 @@ impl Layout {
         let house = |f| (names.name(f), Mark::of(f));
         let desk = |name: &str| (name.into(), Some(Mark::Crest(Crest::Bureau)));
         let ((from, crest), stamp) = match event {
+            Some(PatrolsEquipped(_)) => (desk("Field intelligence"), "WARNING"),
             Some(TeamSent(order)) => (house(order.faction), "DEPLOYED"),
             Some(IncidentOpened {
                 location,

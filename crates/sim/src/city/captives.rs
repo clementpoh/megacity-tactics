@@ -235,7 +235,10 @@ impl Campaign {
         events: &mut Vec<CityEvent>,
     ) {
         let host = plan.context.district_owner;
-        let employer = self.employer(plan);
+        // The gear in the field came from whoever hired them that day.
+        let employer = plan
+            .issue
+            .map_or_else(|| self.employer(plan), |i| Some(i.employer));
         let mut count = 0_u32;
         for captive in &report.captives {
             let vatborn = captive.kind == UnitKind::Vatborn;
@@ -281,7 +284,7 @@ impl Campaign {
     }
 
     /// Hired hands work for whoever gets on worst with the people they were sent to.
-    fn employer(&self, plan: MissionPlan) -> Option<FactionId> {
+    pub(super) fn employer(&self, plan: MissionPlan) -> Option<FactionId> {
         let host = plan.context.district_owner;
         TEAMS
             .into_iter()

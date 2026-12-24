@@ -306,6 +306,7 @@ impl Campaign {
             return Vec::new();
         };
         plan.large_stoker = plan.stoker.is_some();
+        plan.issue = self.issue_for(plan);
         let state = plan.start();
         let Some(battle) = state.battle() else {
             return Vec::new();

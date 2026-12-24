@@ -345,7 +345,9 @@ pub fn shot_details(
     mode: ShotMode,
 ) -> Option<(ShotPreview, Modifiers)> {
     let mut weapon = attacker.gun(mode)?;
-    weapon.accuracy = mode.base_accuracy(weapon);
+    weapon.accuracy = mode
+        .base_accuracy(weapon)
+        .saturating_sub(attacker.aim_penalty());
     let from = attacker.pos();
     let to = target_cell(grid, attacker, target);
     let range = distance(from, to);

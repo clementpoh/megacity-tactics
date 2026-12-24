@@ -211,6 +211,8 @@ pub struct Civilian {
     carrier: Option<UnitId>,
     health: Health,
     burning: u8,
+    /// Carries a pistol. A civilian never fires it (ADR 0021).
+    armed: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -233,6 +235,7 @@ impl Civilian {
             carrier: None,
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
+            armed: false,
         }
     }
 
@@ -262,6 +265,18 @@ impl Civilian {
     pub fn with_nature(mut self, nature: Nature) -> Self {
         self.nature = nature;
         self
+    }
+
+    /// The same civilian, carrying a pistol.
+    pub fn with_pistol(mut self) -> Self {
+        self.armed = true;
+        self
+    }
+
+    /// The gun it carries. The view shows this to anyone who can see the civilian, and it
+    /// says nothing about their nature.
+    pub fn weapon(&self) -> Option<crate::ranged::Weapon> {
+        self.armed.then_some(crate::ranged::PISTOL)
     }
 
     pub fn nature(&self) -> Nature {
@@ -380,6 +395,32 @@ impl Crowd {
                 && !crate::factions::CREW.contains(&c.id)
         }) {
             person.nature = Nature::Window;
+        }
+    }
+
+    /// Give `count` residents a pistol, starting from one the seed picks. Whether they are
+    /// a Window plays no part, so a gun is never a tell.
+    pub(crate) fn arm_residents(&mut self, count: usize, seed: u64) {
+        let mut residents: Vec<&mut Civilian> = self
+            .present
+            .iter_mut()
+            .filter(|c| {
+                c.role == Role::Bystander
+                    && c.affiliation == Affiliation::Public
+                    && c.down().is_none()
+                    && c.id != crate::objectives::STAFF
+                    && !crate::factions::CREW.contains(&c.id)
+            })
+            .collect();
+        let Some(first) = seed
+            .checked_rem(residents.len() as u64)
+            .and_then(|n| usize::try_from(n).ok())
+        else {
+            return;
+        };
+        residents.rotate_left(first);
+        for resident in residents.into_iter().take(count) {
+            resident.armed = true;
         }
     }
 
