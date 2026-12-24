@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names and hidden clients built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients and looks built
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -29,11 +29,18 @@ He then added "Also maybe a legitimate front of a criminal organization", and ag
 
 - **The Tallymen are a licensed lender on paper,** and the collectors are the same company after hours. The Bureau can deal with the lender openly until evidence ties it to the gang, then expose it or use it as leverage. There is no sixth group.
 
+He asked the same day for each group to have "iconography etc, and their own appearance too":
+
+- **Each group has its own patch, clothes and headgear.** The patch is a stitched hexagon, so it never looks like a faction's seal. The designs are Claude's.
+
+He confirmed one more rule by approving the change that built it:
+
+- **A captive can be returned only after a statement names the client,** and a group pays its own ransoms. This amends the owner rules in ADR 0027 that he confirmed earlier that day.
+
 Proposed by Claude, and not confirmed:
 
 - **The lender is called Evenhand Household Credit.** It lends to the Bureau, two of three pieces of evidence prove the link, and each choice after that has a price.
 - **The client still pays for the kit** ([ADR 0022](0022-enemy-gear-and-procurement.md)). The kit becomes a clue, and the four kits and their days do not change.
-- **A captive can be returned only after a statement names the client,** and a group pays its own ransoms. This would amend the owner rules in ADR 0027 that Clement confirmed on 2026-12-24.
 - The grudges, usual clients, field rules, the Ferrymen's market and the order of building.
 
 The full design is in [Gangs and private forces](../design/armed-groups.md).

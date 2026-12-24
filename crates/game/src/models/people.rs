@@ -6,7 +6,7 @@ use bevy::gltf::GltfMaterialName;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
-use super::actors::{Actor, ActorLook};
+use super::actors::{Actor, ActorLook, FinishPart};
 use super::motion::{Bystander, rig};
 use crate::battle_view::{CivilianMarker, UnitMarker, civilian_look};
 
@@ -161,7 +161,7 @@ impl Profile {
     }
 }
 
-fn color(rgb: u32) -> Color {
+pub(super) fn color(rgb: u32) -> Color {
     Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
 
@@ -173,7 +173,7 @@ fn lip_tint(skin: u32) -> u32 {
 }
 
 #[derive(Component)]
-pub(crate) struct Dye(u32);
+pub(crate) struct Dye(pub(super) u32);
 
 type Finishes = HashMap<(AssetId<StandardMaterial>, u32), Handle<StandardMaterial>>;
 
@@ -181,22 +181,34 @@ type Finishes = HashMap<(AssetId<StandardMaterial>, u32), Handle<StandardMateria
 // the original material, so retry until it can be copied.
 pub(crate) fn dye(
     mut commands: Commands,
-    mut parts: Query<(Entity, &Dye, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut parts: Query<(
+        Entity,
+        &Dye,
+        &mut MeshMaterial3d<StandardMaterial>,
+        Option<&mut FinishPart>,
+    )>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut cache: Local<Finishes>,
 ) {
-    for (entity, dye, mut handle) in &mut parts {
-        let key = (handle.id(), dye.0);
+    for (entity, dye, mut handle, mut finish) in &mut parts {
+        let cloth = finish
+            .as_deref_mut()
+            .map_or(&handle.0, |f| &*f.cloth())
+            .clone();
+        let key = (cloth.id(), dye.0);
         handle.0 = match cache.entry(key) {
             std::collections::hash_map::Entry::Occupied(entry) => entry.get().clone(),
             std::collections::hash_map::Entry::Vacant(entry) => {
-                let Some(mut variant) = materials.get(&handle.0).cloned() else {
+                let Some(mut variant) = materials.get(&cloth).cloned() else {
                     continue;
                 };
                 variant.base_color = color(dye.0);
                 entry.insert(materials.add(variant)).clone()
             }
         };
+        if let Some(finish) = &mut finish {
+            *finish.cloth() = handle.0.clone();
+        }
         commands.entity(entity).remove::<Dye>();
     }
 }
