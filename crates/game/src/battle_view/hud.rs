@@ -77,6 +77,8 @@ pub(super) enum Action {
     Log,
     Older,
     Newer,
+    FloorUp,
+    FloorDown,
     Close,
 }
 
@@ -98,6 +100,8 @@ impl Action {
             Self::Objective => Bind::Objective,
             Self::Older => Bind::Older,
             Self::Newer => Bind::Newer,
+            Self::FloorUp => Bind::Up,
+            Self::FloorDown => Bind::Down,
             Self::Close => return None,
         })
     }
@@ -120,6 +124,16 @@ pub struct HudInput {
     help: bool,
     page: usize,
     generation: u64,
+}
+
+impl HudInput {
+    pub(crate) fn floor_up(&self) -> bool {
+        self.pressed == Some(Action::FloorUp)
+    }
+
+    pub(crate) fn floor_down(&self) -> bool {
+        self.pressed == Some(Action::FloorDown)
+    }
 }
 
 const PAGE_SIZE: usize = 8;
@@ -724,7 +738,8 @@ pub(super) fn render(
                 },
             ))
             .with_children(|top| {
-                ui.header(top, battle, sim.location());
+                let levels = sim.state().grid().dims().2;
+                ui.header(top, battle, sim.location(), levels);
                 if !state.help {
                     ui.civic(top, &sim);
                 }
@@ -784,6 +799,7 @@ impl Layout<'_> {
         commands: &mut ChildSpawnerCommands,
         battle: &Battle,
         location: Option<sim::sites::Location>,
+        levels: u8,
     ) {
         let f = self.assets;
         let level = match (self.orchard, self.state.level) {
@@ -801,6 +817,7 @@ impl Layout<'_> {
                 ..row(4.)
             }))
             .with_children(|p| {
+                self.floors(p, levels);
                 p.spawn(Node {
                     padding: UiRect::horizontal(px(8)),
                     ..column(1.)
@@ -900,6 +917,52 @@ impl Layout<'_> {
                     });
                 }
             });
+    }
+
+    /// Buttons for the floor keys. They come before the floor's name, whose width
+    /// changes, so repeated clicks land on the same button.
+    fn floors(&self, p: &mut ChildSpawnerCommands, levels: u8) {
+        if levels < 2 {
+            return;
+        }
+        let f = self.assets;
+        let level = self.state.level;
+        p.spawn(column(3.)).with_children(|p| {
+            for (action, bind, end) in [
+                (Action::FloorUp, Bind::Up, levels - 1),
+                (Action::FloorDown, Bind::Down, 0),
+            ] {
+                let usable = level != Some(end);
+                let mut button = p.spawn((
+                    Node {
+                        height: px(if self.tight { 23 } else { 27 }),
+                        padding: UiRect::horizontal(px(5)),
+                        border_radius: BorderRadius::all(px(6)),
+                        justify_content: JustifyContent::SpaceBetween,
+                        ..row(5.)
+                    },
+                    BackgroundColor(if usable {
+                        button_color(action, false)
+                    } else {
+                        SLATE.with_alpha(0.4)
+                    }),
+                ));
+                if usable {
+                    button.insert((KeyButton, action));
+                }
+                button.with_children(|p| {
+                    let (ink, style) = if usable {
+                        (WHITE, keycap::Style::Regular)
+                    } else {
+                        (MUTED.with_alpha(0.5), keycap::Style::Disabled)
+                    };
+                    if let Some(icon) = Icon::binding(bind) {
+                        f.icon(p, icon, 18., ink);
+                    }
+                    keycap::draw(p, &f.bold, self.state.keys.key(bind).into(), style);
+                });
+            }
+        });
     }
 
     fn departures(&self, p: &mut ChildSpawnerCommands, sim: &BattleSim, b: &Battle) {

@@ -624,9 +624,13 @@ fn sync_map(
     }
 }
 
-/// PageUp and PageDown change the viewed level, and so do `,` and `.` for keyboards without
-/// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
-/// down stairs.
+/// PageUp and PageDown change the viewed level. So do the floor buttons on the HUD, and `,`
+/// and `.` for keyboards without those keys (laptops). `,` is the `<` key and `.` the `>` key,
+/// the old roguelike signs for up and down stairs.
+///
+/// The automatic view has no floor of its own, so the first step from it counts from the
+/// active agent's floor, or from any standing agent's while someone else acts.
+#[allow(clippy::too_many_arguments)]
 pub fn handle_level_keys(
     keys: controls::Keyboard,
     scroll: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
@@ -635,6 +639,7 @@ pub fn handle_level_keys(
     sim: Option<Res<battle_view::BattleSim>>,
     target: Option<ResMut<camera::CameraTarget>>,
     memory: Option<Res<fog::FogMemory>>,
+    hud: Option<Res<battle_view::HudInput>>,
 ) {
     use controls::Bind::*;
     let delta = scroll.map_or(0., |s| camera::wheel_steps(s.unit, s.delta));
@@ -644,15 +649,30 @@ pub fn handle_level_keys(
     if keys.held(Floors) {
         *wheel += delta;
     }
-    let steps = wheel.trunc().clamp(-5., 5.) as i32;
+    let mut steps = wheel.trunc().clamp(-5., 5.) as i32;
     *wheel = wheel.fract();
+    if keys.pressed(Up) || keys.pressed(UpAlt) || hud.as_ref().is_some_and(|h| h.floor_up()) {
+        steps = 1;
+    } else if keys.pressed(Down)
+        || keys.pressed(DownAlt)
+        || hud.as_ref().is_some_and(|h| h.floor_down())
+    {
+        steps = -1;
+    }
     if keys.pressed(Auto) {
         view.0 = view.0.automatic();
-    } else if keys.pressed(Up) || keys.pressed(UpAlt) {
-        view.0 = view.0.up();
-    } else if keys.pressed(Down) || keys.pressed(DownAlt) {
-        view.0 = view.0.down();
     } else if steps != 0 {
+        let agent = sim.as_ref().and_then(|s| s.battle()).and_then(|b| {
+            let squad =
+                |u: &&sim::battle::Unit| u.side() == sim::battle::Side::Squad && u.down().is_none();
+            b.active()
+                .and_then(|id| b.unit(id))
+                .filter(squad)
+                .or_else(|| b.units().find(squad))
+        });
+        if let (None, Some(agent)) = (view.0.focused_level(), agent) {
+            view.0 = view.0.at(agent.pos().z);
+        }
         for _ in 0..steps.abs() {
             view.0 = if steps > 0 {
                 view.0.up()

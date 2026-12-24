@@ -572,6 +572,63 @@ fn automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight(
     assert_eq!(&memory, app.world().resource::<FogMemory>());
 }
 
+/// The floor button that shows `key`, or `None` when it is dimmed or missing.
+fn floor_button(app: &mut App, key: &str) -> Option<Entity> {
+    let world = app.world_mut();
+    let cap = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .find(|(text, _)| text.0 == key)
+        .map(|(_, cap)| cap.parent())?;
+    let button = world.get::<ChildOf>(cap).unwrap().parent();
+    let live = world.get::<BackgroundColor>(button).unwrap().0.alpha() == 1.;
+    live.then_some(button)
+}
+
+#[test]
+fn floor_buttons_step_the_view_and_stop_at_the_ends() {
+    let mut app = battle();
+    let focused = |app: &App| app.world().resource::<View>().0.focused_level();
+    let click = |app: &mut App, key: &str| {
+        let button = floor_button(app, key).unwrap();
+        let point = Vec2::new(430., 340.);
+        let world = app.world_mut();
+        // Cover the tiles too: the panel must keep the click off the map.
+        let panels: Vec<_> = std::iter::successors(Some(button), |&e| {
+            world.get::<ChildOf>(e).map(ChildOf::parent)
+        })
+        .collect();
+        for entity in panels {
+            world.get_mut::<ComputedNode>(entity).unwrap().size = Vec2::new(60., 27.);
+            world
+                .entity_mut(entity)
+                .insert(UiGlobalTransform::from_translation(point));
+        }
+        world
+            .query::<&mut Window>()
+            .single_mut(world)
+            .unwrap()
+            .set_cursor_position(Some(point));
+        let mut mouse = world.resource_mut::<ButtonInput<MouseButton>>();
+        mouse.press(MouseButton::Left);
+        app.update();
+        let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+        mouse.release(MouseButton::Left);
+        mouse.clear();
+        app.update();
+    };
+    assert_eq!(focused(&app), None);
+    click(&mut app, "PgDn");
+    assert_eq!(focused(&app), Some(0));
+    assert!(floor_button(&mut app, "PgDn").is_none());
+    click(&mut app, "PgUp");
+    assert_eq!(focused(&app), Some(1));
+    assert!(floor_button(&mut app, "PgUp").is_none());
+    assert!(floor_button(&mut app, "PgDn").is_some());
+    // Looking around costs nothing and is not a command.
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+}
+
 #[test]
 fn walking_past_the_stairs_follows_the_final_destination_once() {
     use sim::{
@@ -664,12 +721,17 @@ fn automatic_cut_clears_multiple_decks_above_an_upper_agent() {
         })
     };
     assert_eq!(shown(&mut app), [true, false, false]);
+    // The first step counts from the agent's floor, not from the top of the building.
+    press(&mut app, KeyCode::PageUp);
+    assert_eq!(shown(&mut app), [true, true, false]);
     press(&mut app, KeyCode::PageUp);
     assert_eq!(shown(&mut app), [true, true, true]);
     press(&mut app, KeyCode::PageDown);
     assert_eq!(shown(&mut app), [true, true, false]);
     press(&mut app, KeyCode::Home);
     assert_eq!(shown(&mut app), [true, false, false]);
+    press(&mut app, KeyCode::PageDown);
+    assert_eq!(app.world().resource::<View>().0.focused_level(), Some(0));
 }
 
 #[test]
@@ -719,7 +781,9 @@ fn deck_selection_frames_known_terrain_even_when_the_sight_cone_includes_empty_a
                 );
             }
             let opening = memory.clone();
-            press(&mut app, KeyCode::PageUp);
+            for _ in 0..location.levels() {
+                press(&mut app, KeyCode::PageUp);
+            }
             assert_eq!(
                 app.world().resource::<View>().0.focused_level(),
                 Some(location.levels() - 1)
