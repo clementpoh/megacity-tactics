@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 const CLEAR: Color = Color::srgb(0.3, 1., 0.55);
 const COVERED: Color = Color::srgb(1., 0.72, 0.19);
 const STOP: Color = Color::srgb(1., 0.3, 0.24);
+const THREAT: Color = Color::srgba(1., 0.24, 0.18, 0.9);
 const SIGHT: Color = Color::srgb(0.38, 0.87, 1.);
 
 #[derive(Clone, Default)]
@@ -114,7 +115,9 @@ pub(super) fn watch_field(
         .collect();
     Overlay {
         field,
-        field_colour: Some(if preview {
+        field_colour: Some(if watcher.side() == Side::Enemy {
+            THREAT
+        } else if preview {
             COVERED
         } else {
             Color::srgba(1., 0.76, 0.22, 0.5)

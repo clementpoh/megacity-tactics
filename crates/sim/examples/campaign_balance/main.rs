@@ -106,6 +106,7 @@ enum Variant {
     PreGuns,
     PreUnrest,
     PreLoadouts,
+    PreIssue,
     Research,
 }
 
@@ -118,9 +119,14 @@ impl Variant {
         )
     }
 
-    /// Rules from before agents chose their equipment, the latest change of all.
+    /// Rules from before agents chose their equipment.
     fn pre_loadouts(self) -> bool {
         self.pre_guns() || matches!(self, Self::PreUnrest | Self::PreLoadouts)
+    }
+
+    /// Rules from before employers equipped their patrols, the latest change of all.
+    fn pre_issue(self) -> bool {
+        self.pre_loadouts() || self == Self::PreIssue
     }
 }
 
@@ -331,6 +337,11 @@ fn trial(
                 attempt.launch(d)
             }
             .map_err(|e| format!("{e:?}"))?;
+            let plan = if variant.pre_issue() {
+                attempt.recall_issue().map_err(|e| format!("{e:?}"))?
+            } else {
+                plan
+            };
             if let Some((report, _)) = orders::run(
                 plan,
                 match variant {
@@ -346,6 +357,7 @@ fn trial(
                     | Variant::FirstOut
                     | Variant::SkipFourth
                     | Variant::Research
+                    | Variant::PreIssue
                     | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
                 orders::Strategy {
@@ -455,7 +467,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|research] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -486,6 +498,7 @@ fn main() -> Result<(), String> {
         "pre-guns" => Variant::PreGuns,
         "pre-unrest" => Variant::PreUnrest,
         "pre-loadouts" => Variant::PreLoadouts,
+        "pre-issue" => Variant::PreIssue,
         "research" => Variant::Research,
         _ => return Err(usage.into()),
     };

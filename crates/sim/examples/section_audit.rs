@@ -33,6 +33,7 @@ fn main() -> Result<(), String> {
                 graft: None,
                 stoker: None,
                 large_stoker: false,
+                issue: None,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

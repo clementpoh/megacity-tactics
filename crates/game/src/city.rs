@@ -979,6 +979,14 @@ fn support_text(support: Support) -> String {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::PatrolsEquipped(grade) => match grade {
+            sim::issue::Grade::Full => {
+                "Everyone on patrol now wears their employer's protection".into()
+            }
+            sim::issue::Grade::Street | sim::issue::Grade::House => {
+                "Patrols now carry their employer's own gear, not just a street pistol".into()
+            }
+        },
         CityEvent::SpecimenFiled(choice) => match choice {
             sim::city::SpecimenChoice::Return => format!(
                 "Vatborn returned · +{} funds · Amarant {:+}",

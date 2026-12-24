@@ -52,6 +52,7 @@ use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
 use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
+use crate::issue::{Grade, Issue};
 use crate::objectives::Task;
 use crate::pressure::{self, Conditions, Pressure};
 use crate::projects::Project;
@@ -224,6 +225,9 @@ pub struct MissionPlan {
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
     pub conditions: Option<Conditions>,
+    /// Who sent the patrol and how it is equipped (ADR 0022). `None` for a scripted case,
+    /// or a dispatch from before this rule: one pistol and nobody turned.
+    pub issue: Option<Issue>,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -246,6 +250,8 @@ pub enum CityEvent {
     CaptivesTaken {
         count: u32,
     },
+    /// Patrols across the city carry better gear from today.
+    PatrolsEquipped(Grade),
     SpecimenFiled(SpecimenChoice),
     ScreeningFiled,
     ReturneesObserved,
@@ -407,7 +413,7 @@ impl MissionPlan {
         if let ResponseRules::Teams { visitor, host } = self.response {
             state.deploy_teams(self.location, self.context.district_owner, visitor, host);
             // Earlier dispatches met unarmed patrols.
-            state.arm_patrol();
+            state.arm_patrol(self.issue, self.seed);
         }
         state
     }
@@ -788,7 +794,8 @@ impl Campaign {
     /// Send the squad to answer the incident in `district`. The incident is taken; the
     /// mission runs until `debrief`.
     pub fn launch(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.launch_current(district, Some)
+        self.launch_current(district, Some)?;
+        self.equip_patrol()
     }
 
     /// Resolve IDs against the live roster, never accepting stats from a caller.
@@ -798,7 +805,8 @@ impl Campaign {
         ids: &[crate::soldiers::SoldierId],
     ) -> Result<MissionPlan, CityError> {
         let chosen = self.roster.selected(self.day(), ids);
-        self.launch_current(district, |_| chosen)
+        self.launch_current(district, |_| chosen)?;
+        self.equip_patrol()
     }
 
     /// Journals through v30 recorded a chosen squad with the standard issue.
@@ -938,6 +946,7 @@ impl Campaign {
             contact: incident.contact,
             stoker,
             large_stoker: false,
+            issue: None,
             conditions: modern.then(|| self.conditions(district)),
             lineup: Some(lineup),
             city_seed: self.city_seed,
@@ -954,6 +963,40 @@ impl Campaign {
         };
         self.mission = Some(plan);
         Ok(plan)
+    }
+
+    /// The historical launches skip this, so their patrols keep one pistol.
+    fn equip_patrol(&mut self) -> Result<MissionPlan, CityError> {
+        let mut plan = self.mission.ok_or(CityError::NoMission)?;
+        plan.issue = self.issue_for(plan);
+        self.mission = Some(plan);
+        Ok(plan)
+    }
+
+    /// Scripted cases and the earliest rules keep their own enemies.
+    fn issue_for(&self, plan: MissionPlan) -> Option<Issue> {
+        let scripted = plan.graft.is_some()
+            || plan.early_ward.is_some()
+            || plan.third_shift.is_some()
+            || plan.two_taps.is_some();
+        if scripted
+            || plan.conditions.is_none()
+            || !matches!(plan.response, ResponseRules::Teams { .. })
+        {
+            return None;
+        }
+        Some(Issue {
+            employer: self.employer(plan)?,
+            grade: Grade::on(self.day()),
+        })
+    }
+
+    /// Return the current mission to the patrols of journals through v34, which every
+    /// employer equipped alike. Call it before the mission starts.
+    pub fn recall_issue(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.issue = None;
+        Ok(*plan)
     }
 
     /// Pre-roster journals used an anonymous squad, including for unfinished attempts.
@@ -1234,6 +1277,10 @@ impl Campaign {
         let surge =
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
         self.heat.advance(hours);
+        let grade = Grade::on(self.day());
+        if grade != Grade::on(self.day().saturating_sub(1)) {
+            events.push(CityEvent::PatrolsEquipped(grade));
+        }
         self.advance_research(&mut events);
         self.advance_web(&mut events);
         self.hold_captives();
@@ -1486,6 +1533,7 @@ impl crate::battle::trial::TrialKind {
             graft: None,
             stoker: None,
             large_stoker: false,
+            issue: None,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

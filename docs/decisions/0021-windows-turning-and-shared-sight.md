@@ -96,6 +96,16 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 - **A living Window is never returned** (Clement, 2026-12-17). A captive Window (ADR 0027) stays with the agency: it is the best evidence act 1 gives (interrogation as well as autopsy), and the sleeper could still see through it. Its family's case stays open. Whether research can ever cure one, and so allow a return, is left open.
 - **Captives can be sold or traded to factions** (Clement, 2026-12-17), like any captured horror: see ADR 0027, "Amendment (2026-12-17): selling captives".
 
+## What is built (2026-12-24)
+
+Clement asked for "Windows that carry guns or have already turned" on 2026-12-24. Claude proposed these choices to fill gaps in the two amendments above, and Clement agreed to them the same day.
+
+- **Residents with pistols.** From day 6 one resident of an ordinary section carries a pistol, and two from day 14 ([ADR 0022](0022-enemy-gear-and-procurement.md)). The seed picks them from the public bystanders without looking at their nature. The holster shows on the model and in the hover panel. They never fire it.
+- **Turning keeps the gun.** `WINDOW_AIM_PENALTY` is 30. A turned Window fires from wherever it stands if the shot is worth taking (20% or better), otherwise it walks on. It never moves for cover and never goes on Guard.
+- **Already turned.** These are members of the patrol, not extra enemies. One has turned from day 6 at 10 spread, and two from day 14 at 20 spread. The seed picks who, so it is sometimes the one with the gun. They keep the patrol's kit.
+
+Not built: armed civilians who help or oppose the squad by standing, gear taken from a body, belt items, armour on residents, the count of missing people, and loadouts drawn from the district's own residents.
+
 ## Open
 
 - The missing count's numbers. Standing for a returned body goes to the district's owner (my simplification, 2026-12-17).
