@@ -103,6 +103,24 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         {
             format!("Haymaker hits {} for {damage}", tag(units, *target))
         }
+        Event::ArmourHit { unit, soaked, left } => {
+            let left = if *left == 0 {
+                "worn through".into()
+            } else {
+                format!("{left} left")
+            };
+            format!("{} · armour stops {soaked} · {left}", tag(units, *unit))
+        }
+        // Only armour reduces an ordinary hit to nothing. Its own line comes first.
+        Event::Hit {
+            attacker,
+            target,
+            damage: 0,
+        } => format!(
+            "{} hits {} · armour held",
+            tag(units, *attacker),
+            tag(units, *target)
+        ),
         Event::Hit {
             attacker,
             target,

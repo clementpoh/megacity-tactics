@@ -28,7 +28,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 28;
+const VERSION: u8 = 29;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -393,6 +393,8 @@ struct RecordedSoldier(
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
     #[serde(default)] Option<u8>,      // Reflex since v17
+    // Main, secondary and armour since v29. None for the standard issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")] Option<[String; 3]>,
 );
 
 #[derive(Serialize, Deserialize)]
@@ -619,6 +621,12 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         target: UnitId,
     },
+    SidearmShot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
     Watch {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -748,7 +756,8 @@ impl Recorder {
             conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
             squad: mission.lineup.map(|l| {
                 l.members()
-                    .map(|s| {
+                    .enumerate()
+                    .map(|(i, s)| {
                         let p = s.proficiency;
                         RecordedSoldier(
                             s.id.0,
@@ -769,6 +778,8 @@ impl Recorder {
                                 [s.knacks.count(Deadeye), s.knacks.count(Anatomist)]
                             }),
                             Some(s.reflex),
+                            l.loadout(UnitId(i as u16 + 1))
+                                .map(|kit| kit.items().map(|item| item.key().into())),
                         )
                     })
                     .collect()
@@ -1106,6 +1117,8 @@ fn read_recording(
             .map(|entries| {
                 use sim::soldiers::{FIELD_SIZE, Lineup, Soldier, SoldierId};
                 let mut slots = [None; FIELD_SIZE];
+                let count = entries.len();
+                let mut kits = Vec::new();
                 let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid squad");
                 if version < 17 && entries.len() > sim::soldiers::LEGACY_FIELD_SIZE {
                     return Err(invalid());
@@ -1135,6 +1148,7 @@ fn read_recording(
                         assists,
                         extra,
                         reflex,
+                        kit,
                     ),
                 ) in entries.into_iter().enumerate()
                 {
@@ -1146,6 +1160,17 @@ fn read_recording(
                         || (version < 7 && trained)
                     {
                         return Err(invalid());
+                    }
+                    if let Some(keys) = kit {
+                        let [Some(main), Some(secondary), Some(armour)] =
+                            keys.map(|k| sim::equipment::Item::from_key(&k))
+                        else {
+                            return Err(invalid());
+                        };
+                        kits.push(
+                            sim::equipment::Loadout::from_items([main, secondary, armour])
+                                .ok_or_else(invalid)?,
+                        );
                     }
                     let [a, b, c, d] = deeds.unwrap_or_default();
                     let [deadeye, anatomist] = extra.unwrap_or_default();
@@ -1174,6 +1199,14 @@ fn read_recording(
                     });
                 }
                 let lineup = Lineup::checked(slots).ok_or_else(invalid)?;
+                let lineup = if kits.is_empty() {
+                    lineup
+                } else if version < 29 || !specialists || kits.len() != count {
+                    return Err(invalid());
+                } else {
+                    kits.resize(FIELD_SIZE, Default::default());
+                    lineup.with_loadouts(std::array::from_fn(|i| kits[i]))
+                };
                 if specialists {
                     Ok(lineup)
                 } else if spotting {
@@ -1487,6 +1520,7 @@ mod targeting_recordings {
             Command::Restrain { unit, target },
             Command::QuickShot { unit, target },
             Command::AimedShot { unit, target },
+            Command::SidearmShot { unit, target },
             Command::Watch { unit },
             Command::Shoot { unit, target },
             Command::ShootPart {

@@ -89,6 +89,8 @@ pub(super) struct Selection {
     pub heat: bool,
     pub office: OfficePage,
     pub squad: Vec<SoldierId>,
+    /// The equipment sheet, open over the squad or personnel page it came from.
+    pub loadout: Option<SoldierId>,
     pub screen: Screen,
 }
 
@@ -125,6 +127,8 @@ pub(super) enum Action {
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
+    Loadout(SoldierId),
+    Equip(sim::equipment::Item),
     Roster,
     Rooms,
     Visit,
@@ -302,6 +306,7 @@ impl Layout {
                 .iter()
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
+            Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
@@ -1339,6 +1344,11 @@ pub(super) fn show_city(
                     });
                 }
             });
+        return;
+    }
+    if let Some(id) = selection.loadout
+        && ui.loadout(&mut commands, &city, id)
+    {
         return;
     }
     if let Screen::Squad(i) = selection.screen {

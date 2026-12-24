@@ -6,6 +6,7 @@ pub mod city;
 pub mod civilians;
 pub mod disclosure;
 pub mod enemy_ai;
+pub mod equipment;
 pub mod events;
 pub mod factions;
 pub mod fog;

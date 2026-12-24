@@ -267,6 +267,10 @@ impl Layout {
             rule(p);
             p.spawn(row(8.)).with_children(|p| {
                 self.button(p, Action::Back, "Cancel");
+                let first = c.roster().members().first().map(|m| m.soldier.id);
+                if let Some(id) = squad.first().copied().or(first) {
+                    self.button(p, Action::Loadout(id), "Equipment");
+                }
                 if !squad.is_empty() {
                     self.button(p, Action::Deploy, format!("Deploy {}", squad.len()));
                 } else {

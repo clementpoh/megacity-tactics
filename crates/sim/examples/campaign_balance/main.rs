@@ -103,6 +103,22 @@ enum Variant {
     PreEscape,
     PreGuns,
     PreUnrest,
+    PreLoadouts,
+}
+
+impl Variant {
+    /// Rules from before enemies took cover and carried pistols.
+    fn pre_guns(self) -> bool {
+        matches!(
+            self,
+            Self::PreGuns | Self::PreEscape | Self::PreCover | Self::PreTeams
+        )
+    }
+
+    /// Rules from before agents chose their equipment, the latest change of all.
+    fn pre_loadouts(self) -> bool {
+        self.pre_guns() || matches!(self, Self::PreUnrest | Self::PreLoadouts)
+    }
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -251,7 +267,19 @@ fn trial(
             m.skipped += 1;
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
-            let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
+            let plan = if variant.pre_loadouts() {
+                let ids: Vec<_> = attempt
+                    .roster()
+                    .lineup(attempt.day())
+                    .into_iter()
+                    .flat_map(sim::soldiers::Lineup::members)
+                    .map(|s| s.id)
+                    .collect();
+                attempt.launch_pre_loadouts(d, &ids)
+            } else {
+                attempt.launch(d)
+            }
+            .map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
                 match variant {
@@ -263,9 +291,10 @@ fn trial(
                         .without_cover_seeking()
                         .without_unrest(),
                     Variant::PreUnrest => attempt.start_operation(plan).without_unrest(),
-                    Variant::Team | Variant::FirstOut | Variant::SkipFourth => {
-                        attempt.start_operation(plan)
-                    }
+                    Variant::Team
+                    | Variant::FirstOut
+                    | Variant::SkipFourth
+                    | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
@@ -372,7 +401,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -402,6 +431,7 @@ fn main() -> Result<(), String> {
         "pre-escape" => Variant::PreEscape,
         "pre-guns" => Variant::PreGuns,
         "pre-unrest" => Variant::PreUnrest,
+        "pre-loadouts" => Variant::PreLoadouts,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {

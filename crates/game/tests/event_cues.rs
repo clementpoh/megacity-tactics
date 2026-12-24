@@ -16,6 +16,7 @@ use megacity_tactics::combat_log::line_for;
 use sim::battle::{Battle, Command, CoverImpact, Side, Unit};
 use sim::city::MissionPlan;
 use sim::enemy_ai::plan_turn;
+use sim::equipment::{Loadout, Secondary};
 use sim::events::{Event, apply_with_events};
 use sim::factions::{FieldTeam, Progress};
 use sim::grid::{FactionId, Fixture, GridPos, PartKind};
@@ -27,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 28;
+const VARIANTS: usize = 29;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -59,6 +60,7 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Drying { .. } => (25, "Drying"),
         Event::KnockedOut { .. } => (26, "KnockedOut"),
         Event::Restrained { .. } => (27, "Restrained"),
+        Event::ArmourHit { .. } => (28, "ArmourHit"),
     }
 }
 
@@ -113,6 +115,11 @@ fn samples() -> Vec<Event> {
             attacker: s,
             target: e,
             damage: 4,
+        },
+        Event::ArmourHit {
+            unit: s,
+            soaked: 3,
+            left: 0,
         },
         Event::Killed { unit: e },
         Event::KnockedDown { unit: e },
@@ -221,6 +228,13 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
                 && !stepped_into_view(id)
         })
     };
+    // A guard only fires at what it sees, so its target is in view by then, even if the move
+    // itself opened the line of sight.
+    let shot_by_guard = |id: UnitId| {
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Reaction { target, .. } if *target == id))
+    };
     match event {
         Event::Displaced { from, to, .. } => !view.contains(from) || !view.contains(to),
         Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
@@ -242,7 +256,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::Vented { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
-        | Event::TerrainMiss { unit, .. } => unseen_unit(*unit),
+        | Event::TerrainMiss { unit, .. } => unseen_unit(*unit) && !shot_by_guard(*unit),
         _ => false,
     }
 }
@@ -482,6 +496,7 @@ fn candidates(sim: &BattleSim) -> Vec<Vec<Command>> {
                     Command::Shoot { unit, target },
                     Command::QuickShot { unit, target },
                     Command::AimedShot { unit, target },
+                    Command::SidearmShot { unit, target },
                     Command::Attack { unit, target },
                     Command::Subdue { unit, target },
                     Command::Restrain { unit, target },
@@ -648,10 +663,16 @@ fn lineup_with(knacks: Knacks) -> Lineup {
         knacks,
         proficiency: Default::default(),
     };
+    // One agent with each secondary, so batons and both sidearms see play.
+    let kits = std::array::from_fn(|i| Loadout {
+        secondary: Secondary::ALL[i % Secondary::ALL.len()],
+        ..Default::default()
+    });
     Lineup::checked::<{ sim::soldiers::FIELD_SIZE }>(std::array::from_fn(|i| {
         Some(soldier(i as u64 + 1))
     }))
     .expect("a full lineup is valid")
+    .with_loadouts(kits)
 }
 
 /// Random play on every study and standalone section, which reaches the rarer events: shoves,

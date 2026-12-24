@@ -319,6 +319,7 @@ pub enum CityError {
     RosterFull,
     NoReadySoldiers,
     WrongSquad,
+    OutOfStock,
     InsufficientFunds,
     RoomUnavailable,
     CrewBusy,
@@ -748,6 +749,32 @@ impl Campaign {
     ) -> Result<MissionPlan, CityError> {
         let chosen = self.roster.selected(self.day(), ids);
         self.launch_current(district, |_| chosen)
+    }
+
+    /// Journals through v30 recorded a chosen squad with the standard issue.
+    pub fn launch_pre_loadouts(
+        &mut self,
+        district: DistrictId,
+        ids: &[crate::soldiers::SoldierId],
+    ) -> Result<MissionPlan, CityError> {
+        let chosen = self.roster.selected(self.day(), ids);
+        self.launch_current(district, |_| chosen.map(Lineup::pre_loadouts))
+    }
+
+    /// Give an agent an item from the stores. Loadouts are fixed during a mission.
+    pub fn equip(
+        &mut self,
+        id: crate::soldiers::SoldierId,
+        item: crate::equipment::Item,
+    ) -> Result<(), CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        if self.roster.equip(id, item) {
+            Ok(())
+        } else {
+            Err(CityError::OutOfStock)
+        }
     }
 
     fn launch_current(

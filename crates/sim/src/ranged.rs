@@ -2,6 +2,7 @@
 //! target has from a shooter. The preview reads the grid without consuming a roll.
 
 use crate::battle::{Battle, Unit};
+use crate::civilians::Noise;
 use crate::fog::{SIGHT_RADIUS, in_front_arc};
 use crate::grid::{GridPos, PartKind, TileGrid};
 use crate::los::{Obstruction, trace};
@@ -29,6 +30,26 @@ pub struct Weapon {
     pub accuracy: u8,
     pub optimal_range: u16,
     pub max_range: u16,
+    /// Sets both how far a shot is heard and the scrutiny it draws (ADR 0024).
+    pub suppressed: bool,
+}
+
+impl Weapon {
+    pub fn noise(self) -> Noise {
+        if self.suppressed {
+            Noise::Muffled
+        } else {
+            Noise::Gunfire
+        }
+    }
+
+    pub fn scrutiny(self) -> u32 {
+        if self.suppressed {
+            0
+        } else {
+            crate::scrutiny::GUNFIRE_ROUND
+        }
+    }
 }
 
 /// The squad's prototype carbine (ADR 0023, section 7).
@@ -38,6 +59,7 @@ pub const CARBINE: Weapon = Weapon {
     accuracy: 75,
     optimal_range: 5,
     max_range: 8,
+    suppressed: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -47,6 +69,27 @@ pub const PISTOL: Weapon = Weapon {
     accuracy: 70,
     optimal_range: 3,
     max_range: 6,
+    suppressed: false,
+};
+
+/// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
+pub const MARKSMAN_RIFLE: Weapon = Weapon {
+    ap: 3,
+    damage: 6,
+    accuracy: 85,
+    optimal_range: 8,
+    max_range: 8,
+    suppressed: false,
+};
+
+/// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
+pub const SUPPRESSED_PISTOL: Weapon = Weapon {
+    ap: 2,
+    damage: 3,
+    accuracy: 70,
+    optimal_range: 2,
+    max_range: 5,
+    suppressed: true,
 };
 
 /// Voluntary unit shots. Map shots and Watch always cost the standard AP.
@@ -56,6 +99,8 @@ pub enum ShotMode {
     #[default]
     Standard,
     Aimed,
+    /// A standard shot with the gun in the secondary slot (ADR 0024).
+    Sidearm,
 }
 
 pub const QUICKDRAW_DISCOUNT: u16 = crate::ap::UNITS_PER_AP / 2;
@@ -66,7 +111,7 @@ impl ShotMode {
     pub fn base_accuracy(self, weapon: Weapon) -> u8 {
         match self {
             Self::Quick => weapon.accuracy.saturating_sub(QUICK_PENALTY),
-            Self::Standard => weapon.accuracy,
+            Self::Standard | Self::Sidearm => weapon.accuracy,
             Self::Aimed => weapon.accuracy.saturating_add(AIMED_BONUS),
         }
     }
@@ -76,7 +121,7 @@ impl ShotMode {
         let base = u16::from(weapon.ap) * UNITS_PER_AP;
         match self {
             Self::Quick => base.saturating_sub(UNITS_PER_AP / 2),
-            Self::Standard => base,
+            Self::Standard | Self::Sidearm => base,
             Self::Aimed => base + UNITS_PER_AP,
         }
     }
@@ -96,6 +141,7 @@ impl ShotMode {
             Self::Quick => Command::QuickShot { unit, target },
             Self::Standard => Command::Shoot { unit, target },
             Self::Aimed => Command::AimedShot { unit, target },
+            Self::Sidearm => Command::SidearmShot { unit, target },
         }
     }
 }
@@ -186,7 +232,17 @@ fn distance(a: GridPos, b: GridPos) -> u16 {
 
 /// Geometry only. Turn ownership, target side and AP remain Battle checks.
 pub fn sight(grid: &TileGrid, attacker: &Unit, to: GridPos) -> Result<Weapon, AimError> {
-    let weapon = attacker.weapon().ok_or(AimError::Unarmed)?;
+    sight_with(grid, attacker, to, ShotMode::Standard)
+}
+
+/// `sight` for the gun that `mode` fires.
+pub fn sight_with(
+    grid: &TileGrid,
+    attacker: &Unit,
+    to: GridPos,
+    mode: ShotMode,
+) -> Result<Weapon, AimError> {
+    let weapon = attacker.gun(mode).ok_or(AimError::Unarmed)?;
     let from = attacker.pos();
     let distance = distance(from, to);
     let limit = weapon.max_range.min(SIGHT_RADIUS);
@@ -239,7 +295,7 @@ pub fn shot_details(
     target: &Unit,
     mode: ShotMode,
 ) -> Option<(ShotPreview, Modifiers)> {
-    let mut weapon = attacker.weapon()?;
+    let mut weapon = attacker.gun(mode)?;
     weapon.accuracy = mode.base_accuracy(weapon);
     let from = attacker.pos();
     let to = target_cell(grid, attacker, target);
