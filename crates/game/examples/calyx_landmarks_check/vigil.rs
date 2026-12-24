@@ -106,6 +106,7 @@ fn finish(city: &mut CityLayer) {
 
 /// The dig below the house: untouched, the first level being dug, bays filled,
 /// and every level down to the archive door, then the caretaker's office close up.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn dig(
     pending: Query<(), With<Screenshot>>,
     mut frame: Local<usize>,
