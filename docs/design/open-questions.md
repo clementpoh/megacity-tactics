@@ -11,7 +11,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0010 | [Surfaces](../decisions/0010-surfaces.md) | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
 | 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | The [boards](research.md#case-boards) are playable. Test whether the questions can be reasoned out, whether 5 spread is enough to stop guessing, and what else should wait for an act. |
-| 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Room restoration works under ADR 0033. Evaluate staffing against [individual personnel](personnel.md). |
+| 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Three leases are [playable](campaign.md#staff-and-outposts). Decide in play whether two at once is right. |
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and first appearances | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and both Amarant incidents. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
 | 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow and whether a [wet-trail variant](enemies.md#wet-trail-variant-proposal) should lead them across dry ground. |
@@ -25,7 +25,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
-| 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | Test the cost and timing of replacing veterans and retaining expertise. |
+| 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | A first payroll is [playable](campaign.md#staff-and-outposts). Decide whether field agents draw a wage. Test the cost and timing of replacing veterans and retaining expertise. |
 | 0050 | [The Catalogue](../decisions/0050-catalogue.md) | Observed behaviours, and hints that follow the card | The headquarters cards are [playable](interface/catalogue.md). Decide whether 3 defeats (1 for the one-off Amarant creatures) is right, and whether watching a behaviour should add its line. Decide [when new pages arrive](interface/catalogue.md#when-new-pages-arrive) after day one. |
 | 0051 | [Unexplained horror](../decisions/0051-unexplained-horror.md) | The morning shift ending images, the creature file lines and the drafted accounts | Confirm which thread stays unresolved. Check that players find it eerie, not unfinished. |
 | 0053 | [Gangs and private forces](../decisions/0053-armed-groups.md) | Evenhand's name, loan and evidence, the captive changes, grudges, clients and field rules | Confirm that a captive's return should wait for a statement, then try one group's behaviour at a time |
@@ -47,7 +47,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Whether research or events gate the acts. Leaning toward research: the [case boards](research.md#case-boards) count the acts today, but nothing else in the city waits for one (see [Research structure](narrative/story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
 - [ ] Whether the player ever chooses which [conflicting account](narrative/story.md#accounts-that-disagree) the Bureau puts on file, and what each faction does about it.
 - [ ] Whether a false lead on a case board should be able to send the squad on a bad mission, as first proposed.
-- [ ] Whether the headquarters can be raided, and whether outposts speed response in their districts (ADR 0017).
+- [ ] How a raid on the headquarters plays: who comes, what starts it and what the Bureau can lose (ADR 0017, agreed 2026-12-24, not built). Also whether outposts buy time on cases in their districts.
 - [ ] Campaign length in in-game days, which sets where the [calendar anchors](narrative/campaign-structure.md#calendar-anchors) fall and whether a second natural Dimming occurs (see [Station Zero](narrative/story.md#station-zero)).
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Refine the four [ending families](narrative/story.md#endings) and which factions back each.

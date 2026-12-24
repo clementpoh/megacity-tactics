@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 41;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -42,6 +42,8 @@ const BELTS: u8 = 36;
 const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
+/// First version with professionals on the payroll and leased rooms (ADR 0017, 0048).
+const BUREAU: u8 = 41;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -362,6 +364,12 @@ enum Decision {
     Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// A professional signed, by file number.
+    Employ(u64),
+    LetGo(u64),
+    /// A leased room, by its code, such as "clinic".
+    Lease(String),
+    EndLease(String),
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -653,6 +661,45 @@ impl Journal {
                         .map_err(|_| invalid("invalid research order"))?;
                     continue;
                 }
+                Decision::Employ(id) => {
+                    let mut offers = sim::staff::Profession::ALL.into_iter();
+                    let profession = offers
+                        .find(|&p| {
+                            let offer = city.campaign.staff_offer(p);
+                            offer.is_some_and(|e| e.id.0 == *id)
+                        })
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown applicant"))?;
+                    city.campaign
+                        .employ(profession)
+                        .map_err(|_| invalid("invalid employment"))?;
+                    continue;
+                }
+                Decision::LetGo(id) => {
+                    let id = sim::soldiers::SoldierId(*id);
+                    if self.version < BUREAU || city.campaign.let_go(id).is_err() {
+                        return Err(invalid("invalid dismissal"));
+                    }
+                    continue;
+                }
+                Decision::Lease(code) => {
+                    let outpost = sim::outposts::Outpost::from_code(code)
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown outpost"))?;
+                    city.campaign
+                        .lease(outpost)
+                        .map_err(|_| invalid("invalid lease"))?;
+                    continue;
+                }
+                Decision::EndLease(code) => {
+                    let outpost = sim::outposts::Outpost::from_code(code)
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown outpost"))?;
+                    city.campaign
+                        .end_lease(outpost)
+                        .map_err(|_| invalid("invalid lease"))?;
+                    continue;
+                }
                 Decision::Link { clue, thread } => {
                     let clue = sim::boards::Clue::from_code(clue);
                     let thread = sim::boards::Thread::from_code(thread);
@@ -789,6 +836,20 @@ impl Slot {
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
+    }
+    pub fn employ(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::Employ(id.0));
+    }
+    pub fn let_go(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::LetGo(id.0));
+    }
+    pub fn lease(&mut self, outpost: sim::outposts::Outpost) {
+        let code = outpost.code().into();
+        self.journal.history.push(Decision::Lease(code));
+    }
+    pub fn end_lease(&mut self, outpost: sim::outposts::Outpost) {
+        let code = outpost.code().into();
+        self.journal.history.push(Decision::EndLease(code));
     }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {

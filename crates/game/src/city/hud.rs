@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Topic, adjacent_topic, step};
-pub(super) use files::{board, live_finding, research};
+pub(super) use files::{board, bureau, live_finding, research};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -59,6 +59,8 @@ pub(super) enum OfficePage {
     Rooms(usize),
     Laboratory,
     Research,
+    Staff(usize),
+    Outposts,
     Board {
         board: sim::boards::Board,
         /// The chosen question.
@@ -150,6 +152,12 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    Staff,
+    Outposts,
+    Employ(sim::staff::Profession),
+    LetGo(SoldierId),
+    Lease(sim::outposts::Outpost),
+    EndLease(sim::outposts::Outpost),
     /// Open the case board at the current act.
     CaseBoard,
     Board(sim::boards::Board),
@@ -1430,7 +1438,15 @@ pub(super) fn show_city(
             return;
         }
         if selection.office == OfficePage::Research {
-            ui.research(&mut commands, &city);
+            ui.research(&mut commands, &city, &names);
+            return;
+        }
+        if let OfficePage::Staff(page) = selection.office {
+            ui.staff(&mut commands, &city, page);
+            return;
+        }
+        if selection.office == OfficePage::Outposts {
+            ui.outposts(&mut commands, &city, &names);
             return;
         }
         if let OfficePage::Board {

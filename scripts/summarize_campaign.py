@@ -61,7 +61,7 @@ def cohorts(stream):
         ):
             raise ValueError(f"invalid deadline or payment counts at seed {seed}")
         if variant is not None or "missing" in numbers:
-            if variant not in ("team", "first-out", "skip-fourth", "pre-cover", "pre-teams", "pre-escape", "pre-guns", "pre-unrest", "pre-loadouts", "pre-issue", "research"):
+            if variant not in ("team", "first-out", "skip-fourth", "pre-cover", "pre-teams", "pre-escape", "pre-guns", "pre-unrest", "pre-loadouts", "pre-issue", "research", "bureau"):
                 raise ValueError(f"unknown variant {variant}")
             check_field(numbers)
         days.add(numbers["days"])

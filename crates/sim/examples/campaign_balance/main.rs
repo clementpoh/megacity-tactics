@@ -108,6 +108,8 @@ enum Variant {
     PreLoadouts,
     PreIssue,
     Research,
+    /// `Research`, with professionals hired and rooms leased.
+    Bureau,
 }
 
 impl Variant {
@@ -152,6 +154,9 @@ struct Metrics {
     stipends: i64,
     construction: i64,
     research: i64,
+    /// Signing fees, deposits, wages and rent.
+    upkeep: i64,
+    evictions: u32,
     projects: u32,
     conflicts: u32,
     alarm_wins: u32,
@@ -264,6 +269,30 @@ fn study_and_equip(city: &mut Campaign) -> Result<i64, String> {
     Ok(cost)
 }
 
+/// Sign one of each profession and lease the workshop and the clinic, once each is
+/// affordable with a replacement agent's price to spare. Returns what it cost.
+fn expand(city: &mut Campaign) -> Result<i64, String> {
+    use sim::{outposts::Outpost, staff::Profession};
+    let mut cost = 0;
+    let spare = |city: &Campaign, price| city.funding() - price >= sim::soldiers::RECRUIT_COST;
+    for outpost in [Outpost::Workshop, Outpost::Clinic] {
+        if city.can_lease(outpost).is_ok() && spare(city, outpost.deposit()) {
+            city.lease(outpost).map_err(|e| format!("{e:?}"))?;
+            cost += i64::from(outpost.deposit());
+        }
+    }
+    for profession in Profession::ALL {
+        if city.employed(profession) == 0
+            && city.can_employ(profession).is_ok()
+            && spare(city, profession.fee())
+        {
+            city.employ(profession).map_err(|e| format!("{e:?}"))?;
+            cost += i64::from(profession.fee());
+        }
+    }
+    Ok(cost)
+}
+
 fn trial(
     seed: u64,
     days: u32,
@@ -303,7 +332,10 @@ fn trial(
             city.restore(room).map_err(|e| format!("{e:?}"))?;
             m.construction += i64::from(room.price());
         }
-        if variant == Variant::Research {
+        if variant == Variant::Bureau {
+            m.upkeep += expand(&mut city)?;
+        }
+        if matches!(variant, Variant::Research | Variant::Bureau) {
             m.research += study_and_equip(&mut city)?;
         }
         if city
@@ -358,6 +390,7 @@ fn trial(
                     | Variant::FirstOut
                     | Variant::SkipFourth
                     | Variant::Research
+                    | Variant::Bureau
                     | Variant::PreIssue
                     | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
@@ -440,6 +473,8 @@ fn trial(
                     }
                 }
                 CityEvent::ResearchFiled(_) => m.projects += 1,
+                CityEvent::Payday { wages, rent, .. } => m.upkeep += i64::from(wages + rent),
+                CityEvent::Evicted { .. } => m.evictions += 1,
                 _ => {}
             }
         }
@@ -457,7 +492,8 @@ fn trial(
         - m.cuts
         - m.hire_cost()
         - m.construction
-        - m.research;
+        - m.research
+        - m.upkeep;
     if i64::from(city.funding()) != expected || city.day() != u64::from(days) + 1 {
         return Err(format!(
             "unbalanced campaign: {seed} {policy:?} {variant:?}"
@@ -468,7 +504,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research|bureau] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -501,6 +537,7 @@ fn main() -> Result<(), String> {
         "pre-loadouts" => Variant::PreLoadouts,
         "pre-issue" => Variant::PreIssue,
         "research" => Variant::Research,
+        "bureau" => Variant::Bureau,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -637,6 +674,8 @@ fn main() -> Result<(), String> {
                 ("construction", m.construction.to_string()),
                 ("research", m.research.to_string()),
                 ("projects", m.projects.to_string()),
+                ("upkeep", m.upkeep.to_string()),
+                ("evictions", m.evictions.to_string()),
             ];
             if matches!(policies[0], Policy::Routed(_)) {
                 row.extend([
@@ -725,6 +764,20 @@ mod tests {
         assert!(city.researched(Project::Composites));
         let vests = city.roster().members().iter();
         assert!(vests.clone().any(|a| a.loadout.armour == Armour::Composite));
+        Ok(())
+    }
+
+    #[test]
+    fn a_growing_bureau_balances_its_books() -> Result<(), String> {
+        let (city, m) = trial(
+            1,
+            9,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Bureau,
+        )?;
+        assert!(m.upkeep > 0);
+        assert!(city.leases().count() + city.staff().len() > 0);
         Ok(())
     }
 

@@ -231,8 +231,66 @@ fn deal<T: Copy, const N: usize>(seed: u64, index: u64, mut pool: [T; N]) -> T {
     pool[(index % N as u64) as usize]
 }
 
+// Two for each profession, in the order of `Profession::ALL`.
+const PROFESSIONS: [[Career; 2]; 3] = [
+    [
+        Career {
+            occupation: "Tool designer",
+            employer: Building::Caisson,
+            training: "Mechanical engineering degree",
+            recollection: "They kept my first winch in service for nine years. I still go and listen to it.",
+            motive: "I want to build things for people who tell me when they break.",
+        },
+        Career {
+            occupation: "Control engineer",
+            employer: Building::Wellspring,
+            training: "Electrical engineering degree",
+            recollection: "I drew the board for a substation that was never on any public plan.",
+            motive: "I'd like to know what the things I draw are for.",
+        },
+    ],
+    [
+        Career {
+            occupation: "Tissue biologist",
+            employer: Building::Amarant,
+            training: "Doctorate in cell biology",
+            recollection: "A sample came back with a new label and an old date. I had written the old date myself.",
+            motive: "I want to sign my own results.",
+        },
+        Career {
+            occupation: "Water chemist",
+            employer: Building::Palace,
+            training: "Doctorate in chemistry",
+            recollection: "One reservoir always read a little warm. We were told to round it down.",
+            motive: "I'd like to stop rounding.",
+        },
+    ],
+    [
+        Career {
+            occupation: "Ward doctor",
+            employer: Building::Amarant,
+            training: "Medical degree",
+            recollection: "I kept a night clinic for people who had missed a payment. It was always full.",
+            motive: "I want to treat whoever comes through the door.",
+        },
+        Career {
+            occupation: "Trauma nurse",
+            employer: Building::Pax,
+            training: "Emergency nursing diploma",
+            recollection: "On my last shift we were sent past two addresses to reach the third.",
+            motive: "I'd rather stop at all of them.",
+        },
+    ],
+];
+
 pub(super) fn biography(seed: u64, id: SoldierId) -> Biography {
     let mut bio = background(seed, id);
+    if let Some(n) = id.application() {
+        let careers = PROFESSIONS[(n % PROFESSIONS.len() as u64) as usize];
+        bio.career = deal(seed ^ 4, n / PROFESSIONS.len() as u64, careers);
+        // A degree takes longer than an apprenticeship.
+        bio.age += 4;
+    }
     if let Some(i) = id.founder() {
         // The six authored histories predate the player's first dispatch.
         bio.age = [38, 34, 31, 46, 29, 23][i];

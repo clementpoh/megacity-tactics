@@ -109,6 +109,20 @@ A successful Stoker case can supply tissue for the [heat organ study](research.m
 
 After the B42 rescue attempt, [The Returnees](opening-chapter.md#the-returnees) adds a report to HQ. Keeping the original roll brings it forward one day. Restore the Laboratory to compare observations through the optional [exposure assessment](research.md#exposure-assessment). [The Early Ward](opening-chapter.md#the-early-ward) can appear independently of that order. Evacuated patients and a filed baseline together enable [diagnostic screening](research.md#diagnostic-screening).
 
+### Staff and outposts
+
+Open **Staff and outposts** from the ledger. Both are optional, and both send a bill every seventh day.
+
+**Staff.** Quarters make room for three professionals, and each Quarters built below the house adds three more. One engineer, one scientist and one medic apply at a time, and others apply every three days. An engineer or a scientist takes a day off each project of their kind, down to one day. A scientist also limits the spread that laboratory work causes. A medic has one wounded agent from each case back a day sooner. [ADR 0048](../decisions/0048-bureau-personnel.md#payroll-2026-12-24) has the prices.
+
+**Outposts.** Lease up to two of three rooms:
+
+- The **University annex** is a second bench for our own projects and new technology.
+- The **Caisson workshop** is a second bench for our own projects and copied gear.
+- The **Amarant clinic** has every wounded agent back a day sooner.
+
+An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
+
 ### Captives
 
 Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:
@@ -140,8 +154,8 @@ The [Orchard Row study](opening-chapter.md) runs separately with the ordinary ev
 
 [ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The intended city clock offers several speeds and pauses on new incidents, finished research and faction offers. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The longer campaign also envisages [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
 
-- **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts would support the agency. Staff housing would stay abstract.
+- **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts support the agency. The first [staff and outposts](#staff-and-outposts) are playable. Staff housing would stay abstract.
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring labs, a workshop, quarters and containment rooms. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.
-    - **Leased outposts** (2 or 3, placeholders such as a lab annex at the University, a Caisson workshop or an Amarant clinic ward) speed research, manufacturing or recovery. The landlord sees what the agency works on there, so findings leak to it, and it can evict the agency when standing drops.
+    - **Leased outposts** speed research, manufacturing or recovery, at the price of a landlord who sees the work.
     - **Individual staff.** [ADR 0048](../decisions/0048-bureau-personnel.md) replaces the original staff pools with individual employees. [Recruitment and training](recruitment.md) explores the cost of maintaining those posts.
 - **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.

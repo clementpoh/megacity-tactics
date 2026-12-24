@@ -509,6 +509,8 @@ fn city_keys(
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
                     | OfficePage::Research
+                    | OfficePage::Staff(_)
+                    | OfficePage::Outposts
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
@@ -561,6 +563,16 @@ fn city_keys(
             }
             if click == Some(Action::ResearchDesk) {
                 selection.office = OfficePage::Research;
+                city.refusal = None;
+                return;
+            }
+            if click == Some(Action::Staff) {
+                selection.office = OfficePage::Staff(0);
+                city.refusal = None;
+                return;
+            }
+            if click == Some(Action::Outposts) {
+                selection.office = OfficePage::Outposts;
                 city.refusal = None;
                 return;
             }
@@ -711,7 +723,14 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ (OfficePage::Laboratory | OfficePage::Research) => page,
+                    page @ (OfficePage::Laboratory
+                    | OfficePage::Research
+                    | OfficePage::Outposts) => page,
+                    OfficePage::Staff(page) => {
+                        let count = city.campaign.staff().len();
+                        let pages = count.div_ceil(hud::bureau::STAFF_PAGE).max(1);
+                        OfficePage::Staff((page + if next { 1 } else { pages - 1 }) % pages)
+                    }
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -787,6 +806,39 @@ fn city_keys(
                         && let Some(slot) = save.as_mut()
                     {
                         slot.research(project);
+                    }
+                }
+                Some(Action::Employ(profession)) => match city.campaign.employ(profession) {
+                    Ok(employee) => {
+                        city.refusal = None;
+                        if let Some(slot) = save.as_mut() {
+                            slot.employ(employee.id);
+                        }
+                    }
+                    Err(error) => city.refusal = Some(error),
+                },
+                Some(Action::LetGo(id)) => {
+                    city.refusal = city.campaign.let_go(id).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.let_go(id);
+                    }
+                }
+                Some(Action::Lease(outpost)) => {
+                    city.refusal = city.campaign.lease(outpost).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.lease(outpost);
+                    }
+                }
+                Some(Action::EndLease(outpost)) => {
+                    city.refusal = city.campaign.end_lease(outpost).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.end_lease(outpost);
                     }
                 }
                 Some(Action::Restore(room)) => {
@@ -1163,6 +1215,43 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::research::name(project),
             hud::research::gives(project)
         ),
+        CityEvent::FindingLeaked {
+            project,
+            outpost,
+            secrecy,
+        } => {
+            let line = format!(
+                "{} has read our work on {}, finished at the {}.",
+                names.name(outpost.landlord()),
+                hud::research::name(project),
+                hud::bureau::premises(outpost)
+            );
+            if secrecy > 0 {
+                format!("{line} Secrecy −{secrecy}.")
+            } else {
+                line
+            }
+        }
+        CityEvent::ClinicTreated { count, secrecy } => format!(
+            "The Amarant clinic treated {count} of our agents and kept its notes. Secrecy −{secrecy}."
+        ),
+        CityEvent::Payday { wages, rent, late } => format!(
+            "Payday: wages −{wages}, rent −{rent}.{}",
+            if late {
+                " The rent left us in debt. Every landlord thinks less of us."
+            } else {
+                ""
+            }
+        ),
+        CityEvent::Evicted { outpost, work } => format!(
+            "{} has locked us out of the {}.{}",
+            names.name(outpost.landlord()),
+            hud::bureau::premises(outpost),
+            work.map_or(String::new(), |project| format!(
+                " Our work on {} is lost and has to start again.",
+                hud::research::name(project)
+            ))
+        ),
         CityEvent::ClueFiled { clue, district: id } => format!(
             "New evidence from {} · {}. Open the case board at HQ.",
             district(id),
@@ -1356,6 +1445,11 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EvidenceBusy => "the evidence office checks one link at a time",
         CityError::NoLink => "that evidence cannot be checked against this question",
+        CityError::NoApplicant => "nobody else is applying yet",
+        CityError::NoPost => "no free post",
+        CityError::NoLease => "every lease is taken",
+        CityError::LandlordRefuses => "its owner thinks too little of us",
+        CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
         CityError::OutOfStock => "none left in the stores",
@@ -2939,6 +3033,61 @@ mod tests {
         assert_eq!(kit(&app), Armour::Vest, "looking is free");
         click(&mut app, Action::Equip(plate));
         assert_eq!(kit(&app), Armour::Plate);
+    }
+
+    #[test]
+    fn staff_and_leases_survive_a_reload() {
+        use sim::{headquarters::Room, outposts::Outpost, staff::Profession};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bureau.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let hire = Action::Employ(Profession::Engineer);
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Staff);
+        assert!(!offers(&mut app, hire), "nowhere to put anyone");
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Restore(Room::Quarters));
+        click(&mut app, Action::Staff);
+        click(&mut app, Action::Wait);
+        click(&mut app, hire);
+        let engineer = campaign(&app).staff()[0];
+        click(&mut app, Action::Outposts);
+        click(&mut app, Action::Lease(Outpost::Workshop));
+        click(&mut app, Action::Lease(Outpost::Clinic));
+        assert!(
+            !offers(&mut app, Action::Lease(Outpost::Annex)),
+            "two at most"
+        );
+        click(&mut app, Action::EndLease(Outpost::Clinic));
+
+        let mut app = load();
+        let c = campaign(&app);
+        assert_eq!(c.staff(), [engineer]);
+        assert!(c.leases().eq([Outpost::Workshop]));
+        // The research page says who else will read the result.
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(sim::projects::Project::Signals));
+        let shared = hud_text(&mut app);
+        assert!(
+            shared.iter().any(|t| t.contains("reads the result")),
+            "{shared:?}"
+        );
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Staff);
+        click(&mut app, Action::LetGo(engineer.id));
+        assert!(campaign(&load()).staff().is_empty());
     }
 
     #[test]

@@ -29,5 +29,26 @@ Details are in README.md, "The player". Outpost count and examples are placehold
 
 - Base building stays political through the outposts' landlords, without a building to manage in every district.
 - The dig-down HQ gives the art strata (README.md, Tone) and the archive reveal a place in the base screen.
-- Whether the HQ can be raided, and whether outposts affect response time in their districts, is left open.
-- [ADR 0033](0033-city-sites-and-restoration.md) implements the headquarters restoration loop. Outposts and staffing are still proposals.
+- Whether the HQ can be raided, and whether outposts affect response time in their districts, was left open. See the amendment below.
+- [ADR 0033](0033-city-sites-and-restoration.md) implements the headquarters restoration loop.
+
+## Amendment 2026-12-24: leases in play (proposed, built)
+
+Clement asked for outposts and staff "in parallel" with other work on 2026-12-24, as something bigger to spend money on between missions. The first version is playable. The staff are the individual employees of [ADR 0048](0048-bureau-personnel.md#payroll-2026-12-24), not the pools above. Every number is a placeholder.
+
+| Outpost | Landlord and district | Deposit, then rent a week | What it does | What the landlord gets |
+| --- | --- | --- | --- | --- |
+| University annex | Senate, Hub | 40, 12 | A second bench for the Bureau's own projects and new technology. It stands in for the Laboratory. | Reads what is finished there |
+| Caisson workshop | Caisson, Market ward | 30, 10 | A second bench for the Bureau's own projects and copied gear. It stands in for the Workshop. | Reads what is finished there |
+| Amarant clinic | Amarant, Terrace ward | 30, 8 | Every agent wounded on a case is back a day sooner | Keeps notes: 1 secrecy for each patient |
+
+- **Two at once.** With three on offer, the player leaves one out.
+- **A cheap start and a running cost.** A deposit costs less than restoring the room at home, and the rent never stops. The Bureau's own room is the better buy in the long run and never leaks.
+- **Home first.** A project goes to an outpost only when headquarters has no bench or no room for it. The research page names the reader before the order is given. Creature studies never leave the Bureau's own laboratory.
+- **Findings leak.** The landlord learns every project finished in its room. Work on horror matter also costs 3 secrecy.
+- **Rent day.** Rent builds up by the day and is paid every seventh day with the wages. If paying rent leaves the Bureau in debt, each landlord takes 1 standing.
+- **Eviction.** A landlord signs only at 0 standing or better, warns at −3 and takes the room back at −6, the standing at which it also stops selling. Unfinished work there is lost and can be started again. Ending a lease has no fee, and waits for work in the room to finish.
+
+**Decided 2026-12-24:** new cases in an outpost's district wait one day longer for the Bureau, so where a lease is matters as well as what it does.
+
+**Decided 2026-12-24:** enemies can raid the headquarters. It comes after outposts and staff, as a defence mission inside the office with its own map and rules for losing rooms or people. Nothing is built yet.

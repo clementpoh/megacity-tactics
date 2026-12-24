@@ -91,7 +91,12 @@ fn risk(c: &Campaign, project: Project) -> Option<String> {
 }
 
 impl Layout {
-    pub(in crate::city::hud) fn research(&self, commands: &mut Commands, city: &CityLayer) {
+    pub(in crate::city::hud) fn research(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        names: &FactionNames,
+    ) {
         let c = &city.campaign;
         self.wide_sheet(commands, 820., |p| {
             p.spawn(row(8.)).with_children(|p| {
@@ -107,9 +112,15 @@ impl Layout {
                 self.button(p, Action::Laboratory, "Field evidence");
                 self.button(p, Action::Back, "Ledger");
             });
-            let work = c.workbench().map_or("Engineers free".into(), |project| {
+            let mut work = c.workbench().map_or("Engineers free".into(), |project| {
                 format!("Engineers on {}", name(project))
             });
+            for outpost in c.leases() {
+                if let Some(project) = c.outpost_work(outpost) {
+                    let place = bureau::premises(outpost);
+                    work += &format!("    ·    {place} on {}", name(project));
+                }
+            }
             p.spawn(self.label(
                 format!("Day {}    ·    {} funds    ·    {work}", c.day(), c.funding()),
                 15.,
@@ -128,7 +139,7 @@ impl Layout {
                 let (title, symbol) = heading(track);
                 self.tally(p, symbol, title, 14., GREEN, true);
                 for project in listed {
-                    self.project(p, c, project);
+                    self.project(p, c, names, project);
                 }
             }
             rule(p);
@@ -140,7 +151,13 @@ impl Layout {
         });
     }
 
-    fn project(&self, p: &mut ChildSpawnerCommands, c: &Campaign, project: Project) {
+    fn project(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        names: &FactionNames,
+        project: Project,
+    ) {
         let status = c.project(project);
         let done = status == ProjectStatus::Complete;
         p.spawn(row(if self.small { 6. } else { 12. }))
@@ -175,8 +192,13 @@ impl Layout {
                     if let Some(risk) = risk(c, project) {
                         p.spawn(self.label(risk, 13., SEAL, false));
                     }
+                    if status == ProjectStatus::Open
+                        && let Some(reader) = bureau::reader(c, names, project)
+                    {
+                        p.spawn(self.label(reader, 13., SEAL, false));
+                    }
                 });
-                let quote = format!("{} funds / {}d", project.cost(), project.days());
+                let quote = format!("{} funds / {}d", project.cost(), c.project_days(project));
                 match status {
                     ProjectStatus::Complete => {
                         p.spawn(self.label("DONE", 14., GREEN, true));

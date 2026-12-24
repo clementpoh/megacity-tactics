@@ -658,6 +658,7 @@ impl Article {
             Self::Bureau => vec![
                 ("Funds today", c.funding().to_string()),
                 ("Senate grant", format!("{DAILY_GRANT} a day")),
+                ("Wages and rent", format!("{} a week", c.weekly_bill())),
             ],
             Self::Agents => vec![
                 (
@@ -776,7 +777,7 @@ impl Article {
                 ),
                 (
                     "Risk",
-                    format!("+{STUDY_SPREAD} spread where the sample came from"),
+                    format!("+{} spread where the sample came from", c.study_spread()),
                 ),
             ],
             Self::Returnees => vec![
