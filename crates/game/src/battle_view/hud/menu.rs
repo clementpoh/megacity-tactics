@@ -2,7 +2,7 @@
 use super::*;
 mod navigation;
 pub(in crate::battle_view) mod overview;
-use crate::battle_view::{CombatPlayback, terrain};
+use crate::battle_view::{CombatPlayback, targeting, terrain};
 use crate::controls::{BACK, Bind, Bindings, CONFIRM, CONTEXT, SELECT};
 use crate::fog::FogMemory;
 use crate::settings::Settings;
@@ -383,7 +383,11 @@ pub(in crate::battle_view) fn handle(
                 menu.origin = None;
                 return;
             }
+            let before = choices.selected;
             let confirm = navigation::choose(choices, pressed, pick) || keys.just_pressed(CONFIRM);
+            if choices.selected != before {
+                choices.asked = None;
+            }
             if let Some(mode) = choices
                 .items
                 .get(choices.selected)
@@ -398,7 +402,18 @@ pub(in crate::battle_view) fn handle(
             };
             if let Some(item) = choices.items.get(preview) {
                 item.preview(&sim, &memory, &names, &mut aim);
-                if confirm && item.enabled && ready {
+                let asked = choices.asked == Some(preview);
+                let mut people = 0;
+                if asked || (confirm && item.enabled && ready) {
+                    people = item.blast_crowd(&sim, &memory);
+                }
+                if people > 0 && (asked || confirm) {
+                    let text = aim.text.get_or_insert_default();
+                    text.push_str(&targeting::ask(people));
+                }
+                if confirm && people > 0 && !asked {
+                    choices.asked = Some(preview);
+                } else if confirm && item.enabled && ready {
                     menu.screen = if let Some(order) = item.departure(&sim) {
                         departure(&sim, order, item.name).unwrap_or_default()
                     } else {
@@ -838,8 +853,11 @@ fn content(
                 .enumerate()
                 .filter(|(_, item)| item.mode().is_none())
             {
+                let asked = c.asked == Some(i);
                 let color = if !item.enabled {
                     MUTED
+                } else if asked {
+                    CORAL
                 } else if c.selected == i {
                     MINT
                 } else {
@@ -851,7 +869,7 @@ fn content(
                     Pick::Order(i),
                     item.icon,
                     item.name,
-                    &item.detail,
+                    if asked { "Confirm?" } else { &item.detail },
                     color,
                 );
             }

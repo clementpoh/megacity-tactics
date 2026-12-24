@@ -86,6 +86,12 @@ Carbine   61%   2 AP
 
 **Built.** After an agent places a charge, the cells its blast reaches stay washed in orange behind a dashed edge until it goes off. The mission panel says whose turn sets it off, and whether that is this round or the next. Only cells in sight are marked.
 
+### Civilians in a blast
+
+**Built.** An order whose blast would hit civilians asks before it goes ahead. The first click or Enter changes nothing. The panel then reads "2 civilians in the blast · choose again to go ahead", and a second click on the same order gives it. Pointing at or selecting something else withdraws the question. With no civilians in the blast, one click is enough.
+
+This covers placing a breaching charge, and shooting or striking a part that would explode. Only civilians in sight count, so the question never reveals anyone. A charge goes off a turn later, so the count is of who stands there now. Steam harms nobody and asks nothing. A miss that sets something off is an accident and does not ask either.
+
 ### Civilians and down units
 
 **Built.** Hover or select a civilian for an evacuation order. A bleeding agent shows a countdown and a stabilisation prompt when reachable. A [Medic](../knacks.md#playable) sees the immediate revival effect. See [rescue and recovery](../soldiers.md#in-the-campaign).

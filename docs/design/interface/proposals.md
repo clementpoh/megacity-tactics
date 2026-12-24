@@ -30,13 +30,13 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 ### Throw or place
 
-**Partly playable.** Right-click a tile and choose the throw or the charge to see its area, who is in it and what would break. A placed charge keeps its [blast area on the map](tactical-ux.md#placed-charges) until it goes off. The second click for civilians and picking from a strip are proposed.
+**Partly playable.** Right-click a tile and choose the throw or the charge to see its area, who is in it and what would break. A placed charge keeps its [blast area on the map](tactical-ux.md#placed-charges) until it goes off. A charge whose blast would hit civilians [asks for a second click](tactical-ux.md#civilians-in-a-blast). Picking from a strip is proposed.
 
 **Proposed.** Picking a [belt item](#equipment-in-the-battle) would start a preview at the target cell.
 
 - **Throws** need a visible cell in range (ADR 0028), land exactly, and roll nothing. The blast or cloud area is outlined using the sim's blast spread, which walls stop (ADR 0026).
 - In the area, the panel lists units hit and the damage, parts that break, systems released and chains, fire cells, and **civilians in the area**.
-- **Civilians in an area make it deliberate.** ADR 0028 counts area harm as deliberate once the preview listed the civilians and the player confirmed. So an area that holds civilians needs a second click, and the panel says "2 civilians in the blast: deliberate harm. Click again to throw." Without civilians, one click.
+- **Civilians in an area make it deliberate.** ADR 0028 counts area harm as deliberate once the preview listed the civilians and the player confirmed. The [second click](tactical-ux.md#civilians-in-a-blast) is built. The extra scrutiny for it is not: the sim still counts all blast harm as accidental.
 
 ### Civilians, down units and pickups
 
@@ -112,7 +112,7 @@ Further tooltip detail proposed for the full interface includes the following.
 - **Backspace undoes the active unit's last move,** as long as nothing new was learned. A mission is a seed plus a command log, so undo is the replay without the last command.
 - A move can be undone only if it revealed no new cell, unit or civilian, drew no roll (a watch shot it triggered rolls), and the turn has not passed. Attacks, throws, breaks, evacuations, stabilise and restrain cannot be undone.
 - Undone commands stay in the playtest record, marked undone, so a bug report still replays what the player did.
-- With undo for moves, moves need no confirm click. The confirms that remain are the rule-driven ones: [area harm to civilians](#throw-or-place) and [attacks on civilians](#civilians-down-units-and-pickups).
+- With undo for moves, moves need no confirm click. The confirms that remain are the rule-driven ones: [area harm to civilians](tactical-ux.md#civilians-in-a-blast) and [attacks on civilians](#civilians-down-units-and-pickups).
 
 ## Settings
 
@@ -138,4 +138,3 @@ Further tooltip detail proposed for the full interface includes the following.
 
 - Should undo exist on every difficulty?
 - Is it right that a captive can wait at headquarters only while Containment has a place?
-- Is a second click enough for area harm to civilians, or should it be a held key so it can't be done by a double click?

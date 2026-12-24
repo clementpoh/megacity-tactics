@@ -578,6 +578,42 @@ pub(super) fn charge_area(grid: &TileGrid, memory: &FogMemory, at: GridPos) -> V
         .collect()
 }
 
+/// Civilians in sight whom the blast from `command` would reach. An order that would hit
+/// any of them asks to be confirmed. Someone out of sight never changes the answer.
+pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command) -> usize {
+    let Some(battle) = sim.battle() else { return 0 };
+    let actor = |id| battle.unit(id);
+    let mut scratch = sim
+        .state()
+        .grid()
+        .observed_terrain(memory.visible.iter().copied());
+    let changes = match command {
+        Command::PlaceCharge { at, .. } => scratch.explode(at, sim::grid::CHARGE_BLAST),
+        Command::TerrainShot { unit, at } => {
+            let Some(weapon) = actor(unit).and_then(Unit::weapon) else {
+                return 0;
+            };
+            scratch.damage_chain(at, weapon.damage)
+        }
+        Command::AttackPart { unit, at } => {
+            let Some(actor) = actor(unit) else { return 0 };
+            scratch.damage_chain(at, actor.melee_damage())
+        }
+        _ => return 0,
+    };
+    let hit: BTreeSet<_> = changes.blasts.into_iter().flat_map(|b| b.area).collect();
+    let people = battle.crowd().present().iter().map(|c| c.pos());
+    people
+        .filter(|p| memory.visible.contains(p) && hit.contains(p))
+        .count()
+}
+
+/// What the panel asks before an order goes ahead with civilians in its blast.
+pub(super) fn ask(people: usize) -> String {
+    let who = if people == 1 { "civilian" } else { "civilians" };
+    format!("\n{people} {who} in the blast · choose again to go ahead")
+}
+
 fn in_area(overlay: &Overlay, sim: &BattleSim, text: &mut String) {
     let Some(battle) = sim.battle() else { return };
     let people = battle.crowd().present().iter();

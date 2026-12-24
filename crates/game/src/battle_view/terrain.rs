@@ -33,6 +33,8 @@ pub(super) struct Choices {
     pub cursor: Option<Vec2>,
     pub selected: usize,
     pub chosen: bool,
+    /// The order that waits for a second click, because its blast would hit civilians.
+    pub asked: Option<usize>,
     pub at: GridPos,
     pub revision: (u64, u64),
     pub heading: String,
@@ -61,6 +63,11 @@ impl Item {
 
     pub fn mode(&self) -> Option<ShotMode> {
         self.commands[0].unit_shot().map(|(_, _, mode)| mode)
+    }
+
+    /// How many civilians in sight its blast would reach.
+    pub fn blast_crowd(&self, sim: &BattleSim, memory: &FogMemory) -> usize {
+        targeting::blast_crowd(sim, memory, self.commands[0])
     }
 
     pub fn departure(&self, sim: &BattleSim) -> Option<Command> {
@@ -996,6 +1003,7 @@ pub(super) fn choices(
         .unwrap_or(0);
     Some(Choices {
         chosen: false,
+        asked: None,
         selected,
         at,
         cursor,

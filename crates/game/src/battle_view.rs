@@ -3113,6 +3113,38 @@ fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option
     Some(format!("{label}{help}"))
 }
 
+/// An order given by a click on the map, waiting for a second one at the same revision.
+type Asked = (Command, (u64, u64));
+
+/// Hold back a click whose blast would hit civilians in sight until it is repeated. True
+/// while the order waits.
+fn spare_crowd(
+    asked: &mut Option<Asked>,
+    aim: &mut ShotHover,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    order: Command,
+    click: bool,
+) -> bool {
+    let now = (order, (sim.generation(), sim.version()));
+    let waiting = *asked == Some(now);
+    if !click && !waiting {
+        // Pointing at something else withdraws the question.
+        *asked = None;
+        return false;
+    }
+    let people = targeting::blast_crowd(sim, memory, order);
+    if people == 0 || (click && waiting) {
+        *asked = None;
+        return false;
+    }
+    *asked = Some(now);
+    aim.text
+        .get_or_insert_default()
+        .push_str(&targeting::ask(people));
+    true
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -3132,7 +3164,11 @@ fn mouse_click(
         Res<crate::cutaway::Cutaway>,
     ),
     (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
-    (mut aim, mut cache): (ResMut<ShotHover>, Local<targeting::WalkCache>),
+    (mut aim, mut cache, mut asked): (
+        ResMut<ShotHover>,
+        Local<targeting::WalkCache>,
+        Local<Option<Asked>>,
+    ),
     mut sim: ResMut<BattleSim>,
 ) {
     *aim = ShotHover {
@@ -3416,11 +3452,16 @@ fn mouse_click(
         && let Some(agent) = squad_active(&sim).and_then(|id| battle.unit(id))
         && grid.targetable(cell)
     {
+        let order = Command::TerrainShot {
+            unit: agent.id(),
+            at: cell,
+        };
+        let click = buttons.just_pressed(SELECT);
         if targeting::part(&mut aim, &sim, &memory, &names, agent, cell)
-            && buttons.just_pressed(SELECT)
+            && !spare_crowd(&mut asked, &mut aim, &sim, &memory, order, click)
+            && click
         {
-            let unit = agent.id();
-            sim.send(Command::TerrainShot { unit, at: cell });
+            sim.send(order);
         }
         return;
     }
@@ -3488,6 +3529,21 @@ fn mouse_click(
             None => None,
         };
     }
+    if !force_shot
+        && let Some(b) = sim.battle()
+        && let Some(order @ Command::AttackPart { .. }) = command_for_click(grid, b, cell)
+        && b.check(grid, order).is_ok()
+        && spare_crowd(
+            &mut asked,
+            &mut aim,
+            &sim,
+            &memory,
+            order,
+            buttons.just_pressed(SELECT),
+        )
+    {
+        return;
+    }
     if !force_shot && buttons.just_pressed(SELECT) {
         click_cell(&mut sim, cell);
     } else if !force_shot && (aim.text.is_none() || alt) {
@@ -3505,6 +3561,73 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn a_shot_at_a_gas_tank_waits_for_a_second_click_only_when_civilians_are_seen() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::grid::{Embedded, EmbeddedSystem, MapPart, Material, TileGridBuilder};
+        let at = |x| GridPos { x, y: 1, z: 0 };
+        let mut grid = TileGridBuilder::new(9, 3, 1);
+        let part = MapPart {
+            kind: PartKind::Prop,
+            material: Material::Metal,
+            owner: None,
+            hp: 1,
+            value: 0,
+            embedded: Some(Embedded {
+                system: EmbeddedSystem::GasTank,
+                owner: None,
+                value: 0,
+            }),
+        };
+        for x in 0..9 {
+            let floor = MapPart {
+                kind: PartKind::Floor,
+                embedded: None,
+                hp: 10,
+                ..part
+            };
+            grid.place(at(x), floor);
+        }
+        grid.place(at(5), part);
+        let units = vec![
+            Unit::new(UnitId(1), Side::Squad, at(1), 10, 10).with_weapon(CARBINE),
+            Unit::new(UnitId(2), Side::Enemy, at(8), 10, 1),
+        ];
+        let crowd = vec![Civilian::new(CivilianId(1), at(6), Affiliation::Public)];
+        let battle = Battle::with_civilians(units, crowd);
+        let sim = BattleSim::new(SimState::mission(grid.build(), 0, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.visible.extend((1..=5).map(at));
+        let order = Command::TerrainShot {
+            unit: UnitId(1),
+            at: at(5),
+        };
+        let mut asked = None;
+        let mut waits = |memory: &FogMemory, order, click| {
+            let mut aim = ShotHover::default();
+            let waits = spare_crowd(&mut asked, &mut aim, &sim, memory, order, click);
+            assert_eq!(waits, aim.text.is_some_and(|t| t.contains("1 civilian in")));
+            waits
+        };
+        assert!(
+            !waits(&memory, order, true),
+            "a hidden civilian stays hidden"
+        );
+        memory.visible.insert(at(6));
+        assert!(!waits(&memory, order, false), "pointing asks nothing");
+        assert!(waits(&memory, order, true));
+        assert!(waits(&memory, order, false), "the question stays up");
+        assert!(!waits(&memory, order, true), "the second click goes ahead");
+        // Pointing elsewhere withdraws the question.
+        assert!(waits(&memory, order, true));
+        let elsewhere = Command::TerrainShot {
+            unit: UnitId(1),
+            at: at(4),
+        };
+        assert!(!waits(&memory, elsewhere, false));
+        assert!(waits(&memory, order, true));
+    }
 
     #[test]
     fn the_mission_panel_counts_harm_and_says_when_a_charge_blows() {
