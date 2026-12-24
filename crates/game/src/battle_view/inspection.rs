@@ -85,11 +85,9 @@ pub(super) fn describe(
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
             if u.side() == Side::Enemy {
                 facts.extend(enemy_gear(u));
-                if let Some(issue) = b
-                    .issue()
-                    .filter(|i| i.kit().is_some() && !u.kind().is_horror())
-                {
-                    facts.push(format!("Hired by {}", names.name(issue.employer)));
+                // Who hired them is for a captive to say (ADR 0053).
+                if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
+                    facts.push(crew.member().into());
                 }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {

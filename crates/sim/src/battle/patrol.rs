@@ -1,6 +1,7 @@
 //! Equip the people on a section's patrol, and turn the ones the sleeper already has
 //! (ADR 0021, 0022).
 use super::*;
+use crate::crews::Crew;
 use crate::equipment::Armour;
 use crate::issue::{Grade, Issue, Kit};
 use crate::pressure::Conditions;
@@ -37,7 +38,16 @@ impl Unit {
 }
 
 impl Battle {
-    /// Who hired the patrol and how well it is equipped, for the view.
+    /// The gang or private force on this patrol. Unlike its employer, anyone can see it.
+    pub fn crew(&self) -> Option<Crew> {
+        self.crew
+    }
+
+    pub(crate) fn name_patrol(&mut self, crew: Option<Crew>) {
+        self.crew = crew;
+    }
+
+    /// Who hired the patrol and how well it is equipped. The player is not told who.
     pub fn issue(&self) -> Option<Issue> {
         self.issue
     }

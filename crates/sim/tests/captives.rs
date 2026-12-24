@@ -203,9 +203,10 @@ fn a_held_horror_adds_spread_each_day_and_exposure_but_a_person_does_not() {
 
 #[test]
 fn an_owner_thanks_us_for_a_return_and_pays_a_ransom() {
-    for kind in [UnitKind::Standard, UnitKind::Vatborn, UnitKind::Bulwark] {
+    for kind in [UnitKind::Vatborn, UnitKind::Bulwark] {
         let c = holding(&[kind]);
         let held = first(&c);
+        assert!(held.crew.is_none() && c.client_known(held));
         let owner = held.owner.unwrap();
         for (fate, standing, funds) in [
             (Fate::Return, CAPTIVE_RETURN_STANDING, 0),
@@ -219,6 +220,72 @@ fn an_owner_thanks_us_for_a_return_and_pays_a_ransom() {
             assert!(after.captives().is_empty());
         }
     }
+}
+
+#[test]
+fn a_group_pays_for_its_own_and_its_client_owes_nothing() {
+    let mut c = in_the_cells(&[UnitKind::Standard, UnitKind::Standard]);
+    let [talker, other] = [c.captives()[0], c.captives()[1]];
+    let crew = c.captives()[0].crew;
+    assert!(crew.is_some() && crew == other.crew);
+    let standings = |c: &Campaign| -> Vec<i32> {
+        let teams = sim::factions::TEAMS.iter();
+        teams.map(|&f| c.standing(f)).collect()
+    };
+    let ransom = |c: &Campaign| {
+        let mut after = c.clone();
+        after.settle_captive(other.id, Fate::Ransom).unwrap();
+        assert_eq!(after.funding(), c.funding() + other.ransom());
+        assert_eq!(standings(&after), standings(c));
+    };
+
+    // Until somebody talks, no choice can say who the client is.
+    assert!(!c.client_known(other));
+    assert_eq!(
+        c.settle_captive(other.id, Fate::Return),
+        Err(CityError::NoCaptive)
+    );
+    ransom(&c);
+
+    // One statement opens the way back for everyone on the raid, even once it is used.
+    c.question(talker.id).unwrap();
+    c.wait().unwrap();
+    let statement = c.statements()[0];
+    assert_eq!(statement.crew, crew);
+    c.use_statement(statement.id, StatementUse::Share).unwrap();
+    for held in [talker, other] {
+        assert!(c.client_known(held));
+        assert!(c.fates(held.id).contains(&Fate::Return));
+    }
+    ransom(&c);
+}
+
+#[test]
+fn a_mission_recalled_to_the_old_rules_keeps_an_open_employer() {
+    let (mut c, _) = Campaign::prototype();
+    let named = c.launch(open(&c)).unwrap();
+    assert!(named.crew.is_some());
+    assert_eq!(named.start().battle().unwrap().crew(), named.crew);
+    let plan = c.recall_crew().unwrap();
+    assert_eq!(
+        plan,
+        MissionPlan {
+            crew: None,
+            ..named
+        }
+    );
+    assert_eq!(
+        sim::replay::state_hash(&plan.start()),
+        sim::replay::state_hash(&named.start()),
+        "a name changes nothing in the fight"
+    );
+    c.debrief(&report(&plan, &[UnitKind::Standard])).unwrap();
+    let held = first(&c);
+    let before = c.standing(held.owner.unwrap());
+    assert!(c.client_known(held));
+    assert!(c.fates(held.id).contains(&Fate::Return));
+    c.settle_captive(held.id, Fate::Ransom).unwrap();
+    assert_eq!(c.standing(held.owner.unwrap()), before + RANSOM_STANDING);
 }
 
 #[test]
@@ -272,7 +339,8 @@ fn a_person_is_sold_to_the_people_they_raided_and_their_employer_finds_out() {
     let owner = held.owner.unwrap();
     assert_eq!(
         c.fates(held.id),
-        [Fate::Return, Fate::Ransom, Fate::Sell(held.host)]
+        [Fate::Ransom, Fate::Sell(held.host)],
+        "nobody has said whose they are"
     );
     let before = c.clone();
     c.settle_captive(held.id, Fate::Sell(held.host)).unwrap();
@@ -528,7 +596,7 @@ fn a_captive_who_leaves_before_the_day_ends_says_nothing() {
     let mut c = in_the_cells(&[UnitKind::Standard, UnitKind::Standard]);
     let [leaves, stays] = [c.captives()[0].id, c.captives()[1].id];
     c.question(leaves).unwrap();
-    c.settle_captive(leaves, Fate::Return).unwrap();
+    c.settle_captive(leaves, Fate::Ransom).unwrap();
     assert_eq!(
         c.can_question(stays),
         Ok(()),
