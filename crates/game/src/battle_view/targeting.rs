@@ -324,6 +324,16 @@ pub(super) fn fling_risk(
     ))
 }
 
+/// What a hit of `damage` takes off hit points, then `rule`, then what armour stops.
+pub(super) fn loss(victim: &Unit, damage: u16, rule: &str) -> String {
+    let left = victim.past_armour(damage);
+    let mut text = format!("{left} damage{rule}");
+    if left < damage {
+        text.push_str(&format!(" · armour stops {}", damage - left));
+    }
+    text
+}
+
 pub(super) fn target(
     hover: &mut ShotHover,
     sim: &BattleSim,
@@ -437,8 +447,8 @@ pub(super) fn target(
         risk.push_str(&throw);
     }
     hover.text = Some(format!(
-        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
-        preview.damage,
+        "{title} · {}\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
+        loss(victim, preview.damage, ""),
         parts.accuracy,
         parts.aim,
         parts.range_cost,

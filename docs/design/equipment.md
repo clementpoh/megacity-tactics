@@ -15,7 +15,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | Main weapon | Carbine | 2 AP, 4 damage, 75% | Unlimited |
 | | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
 | Secondary | Knife | 4 damage in melee | Unlimited |
-| | Stun baton | Subdue: 3 damage, never kills. The quickest way to take someone alive | Unlimited |
+| | Stun baton | Subdue: 2 AP, 3 damage. An ordinary attack is still an unarmed strike: 2 AP, 2 damage. Neither kills, and Subdue is the quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
 | | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
 | Armour | None | | |
