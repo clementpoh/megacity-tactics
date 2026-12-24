@@ -51,6 +51,8 @@ impl Milestone {
             | CityEvent::IncidentOpened { .. }
             | CityEvent::SupportSettled { .. }
             | CityEvent::InquiryClosed { .. }
+            | CityEvent::LevelDug(_)
+            | CityEvent::BayBuilt { .. }
             | CityEvent::GrantPaid { .. } => return None,
         })
     }

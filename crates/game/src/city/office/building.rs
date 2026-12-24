@@ -44,7 +44,7 @@ pub(super) fn interior(i: usize) -> Batch {
     }
     // Split the wall and floor so the shaded corners interpolate across
     // the room, without seams or additional materials.
-    let wall = if PLAN[i] == Space::Archive {
+    let wall = if PLAN[i] == Space::Caretaker {
         SHADOW
     } else {
         PLASTER
@@ -63,7 +63,7 @@ pub(super) fn interior(i: usize) -> Batch {
                 -1.277,
                 0.15,
                 1.1,
-                if PLAN[i] == Space::Archive {
+                if PLAN[i] == Space::Caretaker {
                     TEAL
                 } else {
                     TILE
@@ -106,7 +106,7 @@ pub(super) fn interior(i: usize) -> Batch {
             m.disk(pipe + up(h), 0.078, 0.064, IRON);
         }
     }
-    if matches!(PLAN[i], Space::Dispatch | Space::Archive) {
+    if matches!(PLAN[i], Space::Dispatch | Space::Caretaker) {
         hall(&mut m, PLAN[i] == Space::Dispatch);
     }
     m
@@ -189,12 +189,6 @@ fn footing(m: &mut Batch) {
     }
     round(m, head + v(0., -0.41, 0.21), 0.173, BRASS);
     round(m, head + v(0., -0.41, 0.23), 0.133, RED);
-    m.block(
-        v(0., -35.34, 0.389),
-        v(200., 60., 2.5),
-        0.,
-        Paint(Finish::Canvas, 0x362b24),
-    );
 }
 
 fn window(m: &mut Batch, edge: Vec3, side: f32, h: f32) {
@@ -242,7 +236,7 @@ fn arch(m: &mut Batch, foot: Vec3, side: f32) {
 }
 
 fn hall(m: &mut Batch, dispatch: bool) {
-    // Three ceiling bays. The archive's hanging lantern picks out just the door.
+    // Three ceiling bays. The caretaker’s hanging lantern picks out just the desk.
     for s in [-1., 1.] {
         let x = if dispatch { 1.12 } else { 1.26 };
         let base = v(x * s, 0., -0.17);

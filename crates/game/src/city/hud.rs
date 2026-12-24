@@ -150,6 +150,8 @@ pub(super) enum Action {
     Specimen(sim::city::SpecimenChoice),
     ChangeSpecimen,
     Restore(sim::headquarters::Room),
+    Dig,
+    Build(u8, sim::headquarters::Room),
     File(Building),
     Previous,
     Next,

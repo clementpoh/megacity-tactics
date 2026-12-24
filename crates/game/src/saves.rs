@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 33;
+const VERSION: u8 = 34;
+/// The first journal that can dig below the office.
+const DIGGING: u8 = 34;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
@@ -297,6 +299,11 @@ enum Decision {
     LegacyWait,
     Wait,
     Restore(String),
+    Dig,
+    Build {
+        depth: u8,
+        room: String,
+    },
     Debrief(Box<Attempt>),
     Selective(Box<Attempt>),
     Publish(Box<Attempt>),
@@ -560,6 +567,28 @@ impl Journal {
                         .map_err(|_| invalid("invalid work order"))?;
                     continue;
                 }
+                Decision::Dig => {
+                    if self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    city.campaign
+                        .dig()
+                        .map_err(|_| invalid("invalid work order"))?;
+                    continue;
+                }
+                Decision::Build { depth, room } => {
+                    if self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    let room = Room::ALL
+                        .into_iter()
+                        .find(|r| r.name() == room)
+                        .ok_or_else(|| invalid("unknown room"))?;
+                    city.campaign
+                        .build(*depth, room)
+                        .map_err(|_| invalid("invalid work order"))?;
+                    continue;
+                }
                 Decision::Testimony { route, attempt } => {
                     if self.version < 26 {
                         return Err(invalid("testimony requires journal 26"));
@@ -659,6 +688,15 @@ impl Slot {
         self.journal
             .history
             .push(Decision::Restore(room.name().into()));
+    }
+    pub fn dig(&mut self) {
+        self.journal.history.push(Decision::Dig);
+    }
+    pub fn build(&mut self, depth: u8, room: Room) {
+        self.journal.history.push(Decision::Build {
+            depth,
+            room: room.name().into(),
+        });
     }
     pub fn complete(
         &mut self,

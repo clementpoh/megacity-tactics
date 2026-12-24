@@ -1,4 +1,4 @@
-//! Dispatch, the locked archive, and the four rooms the team can reclaim.
+//! Dispatch, the caretaker's office, the sealed archive door, and the rooms the team can reclaim.
 use super::*;
 
 fn photo(m: &mut Batch, p: Vec3) {
@@ -152,9 +152,10 @@ pub(super) fn dispatch() -> Batch {
     m
 }
 
-pub(super) fn archive() -> Batch {
-    let mut m = Batch::default();
-    for x in [-2.226, -1.59, 1.59, 2.226] {
+/// Founding ledgers on open oak stacks. The caretaker's office and the dug
+/// records stack share them.
+pub(super) fn shelves(m: &mut Batch, columns: &[f32]) {
+    for &x in columns {
         m.block(v(x, 1.32, -0.71), v(0.62, 2.31, 0.7), 0., DARK);
         for j in 0..6 {
             let y = 0.2 + j as f32 * 0.375;
@@ -167,6 +168,98 @@ pub(super) fn archive() -> Batch {
             }
         }
     }
+}
+
+// The hanging lantern that once lit the archive door now lights the caretaker's desk.
+fn lantern(m: &mut Batch) {
+    let light = v(0., 3.034, -0.14);
+    m.disk(light, 0.026, 0.434, BRASS);
+    m.drum(light - up(0.12), 0.251, 0.085, 0.163, 8, BRASS);
+    m.drum(light - up(0.48), 0.129, 0.199, 0.36, 8, LIGHT);
+    m.drum(light - up(0.55), 0.085, 0.178, 0.083, 8, BRASS);
+    for i in 0..8 {
+        let d = radial(i as f32 * TAU / 8.);
+        m.beam(
+            light + d * 0.16 - up(0.48),
+            light + d * 0.217 - up(0.105),
+            0.025,
+            BRASS,
+        );
+    }
+}
+
+/// The ground floor's right bay: where the archive keys are kept.
+pub(super) fn caretaker() -> Batch {
+    let mut m = Batch::default();
+    shelves(&mut m, &[-2.226, -1.59, 1.59, 2.226]);
+    lantern(&mut m);
+    crest(&mut m, v(0., 2.02, -1.125));
+    // The keys hang on a board within reach of the desk.
+    let board = v(0.82, 1.5, -1.118);
+    m.block(board, v(0.4, 0.52, 0.05), 0., DARK);
+    for j in 0..6 {
+        let hook = board
+            + v(
+                -0.12 + 0.12 * (j % 3) as f32,
+                0.13 - 0.22 * (j / 3) as f32,
+                0.04,
+            );
+        m.disk(hook, 0.012, 0.02, BRASS);
+        if j != 4 {
+            m.beam(hook, hook - up(0.11), 0.022, BRASS);
+            round(&mut m, hook - up(0.12) + Vec3::Z * 0.012, 0.026, GOLD);
+        }
+    }
+    // A broad oak desk facing the room, the chair behind it against the wall.
+    let desk = v(0., 0.15, -0.3);
+    m.block(desk + up(0.74), v(1.82, 0.07, 0.8), 0., OAK);
+    for s in [-1., 1.] {
+        m.block(desk + v(0.66 * s, 0.36, 0.), v(0.44, 0.7, 0.72), 0., DARK);
+        for h in [0.2, 0.42, 0.62] {
+            m.block(desk + v(0.66 * s, h, 0.365), v(0.36, 0.17, 0.02), 0., OAK);
+            m.block(desk + v(0.66 * s, h, 0.38), v(0.09, 0.025, 0.02), 0., BRASS);
+        }
+    }
+    let chair = v(0., 0.15, -0.95);
+    m.block(chair + up(0.45), v(0.52, 0.07, 0.48), 0., DARK);
+    m.block(chair + v(0., 0.85, -0.22), v(0.52, 0.72, 0.06), 0., TEAL);
+    for (x, z) in [(-0.22, -0.2), (0.22, -0.2), (-0.22, 0.2), (0.22, 0.2)] {
+        m.block(chair + v(x, 0.22, z), v(0.045, 0.45, 0.045), 0., DARK);
+    }
+    let top = desk + up(0.775);
+    details::ledgers(&mut m, top + v(-0.55, 0., -0.18));
+    details::files(&mut m, top + v(0.15, 0., 0.08), 2);
+    m.disk(top + v(0.62, 0., -0.12), 0.08, 0.02, BRASS);
+    m.beam(
+        top + v(0.62, 0.01, -0.12),
+        top + v(0.56, 0.36, -0.05),
+        0.02,
+        BRASS,
+    );
+    m.drum(top + v(0.56, 0.3, -0.05), 0.11, 0.04, 0.1, 10, TEAL);
+    details::archive(&mut m);
+    m
+}
+
+/// The old office crest painted on plaster: a rising sun over a fluted tower.
+fn crest(m: &mut Batch, at: Vec3) {
+    for i in 0..13 {
+        let a = PI * i as f32 / 12.;
+        let d = v(a.cos(), a.sin(), 0.);
+        m.beam(at + d * 0.26, at + d * 0.5, 0.032, GOLD);
+    }
+    round(m, at + Vec3::Z * 0.004, 0.2, GOLD);
+    round(m, at + Vec3::Z * 0.008, 0.15, SUN);
+    for x in [-0.075, 0., 0.075] {
+        m.block(at + v(x, -0.36, 0.014), v(0.05, 0.6, 0.012), 0., IVORY);
+    }
+    m.block(at + v(0., -0.07, 0.014), v(0.27, 0.035, 0.012), 0., STONE);
+    m.block(at + v(0., -0.68, 0.014), v(0.33, 0.05, 0.012), 0., STONE);
+}
+
+/// The sealed archive door at the bottom of the dig.
+pub(super) fn archive_door() -> Batch {
+    let mut m = Batch::default();
     for (z, w, h, c) in [
         (-1., 1.98, 2.12, IRON),
         (-0.87, 1.86, 2.05, GOLD),
@@ -214,21 +307,13 @@ pub(super) fn archive() -> Batch {
     for x in [-0.041, 0., 0.041] {
         m.block(die + v(x, -0.06, 0.), v(0.018, 0.099, 0.018), 0., raised);
     }
-    let light = v(0., 3.034, -0.14);
-    m.disk(light, 0.026, 0.434, BRASS);
-    m.drum(light - up(0.12), 0.251, 0.085, 0.163, 8, BRASS);
-    m.drum(light - up(0.48), 0.129, 0.199, 0.36, 8, LIGHT);
-    m.drum(light - up(0.55), 0.085, 0.178, 0.083, 8, BRASS);
-    for i in 0..8 {
-        let d = radial(i as f32 * TAU / 8.);
-        m.beam(
-            light + d * 0.16 - up(0.48),
-            light + d * 0.217 - up(0.105),
-            0.025,
-            BRASS,
-        );
+    // Two caged sconces, low enough for the dug ceiling.
+    for s in [-1., 1.] {
+        let sconce = v(s * 1.3, 1.95, -1.2);
+        m.block(sconce - up(0.12), v(0.12, 0.06, 0.2), 0., BRASS);
+        m.drum(sconce - up(0.09), 0.06, 0.075, 0.2, 8, LIGHT);
+        m.drum(sconce + up(0.11), 0.08, 0.02, 0.04, 8, BRASS);
     }
-    details::archive(&mut m);
     m
 }
 
