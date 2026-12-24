@@ -1,11 +1,16 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary and one
 //! suit of armour. Belt items, backpacks and dropped gear are not built.
+use crate::projects::Project;
 use crate::ranged::{CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
 
 /// Melee damage without a knife. Non-lethal (ADR 0027).
 pub const UNARMED_DAMAGE: u16 = 2;
 pub const VEST_POINTS: u16 = 3;
 pub const PLATE_POINTS: u16 = 6;
+/// The Bureau's own weave (research S3), and the sealed suit made from it (H9).
+pub const COMPOSITE_POINTS: u16 = 4;
+/// As strong as plate, without its bulk (H11).
+pub const BULWARK_POINTS: u16 = 6;
 /// Extra quarter-points per step in plate, before rubble doubles it.
 pub const BULK_STEP: u16 = 1;
 
@@ -32,6 +37,9 @@ pub enum Armour {
     #[default]
     Vest,
     Plate,
+    Composite,
+    SealedSuit,
+    BulwarkPlate,
 }
 
 impl MainWeapon {
@@ -63,14 +71,38 @@ impl Secondary {
 }
 
 impl Armour {
-    pub const ALL: [Self; 3] = [Self::None, Self::Vest, Self::Plate];
+    pub const ALL: [Self; 6] = [
+        Self::None,
+        Self::Vest,
+        Self::Plate,
+        Self::Composite,
+        Self::SealedSuit,
+        Self::BulwarkPlate,
+    ];
 
     pub fn points(self) -> u16 {
         match self {
             Self::None => 0,
             Self::Vest => VEST_POINTS,
             Self::Plate => PLATE_POINTS,
+            Self::Composite | Self::SealedSuit => COMPOSITE_POINTS,
+            Self::BulwarkPlate => BULWARK_POINTS,
         }
+    }
+
+    /// Extra quarter-points for each step.
+    pub fn bulk(self) -> u16 {
+        if self == Self::Plate { BULK_STEP } else { 0 }
+    }
+
+    /// Too heavy to shove or throw as far.
+    pub fn is_heavy(self) -> bool {
+        matches!(self, Self::Plate | Self::BulwarkPlate)
+    }
+
+    /// Live water does not knock the wearer down.
+    pub fn is_sealed(self) -> bool {
+        self == Self::SealedSuit
     }
 }
 
@@ -102,6 +134,9 @@ impl Item {
             Self::Armour(Armour::None) => "no-armour",
             Self::Armour(Armour::Vest) => "vest",
             Self::Armour(Armour::Plate) => "plate",
+            Self::Armour(Armour::Composite) => "composite",
+            Self::Armour(Armour::SealedSuit) => "sealed-suit",
+            Self::Armour(Armour::BulwarkPlate) => "bulwark-plate",
         }
     }
 
@@ -109,12 +144,35 @@ impl Item {
         Self::all().find(|item| item.key() == key)
     }
 
-    /// How many the Bureau owns, or `None` for ordinary issue that never runs short.
+    /// The project that has to be finished before the item exists.
+    pub fn invention(self) -> Option<Project> {
+        match self {
+            Self::Armour(Armour::Composite) => Some(Project::Composites),
+            Self::Armour(Armour::SealedSuit) => Some(Project::SealedSuit),
+            Self::Armour(Armour::BulwarkPlate) => Some(Project::BulwarkPlate),
+            _ => None,
+        }
+    }
+
+    /// The project that lets the Bureau make as many as it needs.
+    pub fn pattern(self) -> Option<Project> {
+        match self {
+            Self::Main(MainWeapon::MarksmanRifle) => Some(Project::GunPattern),
+            Self::Secondary(Secondary::SuppressedPistol) => Some(Project::QuietRounds),
+            Self::Armour(Armour::Plate) => Some(Project::PlatePattern),
+            _ => None,
+        }
+    }
+
+    /// How many the Bureau owns before research makes more (`Campaign::supply`), or `None`
+    /// for ordinary issue that never runs short.
     pub fn stock(self) -> Option<usize> {
         match self {
             Self::Main(MainWeapon::MarksmanRifle)
             | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
             Self::Armour(Armour::Plate) => Some(1),
+            Self::Armour(Armour::Composite) => Some(3),
+            Self::Armour(Armour::SealedSuit | Armour::BulwarkPlate) => Some(2),
             Self::Main(MainWeapon::Carbine)
             | Self::Secondary(Secondary::Knife | Secondary::Baton | Secondary::Pistol)
             | Self::Armour(Armour::None | Armour::Vest) => None,

@@ -5,7 +5,7 @@ use crate::battle::{Battle, Unit};
 use crate::civilians::Noise;
 use crate::fog::{SIGHT_RADIUS, in_front_arc};
 use crate::grid::{GridPos, PartKind, TileGrid};
-use crate::los::{Obstruction, trace};
+use crate::los::{Obstruction, trace, trace_shot};
 use crate::turn::UnitId;
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -256,6 +256,29 @@ pub fn sight_with(
     Ok(weapon)
 }
 
+/// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
+/// can use a teammate's view: the target may stand behind them or beyond steam, if the
+/// bullet has a clear path and the gun reaches.
+pub fn aim_at(
+    grid: &TileGrid,
+    battle: &Battle,
+    attacker: &Unit,
+    target: &Unit,
+    mode: ShotMode,
+) -> Result<Weapon, AimError> {
+    let to = target_cell(grid, attacker, target);
+    let own = sight_with(grid, attacker, to, mode);
+    if !matches!(
+        own,
+        Err(AimError::Facing | AimError::Blocked(Obstruction::Steam(_)))
+    ) || !battle.shares_sight(grid, attacker, target)
+    {
+        return own;
+    }
+    trace_shot(grid, attacker.pos(), to).map_err(AimError::Blocked)?;
+    attacker.gun(mode).ok_or(AimError::Unarmed)
+}
+
 /// The hit roll and the destination of a covered miss come from the same part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotPreview {
@@ -315,7 +338,7 @@ pub fn shot_details(
     }
     Some((
         ShotPreview {
-            damage: target.impact_damage(from, weapon.damage),
+            damage: target.shot_damage(attacker, mode, weapon.damage),
             chance: parts.chance(),
             ap_units: mode.cost_for(weapon, attacker),
             cover: at,

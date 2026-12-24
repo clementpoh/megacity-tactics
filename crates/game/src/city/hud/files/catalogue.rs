@@ -441,6 +441,15 @@ fn words(fact: Fact) -> (&'static str, String) {
         Fact::DamagesFlammableParts(n) => {
             ("Timber and other fuel", format!("Loses {n} HP each round"))
         }
+        Fact::AimedShotFindsGap => (
+            "Aimed shots",
+            "Find the gap in the plates and do full damage from the front".into(),
+        ),
+        Fact::MarkedInACrowd => (
+            "In a crowd",
+            "Marked before it turns, once an agent can see it".into(),
+        ),
+        Fact::MarkedUnderWater => ("In the water", "The cell where it waits is marked".into()),
         Fact::BlocksSight => ("Sight", "Nobody sees through it".into()),
     }
 }
@@ -663,7 +672,7 @@ impl Layout {
             .lines
             .iter()
             .copied()
-            .partition(|l| l.learned == Learned::Study);
+            .partition(|l| matches!(l.learned, Learned::Study | Learned::Finding(_)));
         for line in field {
             let (label, value) = words(line.fact);
             self.fact(p, label, value);

@@ -21,13 +21,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 31;
+const VERSION: u8 = 32;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
 const CAPTIVES: u8 = 30;
 /// First version in which agents choose their equipment (ADR 0024).
 const LOADOUTS: u8 = 31;
+/// First version with the research web (ADR 0016).
+const RESEARCH: u8 = 32;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -288,6 +290,8 @@ enum Decision {
         id: u64,
         item: String,
     },
+    /// A project's number in the research web, such as "S3".
+    Research(String),
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -523,6 +527,15 @@ impl Journal {
                         .map_err(|_| invalid("invalid equipment order"))?;
                     continue;
                 }
+                Decision::Research(code) => {
+                    let project = sim::projects::Project::from_code(code)
+                        .filter(|_| self.version >= RESEARCH)
+                        .ok_or_else(|| invalid("unknown research project"))?;
+                    city.campaign
+                        .research(project)
+                        .map_err(|_| invalid("invalid research order"))?;
+                    continue;
+                }
                 Decision::Recruit(id) | Decision::SenateAid(id) => {
                     if aid != city.campaign.aid_available()
                         || (aid && self.version < 7)
@@ -616,6 +629,10 @@ impl Slot {
             id: id.0,
             item: item.key().into(),
         });
+    }
+    pub fn research(&mut self, project: sim::projects::Project) {
+        let code = project.code().into();
+        self.journal.history.push(Decision::Research(code));
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);

@@ -448,6 +448,7 @@ fn city_keys(
                     Screen::Office,
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
+                    | OfficePage::Research
                     | OfficePage::Captives(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
@@ -493,6 +494,11 @@ fn city_keys(
             }
             if click == Some(Action::Laboratory) {
                 selection.office = OfficePage::Laboratory;
+                return;
+            }
+            if click == Some(Action::ResearchDesk) {
+                selection.office = OfficePage::Research;
+                city.refusal = None;
                 return;
             }
             if click == Some(Action::Captives) {
@@ -572,7 +578,7 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    OfficePage::Laboratory => OfficePage::Laboratory,
+                    page @ (OfficePage::Laboratory | OfficePage::Research) => page,
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -640,6 +646,14 @@ fn city_keys(
                         && let Some(slot) = save.as_mut()
                     {
                         slot.study_heat_organ();
+                    }
+                }
+                Some(Action::Research(project)) => {
+                    city.refusal = city.campaign.research(project).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.research(project);
                     }
                 }
                 Some(Action::Restore(room)) => {
@@ -926,6 +940,19 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::VatbornCatalogued => {
             "U3 filed · House Amarant grows Vatborn from harvested horror tissue.".into()
         }
+        CityEvent::SampleRecovered {
+            study,
+            district: id,
+        } => format!(
+            "{} open at HQ. The sample came from {}.",
+            hud::research::name(study),
+            district(id)
+        ),
+        CityEvent::ResearchFiled(project) => format!(
+            "{} finished · {}",
+            hud::research::name(project),
+            hud::research::gives(project)
+        ),
         CityEvent::HeatOrganRecovered(id) => format!(
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
@@ -1069,6 +1096,10 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoCaptive => "that choice is not open for this captive",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
+        CityError::NotInvented => "the engineers cannot make that yet",
+        CityError::NoProject => "that project is not open",
+        CityError::WorkshopClosed => "restore the workshop first",
+        CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
         CityError::OutOfStock => "none left in the stores",
         CityError::RosterFull => "all six places filled",
@@ -1980,6 +2011,10 @@ mod tests {
                 Crest::of(PANORAMA),
             ),
             (CityEvent::HeatOrganCatalogued, Some(Crest::Bureau)),
+            (
+                CityEvent::ResearchFiled(sim::projects::Project::Signals),
+                Some(Crest::Bureau),
+            ),
             (CityEvent::ReturneesObserved, None),
         ] {
             app.world_mut().resource_mut::<CityLayer>().news = vec![letter];
@@ -2462,6 +2497,107 @@ mod tests {
             returned.funding() - retained.funding(),
             sim::city::RETURN_FEE
         );
+    }
+
+    #[test]
+    fn research_survives_a_reload_and_puts_its_gear_on_the_equipment_sheet() {
+        use sim::{
+            city::Supply,
+            equipment::{Armour, Item},
+            projects::Project,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("research.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let vest = Item::Armour(Armour::Composite);
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        assert!(offers(&mut app, Action::Research(Project::Signals)));
+        click(&mut app, Action::Research(Project::Composites));
+        assert_eq!(campaign(&app).workbench(), Some(Project::Composites));
+        // One project at a time, so the others lose their buttons.
+        assert!(!offers(&mut app, Action::Research(Project::Signals)));
+
+        let mut app = load();
+        assert_eq!(campaign(&app).workbench(), Some(Project::Composites));
+        let agent = campaign(&app).roster().members()[0].soldier.id;
+        let sheet = |app: &mut App| {
+            click(app, Action::Office);
+            click(app, Action::Personnel(agent));
+            click(app, Action::Loadout(agent));
+        };
+        sheet(&mut app);
+        assert!(offers(&mut app, Action::Equip(Item::Armour(Armour::Plate))));
+        assert!(!offers(&mut app, Action::Equip(vest)), "not invented yet");
+        for back in [Action::Back, Action::Roster] {
+            click(&mut app, back);
+        }
+        for _ in 0..Project::Composites.days() {
+            click(&mut app, Action::Wait);
+        }
+        assert!(campaign(&app).researched(Project::Composites));
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(Project::Training));
+        for _ in 0..Project::Training.days() {
+            click(&mut app, Action::Wait);
+        }
+
+        let mut app = load();
+        sheet(&mut app);
+        click(&mut app, Action::Equip(vest));
+        assert_eq!(
+            campaign(&app).supply(vest),
+            Supply::Limited { free: 2, owned: 3 }
+        );
+
+        // The briefing goes out with the squad, into its recording and the save.
+        let mut app = load();
+        let records = dir.path().join("records");
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .record_to(records.clone());
+        let ready = campaign(&app);
+        let i = (ready.districts().iter())
+            .position(|d| ready.incident(d.id).is_some())
+            .unwrap();
+        click(&mut app, Action::Select(i));
+        click(&mut app, Action::Launch(i));
+        let state = app.world().resource::<BattleSim>().state();
+        let squad = state.battle().unwrap().unit(sim::turn::UnitId(1)).unwrap();
+        assert!(squad.briefing().has(Project::Training));
+        assert_eq!(squad.loadout().unwrap().armour, Armour::Composite);
+        let hash = sim::replay::state_hash(state);
+        app.update();
+        let record = std::fs::read_dir(records).unwrap().next().unwrap().unwrap();
+        let replayed = crate::playtest::replay_file(&record.path()).unwrap();
+        assert_eq!(hash, sim::replay::state_hash(&replayed));
+        let resumed = load();
+        let state = resumed.world().resource::<BattleSim>().state();
+        assert_eq!(hash, sim::replay::state_hash(state));
+
+        // Older journals cannot hold a research order, and an unknown one is refused.
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mut old = journal.clone();
+        old["version"] = 31.into();
+        let mut unknown = journal;
+        unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
     }
 
     #[test]

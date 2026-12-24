@@ -204,12 +204,15 @@ fn outcome(c: &Campaign, names: &FactionNames, held: Held, fate: Fate) -> Vec<St
 }
 
 fn loses_study(c: &Campaign, held: Held, fate: Fate) -> bool {
+    use sim::{city::ProjectStatus, projects::Project};
     let mut after = c.clone();
     let studies = |c: &Campaign| {
-        [c.vatborn_research(), c.heat_research()]
-            .iter()
-            .filter(|r| **r == Research::Missing)
-            .count()
+        let files = [c.vatborn_research(), c.heat_research()];
+        let unopened = files.iter().filter(|r| **r == Research::Missing).count();
+        let hidden = Project::ALL.into_iter().filter(|&p| {
+            p.track() == sim::projects::Track::Unknown && c.project(p) == ProjectStatus::Hidden
+        });
+        unopened + hidden.count()
     };
     after.settle_captive(held.id, fate).is_ok() && studies(&after) > studies(c)
 }

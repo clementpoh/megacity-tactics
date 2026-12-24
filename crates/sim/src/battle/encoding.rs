@@ -9,6 +9,8 @@ const KIND_TAG: u64 = 0x5117;
 const WEAPON_TAG: u64 = 0x9EA0;
 /// Marks a chosen loadout and the armour left (ADR 0024).
 const LOADOUT_TAG: u64 = 0x4C4F_4144;
+/// Marks finished research taken into the mission (ADR 0016).
+const BRIEFING_TAG: u64 = 0x4252_4945;
 /// Marks an enemy knocked out or restrained (ADR 0027).
 const DOWN_TAG: u64 = 0x444F_574E;
 
@@ -111,6 +113,10 @@ impl Unit {
             h.write_u64(LOADOUT_TAG);
             h.write_u64(loadout.code());
             h.write_u64(u64::from(self.armour));
+        }
+        if !self.briefing.is_empty() {
+            h.write_u64(BRIEFING_TAG);
+            h.write_u64(self.briefing.code());
         }
         // Only kinds other than standard are written, so battles without them hash
         // as they did before kinds existed. The tag keeps it apart from the AP after.

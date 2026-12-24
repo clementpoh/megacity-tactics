@@ -509,10 +509,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let detail = if let Some((_, id, mode)) = cmd.unit_shot() {
         let target = b.unit(id).expect("visible target");
         let chance = sim::ranged::shot_details(g, actor, target, mode)
-            .filter(|_| {
-                let cell = sim::ranged::target_cell(g, actor, target);
-                sim::ranged::sight_with(g, actor, cell, mode).is_ok()
-            })
+            .filter(|_| sim::ranged::aim_at(g, b, actor, target, mode).is_ok())
             .map_or_else(
                 || "—".to_owned(),
                 |(preview, _)| {

@@ -2,6 +2,7 @@
 use super::*;
 use crate::fog::Facing;
 use crate::grid::{Embedded, MapPart, Material, TileGridBuilder};
+use crate::projects::Project;
 
 pub const BULWARK_SEED: u64 = 2;
 pub const BULWARK_HP: u16 = 8;
@@ -11,6 +12,16 @@ impl Unit {
     /// Direct impact only. Environmental damage bypasses directional plating.
     pub(crate) fn impact_damage(&self, from: GridPos, amount: u16) -> u16 {
         if self.plated_from(from) { 0 } else { amount }
+    }
+
+    /// A chosen shot. An Aimed one finds the gap between the plates once the Bureau has
+    /// studied them (research U12).
+    pub(crate) fn shot_damage(&self, shooter: &Unit, mode: ShotMode, amount: u16) -> u16 {
+        if mode == ShotMode::Aimed && shooter.briefing.has(Project::PlateGraft) {
+            amount
+        } else {
+            self.impact_damage(shooter.pos, amount)
+        }
     }
 
     /// Measure the front arc from the centre of the entire body. Double

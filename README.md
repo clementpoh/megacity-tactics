@@ -173,6 +173,10 @@ cp crates/game/tests/fixtures/bulwark-breach.json "$slot"
 cargo run -- --campaign "$slot"
 ```
 
+### Research that leads to gear
+
+Open **B → Research** on day one. Order **Lean composites**, click **Wait a day** twice, then open an agent's file and press **E** to issue a composite vest. Restore the Workshop to copy the rifle and plate, and the Laboratory to study creatures. Win a mission after bringing down a Window, Silt or Bulwark to open its study. [What each project gives](docs/design/research.md#what-you-can-research)
+
 ### Stoker research
 
 Look for **Stoker** on a district card. Win the Combat or Investigation case to recover tissue. An investigation only requires the two evidence sites. Restore Quarters and the Laboratory, then open **B → Study heat organ**. The order costs 10 funds, adds 1 lab exposure and raises spread in the sample’s district by up to 5. After one day, every team identifies the organ on sight. [Research rules](docs/design/research.md#heat-organ-study)

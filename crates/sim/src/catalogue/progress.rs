@@ -4,6 +4,7 @@
 //! Both are derived from replayed commands, so neither is hashed or saved.
 use super::{Card, Learned, Line, Subject};
 use crate::battle::UnitKind;
+use crate::projects::Project;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Defeats across a campaign that fill in what a team could have seen for itself.
@@ -40,9 +41,23 @@ impl Encounters {
         }
     }
 
+    /// How many of `kind` the team is known to have beaten, captives included.
+    pub(crate) fn defeated(&self, kind: UnitKind) -> u32 {
+        Card::of_unit(kind)
+            .and_then(|card| self.0.get(&card))
+            .copied()
+            .unwrap_or(0)
+    }
+
     /// Each kind the team saw, with the number defeated.
     pub fn iter(&self) -> impl Iterator<Item = (Card, u32)> + '_ {
         self.0.iter().map(|(&card, &defeated)| (card, defeated))
+    }
+}
+
+impl FromIterator<(Card, u32)> for Encounters {
+    fn from_iter<I: IntoIterator<Item = (Card, u32)>>(cards: I) -> Self {
+        Self(cards.into_iter().collect())
     }
 }
 
@@ -79,7 +94,11 @@ pub struct Entry {
 
 /// The earned cards. `studied` holds the creatures that finished research explains; a
 /// study of a creature no team has seen adds no card.
-pub(crate) fn entries(files: &Files, studied: &BTreeSet<Card>) -> Vec<Entry> {
+pub(crate) fn entries(
+    files: &Files,
+    studied: &BTreeSet<Card>,
+    researched: impl Fn(Project) -> bool,
+) -> Vec<Entry> {
     let earned = |&card: &Card| {
         let file = files.0.get(&card).copied();
         if card.subject() == Subject::Creature && file.is_none() {
@@ -93,6 +112,7 @@ pub(crate) fn entries(files: &Files, studied: &BTreeSet<Card>) -> Vec<Entry> {
             Learned::Sight => file.is_some(),
             Learned::Experience => experienced,
             Learned::Study => studied,
+            Learned::Finding(project) => researched(project),
             Learned::ExperienceOrStudy => experienced || studied,
         });
         Some(Entry { card, file, lines })
@@ -119,8 +139,9 @@ mod tests {
 
     fn lines(kind: UnitKind, defeated: u32, studied: bool) -> Vec<Line> {
         let card = Card::of_unit(kind).unwrap();
+        let studied_all = studied;
         let studied = studied.then_some(card).into_iter().collect();
-        let entries = entries(&files(kind, defeated), &studied);
+        let entries = entries(&files(kind, defeated), &studied, |_| studied_all);
         entries.into_iter().find(|e| e.card == card).unwrap().lines
     }
 
@@ -131,9 +152,13 @@ mod tests {
             UnitKind::Stoker(HeatOrgan::Unknown),
             UnitKind::Bulwark,
             UnitKind::Vatborn,
+            UnitKind::Silt,
+            UnitKind::Window,
         ] {
             let findings = |lines: &[Line]| {
-                let studied = lines.iter().filter(|l| l.learned == Learned::Study);
+                let studied = lines
+                    .iter()
+                    .filter(|l| matches!(l.learned, Learned::Study | Learned::Finding(_)));
                 studied.count()
             };
             assert_eq!(findings(&lines(kind, 100, false)), 0);
@@ -154,7 +179,7 @@ mod tests {
     #[test]
     fn studying_an_unseen_creature_adds_no_card() {
         let studied = Card::ALL.iter().copied().collect();
-        let known = entries(&Files::default(), &studied);
+        let known = entries(&Files::default(), &studied, |_| true);
         assert!(known.iter().all(|e| e.card.subject() != Subject::Creature));
     }
 }

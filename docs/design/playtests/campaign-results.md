@@ -4,11 +4,26 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Research and its armour on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The projects](../research.md#what-you-can-research)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. `team` never researches. `research` starts what it can afford each morning, armour first, and issues the best armour that slows nobody.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Rooms restored | Projects finished | Mean final funds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No research (`team`) | 2,172 | 142 | 142 / 2,314 = 6.1% | 138 | 252 | 0 | -154 |
+| Research (`research`) | 2,183 | 132 | 132 / 2,315 = 5.7% | 130 | 200 | 192 | -152 |
+
+**The new armour does not make missions noticeably easier.** The difference of 0.4 points is well inside chance (one standard error is about 0.7). On seeds 1–8 both groups lose 5.2%.
+
+**Money is what holds research back.** Each campaign finished 192 / 96 = 2 projects, and restored 52 fewer rooms in total. The scripted Bureau ends in debt either way, so it seldom reaches the technology that needs a creature and the Laboratory. A player with better finances will get further, and this run says little about how strong that armour is in quantity.
 
 ## Starting vests on 2026-12-24
 

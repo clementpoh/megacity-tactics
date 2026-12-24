@@ -19,6 +19,7 @@ pub mod orchard;
 pub mod path;
 pub mod policing;
 pub mod pressure;
+pub mod projects;
 pub mod prototype_map;
 pub mod ranged;
 pub mod replay;

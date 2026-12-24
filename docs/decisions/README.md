@@ -20,7 +20,7 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 ## Squad and headquarters
 
-Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for the heat organ and Vatborn tissue studies.
+Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for research.
 
 [0017 Headquarters and outposts](0017-headquarters-and-outposts.md) · [0027 Downed units and captives](0027-unconscious-bleeding-out-and-captives.md) · [0029 Progression model](0029-soldier-progression.md) · [0037 Campaign soldiers and knacks](0037-campaign-soldiers.md) · [0016 Research and evidence](0016-research-structure.md) · [0024 Equipment and loadouts](0024-equipment-and-loadouts.md) · [0022 Enemy gear and supply](0022-enemy-gear-and-procurement.md)
 

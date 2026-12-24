@@ -2,9 +2,38 @@
 
 [Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
+
+## What you can research
+
+**Playable.** Open headquarters with **B** and select **Research**. The page lists what is open, what it costs and what it gives. A project that nothing has opened yet is not shown or hinted at. Clement agreed on 2026-12-24 to build this part of the web. The prices, the split between rooms and the exact effects below are placeholders that fill gaps in this page.
+
+| # | Project | Opens | Needs | Funds | Days | Gives |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| S3 | Lean composites | Day one | | 30 | 2 | 3 composite vests: 4 armour points against the vest's 3 |
+| S4 | Signals | Day one | | 20 | 2 | New cases wait one day longer |
+| S6 | Training doctrine | Day one | | 20 | 2 | Below half a stat's cap, Aim credit and Toughness count double |
+| C1 | Carbine pattern | Day one | Workshop | 40 | 3 | Marksman rifles for everyone |
+| C2 | Quiet rounds | C1 | Workshop | 40 | 3 | Suppressed pistols for everyone |
+| C3 | Plate pattern | Day one | Workshop | 50 | 3 | Plate for everyone |
+| U1 | Window autopsy | First Window | Laboratory | 10 | 1 | A Window in the crowd is marked once an agent can see it |
+| U5 | Silt sample | First Silt | Laboratory | 10 | 1 | Flooded cells where Silt wait are marked, wherever they are |
+| U12 | Plate graft | First Bulwark | Laboratory | 10 | 1 | An Aimed shot does full damage through the front plates |
+| H2 | Linked sights | S4 + U1 | Laboratory | 60 | 4 | A chosen shot can use a teammate's view |
+| H9 | Sealed suit | S3 + U5 | Laboratory | 60 | 4 | 2 suits: 4 armour points, and live water does not knock the wearer down |
+| H11 | Bulwark plate | C3 + U12 | Laboratory | 60 | 4 | 2 suits: 6 armour points and plate's hold against shoves, without its slower steps |
+
+- **The engineers finish one project at a time.** Creature studies run beside them.
+- **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate.
+- **The first body opens the study.** Kill or capture the creature and win the mission. A Bulwark leaves plate fragments even where House Amarant claims the body.
+- **A captive can be the only sample.** Letting the only one go before its study is finished ends the study. Another captive of the same kind takes its place.
+- **Studies and new technology have the laboratory's usual price:** 1 lab exposure and up to 5 spread in the district the sample came from.
+- **Linked sights** lets an agent shoot someone behind them or beyond steam if a teammate sees the target, the bullet has a clear path and the gun reaches. Reaction shots never use it.
+- **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
+
+The Stoker and the Vatborn have studies but no technology yet. Heat cell (H4) and Muscle grafts (H6) wait for a cell carbine and field stims, which the Bureau has no way to get. Angering an owner by copying its gear, evidence missions, the archive and live findings are not built.
 
 ## Exposure assessment
 
@@ -36,7 +65,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, U3 and U8 currently appear as research orders at headquarters. The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 14 are playable: U3, U8 and the twelve under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
@@ -156,7 +185,7 @@ One finished conventional, starting or archive parent plus one finished unknown 
 
 ## Technology by creature
 
-Clement (2026-12-22) asked that every creature the squad captures or dissects lead to researchable technology. The first set felt weak to him, so it was redrawn on 2026-12-23 from his example: a Bulwark should lead to better materials and better armour. The projects are proposals.
+Clement (2026-12-22) asked that every creature the squad captures or dissects lead to researchable technology. The first set felt weak to him, so it was redrawn on 2026-12-23 from his example: a Bulwark should lead to better materials and better armour. The set is a proposal. Linked sights, Sealed suit and Bulwark plate are playable.
 
 **What makes the creature dangerous names the field it opens.** A player who has fought it should be able to guess what studying it will give.
 

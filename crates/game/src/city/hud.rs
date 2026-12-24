@@ -13,6 +13,7 @@ use sim::sites::Building;
 mod files;
 mod standing;
 pub use files::Bookmarks;
+pub(super) use files::research;
 pub(super) use files::{Topic, adjacent_topic};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -55,6 +56,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
+    Research,
     Captives(usize),
     Memorial(usize),
     Catalogue(files::Topic),
@@ -133,6 +135,8 @@ pub(super) enum Action {
     Rooms,
     Visit,
     Laboratory,
+    ResearchDesk,
+    Research(sim::projects::Project),
     Captives,
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Returnees,
@@ -1366,6 +1370,10 @@ pub(super) fn show_city(
         }
         if selection.office == OfficePage::Laboratory {
             ui.laboratory(&mut commands, &city.campaign);
+            return;
+        }
+        if selection.office == OfficePage::Research {
+            ui.research(&mut commands, &city);
             return;
         }
         if let OfficePage::Captives(index) = selection.office {

@@ -2,7 +2,8 @@
 //! or an agent from before loadouts: it has the basic melee attack, and an agent also has
 //! the baton.
 use super::*;
-use crate::equipment::{Armour, BULK_STEP, Loadout, Secondary, UNARMED_DAMAGE};
+use crate::equipment::{Loadout, Secondary, UNARMED_DAMAGE};
+use crate::projects::Briefing;
 use crate::ranged::Weapon;
 
 impl Unit {
@@ -14,7 +15,7 @@ impl Unit {
     pub(super) fn equip(&mut self, loadout: Loadout) {
         self.weapon = Some(loadout.main.weapon());
         self.armour = loadout.armour.points();
-        self.heavy_armour = loadout.armour == Armour::Plate;
+        self.heavy_armour = loadout.armour.is_heavy();
         self.loadout = Some(loadout);
     }
 
@@ -54,10 +55,22 @@ impl Unit {
     }
 
     pub(super) fn bulk(&self) -> u16 {
-        match self.loadout {
-            Some(l) if l.armour == Armour::Plate => BULK_STEP,
-            _ => 0,
-        }
+        self.loadout.map_or(0, |l| l.armour.bulk())
+    }
+
+    /// Live water does not knock this unit down (research H9).
+    pub fn is_insulated(&self) -> bool {
+        self.loadout.is_some_and(|l| l.armour.is_sealed())
+    }
+
+    pub fn with_briefing(mut self, briefing: Briefing) -> Self {
+        self.briefing = briefing;
+        self
+    }
+
+    /// Finished research this agent was taught before the mission.
+    pub fn briefing(&self) -> Briefing {
+        self.briefing
     }
 
     /// Take `damage` on the armour first. Returns what is left for hit points.

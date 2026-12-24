@@ -709,7 +709,7 @@ impl Article {
                     format!(
                         "{} after {}",
                         signed(IGNORED_STANDING),
-                        count(INCIDENT_DAYS, "day")
+                        count(c.case_days(), "day")
                     ),
                 ),
                 (
