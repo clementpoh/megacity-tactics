@@ -7,10 +7,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sim::battle::{Command, ImpactRules};
-use sim::city::MissionPlan;
+use sim::city::{Changed, MissionPlan};
 use sim::civilians::CivilianId;
 use sim::fog::Facing;
 use sim::grid::{FactionId, GridPos};
+use sim::orchard::Party;
 use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
@@ -28,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 36;
+const VERSION: u8 = 37;
+/// The first version that names who works below, and whose opening takes nobody (ADR 0054).
+const CHANGED: u8 = 37;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose patrols have a name.
@@ -87,23 +90,57 @@ impl Study {
     ];
     pub(crate) fn start(self) -> SimState {
         match self {
-            Self::Orchard => sim::orchard::mission(),
-            Self::OrchardSearch => sim::orchard::search(),
-            Self::Founders => sim::orchard::campaign_search(),
+            Self::Orchard => sim::orchard::mission(Party::Four),
+            Self::OrchardSearch => sim::orchard::search(Party::Four),
+            Self::Founders => sim::orchard::campaign_search(Party::Four),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
     }
-    /// Searches recorded before the lift shutters were solid keep their open cell.
-    fn replay(self, layout: &Layout) -> SimState {
+    /// Recordings from before ADR 0054 keep the party that lost Tomas, and searches recorded
+    /// before the lift shutters were solid keep their open cell.
+    fn replay(self, layout: &Layout, party: Party) -> SimState {
+        let open = party == Party::Six && !layout.lift_shutters;
         let state = match self {
-            Self::OrchardSearch if !layout.lift_shutters => sim::orchard::unguarded_search(),
-            Self::Founders if !layout.lift_shutters => sim::orchard::unguarded_campaign_search(),
+            Self::OrchardSearch if open => sim::orchard::unguarded_search(),
+            Self::Founders if open => sim::orchard::unguarded_campaign_search(),
+            Self::Orchard => sim::orchard::mission(party),
+            Self::OrchardSearch => sim::orchard::search(party),
+            Self::Founders => sim::orchard::campaign_search(party),
             _ => self.start(),
         };
         layout.apply_rules(state)
+    }
+    /// The name in a recording. The unmarked names belong to the party of six.
+    fn site(self, party: Party) -> &'static str {
+        match (self, party) {
+            (Self::Orchard, Party::Six) => "orchard",
+            (Self::OrchardSearch, Party::Six) => "orchard-search",
+            (Self::Founders, Party::Six) => "orchard-founders",
+            (Self::Orchard, Party::Four) => "orchard-four",
+            (Self::OrchardSearch, Party::Four) => "orchard-four-search",
+            (Self::Founders, Party::Four) => "orchard-four-founders",
+            (Self::Bulwark, _) => "bulwark",
+            (Self::Vatborn, _) => "vatborn",
+            (Self::Stoker | Self::LargeStoker, _) => "stoker",
+        }
+    }
+    fn from_site(site: &str, large_stoker: bool) -> Option<(Self, Party)> {
+        Some(match site {
+            "orchard" => (Self::Orchard, Party::Six),
+            "orchard-search" => (Self::OrchardSearch, Party::Six),
+            "orchard-founders" => (Self::Founders, Party::Six),
+            "orchard-four" => (Self::Orchard, Party::Four),
+            "orchard-four-search" => (Self::OrchardSearch, Party::Four),
+            "orchard-four-founders" => (Self::Founders, Party::Four),
+            "bulwark" => (Self::Bulwark, Party::Four),
+            "vatborn" => (Self::Vatborn, Party::Four),
+            "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
+            "stoker" => (Self::Stoker, Party::Four),
+            _ => return None,
+        })
     }
     fn seed(self) -> u64 {
         match self {
@@ -128,6 +165,9 @@ pub(crate) struct Layout {
     shift_brief: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     okoro_lead: Option<bool>,
+    /// Who walks the gallery in Two Taps and The Third Shift. None for Tomas. Since v37.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    changed: Option<u8>,
     // Keep the rule set per attempt when an older journal is saved again.
     #[serde(default)]
     prone_landings: bool,
@@ -255,6 +295,13 @@ impl Layout {
                 .battle()
                 .and_then(|b| b.two_taps())
                 .map(|t| t.lead == sim::battle::taps::Lead::Okoro),
+            changed: start
+                .battle()
+                .and_then(|b| {
+                    let below = b.third_shift().map(|s| s.who);
+                    b.two_taps().map(|t| t.who).or(below)
+                })
+                .and_then(Changed::code),
             persistent_exits: start.persistent_exits(),
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
@@ -384,6 +431,8 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        opening: None,
+        changed: Changed::cast(sim::city::PROTOTYPE_SEED),
         response: sim::city::ResponseRules::CURRENT,
         early_ward: None,
         third_shift: None,
@@ -840,7 +889,7 @@ impl Recorder {
         }
     }
 
-    pub(crate) fn set_study(&mut self, study: Study, start: &SimState) {
+    pub(crate) fn set_study(&mut self, study: Study, party: Party, start: &SimState) {
         self.header = Some(Header {
             issue: None,
             crew: None,
@@ -857,17 +906,7 @@ impl Recorder {
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
-            site: Some(
-                match study {
-                    Study::Orchard => "orchard",
-                    Study::OrchardSearch => "orchard-search",
-                    Study::Founders => "orchard-founders",
-                    Study::Bulwark => "bulwark",
-                    Study::Vatborn => "vatborn",
-                    Study::Stoker | Study::LargeStoker => "stoker",
-                }
-                .into(),
-            ),
+            site: Some(study.site(party).into()),
             task: None,
             team: None,
             owner: 0,
@@ -878,8 +917,8 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
-        if mission.is_opening() {
-            self.set_study(Study::Founders, start);
+        if let Some(party) = mission.opening {
+            self.set_study(Study::Founders, party, start);
             return;
         }
         let trial = start
@@ -1113,7 +1152,23 @@ fn read_recording(
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid patrol"))
         })
         .transpose()?;
-    let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
+    let standalone = site
+        .as_deref()
+        .and_then(|site| Study::from_site(site, large_stoker));
+    let search = matches!(
+        standalone,
+        Some((Study::OrchardSearch | Study::Founders, _))
+    );
+    let who = layout.as_ref().and_then(|l| l.changed);
+    let changed = Changed::decode(who)
+        .filter(|_| {
+            who.is_none()
+                || version >= CHANGED
+                    && layout
+                        .as_ref()
+                        .is_some_and(|l| l.okoro_lead.is_some() || l.shift_brief.is_some())
+        })
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid worker"))?;
     let graft = match (vatborn_escape, bulwark_breach) {
         (false, false) => None,
         (true, false) if version >= 24 => Some(sim::city::Graft::Vatborn),
@@ -1204,25 +1259,19 @@ fn read_recording(
             format!("unsupported replay version {version}"),
         ));
     }
-    let standalone = match site.as_deref() {
-        Some("orchard") => Some(Study::Orchard),
-        Some("orchard-search") => Some(Study::OrchardSearch),
-        Some("orchard-founders") => Some(Study::Founders),
-        Some("bulwark") => Some(Study::Bulwark),
-        Some("vatborn") => Some(Study::Vatborn),
-        Some("stoker") if large_stoker => Some(Study::LargeStoker),
-        Some("stoker") => Some(Study::Stoker),
-        _ => None,
-    };
-    let mut state = if let Some(kind) = standalone {
+    let mut state = if let Some((kind, party)) = standalone {
         let study = kind.replay(
             layout
                 .as_ref()
                 .ok_or_else(|| io::Error::other("missing study layout"))?,
+            party,
         );
         if east_ward
             || trial.is_some()
             || version < 9
+            || (site.as_deref() == Some(kind.site(Party::Four))
+                && kind.site(Party::Four) != kind.site(Party::Six)
+                && version < CHANGED)
             || (kind != Study::Orchard && version < 10)
             || (kind == Study::OrchardSearch && version < 17)
             || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
@@ -1394,6 +1443,8 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
+            opening: None,
+            changed,
             response: if trial.is_some() || version < 20 {
                 sim::city::ResponseRules::Original
             } else if version == 20 {
@@ -1724,10 +1775,15 @@ mod targeting_recordings {
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {
-        let hash = |l: &Layout, study: Study| state_hash(&study.replay(l));
-        for (study, bare) in [
-            (Study::OrchardSearch, sim::orchard::unguarded_search()),
-            (Study::Founders, sim::orchard::unguarded_campaign_search()),
+        let hash = |l: &Layout, study: Study| state_hash(&study.replay(l, Party::Six));
+        use sim::orchard::{campaign_search, search, unguarded_campaign_search, unguarded_search};
+        for (study, bare, current) in [
+            (Study::OrchardSearch, unguarded_search(), search(Party::Six)),
+            (
+                Study::Founders,
+                unguarded_campaign_search(),
+                campaign_search(Party::Six),
+            ),
         ] {
             let bare = bare.with_extraction(None);
             let old = Layout::capture(0, &bare);
@@ -1735,14 +1791,55 @@ mod targeting_recordings {
             let json = serde_json::to_value(&old).unwrap();
             assert!(json.get("lift_shutters").is_none());
             assert_eq!(hash(&old, study), state_hash(&bare));
-            let current = study.start().with_extraction(None);
+            let current = current.with_extraction(None);
             let new = Layout::capture(0, &current);
             assert!(new.lift_shutters);
             assert_eq!(hash(&new, study), state_hash(&current));
             assert_ne!(state_hash(&bare), state_hash(&current));
         }
         // The working lift in the introduction was never closed.
-        assert!(!Layout::capture(0, &sim::orchard::mission()).lift_shutters);
+        assert!(!Layout::capture(0, &sim::orchard::mission(Party::Four)).lift_shutters);
+    }
+    #[test]
+    fn recordings_from_before_the_changed_worker_keep_tomas() {
+        let replayed = |record: &dyn Fn(&mut Recorder), old: bool| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut recorder = Recorder::new(dir.path().into());
+            record(&mut recorder);
+            let header = recorder.header.as_mut().unwrap();
+            if old {
+                header.version = CHANGED - 1;
+            }
+            let text = serde_json::to_string(header).unwrap();
+            recorder.restart();
+            let file = fs::read_dir(dir.path()).unwrap().next().unwrap().unwrap();
+            (text, replay_file(&file.path()).map(|s| state_hash(&s)))
+        };
+        // The search has five agents in old files and four in new ones.
+        for (party, site) in [
+            (Party::Six, "\"orchard-founders\""),
+            (Party::Four, "\"orchard-four-founders\""),
+        ] {
+            let start = sim::orchard::campaign_search(party).with_extraction(None);
+            let record = |r: &mut Recorder| r.set_study(Study::Founders, party, &start);
+            let (text, hash) = replayed(&record, party == Party::Six);
+            assert!(text.contains(site));
+            assert_eq!(hash.unwrap(), state_hash(&start));
+            // A file that claims the new party under the old version is refused.
+            assert_eq!(replayed(&record, true).1.is_ok(), party == Party::Six);
+        }
+        for mut plan in [two_taps(), third_shift()] {
+            for who in [Changed::Tomas, Changed::Silva, Changed::Yip, Changed::Bell] {
+                plan.changed = who;
+                let start = plan.start().with_extraction(None);
+                let record = |r: &mut Recorder| r.set_mission(plan, &start);
+                let old = who == Changed::Tomas;
+                let (text, hash) = replayed(&record, old);
+                assert_eq!(text.contains("\"changed\""), !old);
+                assert_eq!(hash.unwrap(), state_hash(&start));
+                assert_eq!(replayed(&record, true).1.is_ok(), old);
+            }
+        }
     }
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {

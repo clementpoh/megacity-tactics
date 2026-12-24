@@ -7,14 +7,16 @@ use bevy::prelude::Color;
 use sim::{
     battle::{
         Battle,
-        shift::{Brief, Das, GATE, RELEASE, Report, Roll, Shift, TAKE_ROLL, Tomas},
+        shift::{Brief, Das, GATE, RELEASE, Report, Roll, Shift, TAKE_ROLL, Worker},
     },
+    city::Changed,
     civilians::Movement,
     grid::PartKind,
     objectives::{Objective, STAFF},
 };
 
-pub(crate) fn briefing(brief: Brief) -> String {
+pub(crate) fn briefing(who: Changed, brief: Brief) -> String {
+    let name = who.name();
     let entry = if brief.traced() {
         "The trace found a west entrance."
     } else {
@@ -25,18 +27,18 @@ pub(crate) fn briefing(brief: Brief) -> String {
     } else {
         "Check the west desk for Das’s post."
     };
-    let contact = match brief.tomas() {
-        Tomas::InCustody => "Tomas volunteered the east gate code from custody.",
-        Tomas::Free => "Tomas’s badge is moving towards the master clock.",
-        Tomas::Unseen => "The shift has stopped answering. Only the clock is online.",
+    let contact = match brief.worker() {
+        Worker::InCustody => format!("{name} is in custody. Their badge opens the east gate."),
+        Worker::Free => format!("{name}’s badge is moving towards the master clock."),
+        Worker::Unseen => "The shift has stopped answering. Only the clock is online.".into(),
     };
     format!("{contact} {entry} {target}")
 }
-fn roll(r: Roll) -> &'static str {
-    match r {
-        Roll::Bureau => "Master roll secured",
-        Roll::Tomas => "Tomas took the roll",
-        Roll::AtClock => "Roll left at the clock",
+fn roll(s: Shift) -> String {
+    match s.roll {
+        Roll::Bureau => "Master roll secured".into(),
+        Roll::Taken => format!("{} took the roll", s.who.name()),
+        Roll::AtClock => "Roll left at the clock".into(),
     }
 }
 pub(crate) fn outcome(r: Report) -> String {
@@ -45,7 +47,7 @@ pub(crate) fn outcome(r: Report) -> String {
         Das::Dead => "P. Das died",
         Das::Missing => "P. Das still missing",
     };
-    format!("{fate} · {}", roll(r.shift.roll))
+    format!("{fate} · {}", roll(r.shift))
 }
 pub(crate) fn record(s: Shift) -> &'static str {
     if s.read {
@@ -57,6 +59,7 @@ pub(crate) fn record(s: Shift) -> &'static str {
 
 pub(super) fn orders(sim: &BattleSim, b: &Battle, s: Shift) -> Vec<(String, Color)> {
     let mut lines = vec![];
+    let name = s.who.name();
     if b.primary_complete() {
         lines.push(("P. Das safe · Return to an exit".into(), MINT));
     } else if Objective::staff_dead(b) {
@@ -91,23 +94,23 @@ pub(super) fn orders(sim: &BattleSim, b: &Battle, s: Shift) -> Vec<(String, Colo
         .get(GATE)
         .is_none_or(|p| p.kind != PartKind::Wall);
     let gate = if open {
-        "East gate open"
-    } else if s.brief.tomas() == Tomas::Free && b.round_number() <= RELEASE {
-        "Tomas is heading to the gate"
+        "East gate open".to_owned()
+    } else if s.brief.worker() == Worker::Free && b.round_number() <= RELEASE {
+        format!("{name} is heading to the gate")
     } else {
-        "East gate closed · South detour"
+        "East gate closed · South detour".to_owned()
     };
-    lines.push((gate.into(), if open { MINT } else { WHITE }));
+    lines.push((gate, if open { MINT } else { WHITE }));
     if s.roll != Roll::AtClock {
-        lines.push((roll(s.roll).into(), GOLD));
+        lines.push((roll(s), GOLD));
     } else {
         lines.push(("Step on red · Keep master roll".into(), CORAL));
-        if s.brief.tomas() == Tomas::Free {
+        if s.brief.worker() == Worker::Free {
             let remaining = TAKE_ROLL.saturating_sub(b.round_number());
             let hint = match remaining {
-                0 => "Last chance · Tomas is here".into(),
-                1 => "Tomas arrives next round".into(),
-                n => format!("Tomas arrives in {n} rounds"),
+                0 => format!("Last chance · {name} is here"),
+                1 => format!("{name} arrives next round"),
+                n => format!("{name} arrives in {n} rounds"),
             };
             lines.push((hint, CORAL));
         }

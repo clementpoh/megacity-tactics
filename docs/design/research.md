@@ -79,7 +79,7 @@ A wait or ordinary mission debrief delivers a baseline by mail. The staff compar
 
 **Playable for civilians.** With a baseline on file and at least one patient evacuated from [The Early Ward](opening-chapter.md#the-early-ward), use **B → 1 → Screen patients**. The one order covers every evacuated patient. It costs 10 funds and adds 1 lab exposure and 5 spread in Terrace ward, capped at 100. Allow one day plus one if the door log is missing and one if Amarant has custody. The preview gives the actual duration and spread change.
 
-A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about Tomas or anyone left inside.
+A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about the changed worker or anyone left inside.
 
 ## Vatborn tissue
 

@@ -485,7 +485,8 @@ fn city_keys(
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
             match (selection.screen, selection.office) {
                 (Screen::Office, OfficePage::History(id, _))
-                    if id == sim::soldiers::TOMAS
+                    if (id == sim::soldiers::TOMAS
+                        && city.campaign.changed() == sim::city::Changed::Tomas)
                         || city
                             .campaign
                             .roster()
@@ -513,6 +514,7 @@ fn city_keys(
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
                     | OfficePage::Returnees
+                    | OfficePage::Inspectors
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
                     | OfficePage::Person(_),
@@ -695,6 +697,10 @@ fn city_keys(
             }
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
+                return;
+            }
+            if click == Some(Action::Inspectors) {
+                selection.office = OfficePage::Inspectors;
                 return;
             }
             if let Some(Action::History(id, page)) = click {

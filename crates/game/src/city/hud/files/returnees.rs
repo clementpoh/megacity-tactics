@@ -142,10 +142,10 @@ impl Layout {
             rule(p);
             p.spawn(self.label(observation(account), 18., INK, false));
             if let Some(r) = c.opening_file().and_then(|f| f.below) {
-                let source = match r.shift.roll {
-                    Roll::Bureau => "The original roll let us match the time a day early.",
-                    Roll::Tomas => "Tomas left with the original roll.",
-                    Roll::AtClock => "The original roll stayed at B42.",
+                let source: String = match r.shift.roll {
+                    Roll::Bureau => "The original roll let us match the time a day early.".into(),
+                    Roll::Taken => format!("{} left with the original roll.", r.shift.who.name()),
+                    Roll::AtClock => "The original roll stayed at B42.".into(),
                 };
                 p.spawn(self.label(source, 15., GREEN, true));
                 if r.shift.read {
