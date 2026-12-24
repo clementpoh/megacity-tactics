@@ -101,6 +101,9 @@ pub const CONFIRM: KeyCode = KeyCode::Enter;
 // The title screen has fixed navigation, independent of in-mission bindings.
 pub(crate) const TITLE_NEXT: [KeyCode; 2] = [KeyCode::ArrowDown, KeyCode::Tab];
 pub(crate) const TITLE_PREVIOUS: KeyCode = KeyCode::ArrowUp;
+// The briefing puts its choices side by side.
+pub(crate) const BRIEFING_NEXT: KeyCode = KeyCode::ArrowRight;
+pub(crate) const BRIEFING_PREVIOUS: KeyCode = KeyCode::ArrowLeft;
 pub(crate) const TITLE_ACCEPT: [KeyCode; 2] = [CONFIRM, KeyCode::Space];
 pub const SELECT: MouseButton = MouseButton::Left;
 pub const CONTEXT: MouseButton = MouseButton::Right;

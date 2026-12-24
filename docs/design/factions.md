@@ -150,13 +150,14 @@ Factions come in two tiers. The 8 to 10 major factions above have full agendas a
 | Greaves Ordnance (arms manufacturer) | Founders' Reserve, which underwrote the founding garrison's arms | [Sells guns and vests](equipment.md#makers-and-sellers) to everyone; buys what the agency manufactures; supplies the black market | Wants horror-derived tech to sell |
 | Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
 | University | Senate | Research partner that speeds up projects | Shared findings can leak |
-| Undercity gangs | Rivals of the police; hired by any faction for proxy work | Human enemies on missions; sometimes informants | Hear about the signs below first |
+| [Five gangs and private forces](armed-groups.md): Tallymen, Sumpers, Ferrymen, Quiet Hours, Old Garrison | A usual client each; any faction but the Senate can hire them | Human enemies on missions; the Ferrymen also sell guns | Each has noticed something it explains badly |
+| Evenhand Household Credit (name proposed) | Founders' Reserve | Lends to the Bureau; [secretly the Tallymen's front](armed-groups.md#a-respectable-front-evenhand-household-credit) | Its missing debtors hide other disappearances |
 
 **Proxy violence.** Provisional. Factions fight each other, but deniably: open corporate war would break the optimistic-city pillar.
 
 - **House security forces:** each major faction fields its own security (for example Wellspring grid wardens and Conservancy water bailiffs). These are unit rosters under existing factions, not new organizations.
-- **Gangs as hired proxies:** factions hire undercity gangs for deniable raids on rivals. Raids are an incident type the player can stop, join or ignore, and they put the faction web on the map, especially in act 1, which should look like crime and political violence.
+- **Gangs as hired proxies:** factions hire [gangs and private forces](armed-groups.md) for deniable raids on rivals. Raids are an incident type the player can stop, join or ignore, and they put the faction web on the map, especially in act 1, which should look like crime and political violence.
 - **A cover story:** the city already hushes up proxy violence, so "it was a gang raid" is a ready public story for a horror incident; the agency borrows the city's habit.
 - **Three-way battles** need AI that handles two hostile sides; beyond the prototype.
 
-More can be added later from the shortlist: a private security firm (promote it if spire missions need professional raiders), district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).
+More can be added later from the shortlist: district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).

@@ -63,7 +63,7 @@ Four things carry from one mission to the next, and most decisions trade one for
 
 This is a prototype. You can play the opening chapter and carry on into a campaign of daily cases, with research, equipment, captives and a headquarters to restore. The campaign has no ending yet, and the later story is still being designed. Numbers change often.
 
-To start, follow [Running](../../README.md#running) and choose **New Campaign**. Press **H** during a mission for the controls, or read the [key map](interface/controls.md#key-map).
+To start, follow [Running](../../README.md#running) and choose **New Campaign**, which opens with a short briefing in the words of this page. Press **H** during a mission for the controls, or read the [key map](interface/controls.md#key-map).
 
 ## Read more
 

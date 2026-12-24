@@ -14,6 +14,7 @@ mod files;
 pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
+pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Topic, adjacent_topic, step};
 pub(super) use files::{board, live_finding, research};
 use sim::soldiers::SoldierId;

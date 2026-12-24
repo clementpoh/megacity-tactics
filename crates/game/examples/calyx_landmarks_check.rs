@@ -8,7 +8,7 @@
 //! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
-//! Use `title` with a fresh output directory for the menu, settings and first tram stop.
+//! Use `title` with a fresh output directory for the menu, settings, briefing and first tram stop.
 //! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
 //! Use `exhibits` with a square size for the Catalogue's carbine and hazard stills.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
@@ -682,7 +682,7 @@ fn title(
         return;
     }
     match *frame {
-        48 | 95 | 117 | 156 => capture(&mut commands, &camera, &out, *frame),
+        48 | 95 | 117 | 137 | 149 | 161 | 195 => capture(&mut commands, &camera, &out, *frame),
         98 => keys.press(KeyCode::ArrowDown),
         100 => keys.press(KeyCode::Enter),
         119 => keys.press(KeyCode::Escape),
@@ -697,14 +697,16 @@ fn title(
             window.set_physical_cursor_position(Some(point.as_dvec2()));
             mouse.press(MouseButton::Left);
         }
-        126 => {
-            mouse.reset_all();
+        126 => mouse.reset_all(),
+        // Read the three pages of the briefing.
+        139 | 151 | 163 => keys.press(KeyCode::Enter),
+        165 => {
             assert!(
                 out.0.join("saves/daymark-001.json").is_file(),
-                "New Campaign click did not open a slot"
+                "The briefing did not open a slot"
             );
         }
-        166 => {
+        205 => {
             exit.write(AppExit::Success);
         }
         _ => {}
