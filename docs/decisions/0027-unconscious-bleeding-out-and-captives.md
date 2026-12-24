@@ -219,7 +219,7 @@ Clement (2026-12-23) asked for the agreed ideas that were not built yet. This se
 
 ## Questioning captives and knocking out civilians (2026-12-24)
 
-Clement (2026-12-24) asked for the two agreed rules that were still missing, and restated the limit on them: only enemies can be taken home, held, sold or questioned, while a civilian can be knocked out during a mission as deliberate harm and is always released at the end. Sections 5 and 6 did not say how questioning works or what it gives. **The rules below fill those gaps and are open to review.** All numbers are placeholders.
+Clement (2026-12-24) asked for the two agreed rules that were still missing, and restated the limit on them: only enemies can be taken home, held, sold or questioned, while a civilian can be knocked out during a mission as deliberate harm and is always released at the end. Sections 5 and 6 did not say how questioning works or what it gives. The rules below fill those gaps. Clement accepted them for now on 2026-12-24. All numbers are placeholders.
 
 ### Questioning a person
 
