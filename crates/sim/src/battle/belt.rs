@@ -1,0 +1,179 @@
+//! Single-use belt items (ADR 0024): the thrown steam canister and the placed breaching
+//! charge. A charge is battle state. It goes off at the start of its placer's next turn, or
+//! at the placer's old place in the order if they have left the battle.
+use super::*;
+use crate::equipment::Belt;
+use crate::grid::CHARGE_BLAST;
+
+pub const THROW_AP: u16 = 2;
+pub const THROW_RANGE: u16 = 6;
+/// Steps the steam spreads from where the canister lands.
+pub const CANISTER_RADIUS: u16 = 1;
+pub const PLACE_AP: u16 = 1;
+
+/// A breaching charge waiting to go off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Charge {
+    pub placer: UnitId,
+    pub at: GridPos,
+    /// The round it was placed in. It goes off in the next one.
+    pub round: u32,
+    initiative: u8,
+}
+
+impl Charge {
+    /// Its place in the order. Sorts as `Round::new` sorts units.
+    fn turn(&self) -> (std::cmp::Reverse<u8>, UnitId) {
+        (std::cmp::Reverse(self.initiative), self.placer)
+    }
+}
+
+impl Unit {
+    /// Belt items not used yet.
+    pub fn belt(&self) -> impl Iterator<Item = Belt> + '_ {
+        self.belt.iter().copied().filter(|&item| item != Belt::None)
+    }
+
+    pub fn holds(&self, item: Belt) -> bool {
+        self.belt().any(|held| held == item)
+    }
+}
+
+impl Battle {
+    /// Charges that have not gone off, in the order they were placed.
+    pub fn charges(&self) -> &[Charge] {
+        &self.charges
+    }
+
+    /// Check that the active agent can use `item`, and what it leaves them.
+    fn belt_actor(&self, id: UnitId, item: Belt, cost: u16) -> Result<(&Unit, Ap), BattleError> {
+        let (_, left) = self.terrain_actor(id, cost * UNITS_PER_AP)?;
+        let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if unit.holds(item) {
+            Ok((unit, left))
+        } else {
+            Err(BattleError::Unavailable)
+        }
+    }
+
+    fn use_up(&mut self, id: UnitId, item: Belt, left: Ap) {
+        self.set_ap(id, left);
+        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
+        {
+            *slot = Belt::None;
+        }
+    }
+
+    /// Throw a steam canister. It lands exactly on `at`, with no roll.
+    pub(super) fn throw(
+        &mut self,
+        grid: &mut TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        let item = Belt::SteamCanister;
+        let (unit, left) = self.belt_actor(id, item, THROW_AP)?;
+        let from = unit.pos;
+        if !grid.in_bounds(at) {
+            return Err(BattleError::OffMap);
+        }
+        if grid.get(at).is_none_or(|part| part.blocks()) {
+            return Err(BattleError::NotTargetable);
+        }
+        if crate::ranged::distance(from, at) > THROW_RANGE {
+            return Err(BattleError::OutOfRange);
+        }
+        if at != from && !crate::fog::sees_from_facing(grid, from, at, unit.facing) {
+            return Err(BattleError::Blocked);
+        }
+        self.use_up(id, item, left);
+        face_target(&mut self.units, id, from, at);
+        e.events.push(Event::Threw { unit: id, at });
+        grid.release_steam(at, CANISTER_RADIUS);
+        Ok(())
+    }
+
+    /// Fix a breaching charge to an adjacent wall or prop.
+    pub(super) fn place(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        let item = Belt::BreachingCharge;
+        let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
+        let (from, initiative) = (unit.pos, unit.initiative);
+        if !grid.in_bounds(at) {
+            return Err(BattleError::OffMap);
+        }
+        if !in_melee_reach(grid, from, at) {
+            return Err(BattleError::OutOfRange);
+        }
+        if grid.get(at).is_none_or(|part| !part.blocks()) {
+            return Err(BattleError::NotTargetable);
+        }
+        self.use_up(id, item, left);
+        face_target(&mut self.units, id, from, at);
+        self.charges.push(Charge {
+            placer: id,
+            at,
+            round: self.round_number,
+            initiative,
+        });
+        e.events.push(Event::PlacedCharge { unit: id, at });
+        Ok(())
+    }
+
+    /// Set off every charge due before `next` starts its turn, or before the round ends if
+    /// nobody is left to act.
+    pub(super) fn set_off_charges(
+        &mut self,
+        grid: &mut TileGrid,
+        e: &mut ActionEffects,
+        next: Option<UnitId>,
+    ) {
+        let place = next
+            .and_then(|id| self.unit(id))
+            .map(|u| (std::cmp::Reverse(u.initiative), u.id));
+        let due = |battle: &Self, charge: &Charge| {
+            charge.round < battle.round_number
+                && match place {
+                    None => true,
+                    Some(place) => {
+                        charge.placer == place.1
+                            || (battle.unit(charge.placer).is_none() && charge.turn() < place)
+                    }
+                }
+        };
+        while let Some(i) = self.charges.iter().position(|c| due(self, c)) {
+            let charge = self.charges.remove(i);
+            e.events.push(Event::ChargeWentOff { at: charge.at });
+            // Nobody is seen doing it, so the blast is heard but makes no witnesses.
+            e.record(
+                self.round_number,
+                None,
+                grid.explode(charge.at, CHARGE_BLAST),
+            );
+            self.resolve_hazards(grid, e);
+        }
+    }
+
+    pub(super) fn encode_charges(&self, h: &mut crate::replay::Fnv1a) {
+        if self.charges.is_empty() {
+            return;
+        }
+        h.write_u64(0x4348_4152_4745);
+        h.write_u64(self.charges.len() as u64);
+        for c in &self.charges {
+            h.write_u64(c.placer.0.into());
+            for v in [c.at.x, c.at.y, c.at.z.into()] {
+                h.write_u64(v.into());
+            }
+            h.write_u64(c.round.into());
+            h.write_u64(c.initiative.into());
+        }
+    }
+}

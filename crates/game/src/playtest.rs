@@ -28,7 +28,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 33;
+const VERSION: u8 = 34;
+/// The first version to record what is on the belt.
+const BELTS: u8 = 33;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -414,8 +416,9 @@ struct RecordedSoldier(
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
     #[serde(default)] Option<u8>,      // Reflex since v17
-    // Main, secondary and armour since v29. None for the standard issue.
-    #[serde(default, skip_serializing_if = "Option::is_none")] Option<[String; 3]>,
+    // Main, secondary and armour since v29, and two belt items since v33. None for the
+    // standard issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -769,6 +772,18 @@ enum CommandDef {
         unit: UnitId,
     },
     EndTurn,
+    Throw {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    PlaceCharge {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -868,7 +883,7 @@ impl Recorder {
                             }),
                             Some(s.reflex),
                             l.loadout(UnitId(i as u16 + 1))
-                                .map(|kit| kit.items().map(|item| item.key().into())),
+                                .map(|kit| kit.items().map(|item| item.key().into()).into()),
                         )
                     })
                     .collect()
@@ -1270,15 +1285,12 @@ fn read_recording(
                         return Err(invalid());
                     }
                     if let Some(keys) = kit {
-                        let [Some(main), Some(secondary), Some(armour)] =
-                            keys.map(|k| sim::equipment::Item::from_key(&k))
-                        else {
-                            return Err(invalid());
-                        };
-                        kits.push(
-                            sim::equipment::Loadout::from_items([main, secondary, armour])
-                                .ok_or_else(invalid)?,
-                        );
+                        use sim::equipment::{Item, Loadout, Slot};
+                        let slots = if version < BELTS { 3 } else { Slot::ALL.len() };
+                        let items = keys.iter().map(|k| Item::from_key(k));
+                        let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
+                        let kit = Loadout::from_items(&items).filter(|_| items.len() == slots);
+                        kits.push(kit.ok_or_else(invalid)?);
                     }
                     let [a, b, c, d] = deeds.unwrap_or_default();
                     let [deadeye, anatomist] = extra.unwrap_or_default();

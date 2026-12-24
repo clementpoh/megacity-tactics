@@ -6,6 +6,8 @@
 //! floors stay intact. Replay decides hits and stray directions.
 
 mod awareness;
+mod belt;
+pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, THROW_AP, THROW_RANGE};
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -299,6 +301,8 @@ pub struct Unit {
     worn: crate::equipment::Armour,
     drilled: bool,
     armour: u16,
+    /// What is left on the belt.
+    belt: [crate::equipment::Belt; 2],
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
@@ -338,6 +342,7 @@ impl Unit {
             worn: crate::equipment::Armour::None,
             drilled: false,
             armour: 0,
+            belt: Default::default(),
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
@@ -596,6 +601,16 @@ pub enum Command {
         unit: UnitId,
     },
     EndTurn,
+    /// Throw a steam canister from the belt (ADR 0024).
+    Throw {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Fix a breaching charge from the belt to an adjacent wall or prop (ADR 0024).
+    PlaceCharge {
+        unit: UnitId,
+        at: GridPos,
+    },
 }
 
 impl Command {
@@ -729,6 +744,7 @@ pub struct Battle {
     /// Each patrolling enemy's beat (ADR 0014): the cells it walks, reversing at each end.
     /// Enemies with no beat do not patrol.
     beats: Vec<Patrol>,
+    charges: Vec<belt::Charge>,
 }
 
 impl Battle {
@@ -802,6 +818,7 @@ impl Battle {
             round,
             round_number: 1,
             beats: Vec::new(),
+            charges: Vec::new(),
         };
         // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
         // a unit at the start take effect from its next turn.
@@ -1486,6 +1503,8 @@ impl Battle {
                     .map_or(ShotMode::Standard, |(_, _, mode)| mode);
                 self.resolve_shot(grid, effects, unit, &victim, roll, Some(mode))
             }
+            Command::Throw { unit, at } => self.throw(grid, effects, unit, at),
+            Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
@@ -2264,6 +2283,10 @@ impl Battle {
     fn advance_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         while self.outcome().is_none() {
             if self.round.is_over() {
+                self.set_off_charges(grid, effects, None);
+                if self.outcome().is_some() {
+                    return;
+                }
                 self.start_new_round(grid, effects);
                 if self.outcome().is_some() {
                     return;
@@ -2273,6 +2296,10 @@ impl Battle {
             self.set_watch(id, 0);
             let resume = self.round.has_delayed(id);
             if !resume {
+                self.set_off_charges(grid, effects, Some(id));
+                if self.outcome().is_some() || self.active() != Some(id) {
+                    continue;
+                }
                 self.expire_marks(id);
                 if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                     unit.quickdraw_used = false;

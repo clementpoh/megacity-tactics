@@ -1,0 +1,19 @@
+Use: four square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.
+
+Request: a sheet of exactly four paintings, one per cell of an even grid of two columns and two rows with no borders. Each painting shows one gun from Image 1, faithful to its shape and colours, as a still life.
+
+Subject:
+1. Top left: the short carbine from Image 1, lying on green baize on an issue counter beside a brass number token with a blank face.
+2. Top right: the long marksman rifle from Image 1, standing on its two-leg stand on a stone balcony ledge above a hazy garden city.
+3. Bottom left: the pistol from Image 1, lying on manila folders on an old desk.
+4. Bottom right: the pistol with the long dark cylinder from Image 1, lying on dark cloth in an open drawer in the evening.
+
+Composition: three-quarter view from slightly above, the whole gun visible, large and in the middle of its own square, with a simple uncluttered setting. The four paintings do not share a background.
+
+Finish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.
+
+Light and palette: warm soft daylight for the first three, low blue evening light for the fourth. Ivory, blue-grey, brass, manila paper and garden green.
+
+Exclude: letters, numbers, logos, labels, people, hands, bullets, muzzle flash, extra weapons.
+
+Output: one square image, 1:1.

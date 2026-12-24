@@ -92,6 +92,8 @@ sheet! {
     Sidearm,
     Kneel,
     Stand,
+    ThrowCanister,
+    PlaceCharge,
 }
 
 impl Icon {

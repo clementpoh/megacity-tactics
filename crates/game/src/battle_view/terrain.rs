@@ -189,6 +189,17 @@ impl Item {
                     );
                     aim.text = Some(text);
                 }
+                Command::Throw { at, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::steam(&mut aim.overlay, sim, memory, at, &mut text);
+                    aim.landing = Some(at);
+                    aim.text = Some(text);
+                }
+                Command::PlaceCharge { at, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::charge(&mut aim.overlay, sim, memory, at, &mut text);
+                    aim.text = Some(text);
+                }
                 Command::Interact { at, .. } => {
                     if self.enabled {
                         inspection::fixture(g, memory, at, aim);
@@ -309,7 +320,13 @@ impl Item {
             aim.text = Some(format!(
                 "{}\n{}",
                 self.title(),
-                explain(StepError::Battle(e))
+                match (cmd, e) {
+                    // A teammate may see the tile when the thrower does not.
+                    (Command::Throw { .. }, BattleError::Blocked) => {
+                        "This agent cannot see that tile from here."
+                    }
+                    _ => explain(StepError::Battle(e)),
+                }
             ));
         }
     }
@@ -468,6 +485,16 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             let (icon, name) = fixture_action(g, memory, at, fixture);
             (icon, name, b.interaction_cost(actor.id(), fixture))
         }
+        Command::Throw { .. } => (
+            Icon::ThrowCanister,
+            "Throw steam canister",
+            sim::battle::THROW_AP * UNITS_PER_AP,
+        ),
+        Command::PlaceCharge { .. } => (
+            Icon::PlaceCharge,
+            "Place breaching charge",
+            sim::battle::PLACE_AP * UNITS_PER_AP,
+        ),
         Command::Watch { .. } => (Icon::Guard, "Guard", shot(ShotMode::Standard)),
         Command::Delay { .. } => (Icon::DelayTurn, "Delay turn", 0),
         Command::AttackPart { at, .. } if g.device(at).is_some() => {
@@ -817,6 +844,20 @@ pub(super) fn choices(
             && let Some(order) = walk()
         {
             items.push(order);
+        }
+        // Belt items are used up, so they never come first in the menu.
+        if !b.carrying(unit) {
+            use sim::equipment::Belt;
+            let order = if part.blocks() {
+                (near && actor.holds(Belt::BreachingCharge))
+                    .then_some(Command::PlaceCharge { unit, at })
+            } else {
+                let throw = Command::Throw { unit, at };
+                (actor.holds(Belt::SteamCanister)
+                    && b.check(g, throw) != Err(BattleError::OutOfRange))
+                .then_some(throw)
+            };
+            items.extend(order.map(|cmd| item(sim, memory, actor, cmd)));
         }
         let heading = match fixture {
             Some(Fixture::Device(Device::Cart)) => "Trolley",
@@ -1347,6 +1388,105 @@ mod tests {
         assert_eq!((victim.hp(), victim.armour()), (3, 0));
         assert!(forecast(&sim, Icon::Subdue).contains("100% hit · unconscious for 3 turns"));
         assert!(forecast(&sim, Icon::Melee).ends_with("100% hit · 2 damage"));
+    }
+
+    #[test]
+    fn belt_items_come_last_in_the_menu_and_say_what_they_will_do() {
+        use sim::battle::THROW_RANGE;
+        use sim::equipment::{Belt, Loadout};
+        let unit = UnitId(1);
+        let mut map = TileGridBuilder::new(12, 3, 1);
+        for x in 0..12 {
+            for y in 0..3 {
+                map.place(
+                    GridPos { x, y, z: 0 },
+                    MapPart {
+                        kind: if (x, y) == (2, 2) {
+                            PartKind::Wall
+                        } else {
+                            PartKind::Floor
+                        },
+                        material: Material::Concrete,
+                        hp: 20,
+                        owner: Some(FactionId(1)),
+                        value: 15,
+                        embedded: None,
+                    },
+                );
+            }
+        }
+        let battle = Battle::new(vec![
+            Unit::with_facing(unit, Side::Squad, cell(2, 0), 10, 9, Facing::East).with_loadout(
+                Loadout {
+                    belt: [Belt::SteamCanister, Belt::BreachingCharge],
+                    ..Loadout::default()
+                },
+            ),
+            Unit::with_facing(UnitId(2), Side::Enemy, cell(11, 0), 8, 1, Facing::East),
+            // Sees the tiles behind the thrower.
+            Unit::with_facing(UnitId(3), Side::Squad, cell(7, 0), 10, 2, Facing::West),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let menu = |sim: &BattleSim, at| {
+            let menu = choices(sim, &memory, &names, at, None, None, ShotMode::Standard);
+            menu.unwrap()
+        };
+        let preview = |sim: &BattleSim, item: &Item| {
+            let mut aim = ShotHover::default();
+            item.preview(sim, &memory, &names, &mut aim);
+            (aim.text.unwrap(), aim.overlay.risks.len())
+        };
+        let find = |menu: &Choices, icon| menu.items.iter().position(|i| i.icon == icon);
+
+        let near = menu(&sim, cell(4, 0));
+        assert_eq!(near.items[near.selected].icon, Icon::Move);
+        let throw = &near.items[find(&near, Icon::ThrowCanister).unwrap()];
+        assert!(throw.enabled && throw.title().contains("2 AP"));
+        let (text, tiles) = preview(&sim, throw);
+        assert!(
+            text.contains("Steam on 5 tiles · blocks sight for 2 rounds"),
+            "{text}"
+        );
+        assert_eq!(tiles, 5);
+        let behind = menu(&sim, cell(0, 0));
+        let blind = &behind.items[find(&behind, Icon::ThrowCanister).unwrap()];
+        assert!(!blind.enabled);
+        let (text, _) = preview(&sim, blind);
+        assert!(text.contains("cannot see that tile"), "{text}");
+        let far = menu(&sim, cell(2 + THROW_RANGE + 1, 0));
+        assert_eq!(find(&far, Icon::ThrowCanister), None);
+
+        let wall = GridPos { x: 2, y: 2, z: 0 };
+        let beside = menu(&sim, wall);
+        assert_eq!(
+            find(&beside, Icon::PlaceCharge),
+            Some(beside.items.len() - 1)
+        );
+        let place = beside.items.last().unwrap();
+        let (text, tiles) = preview(&sim, place);
+        for line in [
+            "1 AP",
+            "Goes off at the start of your next turn",
+            "20 HP → 0 HP",
+            "4 damage to anyone beside it · +2 scrutiny",
+            "Destroyed · property 15",
+            "In area · civilians 0 · squad 1",
+        ] {
+            assert!(text.contains(line), "{line} in {text}");
+        }
+        assert_eq!(tiles, 3, "the open tiles beside the wall");
+        // Looking changed nothing. The order uses the charge up.
+        assert!(sim.battle().unwrap().charges().is_empty());
+        place.issue(&mut sim);
+        assert_eq!(sim.battle().unwrap().charges().len(), 1);
+        assert_eq!(find(&menu(&sim, wall), Icon::PlaceCharge), None);
+        assert_eq!(
+            sim.combat_log().all().last().unwrap(),
+            "S1 placed a charge · goes off next turn"
+        );
     }
 
     #[test]

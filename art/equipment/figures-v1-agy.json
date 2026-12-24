@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-24T03:14:10+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/figures.txt",
+  "prompt_sha256": "2c2be47944f8be0f08bd640b3299039770cd701436f728f9d80083f683739ca4",
+  "prompt": "Use: a full-length figure on an equipment screen in a tactical game. Each figure is cut out and shown on its own at about 300 pixels high.\n\nRequest: a sheet of exactly six full-length figures of the same field agent, standing side by side in one row, evenly spaced. Every figure has the same body, height, pose, helmet, trousers, knee pads and boots as the blue-helmeted agent at the top left of Image 1, with the visor down. Only the torso garment changes, and each one is taken from Image 2.\n\nSubject, from left to right, the torso garment:\n1. The plain navy work shirt.\n2. The light vest with two ivory chest panels.\n3. The heavy ivory plate armour with big shoulder guards.\n4. The green-grey woven vest with ivory edging and a blue clasp.\n5. The pale yellow sealed jacket with a wide ring collar and long sleeves.\n6. The dark ribbed shell armour bound in brass.\nAll six hold the same short carbine from the top left of Image 3 in both gloved hands, across the body at waist height, pointing down to the lower left, below the chest so the garment stays visible.\n\nComposition: straight front view, all six the same size with their feet on one line, each figure filling almost the full height. Wide empty space between figures. Nothing touches or overlaps a neighbour. No ground, shadows or frames.\n\nFinish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading.\n\nLight and palette: even front light. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no figure contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, labels, medals, muzzle flash, extra weapons, extra limbs or fingers, extra figures.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "agent, pose and drawing style",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/armour-v1-agy.jpg",
+      "role": "torso garments",
+      "sha256": "57c5d922a26aa6ace943b0993a2bdec402af0d52195ee83ff3ed744bbd252cc8",
+      "width": 1152,
+      "height": 864,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "carbine",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/figures-v1-agy.jpg",
+    "sha256": "63c41ec60e0472f7ea57610c82e604bb6526d292956c999a8a846fce60c7c0e2",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "838418a7-41b0-46b6-81c9-dcbf81a736b9",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/838418a7-41b0-46b6-81c9-dcbf81a736b9/agent_armour_sheet_v1_1798082100797.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/838418a7-41b0-46b6-81c9-dcbf81a736b9/agent_armour_sheet_v1_1798082100797.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

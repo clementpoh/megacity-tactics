@@ -250,7 +250,7 @@ Clement (2026-12-24) asked for the two agreed rules that were still missing, and
 - **They see nothing while they are down.** They wake after three civilian phases. Bystanders who see the takedown run, as from any other blow.
 - **Restrain** costs 1 AP next to an unconscious civilian, keeps them down until the mission ends and adds no further harm. They are then released, and never reach headquarters. This includes a Window that has not turned.
 
-Campaign journal 36 records questions and statements, and tactical recording 33 the two orders. Earlier saves and recordings have neither, so they replay unchanged.
+Campaign journal 37 records questions and statements, and tactical recording 34 the two orders. Earlier saves and recordings have neither, so they replay unchanged.
 
 ## Consequences
 

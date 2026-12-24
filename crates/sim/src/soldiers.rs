@@ -279,6 +279,16 @@ impl Lineup {
         self.loadouts = Some(loadouts);
         self
     }
+    /// Dispatches from before belts carried nothing on them.
+    pub fn pre_belts(mut self) -> Self {
+        self.loadouts = self.loadouts.map(|all| all.map(Loadout::without_belt));
+        self
+    }
+    pub fn has_belts(self) -> bool {
+        self.seats()
+            .filter_map(|(id, _)| self.loadout(id))
+            .any(|l| l != l.without_belt())
+    }
     /// Dispatches from before loadouts keep the standard issue.
     pub fn pre_loadouts(mut self) -> Self {
         self.loadouts = None;

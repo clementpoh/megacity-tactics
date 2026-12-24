@@ -290,7 +290,7 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        use sim::equipment::Slot;
+        use sim::equipment::{Item, Slot};
         let Rack { slot, card } = selection.rack;
         let previous = pressed(Bind::Previous);
         let next = pressed(Bind::Next);
@@ -307,6 +307,11 @@ fn city_keys(
         let item = match click {
             Some(Action::Equip(item)) => Some(item),
             _ => card.filter(|_| confirm),
+        };
+        let buy = match (click, card) {
+            (Some(Action::Buy(kind)), _) => Some(kind),
+            (_, Some(Item::Belt(_, kind))) if pressed(Bind::Buy) => Some(kind),
+            _ => None,
         };
         if (back && card.is_some()) || click == Some(Action::Slots) {
             selection.rack.card = None;
@@ -331,6 +336,13 @@ fn city_keys(
             selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
             selection.rack.card = None;
             city.refusal = None;
+        } else if let Some(kind) = buy {
+            city.refusal = city.campaign.buy(kind).err();
+            if city.refusal.is_none()
+                && let Some(save) = save.as_mut()
+            {
+                save.buy(kind);
+            }
         } else if let Some(item) = item {
             selection.rack = Rack::open(item.slot(), item);
             city.look_at(item);
@@ -357,7 +369,11 @@ fn city_keys(
         } else if up || down {
             let count = Slot::ALL.len();
             let by = if up { count - 1 } else { 1 };
-            selection.rack.slot = Slot::ALL[(slot as usize + by) % count];
+            let at = Slot::ALL
+                .iter()
+                .position(|&s| s == slot)
+                .unwrap_or_default();
+            selection.rack.slot = Slot::ALL[(at + by) % count];
         }
         return;
     }
@@ -1312,6 +1328,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
         CityError::OutOfStock => "none left in the stores",
+        CityError::NotForSale => "the Bureau cannot buy this",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
         CityError::WrongSquad => "check the deployed agents and their availability",
@@ -2563,6 +2580,16 @@ mod tests {
         for _ in 0..index {
             click(&mut app, Action::Next);
         }
+        // Until somebody asks, this is an ordinary version 36 save.
+        let mut plain: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        plain["version"] = 36.into();
+        let v36 = dir.path().join("v36.json");
+        std::fs::write(&v36, plain.to_string()).unwrap();
+        for _ in 0..2 {
+            assert_eq!(campaign(&reopened(&v36)), campaign(&app));
+        }
+
         let question = Action::Question(held.id);
         assert!(
             hud_text(&mut app)
@@ -2598,11 +2625,11 @@ mod tests {
         assert_eq!(office(&app), OfficePage::Roster);
         assert_eq!(campaign(&reopened(&path)), after);
 
-        // An older journal could not have held the question.
+        // Version 36 had belts but no questions, so it could not have held this one.
         let old = dir.path().join("old.json");
         let mut journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        journal["version"] = 35.into();
+        journal["version"] = 36.into();
         std::fs::write(&old, journal.to_string()).unwrap();
         assert!(crate::saves::install(&mut city_app(), old).is_err());
     }
@@ -3058,7 +3085,7 @@ mod tests {
             .position(|d| d.get("Link").is_some())
             .unwrap();
         let mut old = journal.clone();
-        old["version"] = 34.into();
+        old["version"] = 37.into();
         let mut unknown = journal;
         unknown["history"][link]["Link"]["clue"] = "record:nothing".into();
         for broken in [old, unknown] {

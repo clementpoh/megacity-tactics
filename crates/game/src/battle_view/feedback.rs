@@ -204,6 +204,9 @@ impl Pending {
                 }
                 Event::Drying { .. }
                 | Event::Vented { .. }
+                | Event::Threw { .. }
+                | Event::PlacedCharge { .. }
+                | Event::ChargeWentOff { .. }
                 | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }

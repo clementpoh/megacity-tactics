@@ -1,0 +1,22 @@
+Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly six separate empty garments, one per cell of an even grid of three columns and two rows. Every piece is torso wear issued by the same civic bureau as the armour in Image 1, seen from the front as if worn by an invisible upright person.
+
+Subject, top row from left to right:
+1. A plain dark navy work shirt with a high collar and short sleeves. No armour at all.
+2. A light protective vest: soft navy fabric with two modest ivory chest panels, buckled shoulder straps and small belt pouches. No shoulder guards.
+3. Heavy plate armour: a thick ivory enamel breastplate, a segmented plate over the stomach, big rounded shoulder guards and a raised neck guard. Bulky and much wider than the vest.
+Subject, bottom row from left to right:
+4. A composite vest: close-fitting woven armour in green-grey with a fine diamond weave, slim ivory edging and a single blue clasp. Clearly lighter than plate.
+5. A sealed suit: a smooth pale yellow rubberised jacket with long sleeves, dark cuffs, a wide ring collar, and a row of round clamps down one side.
+6. Bulwark plate: broad overlapping slabs of dark ribbed shell like a beetle's back, bound in brass frames over a navy harness, with one large curved plate across the chest and matching shoulder plates.
+
+Composition: straight front view. Every garment is upright, symmetrical, centred in its cell, the same height as the others, with wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows, heads, hands, bodies or hangers. The inside of each collar is dark navy.
+
+Finish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.
+
+Light and palette: even front light. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, labels, medals, people, extra items.
+
+Output: one image, 4:3.

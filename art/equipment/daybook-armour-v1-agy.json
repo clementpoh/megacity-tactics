@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-24T02:34:02+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/daybook-armour.txt",
+  "prompt_sha256": "9b0c12af365c33a8b6bee6c288c335c6f62b84ad0128df3bcd7dbd85a4f89162",
+  "prompt": "Use: square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.\n\nRequest: a sheet of exactly six paintings, one per square cell of an even grid of three columns and two rows with no borders. Each painting shows one garment from Image 1, faithful to its shape and colours, worn by a plain wooden tailor's stand with no head.\n\nSubject, top row from left to right:\n1. The plain navy work shirt from Image 1, in front of a row of steel lockers.\n2. The light vest with two ivory chest panels from Image 1, in front of a bright garden window.\n3. The heavy ivory plate armour from Image 1, in front of an armourer's rack of tools.\nSubject, bottom row from left to right:\n4. The green-grey woven vest from Image 1, beside a small loom and spools of thread.\n5. The pale yellow sealed suit jacket from Image 1, in a white tiled wash room with wet floor.\n6. The dark ribbed shell armour bound in brass from Image 1, in a laboratory with a cold green lamp.\n\nComposition: each garment is upright, large and in the middle of its own square, seen slightly from the side, filling about three quarters of the square's height. The settings are simple and out of focus. The six paintings do not share a background.\n\nFinish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.\n\nLight and palette: warm soft daylight, except the cold lamp in the sixth. Ivory, navy, brass, manila paper and garden green.\n\nExclude: letters, numbers, logos, labels, people, faces, hands, weapons.\n\nOutput: one wide image, 3:2.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/armour-v1-agy.jpg",
+      "role": "appearance of the garments",
+      "sha256": "57c5d922a26aa6ace943b0993a2bdec402af0d52195ee83ff3ed744bbd252cc8",
+      "width": 1152,
+      "height": 864,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/pump-street/scale-v1-agy.jpg",
+      "role": "painting style reference",
+      "sha256": "80b76f07156ab3186b532d9885fed2e7b47a90270c4914131759f75797e9f210",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/daybook-armour-v1-agy.jpg",
+    "sha256": "cd834a959a03714a5d3ccb205ca81fa700afa2026e921341716545cd9247a7b9",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "ff885c12-814b-4037-83ea-0744bad21da4",
+    "denied_actions": null,
+    "reply": "Starting image generation...\n/Users/cpoh/.gemini/antigravity-cli/brain/ff885c12-814b-4037-83ea-0744bad21da4/armour_encyclopedia_sheet_1798079680280.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/ff885c12-814b-4037-83ea-0744bad21da4/armour_encyclopedia_sheet_1798079680280.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
