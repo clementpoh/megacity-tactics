@@ -77,6 +77,13 @@ fn tap(app: &mut App, key: KeyCode) {
         .reset_all();
 }
 
+/// From New Campaign on the menu, read all three pages of the briefing and begin.
+fn read_briefing_and_begin(app: &mut App) {
+    for _ in 0..4 {
+        tap(app, KeyCode::Enter);
+    }
+}
+
 fn count(app: &mut App, line: &str) -> usize {
     app.world_mut()
         .query::<&Text>()
@@ -1128,7 +1135,7 @@ fn title_new_campaign_protects_existing_files_and_continue_resumes_the_lift() {
     assert_eq!(count(&mut app, "New Campaign"), 1);
     assert_eq!(count(&mut app, "Day 1"), 0);
     assert_eq!(count(&mut app, "Five inspectors overdue"), 0);
-    tap(&mut app, KeyCode::Enter);
+    read_briefing_and_begin(&mut app);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
     assert!(app.world().resource::<BattleSim>().log().is_empty());
@@ -1154,6 +1161,53 @@ fn title_new_campaign_protects_existing_files_and_continue_resumes_the_lift() {
     );
     assert_eq!(count(&mut restored, "Five inspectors overdue"), 0);
     assert_eq!(count(&mut restored, "Continue"), 0);
+}
+
+#[test]
+fn a_new_campaign_opens_with_a_briefing_that_can_be_paged_left_or_skipped() {
+    use KeyCode::{ArrowLeft, Enter, Escape};
+    let dir = tempfile::tempdir().unwrap();
+    let slot = dir.path().join("daymark-001.json");
+    let mut app = title(&dir);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "BRIEFING  1 OF 3"), 1);
+    assert_eq!(count(&mut app, "New Campaign"), 0);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "BRIEFING  2 OF 3"), 1);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "BRIEFING  3 OF 3"), 1);
+    assert_eq!(count(&mut app, "Skip briefing"), 0);
+    // Esc turns back a page at a time, and leaving never makes a save.
+    for page in ["2 OF 3", "1 OF 3"] {
+        tap(&mut app, Escape);
+        assert_eq!(count(&mut app, page), 1);
+    }
+    tap(&mut app, Escape);
+    assert_eq!(count(&mut app, "New Campaign"), 1);
+    assert_eq!(count(&mut app, "BRIEFING"), 0);
+    assert!(!slot.exists());
+    // New Campaign is still selected. Skip sits beside Next.
+    tap(&mut app, Enter);
+    tap(&mut app, ArrowLeft);
+    tap(&mut app, Enter);
+    app.update();
+    assert!(slot.is_file());
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+    assert_eq!(count(&mut app, "BRIEFING"), 0);
+}
+
+#[test]
+fn a_failed_start_returns_from_the_briefing_to_an_error_on_the_menu() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    // A file where the saves folder should be stops the slot from being written.
+    std::fs::remove_dir_all(dir.path()).unwrap();
+    std::fs::write(dir.path(), b"").unwrap();
+    read_briefing_and_begin(&mut app);
+    app.update();
+    assert_eq!(count(&mut app, "New Campaign"), 1);
+    assert_eq!(count(&mut app, "Cannot open campaign"), 1);
+    std::fs::remove_file(dir.path()).unwrap();
 }
 
 #[test]
@@ -1235,7 +1289,7 @@ fn settings_and_developer_playtests_leave_the_campaign_unstarted() {
     }));
     tap(&mut app, KeyCode::ArrowUp);
     tap(&mut app, KeyCode::ArrowUp);
-    tap(&mut app, KeyCode::Enter);
+    read_briefing_and_begin(&mut app);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
 }
@@ -1355,7 +1409,7 @@ fn continue_selects_the_newest_journal_and_load_can_reach_the_oldest() {
 
     let dir = tempfile::tempdir().unwrap();
     let mut new = title(&dir);
-    tap(&mut new, Enter);
+    read_briefing_and_begin(&mut new);
     drop(new);
     let oldest = dir.path().join("daymark-001.json");
     std::fs::File::open(&oldest)

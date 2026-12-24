@@ -1,10 +1,13 @@
 //! Title and slot selection. No campaign journal is attached until a successful launch.
+mod briefing;
 mod disclosure;
 mod paper;
 use super::{CityPanel, Screen, Selection};
 use crate::{
     battle_view::{BattlePaused, BattleSim},
-    controls::{BACK, SELECT, TITLE_ACCEPT, TITLE_NEXT, TITLE_PREVIOUS},
+    controls::{
+        BACK, BRIEFING_NEXT, BRIEFING_PREVIOUS, SELECT, TITLE_ACCEPT, TITLE_NEXT, TITLE_PREVIOUS,
+    },
     playtest::{self, Study},
     saves,
 };
@@ -138,6 +141,8 @@ enum Pending {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Home,
+    /// Read before a new campaign opens its save. Leaving it creates nothing.
+    Briefing(usize),
     Load(usize),
     Trials(usize),
     Settings,
@@ -148,6 +153,9 @@ const PER_PAGE: usize = 4;
 enum Action {
     Continue,
     New,
+    Turn,
+    Skip,
+    Begin,
     Load,
     Slot(usize),
     Scenario(usize),
@@ -191,6 +199,8 @@ impl Menu {
         use Action::*;
         match self.page {
             Page::Home => vec![Continue, New, Load, Settings, Trials, Exit],
+            Page::Briefing(i) if i + 1 < briefing::PAGES => vec![Back, Skip, Turn],
+            Page::Briefing(_) => vec![Back, Begin],
             Page::Settings => vec![Sound, Motion, Display, Back],
             Page::Load(start) | Page::Trials(start) => {
                 let mut rows: Vec<_> = (start..(start + PER_PAGE).min(self.count()))
@@ -207,6 +217,13 @@ impl Menu {
 
     fn enabled(&self, action: Action) -> bool {
         !self.saves.is_empty() || !matches!(action, Action::Continue | Action::Load)
+    }
+
+    /// Open a page of the briefing with the way forward selected.
+    fn brief(&mut self, page: usize) {
+        self.page = Page::Briefing(page);
+        self.selected = self.actions().pop().unwrap_or(Action::Back);
+        self.error = None;
     }
 
     fn go(&mut self, page: Page, selected: Action) {
@@ -287,18 +304,18 @@ fn input(
             }
         }
     }
-    if keys.any_just_pressed(TITLE_NEXT) || keys.just_pressed(TITLE_PREVIOUS) {
+    let reading = matches!(menu.page, Page::Briefing(_));
+    let previous =
+        keys.just_pressed(TITLE_PREVIOUS) || reading && keys.just_pressed(BRIEFING_PREVIOUS);
+    let next = keys.any_just_pressed(TITLE_NEXT) || reading && keys.just_pressed(BRIEFING_NEXT);
+    if next || previous {
         let mut actions = menu.actions();
         actions.retain(|&a| menu.enabled(a));
         let i = actions
             .iter()
             .position(|&a| a == menu.selected)
             .unwrap_or_default();
-        let step = if keys.just_pressed(TITLE_PREVIOUS) {
-            actions.len() - 1
-        } else {
-            1
-        };
+        let step = if previous { actions.len() - 1 } else { 1 };
         menu.selected = actions[(i + step) % actions.len()];
     }
     let action = if keys.just_pressed(BACK) && menu.page != Page::Home {
@@ -318,7 +335,13 @@ fn input(
             let i = if let Action::Slot(i) = action { i } else { 0 };
             commands.insert_resource(Pending::Load(menu.saves[i].path.clone()));
         }
-        Action::New => commands.insert_resource(Pending::New),
+        Action::New => menu.brief(0),
+        Action::Turn => {
+            if let Page::Briefing(i) = menu.page {
+                menu.brief(i + 1);
+            }
+        }
+        Action::Skip | Action::Begin => commands.insert_resource(Pending::New),
         Action::Load => menu.go(Page::Load(0), Action::Slot(0)),
         Action::More => {
             if let Page::Load(start) | Page::Trials(start) = menu.page {
@@ -337,10 +360,16 @@ fn input(
             }
         }
         Action::Back => {
+            if let Page::Briefing(i @ 1..) = menu.page {
+                menu.brief(i - 1);
+                return;
+            }
             let parent = if matches!(menu.page, Page::Trials(_)) {
                 Action::Trials
             } else if menu.page == Page::Settings {
                 Action::Settings
+            } else if reading {
+                Action::New
             } else {
                 Action::Load
             };
@@ -384,7 +413,12 @@ fn launch(world: &mut World) {
     };
     if let Err(error) = result {
         warn!("Campaign selection failed: {error}");
-        world.resource_mut::<Menu>().error = Some(
+        let mut menu = world.resource_mut::<Menu>();
+        // The briefing has no room for an error, so report it on the menu.
+        if matches!(menu.page, Page::Briefing(_)) {
+            menu.go(Page::Home, Action::New);
+        }
+        menu.error = Some(
             match error.kind() {
                 std::io::ErrorKind::NotFound => "Save missing. Choose another campaign.",
                 std::io::ErrorKind::InvalidData => "Invalid or incompatible save. Choose another.",

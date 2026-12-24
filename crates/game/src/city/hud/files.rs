@@ -19,13 +19,13 @@ pub(crate) use loadout::difference;
 pub(in crate::city) use loadout::{Rack, step};
 use sim::{battle::Outcome, sites::Area};
 
-const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
+pub(in crate::city) const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
 /// A card or slot on the equipment slip, and one under the mouse.
 pub(super) const CARD: Color = Color::srgb(0.93, 0.88, 0.74);
 pub(super) const CARD_LIT: Color = Color::srgb(1., 0.98, 0.9);
-const SEAL: Color = Color::srgb(0.64, 0.21, 0.12);
-const GREEN: Color = Color::srgb(0.02, 0.35, 0.32);
-const RULE: Color = Color::srgb(0.67, 0.61, 0.49);
+pub(in crate::city) const SEAL: Color = Color::srgb(0.64, 0.21, 0.12);
+pub(in crate::city) const GREEN: Color = Color::srgb(0.02, 0.35, 0.32);
+pub(in crate::city) const RULE: Color = Color::srgb(0.67, 0.61, 0.49);
 
 pub(super) fn building_at(size: Vec2, point: Vec2) -> Option<Building> {
     // Test silhouettes in front-to-back order. The directory also reaches lots

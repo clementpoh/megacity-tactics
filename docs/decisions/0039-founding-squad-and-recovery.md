@@ -43,6 +43,8 @@ Reserve one normal day-one call for J. Okoro at Caisson’s tunnels. A meal sign
 
 Agreed 2026-12-22. Start at a dusk view of Daymark so the player can reach the founders without command-line flags. **New Campaign** reserves a fresh numbered slot for The Morning Shift. **Continue** uses the most recently modified campaign journal in `saves/`. **Load Campaign** lets the player choose one. Both validate the selected journal by replay before enabling autosave. A missing or rejected selection leaves the player at the menu.
 
+Agreed 2026-12-24. **New Campaign** first shows a short briefing taken from the [spoiler-free introduction](../design/introduction.md): the city and its factions, how a campaign works, then the first file and the founders. It can be skipped. The slot is reserved when the player begins, so backing out leaves no save. The command line `--opening` start goes straight to the tram stop.
+
 Settings and developer playtests can run without opening a journal. Preserve direct campaign, opening, standalone and replay commands for testing. See [persistence](0034-section-operations.md#persistence).
 
 ## Scope and consequences
