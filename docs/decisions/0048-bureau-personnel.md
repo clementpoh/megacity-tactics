@@ -58,3 +58,21 @@ Campaign journal v15 includes assistance in battle hashes. Validate v2–14 atte
 Check whether players recognise the volunteer’s reason after several unrelated cases. Test tactical viability separately from the cost of rebuilding. Add mentorship through professional courses when instruction exists. Leave shared knacks outside the initial trust trial.
 
 [Recruitment and training](../design/recruitment.md) gives one playable-on-paper budget, course schedule and staffing plan. [Exposure](../design/personnel.md#stress-exposure-and-compromise) sets out how to test controlled adaptation. Prices, starting ranges, Strength relief, professional knack slots, staffing limits and which manifestations treatment can preserve are open.
+
+## Payroll, 2026-12-24
+
+Proposed and built. The first professionals the Bureau can employ, with the smallest version of the [recruitment trial](../design/recruitment.md). Every number is a placeholder.
+
+| Profession | To sign | A week | What each one does |
+| --- | ---: | ---: | --- |
+| Engineer | 45 | 3 | The Bureau's own projects and copied gear take a day less |
+| Scientist | 60 | 4 | Creature studies and new technology take a day less, and laboratory work causes 2 less spread |
+| Medic | 45 | 3 | One agent wounded on each case is back a day sooner |
+
+- **A person, not a number.** One applicant for each profession at a time, with a name, a past and a permanent file number from P001. The seed and the file number fix who they are, as they do for agents. Applicants change every three days. Someone who has left does not apply again.
+- **Posts.** Each Quarters has room for three, so Quarters built below the house now have a use. Field agents keep their own six places.
+- **Effects.** They add up, and no project takes less than a day. A project keeps the date it was given when someone joins or leaves. There are no daily assignments.
+- **Pay.** Wages build up in sevenths and are paid every seventh day with the [rent](0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built). Letting someone go stops future pay, and what they have earned is still due. The bill can put the Bureau in debt, and nobody leaves because of it.
+- **Field agents draw no wage.** The trial budget gives them 2 a week. Charging it would take money from every campaign, including those that never hire anyone, so it waits for a decision.
+
+Professionals cannot deploy yet. Field certification, courses, mentors, and exposure recorded against the person who did the work remain as designed above.

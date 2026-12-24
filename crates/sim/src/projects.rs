@@ -1,12 +1,15 @@
 //! The playable part of the research web (ADR 0016, `docs/design/research.md`): what each
 //! project costs, what opens it and what it unlocks. `city/web.rs` runs them in a campaign.
 use crate::battle::UnitKind;
+use crate::equipment::{Belt, Item, MainWeapon, Pouch};
 use crate::headquarters::Room;
 
 /// Extra days a new case waits once Signals is finished.
 pub const SIGNALS_DAYS: u32 = 1;
 /// How much faster a stat grows below half its cap once Training doctrine is finished.
 pub const GREEN_MULTIPLIER: u8 = 2;
+/// Standing with House Amarant once the Bureau grafts its own agents (H6).
+pub const GRAFT_STANDING: i32 = -3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Project {
@@ -22,6 +25,19 @@ pub enum Project {
     LinkedSights,
     SealedSuit,
     BulwarkPlate,
+    CellCarbine,
+    FieldStims,
+    HeatCell,
+    MuscleGrafts,
+}
+
+/// A creature study with its own case file (`city::Research`), outside the web's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaseStudy {
+    /// U8, from a Stoker.
+    HeatOrgan,
+    /// U3.
+    VatbornTissue,
 }
 
 /// The tracks of the web that can be played.
@@ -38,13 +54,6 @@ pub enum Track {
 }
 
 impl Track {
-    pub const ALL: [Self; 4] = [
-        Self::Starting,
-        Self::Conventional,
-        Self::Unknown,
-        Self::Hybrid,
-    ];
-
     /// The room the work needs. The Bureau's own ideas need only a desk.
     pub fn room(self) -> Option<Room> {
         match self {
@@ -61,7 +70,7 @@ impl Track {
 }
 
 impl Project {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 16] = [
         Self::Composites,
         Self::Signals,
         Self::Training,
@@ -74,6 +83,10 @@ impl Project {
         Self::LinkedSights,
         Self::SealedSuit,
         Self::BulwarkPlate,
+        Self::CellCarbine,
+        Self::FieldStims,
+        Self::HeatCell,
+        Self::MuscleGrafts,
     ];
 
     /// The number in `docs/design/research.md`. Also the name used in campaign journals
@@ -92,6 +105,10 @@ impl Project {
             Self::LinkedSights => "H2",
             Self::SealedSuit => "H9",
             Self::BulwarkPlate => "H11",
+            Self::CellCarbine => "C4",
+            Self::FieldStims => "C8",
+            Self::HeatCell => "H4",
+            Self::MuscleGrafts => "H6",
         }
     }
 
@@ -102,9 +119,17 @@ impl Project {
     pub fn track(self) -> Track {
         match self {
             Self::Composites | Self::Signals | Self::Training => Track::Starting,
-            Self::GunPattern | Self::QuietRounds | Self::PlatePattern => Track::Conventional,
+            Self::GunPattern
+            | Self::QuietRounds
+            | Self::PlatePattern
+            | Self::CellCarbine
+            | Self::FieldStims => Track::Conventional,
             Self::WindowAutopsy | Self::SiltSample | Self::PlateGraft => Track::Unknown,
-            Self::LinkedSights | Self::SealedSuit | Self::BulwarkPlate => Track::Hybrid,
+            Self::LinkedSights
+            | Self::SealedSuit
+            | Self::BulwarkPlate
+            | Self::HeatCell
+            | Self::MuscleGrafts => Track::Hybrid,
         }
     }
 
@@ -115,7 +140,28 @@ impl Project {
             Self::LinkedSights => &[Self::Signals, Self::WindowAutopsy],
             Self::SealedSuit => &[Self::Composites, Self::SiltSample],
             Self::BulwarkPlate => &[Self::PlatePattern, Self::PlateGraft],
+            Self::HeatCell => &[Self::CellCarbine],
+            Self::MuscleGrafts => &[Self::FieldStims],
             _ => &[],
+        }
+    }
+
+    /// The case file that must also be finished before this one appears.
+    pub fn case_study(self) -> Option<CaseStudy> {
+        match self {
+            Self::HeatCell => Some(CaseStudy::HeatOrgan),
+            Self::MuscleGrafts => Some(CaseStudy::VatbornTissue),
+            _ => None,
+        }
+    }
+
+    /// The item the Bureau has to get hold of before this project appears. It owns a rifle
+    /// and a suit of plate from the start, so their patterns need nothing.
+    pub fn opened_by(self) -> Option<Item> {
+        match self {
+            Self::CellCarbine => Some(Item::Main(MainWeapon::CellCarbine)),
+            Self::FieldStims => Some(Item::Belt(Pouch::First, Belt::FieldStim)),
+            _ => None,
         }
     }
 
@@ -134,10 +180,14 @@ impl Project {
         match self {
             Self::Signals | Self::Training => 20,
             Self::Composites => 30,
-            Self::GunPattern | Self::QuietRounds => 40,
+            Self::GunPattern | Self::QuietRounds | Self::CellCarbine | Self::FieldStims => 40,
             Self::PlatePattern => 50,
             Self::WindowAutopsy | Self::SiltSample | Self::PlateGraft => crate::city::STUDY_COST,
-            Self::LinkedSights | Self::SealedSuit | Self::BulwarkPlate => 60,
+            Self::LinkedSights
+            | Self::SealedSuit
+            | Self::BulwarkPlate
+            | Self::HeatCell
+            | Self::MuscleGrafts => 60,
         }
     }
 
@@ -159,13 +209,14 @@ impl Project {
                 | Self::SiltSample
                 | Self::PlateGraft
                 | Self::LinkedSights
+                | Self::HeatCell
         )
     }
 }
 
 /// Finished research that a squad takes into a mission, fixed at dispatch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Briefing(u16);
+pub struct Briefing(u32);
 
 impl Briefing {
     /// Keeps only the projects that matter in the field.

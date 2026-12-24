@@ -4,7 +4,7 @@ use sim::{
     civilians::CivilianId,
     fog::{sees, squad_view},
     grid::{Fixture, GridPos},
-    orchard::{EXITS, LIFT, STAIRS, VENT, mission},
+    orchard::{EXITS, LIFT, Party, STAIRS, VENT, mission},
     path::{find_path, stairs_link},
     replay::{self, SimState},
     turn::UnitId,
@@ -16,10 +16,12 @@ fn at(x: u16, y: u16, z: u8) -> GridPos {
 
 #[test]
 fn both_stairs_reach_the_service_exit_on_dry_ground_without_the_lift() {
-    let state = mission();
+    let six = mission(Party::Six);
+    assert_eq!(six.battle().unwrap().living(Side::Squad), 6);
+    let state = mission(Party::Four);
     let grid = state.grid();
     let b = state.battle().unwrap();
-    assert_eq!(b.living(Side::Squad), 6);
+    assert_eq!(b.living(Side::Squad), 4);
     assert_eq!(b.crowd().present().len(), 9);
     assert_eq!(b.objective().markers(b), grid.exits());
     assert_eq!(grid.exits(), EXITS);
@@ -70,7 +72,7 @@ fn next_round(s: &mut SimState) {
 
 #[test]
 fn steam_delays_the_sighting_and_can_be_renewed_after_riding_the_lift() {
-    let mut s = mission();
+    let mut s = mission(Party::Four);
     let b = s.battle().unwrap();
     let queue = b.crowd().get(CivilianId(1)).unwrap().pos();
     let silt = b.unit(UnitId(13)).unwrap().pos();
@@ -112,7 +114,9 @@ fn steam_delays_the_sighting_and_can_be_renewed_after_riding_the_lift() {
 
 #[test]
 fn clearing_the_queue_before_the_steam_lifts_prevents_a_turn() {
-    let mut s = mission();
+    // Six agents fill the aisle, so the commuter walks out of sight of the pool.
+    // `early_evacuation_counts_but_cannot_skip_contact` clears the queue with four.
+    let mut s = mission(Party::Six);
     let unit = UnitId(1);
     let civilian = CivilianId(1);
     for x in 5..=7 {
@@ -138,8 +142,103 @@ fn clearing_the_queue_before_the_steam_lifts_prevents_a_turn() {
 }
 
 #[test]
-fn empty_lift_keeps_both_stairs_and_the_other_five_badges() {
-    let state = sim::orchard::search();
+fn the_lift_takes_nobody_and_all_four_can_come_home() {
+    use sim::{battle::withdrawal::Fate, city::Campaign, results::mission_report};
+    let mut city = Campaign::opening(sim::city::PROTOTYPE_SEED);
+    let plan = city.mission().unwrap();
+    let names = |c: &Campaign| -> Vec<_> {
+        let members = c.roster().members().iter();
+        members.map(|m| m.soldier.id.given_name()).collect()
+    };
+    let four = ["Sera", "Tomas", "Imani", "Vale"];
+    assert_eq!(names(&city), four);
+    let state = city.start_operation(plan);
+    let b = state.battle().unwrap();
+    assert_eq!(b.living(Side::Squad), 4);
+    assert!(b.objective().searching());
+    // Tomas called the lift and is beside it, on open floor.
+    assert_eq!(b.unit(UnitId(2)).unwrap().pos(), at(6, 5, 1));
+    let mut away = state.clone();
+    send(&mut away, Command::Abandon { unit: UnitId(1) });
+    let mut report = mission_report(&away, plan.context);
+    for (i, (_, fate)) in report.field.as_mut().unwrap().agents.iter_mut().enumerate() {
+        *fate = Fate::Extracted;
+        let before = report.soldiers[i].before();
+        report.soldiers[i] = sim::soldiers::Service::returned(before, 0, false);
+    }
+    city.debrief(&report).unwrap();
+    assert_eq!(names(&city), four);
+    assert!(city.roster().missing().is_empty());
+    assert!(
+        city.service_entries()
+            .all(|e| e.event != sim::city::ServiceEvent::MissingAtLift)
+    );
+}
+
+#[test]
+fn a_campaign_from_before_the_change_still_loses_tomas() {
+    use sim::{city::Campaign, soldiers::TOMAS};
+    let city = Campaign::opening_without_tomas(sim::city::PROTOTYPE_SEED);
+    assert_eq!(city.changed(), sim::city::Changed::Tomas);
+    assert_eq!(city.roster().members().len(), 5);
+    assert!(
+        city.history(TOMAS)
+            .any(|e| e.event == sim::city::ServiceEvent::MissingAtLift)
+    );
+    // Ren and Cass came along, so the first applicant is an ordinary one.
+    let applicant = city.roster().candidate(1).unwrap();
+    assert_eq!(applicant.id.founder(), None);
+    let state = city.start_operation(city.mission().unwrap());
+    let b = state.battle().unwrap();
+    assert_eq!(b.living(Side::Squad), 5);
+    assert!(b.unit(UnitId(2)).is_none());
+}
+
+#[test]
+fn ren_and_cass_are_the_first_two_hires_then_ordinary_applicants() {
+    use sim::{
+        city::{Campaign, CityError},
+        results::mission_report,
+        soldiers::{CASS, RECRUIT_COST, REN},
+    };
+    let mut city = Campaign::opening(sim::city::PROTOTYPE_SEED);
+    let plan = city.mission().unwrap();
+    let mut state = city.start_operation(plan);
+    send(&mut state, Command::Abandon { unit: UnitId(1) });
+    city.debrief(&mission_report(&state, plan.context)).unwrap();
+    let mut hired = Vec::new();
+    for expected in [Some(REN), Some(CASS), None, None] {
+        while city.funding() < RECRUIT_COST {
+            city.wait().unwrap();
+        }
+        let funds = city.funding();
+        let offer = city.roster().candidate(city.day()).unwrap();
+        if let Some(id) = expected {
+            assert_eq!(offer.id, id);
+        } else {
+            assert_eq!(offer.id.founder(), None);
+        }
+        let free = city.aid_available();
+        assert_eq!(city.recruit(), Ok(offer));
+        assert_eq!(funds - city.funding(), if free { 0 } else { RECRUIT_COST });
+        assert!(!hired.contains(&offer.id));
+        hired.push(offer.id);
+    }
+    // The limit is the ordinary one, whoever is next in line.
+    let full = Campaign::opening(sim::city::PROTOTYPE_SEED);
+    assert_eq!(full.roster().members().len(), 4);
+    while city.roster().members().len() < sim::soldiers::ROSTER_LIMIT {
+        while city.funding() < RECRUIT_COST {
+            city.wait().unwrap();
+        }
+        city.recruit().unwrap();
+    }
+    assert_eq!(city.recruit(), Err(CityError::RosterFull));
+}
+
+#[test]
+fn six_arrivals_keep_both_stairs_and_the_other_five_badges() {
+    let state = sim::orchard::search(Party::Six);
     let b = state.battle().unwrap();
     assert_eq!(b.living(Side::Squad), 5);
     for i in [1, 3, 4, 5, 6] {
@@ -172,6 +271,12 @@ fn empty_lift_keeps_both_stairs_and_the_other_five_badges() {
     );
 }
 
+fn wait_for(s: &mut SimState, id: u16) {
+    while s.battle().is_some_and(|b| b.active() != Some(UnitId(id))) {
+        send(s, Command::EndTurn);
+    }
+}
+
 fn steps(s: &mut SimState, id: u16, route: &[GridPos]) {
     for &to in route {
         send(
@@ -186,8 +291,8 @@ fn steps(s: &mut SimState, id: u16, route: &[GridPos]) {
 
 #[test]
 fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
-    let mut s = sim::orchard::search();
-    send(&mut s, Command::EndTurn);
+    let mut s = sim::orchard::search(Party::Four);
+    wait_for(&mut s, 3);
     steps(&mut s, 3, &[at(2, 6, 1), at(1, 7, 1)]);
     send(&mut s, Command::EndTurn);
     send(
@@ -198,14 +303,14 @@ fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
         },
     );
     next_round(&mut s);
-    send(&mut s, Command::EndTurn);
+    wait_for(&mut s, 3);
     steps(&mut s, 3, &[STAIRS[0], at(2, 7, 0)]);
     let b = s.battle().unwrap();
     assert!(b.objective().search().unwrap().radio);
     assert!(b.objective().searching());
     assert_eq!(b.objective().markers(b), [at(10, 9, 0)]);
     next_round(&mut s);
-    send(&mut s, Command::EndTurn);
+    wait_for(&mut s, 3);
     steps(
         &mut s,
         3,
@@ -231,7 +336,7 @@ fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
 #[test]
 fn early_evacuation_counts_but_cannot_skip_contact() {
     use sim::objectives::Objective;
-    let mut s = sim::orchard::search().with_extraction(None);
+    let mut s = sim::orchard::search(Party::Four).with_extraction(None);
     steps(&mut s, 1, &[at(6, 4, 1), at(7, 3, 1)]);
     send(
         &mut s,
@@ -253,6 +358,7 @@ fn early_evacuation_counts_but_cannot_skip_contact() {
         (3, [at(4, 5, 1), at(4, 4, 1)], 4),
         (4, [at(3, 3, 1), at(3, 2, 1)], 21),
     ] {
+        wait_for(&mut s, id);
         steps(&mut s, id, &route);
         send(
             &mut s,
@@ -288,7 +394,7 @@ fn early_evacuation_counts_but_cannot_skip_contact() {
     let b = s.battle().unwrap();
     assert!(b.primary_complete());
     assert_eq!(b.outcome(), None);
-    assert_eq!(b.living(Side::Squad), 5);
+    assert_eq!(b.living(Side::Squad), 4);
     assert!(!b.objective().search().unwrap().radio);
 }
 
@@ -308,15 +414,15 @@ fn opening_records_radio_and_a_wipe_leaves_the_inspector_call_open() {
             .all(|d| city.incident(d.id).is_none())
     );
     let mut state = city.start_operation(plan);
-    send(&mut state, Command::EndTurn);
+    wait_for(&mut state, 3);
     steps(&mut state, 3, &[at(2, 6, 1), at(1, 7, 1)]);
     next_round(&mut state);
-    send(&mut state, Command::EndTurn);
+    wait_for(&mut state, 3);
     steps(&mut state, 3, &[STAIRS[0], at(2, 7, 0)]);
     send(&mut state, Command::Abandon { unit: UnitId(3) });
     let report = mission_report(&state, plan.context);
     let mut wrong = report.clone();
-    wrong.field.as_mut().unwrap().agents[1].0 = UnitId(2);
+    wrong.field.as_mut().unwrap().agents[1].0 = UnitId(5);
     let before = city.clone();
     assert_eq!(city.debrief(&wrong), Err(CityError::WrongSquad));
     assert_eq!(city, before);
@@ -327,8 +433,9 @@ fn opening_records_radio_and_a_wipe_leaves_the_inspector_call_open() {
     assert!(!file.search.contact);
     assert_eq!(city.day(), 1);
     assert!(city.roster().members().is_empty());
-    assert_eq!(city.roster().missing().len(), 5);
-    assert!(city.roster().missing().iter().all(|(s, _)| s.id != TOMAS));
+    assert_eq!(city.roster().missing().len(), 4);
+    // Tomas went missing like anyone else here, and can be found like anyone else.
+    assert!(city.roster().missing().iter().any(|(s, _)| s.id == TOMAS));
     assert_eq!(city.memorial().count(), 0);
     let mut ignored = city.clone();
     for _ in 0..sim::city::INCIDENT_DAYS {
@@ -339,6 +446,7 @@ fn opening_records_radio_and_a_wipe_leaves_the_inspector_call_open() {
         Some(Disposition::HandledLocally)
     );
     let recruit = city.recruit().unwrap();
+    assert_eq!(recruit.id, sim::soldiers::REN);
     let rescue = city.launch(Building::Caisson.district()).unwrap();
     assert_eq!(rescue.contact.unwrap().agent, TOMAS);
     assert_eq!(rescue.lineup.unwrap().at(UnitId(1)).unwrap(), recruit);
@@ -395,14 +503,14 @@ fn opening_settles_injury_death_and_disclosure_before_the_first_day() {
         assert_eq!(city.memorial().next().unwrap().agent.given_name(), "Sera");
         let roster = city.roster();
         assert_eq!(roster.losses(), 1);
-        assert_eq!(roster.members().len(), 4);
+        assert_eq!(roster.members().len(), 3);
         let patient = roster.members()[0];
-        assert_eq!(patient.soldier.id.given_name(), "Imani");
+        assert_eq!(patient.soldier.id.given_name(), "Tomas");
         assert_eq!(patient.ready_day, 1 + RECOVERY_DAYS);
-        assert_eq!(roster.lineup(1).unwrap().members().count(), 3);
+        assert_eq!(roster.lineup(1).unwrap().members().count(), 2);
         assert_eq!(
             roster.lineup(1 + RECOVERY_DAYS).unwrap().members().count(),
-            4
+            3
         );
     }
 }
@@ -441,7 +549,7 @@ fn the_opening_is_authored_and_the_seed_varies_what_follows() {
 fn the_dead_lift_is_solid_on_both_floors() {
     use sim::{los, path};
     let shaft = [LIFT, GridPos { z: 0, ..LIFT }];
-    let state = sim::orchard::search();
+    let state = sim::orchard::search(Party::Four);
     let grid = state.grid();
     let unit = UnitId(1);
     // Sera starts on the landing, right beside the west shutter.
@@ -468,7 +576,7 @@ fn the_dead_lift_is_solid_on_both_floors() {
         Err(los::Obstruction::Wall(LIFT))
     );
     // The working lift is an open platform on the same cells.
-    let working = mission();
+    let working = mission(Party::Four);
     assert!(shaft.iter().all(|&p| path::is_standable(working.grid(), p)));
     // Recordings made before the shutters were solid keep their open cells.
     let old = sim::orchard::unguarded_search();

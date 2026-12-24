@@ -4,7 +4,7 @@
 
 ## Starting a campaign
 
-On the title screen **New Campaign** starts the [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+On the title screen **New Campaign** starts the [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, the missing crew’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
 
 A fresh `--campaign` path starts on the map with four agents. Each new campaign draws its own seed, which decides its cases, applicants, generated rooms and mission rolls. The save keeps it, so reloading or restarting a mission never changes them.
 
@@ -95,7 +95,7 @@ Dispatch and all three centre rooms are open on day one. The briefing room count
 
 At Dispatch a cup of tea still steams beside an envelope and stamp. The Bureau’s paper tick covers part of the old crest. Brass keys hang beside it. Once the Workshop and Containment open, steam rises from the kettle and bubbles move past the gauges. These details give the office a rhythm while the campaign clock is stopped.
 
-Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), look for a folded blanket and photograph on Tomas’s bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
+Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), a campaign saved before 24 December 2026 that lost Tomas keeps a folded blanket and photograph on one bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
 
 **Digging (proposed, built).** Below the restoration rows, the ledger can dig levels under the house one at a time with the same crew. Level 1 and 3 have three bays each; build a room there once the same room is open in the house. Every containment room adds the same number of places. Level 2 is a founding records stack and level 4 is the sealed archive door, which stays shut. The cutaway grows downward as levels are dug, and the ground floor's right bay is the Caretaker's office. The room tour still stops only in the house. See [the 2026-12-23 amendment](../decisions/0033-city-sites-and-restoration.md#amendment-2026-12-23-digging-down-proposed).
 
@@ -108,6 +108,20 @@ Open **Case board** to work out what is behind the cases. Winning an Investigati
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
 After the B42 rescue attempt, [The Returnees](opening-chapter.md#the-returnees) adds a report to HQ. Keeping the original roll brings it forward one day. Restore the Laboratory to compare observations through the optional [exposure assessment](research.md#exposure-assessment). [The Early Ward](opening-chapter.md#the-early-ward) can appear independently of that order. Evacuated patients and a filed baseline together enable [diagnostic screening](research.md#diagnostic-screening).
+
+### Staff and outposts
+
+Open **Staff and outposts** from the ledger. Both are optional, and both send a bill every seventh day.
+
+**Staff.** Quarters make room for three professionals, and each Quarters built below the house adds three more. One engineer, one scientist and one medic apply at a time, and others apply every three days. An engineer or a scientist takes a day off each project of their kind, down to one day. A scientist also limits the spread that laboratory work causes. A medic has one wounded agent from each case back a day sooner. [ADR 0048](../decisions/0048-bureau-personnel.md#payroll-2026-12-24) has the prices.
+
+**Outposts.** Lease up to two of three rooms:
+
+- The **University annex** is a second bench for our own projects and new technology.
+- The **Caisson workshop** is a second bench for our own projects and copied gear.
+- The **Amarant clinic** has every wounded agent back a day sooner.
+
+An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, as if we had traded it but without paying, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
 
 ### Captives
 
@@ -140,8 +154,8 @@ The [Orchard Row study](opening-chapter.md) runs separately with the ordinary ev
 
 [ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The intended city clock offers several speeds and pauses on new incidents, finished research and faction offers. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The longer campaign also envisages [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
 
-- **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts would support the agency. Staff housing would stay abstract.
+- **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts support the agency. The first [staff and outposts](#staff-and-outposts) are playable. Staff housing would stay abstract.
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring labs, a workshop, quarters and containment rooms. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.
-    - **Leased outposts** (2 or 3, placeholders such as a lab annex at the University, a Caisson workshop or an Amarant clinic ward) speed research, manufacturing or recovery. The landlord sees what the agency works on there, so findings leak to it, and it can evict the agency when standing drops.
+    - **Leased outposts** speed research, manufacturing or recovery, at the price of a landlord who sees the work.
     - **Individual staff.** [ADR 0048](../decisions/0048-bureau-personnel.md) replaces the original staff pools with individual employees. [Recruitment and training](recruitment.md) explores the cost of maintaining those posts.
 - **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.

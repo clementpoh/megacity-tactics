@@ -940,6 +940,7 @@ fn morning_shift(
             });
             assert_eq!(sim.refusal(), None);
             sim.send(Command::EndTurn);
+            sim.send(Command::EndTurn);
         }
         490 | 615 => {
             use sim::{battle::Command, grid::GridPos, turn::UnitId};
@@ -956,12 +957,11 @@ fn morning_shift(
                 assert_eq!(sim.refusal(), None);
             }
         }
-        525 | 665 => {
-            for _ in 0..4 {
+        525 | 610 | 665 => {
+            for _ in 0..2 {
                 sim.send(sim::battle::Command::EndTurn);
             }
         }
-        610 => sim.send(sim::battle::Command::EndTurn),
         650 => capture(&mut commands, &camera, &out, 10),
         750 => {
             assert!(sim.battle().unwrap().objective().search().unwrap().contact);

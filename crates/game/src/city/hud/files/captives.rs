@@ -4,7 +4,7 @@ use crate::results::kind_name;
 use sim::{
     city::{
         CityError, Fate, HELD_EXPOSURE, HELD_SPREAD, Held, LiveFinding, QUESTION_DAYS, Research,
-        STUDY_EXPOSURE, STUDY_SPREAD, Statement, StatementUse,
+        STUDY_EXPOSURE, Statement, StatementUse,
     },
     grid::FactionId,
     heat::DistrictId,
@@ -124,7 +124,7 @@ impl Layout {
     }
 
     /// A choice on the left, and on the right what it would change.
-    fn alternative(
+    pub(super) fn alternative(
         &self,
         p: &mut ChildSpawnerCommands,
         action: Action,
@@ -208,9 +208,10 @@ impl Layout {
                 let mut effects = vec![gives, days_text(QUESTION_DAYS)];
                 if horror {
                     effects[1] = format!(
-                        "{} funds  ·  {}  ·  +{STUDY_SPREAD} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
+                        "{} funds  ·  {}  ·  +{} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
                         Campaign::question_cost(held),
                         days_text(QUESTION_DAYS),
+                        c.study_spread(),
                         ward(c, held.district)
                     );
                 }
@@ -462,12 +463,12 @@ fn outcome(c: &Campaign, names: &FactionNames, held: Held, fate: Fate) -> Vec<St
 }
 
 /// Two effects to a line keep the choices readable side by side.
-fn paired(parts: &[String]) -> Vec<String> {
+pub(super) fn paired(parts: &[String]) -> Vec<String> {
     parts.chunks(2).map(|pair| pair.join("  ·  ")).collect()
 }
 
 /// The difference between two campaigns, for the factions named.
-fn changes(
+pub(super) fn changes(
     c: &Campaign,
     after: &Campaign,
     names: &FactionNames,

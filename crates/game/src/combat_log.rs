@@ -225,6 +225,16 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *target),
             sim::soldiers::WAKE_TURNS
         ),
+        Event::Revived { unit, target } => format!(
+            "{} gave {} a field stim · up at {} HP",
+            tag(units, *unit),
+            tag(units, *target),
+            sim::battle::STIM_HP
+        ),
+        Event::WaterLive { cells: 1, .. } => "The shot makes the water live · 1 tile".into(),
+        Event::WaterLive { cells, .. } => {
+            format!("The shot makes the water live · {cells} tiles")
+        }
         Event::Woke { unit } => format!(
             "{} woke at {} HP",
             tag(units, *unit),

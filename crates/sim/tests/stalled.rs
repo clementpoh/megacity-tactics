@@ -237,6 +237,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
                 aim,
                 toughness,
                 credit,
+                grafted: false,
                 knacks: Default::default(),
                 proficiency: Default::default(),
             })
@@ -251,6 +252,8 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             graft: None,
             stoker: None,
             large_stoker: false,
+            opening: None,
+            changed: sim::city::Changed::Silva,
             issue: None,
             crew: None,
             salvage: false,

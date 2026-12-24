@@ -4,11 +4,81 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Staff and outposts on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#staff-and-outposts)
+
+Each campaign ran for 25 days with the current pacing. `bureau` is compared with `research` on the same seeds. The ± is one standard error of the paired difference.
+
+| Policy | Seeds | Upkeep a campaign | Change in funds | Change in defeats a campaign | Evictions a campaign |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Aggressive | 1–40 | 113 | -7 ± 43 | -0.1 ± 0.1 | 0.1 |
+| Discreet | 1–40 | 110 | -98 ± 65 | +0.2 ± 0.8 | 0.6 |
+| Transparent | 1–40 | 113 | -2 ± 9 | -0.7 ± 0.7 | 0.5 |
+| Political | 1–40 | 110 | -119 ± 40 | +1.0 ± 0.9 | 0.6 |
+
+**Outposts cost money and nothing measurable besides.** No policy won or lost clearly more missions. The Workshop runs a second project beside the office, but the script finished 0.3 to 0.9 fewer projects a campaign than without it, because the deposits and rent came out of the same small budget. On seeds 1–20 alone Political lost 3.7 more missions a campaign, which looked like a real cost. On seeds 21–40 it lost 1.75 fewer, so it was chance.
+
+**The script could not test staff.** With hiring and leasing separated, all the upkeep above was deposits and rent. A script told only to hire managed it in 7 of 120 campaigns: 3 of 40 Political, none of 40 Discreet, 3 of 20 Transparent and 1 of 20 Aggressive. It spends its first money on rooms and is then in debt on most days, so it never has a fee and a recruit's price together. Staff rules are covered by scenario tests, not by a trial.
+
+**What to watch when a person plays.** If players are as short of money as the script, nobody will reach the Staff page. Then the fees, or the income, are wrong.
+
+## Licensing inventions on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../research.md#sharing-a-finding)
+
+Seeds 1–24 ran with the current pacing, 96 campaigns that took cases in each group. `licensing` signs a weekly licence for whatever the Bureau invented and sells the rest. The 60-day runs give the fees time to add up.
+
+| | Days | Defeat rate | Projects | Earned | A campaign | Sold on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sharing` | 25 | 326 / 2,316 = 14.1% | 178 | 2,000 | 21 | 41 |
+| `licensing` | 25 | 331 / 2,326 = 14.2% | 171 | 1,206 | 13 | 40 |
+| `sharing` | 60 | 1,649 / 5,449 = 30.3% | 227 | 3,070 | 32 | 51 |
+| `licensing` | 60 | 1,595 / 5,453 = 29.2% | 247 | 3,901 | 41 | 54 |
+
+**A licence is worth less early and more late, and neither changes how a campaign goes.** Two or three projects a campaign are too few to test a Bureau that licenses everything. On paper the six inventions that existed then pay 3 × 3 + 3 × 10 = 39 funds a week, about two wins, if no holder ever sells one on. Watch that in play.
+
+## Selling every finding on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../research.md#sharing-a-finding)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. `sharing` researches exactly as `research` does, and sells each finding for funds on the day it is filed. It never asks for standing or gear.
+
+| | Wins | Defeats | Defeat rate | Projects | Earned | Sold on | In debt at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `research` | 1,989 | 337 | 337 / 2,326 = 14.5% | 164 | 0 | 0 | 73 |
+| `sharing` | 1,990 | 326 | 326 / 2,316 = 14.1% | 178 | 2,000 | 41 | 69 |
+
+**Selling findings helps a little and does not pay for research.** It earned 2,000 / 96 = 21 funds for each campaign, about the fee for one win. The defeats are within chance of each other, so the kit that patrols gained does not show up here. The script finishes fewer than 2 projects a campaign and almost never a creature study or new technology, so this says little about the risks of selling those.
+
+## Four founders on 2026-12-24
+
+[The decision](../../decisions/0054-changed-worker.md#proposed-start-with-four) · [The first mission](../opening-chapter.md)
+
+A temporary copy of the simulation played the first mission 200 times for each row and filed it. The map is fixed, so the runs differ in the dice and in how often an agent did something random, either a step in any direction or ending the turn early. The rest followed the walkthrough route. Hiring then continued on day one until the money or the places ran out.
+
+| Random orders | Squad | Somebody lost | Fewest ready before hiring | Ready after hiring |
+| ---: | --- | ---: | ---: | --- |
+| 0% | Four | 0 / 200 = 0% | 4 | 6 in every run |
+| 5% | Four | 44 / 200 = 22% | 3 | 6 in every run |
+| 10% | Four | 83 / 200 = 42% | 2 (2 runs) | 6 in 199, 5 in 1 |
+| 20% | Four | 138 / 200 = 69% | 2 (20 runs) | 6 in 198, 5 in 2 |
+| 0% | Six, losing Tomas | 0 / 200 = 0% | 5 | 6 in every run |
+| 5% | Six, losing Tomas | 63 / 200 = 32% | 3 (2 runs) | 6 in every run |
+| 10% | Six, losing Tomas | 99 / 200 = 50% | 3 (10 runs) | 6 in every run |
+| 20% | Six, losing Tomas | 139 / 200 = 70% | 2 (3 runs) | 6 in 197, 5 in 3 |
+
+**Four agents do not leave the player stuck on day one.** All 1,600 missions were won. A squad of four loses somebody no more often than a squad of six, and the first hires fill the gap. With 20% random orders, 20 of 200 runs (10%) had two agents ready before hiring.
+
+**The script left people behind, so nobody came home wounded.** At 20% the squads of four lost 65 dead and 93 missing. The script never carries anyone out. A player who does gets the agent back on day three, and that agent keeps their place on the roster. With two wounded, 4 − 2 = 2 founders are ready and two hires make 4.
+
+**This cannot say how a person plays.** Random steps near the pool are a stand-in for mistakes. A new player who has not seen a Silt before may lose more people, or fewer.
 
 ## Losing and capturing gear on 2026-12-24
 
@@ -27,17 +97,18 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)
 
-Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. Every patrol came from one group. In play Quiet Hours are one group of four or five that can turn up, so a real campaign moves much less than this table.
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. Every patrol came from one group, except in the last row.
 
 | | Wins | Defeats | Defeat rate | Agents dead | Stalls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ordinary behaviour (`ferrymen`, same as `team`) | 1,994 | 315 | 315 / 2,309 = 13.6% | 203 | 68 |
+| Ordinary behaviour (`ferrymen`, and `team` before this change) | 1,994 | 315 | 315 / 2,309 = 13.6% | 203 | 68 |
 | Quiet Hours as built (`quiet-hours`) | 2,010 | 294 | 294 / 2,304 = 12.8% | 200 | 74 |
 | Tried and dropped: nobody guards the objective | 2,304 | 33 | 33 / 2,337 = 1.4% | | |
 | Tried and dropped: two guard it | 1,700 | 560 | 560 / 2,260 = 24.8% | | |
 | Tried and dropped: all three guard it | 1,575 | 670 | 670 / 2,245 = 29.8% | | |
+| The mix a real campaign meets, with this change (`team`) | 1,996 | 330 | 330 / 2,326 = 14.2% | 220 | 54 |
 
-**The new behaviour is no harder.** The difference of 0.8 points is within chance (one standard error is about 1). The three dropped versions came from temporary switches in the code and cannot be run again.
+**The new behaviour is no harder.** Quiet Hours alone are 0.8 points below the ordinary patrol, and the mix is 0.6 points above it. Both are within chance (one standard error is about 1). The three dropped versions came from temporary switches in the code and cannot be run again.
 
 **Where they stand decides everything.** The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. The Aggressive policy, which shoots its way in, lost 6 of 588. A person who fights them at a distance should also find them easier than people who come looking.
 

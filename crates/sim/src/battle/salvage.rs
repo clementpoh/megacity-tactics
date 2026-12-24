@@ -13,7 +13,7 @@ pub struct Dropped {
     pub at: GridPos,
     /// As the stores count it (`Item::stored`).
     pub item: Item,
-    /// What a suit still stops. Zero for anything else.
+    /// What a suit still stops, or the shots left in a cell carbine. Zero for the rest.
     pub points: u16,
 }
 
@@ -59,6 +59,7 @@ impl Unit {
             .filter(|item| !item.is_empty())
             .map(|item| match item {
                 Item::Armour(_) => (item, self.armour),
+                Item::Main(_) => (item, self.charge.map_or(0, u16::from)),
                 _ => (item.stored(), 0),
             })
             .collect()
@@ -74,8 +75,9 @@ impl Unit {
         let kit = kit.with(item);
         let left = match item {
             Item::Main(main) => {
-                self.weapon = Some(main.weapon());
-                0
+                let left = self.charge.map_or(0, u16::from);
+                self.hold(main.weapon(), u8::try_from(points).unwrap_or(u8::MAX));
+                left
             }
             Item::Secondary(_) => 0,
             Item::Armour(armour) => {

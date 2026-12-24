@@ -1,8 +1,8 @@
 # Research web
 
-[Design guide](README.md) · [Case boards](#case-boards) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
+[Design guide](README.md) · [Case boards](#case-boards) · [Sharing a finding](#sharing-a-finding) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8) and the [case boards](#case-boards).
+**Playable today** · [Sixteen projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the revelation boards' place in the story.
 
@@ -18,22 +18,38 @@
 | C1 | Carbine pattern | Day one | Workshop | 40 | 3 | Marksman rifles for everyone |
 | C2 | Quiet rounds | C1 | Workshop | 40 | 3 | Suppressed pistols for everyone |
 | C3 | Plate pattern | Day one | Workshop | 50 | 3 | Plate for everyone |
+| C4 | Cell pattern | First Pax cell carbine, bought or captured | Workshop | 40 | 3 | Cell carbines for everyone |
+| C8 | Field stims | First Amarant field stim, bought or captured | Workshop | 40 | 3 | Field stims for every belt |
 | U1 | Window autopsy | First Window | Laboratory | 10 | 1 | A Window in the crowd is marked once an agent can see it |
 | U5 | Silt sample | First Silt | Laboratory | 10 | 1 | Flooded cells where Silt wait are marked, wherever they are |
 | U12 | Plate graft | First Bulwark | Laboratory | 10 | 1 | An Aimed shot does full damage through the front plates |
 | H2 | Linked sights | S4 + U1 | Laboratory | 60 | 4 | A chosen shot can use a teammate's view |
 | H9 | Sealed suit | S3 + U5 | Laboratory | 60 | 4 | 2 suits: 4 armour points, and live water does not knock the wearer down |
 | H11 | Bulwark plate | C3 + U12 | Laboratory | 60 | 4 | 2 suits: 6 armour points and plate's hold against shoves, without its slower steps |
+| H4 | Heat cell | C4 + [Heat organ study](#heat-organ-study) (U8) | Laboratory | 60 | 4 | Cell carbines never run out of shots |
+| H6 | Muscle grafts | C8 + [Vatborn tissue](#vatborn-tissue) (U3) | Laboratory | 60 | 4 | An operation for any agent. [Details](#muscle-grafts) |
 
+- **The research sheet has two pages:** gear and training, and creatures. Each names how much is waiting on the other.
 - **The engineers finish one project at a time.** Creature studies run beside them.
-- **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate.
+- **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate. C4 and C8 appear once it has had the item, even if it was lost since. A maker that has turned hostile refuses to sell, so keeping a Vatborn's body against House Amarant's claim can put its field stim out of reach until relations recover.
 - **The first body opens the study.** Kill or capture the creature and win the mission. A Bulwark leaves plate fragments even where House Amarant claims the body.
 - **A captive can be the only sample.** Letting the only one go before its study is finished ends the study. Another captive of the same kind takes its place.
 - **Studies and new technology have the laboratory's usual price:** 1 lab exposure and up to 5 spread in the district the sample came from.
 - **Linked sights** lets an agent shoot someone behind them or beyond steam if a teammate sees the target, the bullet has a clear path and the gun reaches. Reaction shots never use it.
 - **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
 
-The Stoker and the Vatborn have studies but no technology yet. Heat cell (H4) and Muscle grafts (H6) wait for a cell carbine and field stims, which the Bureau has no way to get. Angering an owner by copying its gear, evidence missions and the archive are not built. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
+Every creature in the game now has a study and a technology. Angering an owner by copying its gear, evidence missions and the archive are not built. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
+
+### Muscle grafts
+
+**Playable.** Clement agreed on 2026-12-24 to give the remaining creatures their technology. The effects come from [H6](#hybrid-15); the operation, its price and House Amarant's answer are Claude's choices, open to review.
+
+Once H6 is finished, an agent's file offers the operation for 15 funds. It takes 3 days off duty, is permanent and can be done once for each agent. The agent must be fit for duty.
+
+- **Plate costs them nothing extra to walk in.**
+- **They carry a person at their ordinary pace,** not at double cost.
+- **Their shoves push two tiles.** Heavy targets move one tile instead of refusing to budge.
+- **House Amarant finds out.** Standing with it falls by 3, once, on the day the research is finished. Its letter says why.
 
 ## Case boards
 
@@ -69,6 +85,34 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 
 The questions and evidence are written in `city/hud/files/board.rs`. [Scripted campaigns](playtests/campaign-results.md#case-boards-on-2026-12-24) show how long the boards take.
 
+## Sharing a finding
+
+**Playable.** Trade a finished project to a faction for something the Bureau needs now, and take the risk of what they do with it. Every number is a placeholder, and [ADR 0016](../decisions/0016-research-structure.md#implementation-note-2026-12-24-sharing) lists the gaps that the build had to fill.
+
+Open headquarters with **B**, select **Research**, then **Share** beside a finished project. Vatborn tissue and the heat organ have theirs under **Field evidence**. Pick who gets it, then what to ask for. The page shows what each choice changes before you commit.
+
+| Track | Funds | or standing | or gear | or a licence |
+| --- | ---: | ---: | --- | --- |
+| Our own work | 10 | 2 | 1 piece | 3 funds a week |
+| Gear we can copy | 20 | 4 | 1 piece | no |
+| Creature studies | 20 | 4 | 1 piece | no |
+| New technology | 30 | 6 | 2 pieces | 10 funds a week |
+
+- **One faction pays for each finding.** The Bureau keeps everything the finding gave it.
+- **A licence pays every 7 days,** starting 7 days after you sign. It overtakes the sale price in the fourth week. Only the Bureau's own inventions can be licensed, not a copied pattern or a creature study.
+- **A licence ends for good** when its holder sells the finding on or falls to −6 standing. You cannot trade that finding again, and the holder's patrols keep what they learned.
+- **Gear is what that faction makes:** marksman rifles from the Founders' Reserve through Greaves Ordnance, suppressed pistols and later cell carbines from Pax Mutual, field stims from House Amarant, plate from the Caisson Syndicate and sealed suits from the Watershed Conservancy. The others make nothing the Bureau can carry, and nobody offers what the Bureau can already make for itself. The cheapest kind comes first.
+- **A faction at −6 standing or below will not trade.**
+
+**What can go wrong**
+
+- **Their patrols use it.** The gunman on any patrol that faction pays for can carry the rifle, wear the suit or hold a lane on Guard. Bring them down and the gear is yours. A patrol [hides who hired it](armed-groups.md#who-sent-them), so gear that only one faction had from you gives the client away.
+- **They may sell it on.** After 3 days there is a 50% chance, or 20% at +6 standing or better. It goes to the faction they get on with best, whose patrols can then use it too.
+- **News of the horror gets out.** Each faction that learns a creature study or a new technology costs 3 secrecy. If it is sold on, spread also rises by 10 in the second buyer's home district.
+- **Its owner minds.** Passing on a copied pattern costs 5 standing with the maker. So does telling anyone what is in a Vatborn or a Bulwark, with House Amarant.
+
+[Scripted campaigns](playtests/campaign-results.md#selling-every-finding-on-2026-12-24) show what selling everything does.
+
 ## Exposure assessment
 
 **Playable case study.** [The Returnees](opening-chapter.md#the-returnees) supplies an observation at 06:42, even when the squad recovered no records. The file stays at HQ. With Quarters and the Laboratory restored, open **The Returnees** and select **Assess exposure**. The preview shows 10 funds, one day, one point of lab exposure and the increase in Market ward spread (5, capped at 100). The project draws on the same staff and risks as the tissue studies.
@@ -79,15 +123,15 @@ A wait or ordinary mission debrief delivers a baseline by mail. The staff compar
 
 **Playable for civilians.** With a baseline on file and at least one patient evacuated from [The Early Ward](opening-chapter.md#the-early-ward), use **B → 1 → Screen patients**. The one order covers every evacuated patient. It costs 10 funds and adds 1 lab exposure and 5 spread in Terrace ward, capped at 100. Allow one day plus one if the door log is missing and one if Amarant has custody. The preview gives the actual duration and spread change.
 
-A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about Tomas or anyone left inside.
+A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about the changed worker or anyone left inside.
 
 ## Vatborn tissue
 
-**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, sharing and preserving arbitrary documents remain [proposed](evidence.md).
+**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, passing on and preserving arbitrary documents remain [proposed](evidence.md).
 
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
-One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. The proposed [H6 project](#hybrid-15) is still unavailable.
+One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. With Field stims it opens [Muscle grafts](#muscle-grafts).
 
 ## Heat organ study
 
@@ -99,7 +143,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 14 are playable: U3, U8 and the twelve under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 18 are playable: U3, U8 and the sixteen under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
@@ -219,7 +263,7 @@ One finished conventional, starting or archive parent plus one finished unknown 
 
 ## Technology by creature
 
-Clement (2026-12-22) asked that every creature the squad captures or dissects lead to researchable technology. The first set felt weak to him, so it was redrawn on 2026-12-23 from his example: a Bulwark should lead to better materials and better armour. The set is a proposal. Linked sights, Sealed suit and Bulwark plate are playable.
+Clement (2026-12-22) asked that every creature the squad captures or dissects lead to researchable technology. The first set felt weak to him, so it was redrawn on 2026-12-23 from his example: a Bulwark should lead to better materials and better armour. The set is a proposal. Linked sights, Sealed suit, Bulwark plate, Heat cell and Muscle grafts are playable.
 
 **What makes the creature dangerous names the field it opens.** A player who has fought it should be able to guess what studying it will give.
 
@@ -289,7 +333,8 @@ What differs is the fight that leads up to that last hit, and the player learns 
 ## Open
 
 - Whether A3 and A4 wait for an act as well as time.
-- Which conventional projects anger their owner if it finds out, and how it finds out.
+- How an owner finds out that the Bureau copied its gear, when the Bureau tells nobody. [Sharing the pattern](#sharing-a-finding) already angers it.
+- Whether factions should want different findings. Today every faction pays the same.
 - Whether hybrids that need act 3 evidence (H7, H8, H13 to H15) arrive too late to matter.
 - Whether 53 is too many for a short campaign. Trimming conventional second projects that nothing depends on (C2, C7, C11, C13) would leave 49.
 - Whether H12 arrives with enough campaign left to use it, since it comes from the act 2 set piece.

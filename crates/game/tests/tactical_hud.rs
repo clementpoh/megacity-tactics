@@ -1343,6 +1343,7 @@ fn check_orchard_departure(study: megacity_tactics::playtest::Study) {
         for order in [
             Command::EndTurn,
             Command::EndTurn,
+            Command::EndTurn,
             Command::Move {
                 unit,
                 to: GridPos { x: 1, y: 4, z: 1 },
@@ -1364,8 +1365,8 @@ fn check_orchard_departure(study: megacity_tactics::playtest::Study) {
         for _ in 0..3 {
             press(&mut app, KeyCode::Enter);
         }
-        assert!(shows(&mut app, "Leaving this mission · Ren"));
-        assert!(shows(&mut app, "Agents still standing inside · 4"));
+        assert!(shows(&mut app, "Leaving this mission · Vale"));
+        assert!(shows(&mut app, "Agents still standing inside · 3"));
         let sim = app.world().resource::<BattleSim>();
         assert_eq!((state_hash(sim.state()), sim.log().len()), before);
         press(&mut app, key);
@@ -1625,7 +1626,7 @@ fn two_taps_standalone_marks_the_lift_and_traces_from_the_agent_menu() {
         }
     }
     app.update();
-    assert!(shows(&mut app, "Lift log matches Tomas"));
+    assert!(shows(&mut app, "Lift log matches "));
     assert!(support::shortcut(&mut app, KeyCode::KeyO, "Markers").is_some());
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Enter);

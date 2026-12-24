@@ -34,7 +34,7 @@ At headquarters, show the cost of a consequential choice. Sending a specialist m
 3. **Who can teach or deploy?** Try one [specialist and a course](recruitment.md#first-implementation-trials). Verify the predicted cost of field duty and whether a trainee can finish when their mentor leaves. Repeat the recovery test with only headquarters staff left.
 4. **Who faced the risk?** Once duties identify the participants, preview individual [exposure](#stress-exposure-and-compromise) before hazardous work. Keep historical lab exposure on the lab file. Test [reclamation](recovery.md#reclamation) with the original service record intact.
 
-The [six-person Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The ordinary campaign starts with Mara, Ivo, Nell and Sol. In the [connected campaign](opening-chapter.md#play-the-connected-campaign), founders have permanent file numbers F001 through F006. Tomas’s F002 records the lift disappearance and the outcome of the inspector call. Later squad numbers can change freely.
+The [Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The ordinary campaign starts with Mara, Ivo, Nell and Sol. In the [connected campaign](opening-chapter.md#play-the-connected-campaign), founders have permanent file numbers F001 through F006. Ren’s F004 and Cass’s F005 open when they are hired. Later squad numbers can change freely.
 
 ## Playable files
 
@@ -97,7 +97,7 @@ Select compatible authored fragments with a campaign seed and stable person IDs.
 
 ## The founding six
 
-Author these records using the same occupations, connections and story events available to later hires. Reserve the [opening scene](opening-chapter.md#the-founding-squad) for this group. Ages, names and ties are working examples.
+Author these records using the same occupations, connections and story events available to later hires. Reserve the [opening scene](opening-chapter.md#the-founding-squad) for Sera, Tomas, Imani and Vale. Ren and Cass keep these records and are the first two applicants. Ages, names and ties are working examples.
 
 | Founder | Life outside work | A choice the background can create |
 | --- | --- | --- |
