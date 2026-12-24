@@ -4,6 +4,8 @@
 
 You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you the cooperation of the people who run it. The prototype asks whether those consequences change which mission you take tomorrow.
 
+New to the project? Start with the [one-page introduction](introduction.md), which has no spoilers. This guide does.
+
 ## Core loop
 
 **Choose a case → deploy → attempt the objective → file a report → face the next day.** Waiting also advances the day. The [campaign guide](campaign.md) follows one decision through its costs and consequences. For the intended game beyond the prototype, start with [the vision](#vision-and-pillars) and [the longer campaign](campaign.md#longer-term-direction).

@@ -6,6 +6,8 @@ A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust wi
 
 You direct the Bureau of Civic Assurance in **Daymark**, a domed city that makes its own daylight. Your teams use the codename **VIGIL**. To confront the horror spreading through the city, you depend on the rival factions that run it. Where you fight, what you break and who sees it all shape those alliances.
 
+**New here? Read the [one-page introduction](docs/design/introduction.md).** It covers the city and how a campaign plays, without spoilers. This README and the pages below describe creatures and story events.
+
 ## Docs
 
 - [Design guide](docs/design/README.md) · [Playable campaign](docs/design/campaign.md) · [Controls](docs/design/interface/controls.md#key-map)
@@ -217,10 +219,9 @@ After filing B42, advance two more days if you kept the roll or three otherwise.
 
 Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**.
 
-This build writes campaign journal version 31 and tactical recording version 29 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 27 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 27 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
-and mission commands. A broken file, unsupported version or mission hash
-mismatch stops loading before the game writes to that slot. The tactical
-`--replay` command remains separate. Use one running game per save file.
+**Older saves.** Campaign journals from version 2 onward still load, and upgrade on the first autosave after validation. Version 1 slots need the build that wrote them. The current versions are the `VERSION` constants in [saves.rs](crates/game/src/saves.rs) and [playtest.rs](crates/game/src/playtest.rs). What already happened keeps the rules it was played under: past filings, earlier days and any mission in progress replay unchanged, including after a restart. New missions use the new rules. Journals before version 19 keep the original fixed seed.
+
+Version 9 East Ward and version 10 trial recordings still resume. Use the same game build when resuming. A broken file, an unsupported version or a mission hash mismatch stops loading before the game writes to that slot. Use one running game per save file.
 
 The [miniature](crates/game/src/city/skyline.rs) shares its address book with
 [the simulation](crates/sim/src/sites.rs). The district labels mark wards and
@@ -558,4 +559,4 @@ the crack positions in `wear.rs`. Debris has no effect on movement or cover.
 
 ## Status
 
-Pre-prototype. Current milestone: one playable mission, end to end (see AGENTS.md).
+Campaign prototype. The opening chapter leads into a campaign of daily cases, with six contracts, research, equipment, captives and headquarters restoration. It has no ending yet. The question is whether the political consequences of a mission stay fun from one mission to the next. See the [current milestone](AGENTS.md#current-milestone-campaign-prototype) for its scope and the [rules ledger](docs/design/implemented.md) for what is built.
