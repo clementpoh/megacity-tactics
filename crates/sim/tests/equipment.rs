@@ -359,6 +359,43 @@ fn a_slam_goes_past_armour() {
 }
 
 #[test]
+fn a_slam_or_a_fall_leaves_armour_on_the_target() {
+    use sim::battle::{SLAM_DAMAGE, fall_damage};
+    // A shove does no damage of its own, so whatever is lost came from the landing.
+    let shove = |grid, z| {
+        let on = |x| GridPos { x, y: 2, z };
+        let me = Unit::with_facing(AGENT, Side::Squad, on(2), 10, 9, Facing::East);
+        let them = Unit::with_facing(ENEMY, Side::Enemy, on(3), 30, 5, Facing::West)
+            .with_loadout(Loadout::default());
+        let mut s = SimState::mission(grid, 7, Battle::new(vec![me, them]), 0);
+        let order = Command::Shove {
+            unit: AGENT,
+            at: on(3),
+        };
+        let events = give(&mut s, order).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::ArmourHit { .. })));
+        let them = unit(&s, ENEMY);
+        assert_eq!(them.armour(), VEST_POINTS);
+        (them.pos(), 30 - them.hp())
+    };
+    let wall = floor(&[(at(4, 2), part(PartKind::Wall))]);
+    assert_eq!(shove(wall, 0), (at(3, 2), SLAM_DAMAGE));
+
+    // A deck that ends beside the target, one storey up.
+    let mut deck = TileGridBuilder::new(6, 5, 2);
+    for x in 0..6 {
+        deck.place(at(x, 2), part(PartKind::Floor));
+        if x < 4 {
+            deck.place(GridPos { z: 1, ..at(x, 2) }, part(PartKind::Floor));
+        }
+    }
+    assert_eq!(
+        shove(deck.build(), 1),
+        (at(4, 2), fall_damage(1, false, false))
+    );
+}
+
+#[test]
 fn a_haymaker_that_plate_stops_still_throws_its_target() {
     let brute = Unit::with_facing(ENEMY, Side::Enemy, at(1, 2), 12, 15, Facing::East)
         .with_kind(UnitKind::Vatborn);
