@@ -56,6 +56,7 @@ impl Milestone {
             | CityEvent::FindingSoldOn { .. }
             | CityEvent::LicencePaid { .. }
             | CityEvent::LicenceEnded { .. }
+            | CityEvent::GraftsKnown { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
             | CityEvent::FalseLead { .. }

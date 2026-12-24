@@ -38,6 +38,29 @@ Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaign
 
 **Selling findings helps a little and does not pay for research.** It earned 2,000 / 96 = 21 funds for each campaign, about the fee for one win. The defeats are within chance of each other, so the kit that patrols gained does not show up here. The script finishes fewer than 2 projects a campaign and almost never a creature study or new technology, so this says little about the risks of selling those.
 
+## Four founders on 2026-12-24
+
+[The decision](../../decisions/0054-changed-worker.md#proposed-start-with-four) · [The first mission](../opening-chapter.md)
+
+A temporary copy of the simulation played the first mission 200 times for each row and filed it. The map is fixed, so the runs differ in the dice and in how often an agent did something random, either a step in any direction or ending the turn early. The rest followed the walkthrough route. Hiring then continued on day one until the money or the places ran out.
+
+| Random orders | Squad | Somebody lost | Fewest ready before hiring | Ready after hiring |
+| ---: | --- | ---: | ---: | --- |
+| 0% | Four | 0 / 200 = 0% | 4 | 6 in every run |
+| 5% | Four | 44 / 200 = 22% | 3 | 6 in every run |
+| 10% | Four | 83 / 200 = 42% | 2 (2 runs) | 6 in 199, 5 in 1 |
+| 20% | Four | 138 / 200 = 69% | 2 (20 runs) | 6 in 198, 5 in 2 |
+| 0% | Six, losing Tomas | 0 / 200 = 0% | 5 | 6 in every run |
+| 5% | Six, losing Tomas | 63 / 200 = 32% | 3 (2 runs) | 6 in every run |
+| 10% | Six, losing Tomas | 99 / 200 = 50% | 3 (10 runs) | 6 in every run |
+| 20% | Six, losing Tomas | 139 / 200 = 70% | 2 (3 runs) | 6 in 197, 5 in 3 |
+
+**Four agents do not leave the player stuck on day one.** All 1,600 missions were won. A squad of four loses somebody no more often than a squad of six, and the first hires fill the gap. With 20% random orders, 20 of 200 runs (10%) had two agents ready before hiring.
+
+**The script left people behind, so nobody came home wounded.** At 20% the squads of four lost 65 dead and 93 missing. The script never carries anyone out. A player who does gets the agent back on day three, and that agent keeps their place on the roster. With two wounded, 4 − 2 = 2 founders are ready and two hires make 4.
+
+**This cannot say how a person plays.** Random steps near the pool are a stand-in for mistakes. A new player who has not seen a Silt before may lose more people, or fewer.
+
 ## Losing and capturing gear on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../equipment.md#what-you-can-play)

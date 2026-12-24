@@ -1,6 +1,6 @@
 # 0054: A changed worker takes the missing founder's place
 
-- Status: accepted 2026-12-24, with the four-agent start, scene wording and finale details proposed; not built
+- Status: accepted 2026-12-24, with the four-agent start, scene wording and finale details proposed. The first mission, Two Taps and The Third Shift are built; the finale is not
 - Date: 2026-12-24
 
 Replaces the scripted loss of Tomas and his role as a possible final opponent in [ADR 0039](0039-founding-squad-and-recovery.md). The rest of that record stands.
@@ -34,7 +34,7 @@ The scene changes are in [The changed worker](../design/opening-chapter.md#the-c
 
 ## Proposed: start with four
 
-Clement asked on 2026-12-24, "Or should we start with 4ppl?" Not confirmed yet.
+Clement asked on 2026-12-24, "Or should we start with 4ppl?" and then agreed to have it built. Whether four stays is open until someone has played it.
 
 - **Sera, Tomas, Imani and Vale** play the first mission.
 - **Ren and Cass are the first two people the Bureau can hire,** at the ordinary price. They keep their backgrounds and their ties to the others.
@@ -46,10 +46,11 @@ In [600 automated missions per squad size](../design/playtests/campaign-results.
 
 - The finale loses a former colleague's argument against the player's plan. Its human conflict has to come from the factions.
 - A stranger has less pull than a colleague. The habits have to be planted in the first mission, where the lift recording already has a worker tapping twice.
-- If the four-agent start is adopted, the first mission is played with one agent fewer than now. Two injuries would leave two ready on day one. Measure how often that happens before settling the number.
+- The first mission is played with one agent fewer than before. In [scripted openings](../design/playtests/campaign-results.md#four-founders-on-2026-12-24) every squad could still hire back to five or six on day one. Carrying two wounded founders home would leave four ready after both hires.
+- Ren no longer identifies the worker on sight. The lift log does it for every squad.
 - The trace, the ledger, the master roll and custody keep their rules. Only who they concern changes.
-- Campaigns already started keep the Tomas version. Their journals replay his disappearance, so the old scenes stay in the code for those saves.
-- Until this is built, the playable game and the pages that describe it still use Tomas.
+- Campaigns already started keep the Tomas version. Their journals replay the disappearance, so the old scenes stay in the code for those saves.
+- An older save that had not taken command yet has nothing to preserve, so it starts the new opening.
 
 ## Open
 

@@ -15,7 +15,7 @@ pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Topic, adjacent_topic, step};
+pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
 pub(super) use files::{board, live_finding, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -58,7 +58,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
-    Research,
+    Research(Shelf),
     /// A finding to trade, and the faction it would go to.
     Sharing(sim::city::Knowledge, Option<sim::grid::FactionId>),
     Board {
@@ -70,6 +70,7 @@ pub(super) enum OfficePage {
     Captives(usize),
     Statements(usize),
     Memorial(usize),
+    Inspectors,
     Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -138,6 +139,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    Inspectors,
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
@@ -159,6 +161,7 @@ pub(super) enum Action {
         sim::grid::FactionId,
         sim::city::Payment,
     ),
+    Graft(SoldierId),
     /// Open the case board at the current act.
     CaseBoard,
     Board(sim::boards::Board),
@@ -1446,8 +1449,8 @@ pub(super) fn show_city(
             ui.laboratory(&mut commands, &city.campaign);
             return;
         }
-        if selection.office == OfficePage::Research {
-            ui.research(&mut commands, &city);
+        if let OfficePage::Research(shelf) = selection.office {
+            ui.research(&mut commands, &city, shelf);
             return;
         }
         if let OfficePage::Sharing(finding, with) = selection.office {
@@ -1475,6 +1478,10 @@ pub(super) fn show_city(
             && let Some(account) = city.campaign.returnees()
         {
             ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
+        if selection.office == OfficePage::Inspectors {
+            ui.inspectors(&mut commands, &city.campaign);
             return;
         }
         if let OfficePage::Memorial(page) = selection.office {

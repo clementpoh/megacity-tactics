@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 42;
+const VERSION: u8 = 44;
+/// First version whose opening takes nobody and casts a changed worker (ADR 0054).
+const CHANGED: u8 = 42;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -46,7 +48,9 @@ const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
 /// First version in which findings can be shared (ADR 0016).
-const SHARING: u8 = 42;
+const SHARING: u8 = 44;
+/// The first version that can give an agent muscle grafts (research H6).
+const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -395,6 +399,8 @@ enum Decision {
         #[serde(rename = "for", with = "SavedPayment")]
         payment: sim::city::Payment,
     },
+    /// Muscle grafts for one agent.
+    Graft(u64),
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -424,6 +430,9 @@ struct Journal {
     version: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     morning_shift: bool,
+    /// This campaign lost Tomas in the lift. Set once, when an older save is first loaded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lost_tomas: bool,
     #[serde(default)]
     seed: Option<u64>,
     // Freeze the migration boundary. Recomputing it every time would
@@ -494,7 +503,17 @@ impl Journal {
             if self.version < 17 || self.original_days != 0 {
                 return Err(invalid("Morning Shift requires current campaign rules"));
             }
-            (Campaign::opening(seed), Vec::new())
+            // Nobody has taken command before the first save of the search, so an older
+            // campaign still at the tram stop can start the new version.
+            if self.version < CHANGED {
+                self.lost_tomas = self.active.is_some() || !self.history.is_empty();
+            }
+            let campaign = if self.lost_tomas {
+                Campaign::opening_without_tomas(seed)
+            } else {
+                Campaign::opening(seed)
+            };
+            (campaign, Vec::new())
         } else {
             Campaign::with_pacing(
                 prototype_districts(),
@@ -700,6 +719,15 @@ impl Journal {
                         .map_err(|_| invalid("invalid research order"))?;
                     continue;
                 }
+                Decision::Graft(id) => {
+                    if self.version < GRAFTS {
+                        return Err(invalid("unknown operation"));
+                    }
+                    city.campaign
+                        .graft(sim::soldiers::SoldierId(*id))
+                        .map_err(|_| invalid("invalid operation"))?;
+                    continue;
+                }
                 Decision::Link { clue, thread } => {
                     let clue = sim::boards::Clue::from_code(clue);
                     let thread = sim::boards::Thread::from_code(thread);
@@ -849,6 +877,9 @@ impl Slot {
             payment,
         });
     }
+    pub fn graft(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::Graft(id.0));
+    }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {
             clue: link.clue.code(),
@@ -944,6 +975,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
     Journal {
         version: VERSION,
         morning_shift: opening,
+        lost_tomas: false,
         seed: Some(seed),
         original_days: 0,
         pre_shift_days: 0,
@@ -1187,7 +1219,7 @@ mod tests {
     /// A campaign saved after doing that must still load.
     #[test]
     fn an_opening_saved_inside_the_open_lift_still_loads() {
-        let mut city = CityLayer::new(Campaign::opening(PROTOTYPE_SEED), Vec::new());
+        let mut city = CityLayer::new(Campaign::opening_without_tomas(PROTOTYPE_SEED), Vec::new());
         let plan = city.campaign.mission().unwrap();
         let old = Layout::capture(
             plan.city_seed,

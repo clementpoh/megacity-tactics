@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sim::{
     battle::{Side, Unit, UnitKind},
     city::*,
-    equipment::{Armour, Item, MainWeapon, Secondary},
+    equipment::{Armour, Belt, Item, MainWeapon, Pouch, Secondary},
     grid::FactionId,
     headquarters::Room,
     issue::{Gifts, Grade, Issue},
@@ -104,7 +104,12 @@ fn only_a_maker_pays_in_gear_and_only_in_what_can_run_out() {
     assert_eq!(spare(&c, CAISSON), Some(Item::Armour(Armour::Plate)));
     let sealed = Item::Armour(Armour::SealedSuit);
     assert_eq!(spare(&c, WATER_MONOPOLY), Some(sealed));
-    for nobody in [SENATE, POWER_UTILITY, BIOTECH_HOUSE, PANORAMA] {
+    let stim = Item::Belt(Pouch::First, Belt::FieldStim);
+    assert_eq!(spare(&c, BIOTECH_HOUSE), Some(stim));
+    // Of two kinds, the cheaper one.
+    let pistol = Item::Secondary(Secondary::SuppressedPistol);
+    assert_eq!(spare(&c, PAX), Some(pistol));
+    for nobody in [SENATE, POWER_UTILITY, PANORAMA] {
         assert_eq!(spare(&c, nobody), None);
     }
     finish(&mut c, Project::Signals);

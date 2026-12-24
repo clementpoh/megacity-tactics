@@ -136,6 +136,7 @@ sheet! {
     Gear {
         Carbine,
         MarksmanRifle,
+        CellCarbine,
         Knife,
         Baton,
         Pistol,
@@ -149,6 +150,7 @@ sheet! {
         EmptyBelt,
         SteamCanister,
         BreachingCharge,
+        FieldStim,
     }
 }
 
@@ -157,6 +159,7 @@ impl From<Item> for Gear {
         match item {
             Item::Main(MainWeapon::Carbine) => Self::Carbine,
             Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
+            Item::Main(MainWeapon::CellCarbine) => Self::CellCarbine,
             Item::Secondary(Secondary::Knife) => Self::Knife,
             Item::Secondary(Secondary::Baton) => Self::Baton,
             Item::Secondary(Secondary::Pistol) => Self::Pistol,
@@ -170,6 +173,7 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::None) => Self::EmptyBelt,
             Item::Belt(_, Belt::SteamCanister) => Self::SteamCanister,
             Item::Belt(_, Belt::BreachingCharge) => Self::BreachingCharge,
+            Item::Belt(_, Belt::FieldStim) => Self::FieldStim,
         }
     }
 }
@@ -193,11 +197,12 @@ impl Figure {
 
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
-        grid_cell(
-            main as usize * columns + armour as usize,
-            columns,
-            Self::SIZE,
-        )
+        let row = match main {
+            // The cell carbine is built on the same body and has no painting of its own yet.
+            MainWeapon::Carbine | MainWeapon::CellCarbine => 0,
+            MainWeapon::MarksmanRifle => 1,
+        };
+        grid_cell(row * columns + armour as usize, columns, Self::SIZE)
     }
 }
 
@@ -307,6 +312,7 @@ pub fn item_name(item: Item) -> &'static str {
     match item {
         Item::Main(MainWeapon::Carbine) => "Carbine",
         Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
+        Item::Main(MainWeapon::CellCarbine) => "Cell carbine",
         Item::Secondary(Secondary::Knife) => "Knife",
         Item::Secondary(Secondary::Baton) => "Stun baton",
         Item::Secondary(Secondary::Pistol) => "Pistol",
@@ -320,6 +326,7 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Belt(_, Belt::None) => "Empty",
         Item::Belt(_, Belt::SteamCanister) => "Steam canister",
         Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
+        Item::Belt(_, Belt::FieldStim) => "Field stim",
     }
 }
 
@@ -573,12 +580,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 784),
+                UVec2::new(1040, 980),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 208),
+                UVec2::new(272, 260),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));

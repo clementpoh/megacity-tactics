@@ -6,9 +6,12 @@ use crate::{
     },
     equipment::{Item, Loadout},
     heat::DistrictId,
+    orchard::Party,
     projects::{Briefing, GREEN_MULTIPLIER, Project},
     turn::UnitId,
 };
+
+use std::collections::VecDeque;
 
 mod knacks;
 mod personnel;
@@ -22,6 +25,9 @@ pub const LEGACY_FIELD_SIZE: usize = 4;
 pub const ROSTER_LIMIT: usize = 6;
 pub const RECRUIT_COST: i32 = 40;
 pub const RECOVERY_DAYS: u64 = 2;
+/// Funds for one agent's muscle grafts, and days off duty afterwards (research H6).
+pub const GRAFT_COST: i32 = 15;
+pub const GRAFT_DAYS: u64 = 3;
 pub const REFLEX_CAP: u8 = 6;
 pub const AIM_CAP: u8 = 30;
 pub const PROFICIENCY_CAP: u8 = 10;
@@ -47,8 +53,12 @@ pub enum Down {
 pub struct SoldierId(pub u64);
 // Keep the six original badges distinct from ordinary starters and applicants.
 const FOUNDER_BASE: u64 = 1 << 32;
-pub const REN: SoldierId = SoldierId(FOUNDER_BASE + 4);
+pub const SERA: SoldierId = SoldierId(FOUNDER_BASE + 1);
 pub const TOMAS: SoldierId = SoldierId(FOUNDER_BASE + 2);
+pub const IMANI: SoldierId = SoldierId(FOUNDER_BASE + 3);
+pub const REN: SoldierId = SoldierId(FOUNDER_BASE + 4);
+pub const CASS: SoldierId = SoldierId(FOUNDER_BASE + 5);
+pub const VALE: SoldierId = SoldierId(FOUNDER_BASE + 6);
 pub const FOUNDERS: [&str; FIELD_SIZE] = ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"];
 impl SoldierId {
     pub fn founder(self) -> Option<usize> {
@@ -138,6 +148,8 @@ pub struct Soldier {
     pub knacks: Knacks,
     /// A qualifying hit toward the next point carries across debriefs.
     pub credit: u8,
+    /// Has muscle grafts (research H6). For good.
+    pub grafted: bool,
 }
 impl Soldier {
     pub(crate) fn green(id: u64) -> Self {
@@ -149,6 +161,7 @@ impl Soldier {
             proficiency: Proficiency::default(),
             knacks: Knacks::default(),
             credit: 0,
+            grafted: false,
         }
     }
     /// With `drilled`, a hit counts double until Aim reaches half its cap, and so does a
@@ -194,22 +207,17 @@ pub struct Lineup {
     briefing: Briefing,
 }
 impl Lineup {
-    // Only the authored search can have a vacant seat in the middle.
-    pub(crate) fn founders() -> Self {
+    /// The authored search. `Party::Six` leaves a vacant seat in the middle.
+    pub(crate) fn founders(party: Party) -> Self {
         Self {
-            slots: std::array::from_fn(|i| {
-                let id = FOUNDER_BASE + i as u64 + 1;
-                (id != TOMAS.0).then(|| Soldier::green(id))
-            }),
+            slots: party
+                .seats(true)
+                .map(|badge| badge.map(|id| Soldier::green(id.0))),
             growth: Growth::Specialists,
             loadouts: None,
             briefing: Briefing::default(),
         }
     }
-    pub(crate) fn is_opening(self) -> bool {
-        self.slots[1].is_none() && self.slots[2].is_some()
-    }
-
     pub(crate) fn seats(self) -> impl Iterator<Item = (UnitId, Soldier)> {
         self.slots
             .into_iter()
@@ -388,6 +396,8 @@ pub struct Roster {
     missing: Vec<(Soldier, DistrictId)>,
     losses: u64,
     next: u64,
+    /// Founders who have not joined yet, in the order they apply (ADR 0054).
+    founders: VecDeque<SoldierId>,
 }
 impl Default for Roster {
     fn default() -> Self {
@@ -395,9 +405,13 @@ impl Default for Roster {
     }
 }
 impl Roster {
-    pub(crate) fn founders(seed: u64) -> Self {
+    pub(crate) fn founders(seed: u64, party: Party) -> Self {
         Self {
-            members: Lineup::founders()
+            founders: match party {
+                Party::Four => [REN, CASS].into(),
+                Party::Six => VecDeque::new(),
+            },
+            members: Lineup::founders(party)
                 .members()
                 .map(|soldier| Member {
                     soldier,
@@ -423,6 +437,7 @@ impl Roster {
             missing: vec![],
             losses: 0,
             next: STARTING_AGENTS as u64 + 1,
+            founders: VecDeque::new(),
         }
     }
     /// Fixed pre-service facts, independent of dispatch position and growth.
@@ -464,7 +479,22 @@ impl Roster {
         member.loadout = member.loadout.with(item);
         true
     }
+    /// Take a ready agent off duty for the operation. False if they cannot have it.
+    pub(crate) fn graft(&mut self, id: SoldierId, day: u64) -> bool {
+        let fit = |m: &&mut Member| m.soldier.id == id && !m.soldier.grafted && m.ready_day <= day;
+        let Some(member) = self.members.iter_mut().find(fit) else {
+            return false;
+        };
+        member.soldier.grafted = true;
+        member.ready_day = day.saturating_add(GRAFT_DAYS);
+        true
+    }
+    /// The next applicant. Founders who have not joined yet apply first, with the same
+    /// record as those who have.
     pub fn candidate(&self, day: u64) -> Option<Soldier> {
+        if let Some(id) = self.founders.front() {
+            return (self.members.len() < ROSTER_LIMIT).then(|| Soldier::green(id.0));
+        }
         self.candidate_id(day)
             .map(|id| personnel::applicant(self.seed, id))
     }
@@ -476,7 +506,12 @@ impl Roster {
         (id < FOUNDER_BASE && self.members.len() < ROSTER_LIMIT).then_some(SoldierId(id))
     }
     pub(crate) fn enlist(&mut self, soldier: Soldier, day: u64) {
-        self.next = soldier.id.0 + 1;
+        // A founder's badge is outside the numbers that applicants draw from.
+        if self.founders.front() == Some(&soldier.id) {
+            self.founders.pop_front();
+        } else {
+            self.next = soldier.id.0 + 1;
+        }
         self.members.push(Member {
             soldier,
             ready_day: day,
@@ -520,7 +555,9 @@ impl Roster {
                     let order = |id: SoldierId| (id.founder().is_none(), id.0);
                     let slot = self
                         .members
-                        .partition_point(|m| order(m.soldier.id) < order(id));
+                        .iter()
+                        .position(|m| order(m.soldier.id) > order(id))
+                        .unwrap_or(self.members.len());
                     self.members.insert(
                         slot,
                         Member {

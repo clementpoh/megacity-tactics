@@ -166,14 +166,8 @@ impl Battle {
             .spend(STABILISE_AP * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(unit, ap);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == unit) {
-            u.record_deed(Knack::Medic);
-        }
+        self.credit_save(unit, target);
         effects.events.push(Event::Stabilised { unit, target });
-        // One shared memory per pair and case, independent of Medic progress.
-        if !self.stabilisations.contains(&(unit, target)) {
-            self.stabilisations.push((unit, target));
-        }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             if medic {
                 p.down = None;
@@ -184,6 +178,16 @@ impl Battle {
             }
         }
         Ok(())
+    }
+
+    pub(super) fn credit_save(&mut self, unit: UnitId, target: UnitId) {
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == unit) {
+            u.record_deed(Knack::Medic);
+        }
+        // One shared memory per pair and case, independent of Medic progress.
+        if !self.stabilisations.contains(&(unit, target)) {
+            self.stabilisations.push((unit, target));
+        }
     }
 
     pub fn medic_revives(&self, unit: UnitId, target: UnitId) -> bool {
