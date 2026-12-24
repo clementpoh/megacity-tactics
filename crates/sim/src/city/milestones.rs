@@ -53,6 +53,10 @@ impl Milestone {
             | CityEvent::HeatOrganRecovered(_)
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
+            | CityEvent::FindingLeaked { .. }
+            | CityEvent::ClinicTreated { .. }
+            | CityEvent::Payday { .. }
+            | CityEvent::Evicted { .. }
             | CityEvent::FindingSoldOn { .. }
             | CityEvent::LicencePaid { .. }
             | CityEvent::LicenceEnded { .. }

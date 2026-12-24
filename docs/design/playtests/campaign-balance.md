@@ -52,7 +52,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue research sharing licensing
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue research sharing licensing bureau
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -67,6 +67,7 @@ python3 scripts/test_summarize_campaign.py
 | `skip-fourth` | Wait on days 4, 8, 12 and so on even when a squad and a case are available. Hiring and construction continue. |
 | `pre-escape` | Keep the historical case sequence without the Vatborn escape for the trial horizon. |
 | `research` | Each morning, start every project the Bureau can afford after keeping the price of a recruit, armour first. Then issue the best armour that slows nobody. |
+| `bureau` | Do what `research` does. Also lease the Caisson workshop and the Amarant clinic, and hire one engineer, scientist and medic, each time keeping the price of a recruit ([ADR 0017](../../decisions/0017-headquarters-and-outposts.md)). |
 | `sharing` | As `research`, and sell each finding for funds on the day it is filed, to whoever has the best standing. |
 | `licensing` | As `sharing`, but license the Bureau's own inventions instead of selling them. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
@@ -80,7 +81,7 @@ The scripted squad carries its starting steam canisters and never throws one, so
 
 The scripted squad returns the Vatborn body on victory and counts the fee in payments. Compare `pre-escape` with `team` to measure how the new incident affects later calls.
 
-Compare `pre-guns` with `pre-unrest` to measure what a pistol on the patrol changes, `pre-unrest` with `pre-loadouts` for the price of a fleeing crowd, `pre-loadouts` with `pre-issue` for the starting vest, `pre-issue` with `team` for better equipped patrols, `team` with `research` for research and its armour, and `research` with `sharing` for selling what it finds, and `sharing` with `licensing` for weekly fees against a sale.
+Compare `pre-guns` with `pre-unrest` to measure what a pistol on the patrol changes, `pre-unrest` with `pre-loadouts` for the price of a fleeing crowd, `pre-loadouts` with `pre-issue` for the starting vest, `pre-issue` with `team` for better equipped patrols, `team` with `research` for research and its armour, `research` with `sharing` for selling what it finds, `sharing` with `licensing` for weekly fees against a sale, and `research` with `bureau` for staff and outposts.
 
 Compare `pre-cover` with `pre-teams` to study coverage. Compare `pre-teams` with `team` to study independent responders. Comparing the two endpoints changes both rules.
 

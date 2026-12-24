@@ -8,6 +8,7 @@ use crate::{
     heat::DistrictId,
     orchard::Party,
     projects::{Briefing, GREEN_MULTIPLIER, Project},
+    staff::Profession,
     turn::UnitId,
 };
 
@@ -53,6 +54,8 @@ pub enum Down {
 pub struct SoldierId(pub u64);
 // Keep the six original badges distinct from ordinary starters and applicants.
 const FOUNDER_BASE: u64 = 1 << 32;
+// Professionals have files in the same register, with badges of their own.
+const STAFF_BASE: u64 = 2 << 32;
 pub const SERA: SoldierId = SoldierId(FOUNDER_BASE + 1);
 pub const TOMAS: SoldierId = SoldierId(FOUNDER_BASE + 2);
 pub const IMANI: SoldierId = SoldierId(FOUNDER_BASE + 3);
@@ -61,6 +64,15 @@ pub const CASS: SoldierId = SoldierId(FOUNDER_BASE + 5);
 pub const VALE: SoldierId = SoldierId(FOUNDER_BASE + 6);
 pub const FOUNDERS: [&str; FIELD_SIZE] = ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"];
 impl SoldierId {
+    /// The applicant for `profession` in one round of applications.
+    pub(crate) fn professional(round: u64, profession: Profession) -> Self {
+        let kinds = Profession::ALL.len() as u64;
+        Self(STAFF_BASE + round * kinds + profession as u64 + 1)
+    }
+    /// The place in the order of professional applications, from 0.
+    fn application(self) -> Option<u64> {
+        self.0.checked_sub(STAFF_BASE + 1)
+    }
     pub fn founder(self) -> Option<usize> {
         let index = usize::try_from(self.0.checked_sub(FOUNDER_BASE + 1)?).ok()?;
         (index < FOUNDERS.len()).then_some(index)
@@ -73,7 +85,16 @@ impl SoldierId {
         "Bruna", "Minho", "Edda", "Jules", "Yating", "Petra", "Kenji", "Rhys", "Xinyi", "Jiwon",
         "Eero", "Pilar", "Wei", "Nao", "Radu",
     ];
+    /// Names of professionals, shared with no agent. Append new ones, as above.
+    const STAFF_NAMES: [&str; 24] = [
+        "Idris", "Odile", "Hana", "Marek", "Ines", "Tariq", "Greta", "Femi", "Noor", "Viktor",
+        "Leila", "Anselm", "Priya", "Emil", "Zola", "Haruto", "Marta", "Kofi", "Sunniva", "Dev",
+        "Celeste", "Yusuf", "Ngaio", "Tomasz",
+    ];
     pub fn file_number(self) -> String {
+        if let Some(n) = self.application() {
+            return format!("P{:03}", n + 1);
+        }
         match self.founder() {
             Some(i) => format!("F{:03}", i + 1),
             None => format!("{:04}", self.0),
@@ -83,11 +104,17 @@ impl SoldierId {
         if let Some(i) = self.founder() {
             return FOUNDERS[i];
         }
+        if let Some(n) = self.application() {
+            return Self::STAFF_NAMES[(n % Self::STAFF_NAMES.len() as u64) as usize];
+        }
         Self::NAMES[(self.0.saturating_sub(1) % Self::NAMES.len() as u64) as usize]
     }
     pub fn name(self) -> String {
         let name = self.given_name();
-        if self.founder().is_some() || self.0 <= Self::NAMES.len() as u64 {
+        if self.founder().is_some()
+            || self.application().is_some()
+            || self.0 <= Self::NAMES.len() as u64
+        {
             name.into()
         } else {
             format!("{name} {}", self.0)
@@ -517,6 +544,17 @@ impl Roster {
             ready_day: day,
             loadout: Loadout::default(),
         });
+    }
+    /// Agents in the infirmary until `day`, in roster order.
+    pub(crate) fn recovering_until(&self, day: u64) -> Vec<SoldierId> {
+        let members = self.members.iter().filter(|m| m.ready_day == day);
+        members.map(|m| m.soldier.id).collect()
+    }
+    /// Shorten one agent's stay.
+    pub(crate) fn hasten(&mut self, id: SoldierId, days: u64) {
+        if let Some(m) = self.members.iter_mut().find(|m| m.soldier.id == id) {
+            m.ready_day = m.ready_day.saturating_sub(days);
+        }
     }
     pub fn missing(&self) -> &[(Soldier, DistrictId)] {
         &self.missing

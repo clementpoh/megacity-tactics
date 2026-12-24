@@ -194,7 +194,7 @@ impl Campaign {
         let held = self.captive(id).ok_or(CityError::NoCaptive)?;
         self.funding -= Self::question_cost(held);
         if held.kind.is_horror() {
-            self.pressure.add_spread(held.district, STUDY_SPREAD);
+            self.pressure.add_spread(held.district, self.study_spread());
         }
         let ready = self.day().saturating_add(QUESTION_DAYS);
         self.questions.asking.insert(id, ready);

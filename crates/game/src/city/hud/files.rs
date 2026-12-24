@@ -1,6 +1,7 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
 pub(in crate::city) mod board;
+pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
 mod laboratory;
@@ -281,6 +282,19 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             research::name(project),
             research::gives(project)
         ),
+        Payday { wages, rent, late } => {
+            let bill = match (wages, rent) {
+                (w, 0) => format!("Wages came to {w}."),
+                (0, r) => format!("Rent came to {r}."),
+                (w, r) => format!("Wages came to {w} and rent to {r}."),
+            };
+            let late = if late {
+                " The rent left us in debt, and every landlord has noticed."
+            } else {
+                ""
+            };
+            format!("{bill}{late} Open Staff and outposts at HQ to see who and what we pay for.")
+        }
         GraftsKnown { standing } => format!(
             "Grafting is our method and our property. We learn that the Bureau now practises it on its own staff, and we did not hear it from the Bureau. We will remember that when you next need us. Standing {}.",
             signed(standing)
@@ -1154,6 +1168,7 @@ impl Layout {
                 .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
                     self.button(p, Action::CaseBoard, "Case board");
+                    self.button(p, Action::Staff, "Staff and outposts");
                     self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
@@ -1212,6 +1227,15 @@ impl Layout {
             Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
                 (desk("Field recovery"), "RECEIVED")
             }
+            Some(FindingLeaked { outpost, .. }) => (house(outpost.landlord()), "NOTED"),
+            Some(ClinicTreated { .. }) => {
+                (house(sim::outposts::Outpost::Clinic.landlord()), "NOTED")
+            }
+            Some(Payday { late, .. }) => (
+                desk("Bureau accounts"),
+                if *late { "OVERDRAWN" } else { "PAID" },
+            ),
+            Some(Evicted { outpost, .. }) => (house(outpost.landlord()), "EVICTED"),
             Some(FindingSoldOn { .. }) => (desk("Field intelligence"), "LEAKED"),
             Some(LicencePaid { .. }) => (desk("Licences"), "PAID"),
             Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),

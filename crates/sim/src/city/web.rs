@@ -102,13 +102,13 @@ impl Campaign {
         self.web.done.contains(&project)
     }
 
-    /// The one project other than a study that is under way.
+    /// The one project other than a study that is under way at headquarters.
     pub fn workbench(&self) -> Option<Project> {
         self.web
             .working
             .keys()
             .copied()
-            .find(|p| p.track() != Track::Unknown)
+            .find(|&p| p.track() != Track::Unknown && !self.is_placed(p))
     }
 
     /// The district that horror matter in this project came from. Its spread rises when
@@ -133,18 +133,7 @@ impl Campaign {
         if self.project(project) != ProjectStatus::Open {
             return Err(CityError::NoProject);
         }
-        if let Some(room) = project.track().room()
-            && self.headquarters.status(room, self.day()) != RoomStatus::Open
-        {
-            return Err(if room == Room::Workshop {
-                CityError::WorkshopClosed
-            } else {
-                CityError::LabClosed
-            });
-        }
-        if project.track() != Track::Unknown && self.workbench().is_some() {
-            return Err(CityError::EngineersBusy);
-        }
+        self.bench(project)?;
         if self.funding < project.cost() {
             return Err(CityError::InsufficientFunds);
         }
@@ -154,35 +143,44 @@ impl Campaign {
     /// Pay for a project and start it. A refused order changes nothing.
     pub fn research(&mut self, project: Project) -> Result<(), CityError> {
         self.can_research(project)?;
+        let bench = self.bench(project)?;
         self.funding -= project.cost();
         if project.track().is_exposed()
             && let Some(source) = self.project_source(project)
         {
-            self.pressure.add_spread(source, STUDY_SPREAD);
+            self.pressure.add_spread(source, self.study_spread());
         }
-        let ready = self.day().saturating_add(project.days());
+        let ready = self.day().saturating_add(self.project_days(project));
         self.web.working.insert(project, ready);
+        self.place(project, bench);
         Ok(())
     }
 
     pub(super) fn advance_web(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
         let grafts = self.researched(Project::MuscleGrafts);
-        let done = &mut self.web.done;
-        self.web.working.retain(|&project, &mut ready| {
-            if day < ready {
-                return true;
-            }
-            done.insert(project);
+        let working = self.web.working.iter();
+        let ready: Vec<_> = working
+            .filter(|&(_, &ready)| day >= ready)
+            .map(|(&project, _)| project)
+            .collect();
+        for project in ready {
+            self.web.working.remove(&project);
+            self.web.done.insert(project);
             events.push(CityEvent::ResearchFiled(project));
-            false
-        });
+            self.leak(project, events);
+        }
         if !grafts && self.researched(Project::MuscleGrafts) {
             self.add_standing(BIOTECH_HOUSE, GRAFT_STANDING);
             events.push(CityEvent::GraftsKnown {
                 standing: GRAFT_STANDING,
             });
         }
+    }
+
+    /// Stop unfinished work. What it cost is gone, and it can be started again.
+    pub(super) fn abandon(&mut self, project: Project) {
+        self.web.working.remove(&project);
     }
 
     /// The first body of each kind, won or taken alive on ground the squad held.

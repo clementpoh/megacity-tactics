@@ -4,7 +4,7 @@ use crate::results::kind_name;
 use sim::{
     city::{
         CityError, Fate, HELD_EXPOSURE, HELD_SPREAD, Held, LiveFinding, QUESTION_DAYS, Research,
-        STUDY_EXPOSURE, STUDY_SPREAD, Statement, StatementUse,
+        STUDY_EXPOSURE, Statement, StatementUse,
     },
     grid::FactionId,
     heat::DistrictId,
@@ -208,9 +208,10 @@ impl Layout {
                 let mut effects = vec![gives, days_text(QUESTION_DAYS)];
                 if horror {
                     effects[1] = format!(
-                        "{} funds  ·  {}  ·  +{STUDY_SPREAD} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
+                        "{} funds  ·  {}  ·  +{} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
                         Campaign::question_cost(held),
                         days_text(QUESTION_DAYS),
+                        c.study_spread(),
                         ward(c, held.district)
                     );
                 }

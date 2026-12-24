@@ -4,11 +4,30 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Staff and outposts on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#staff-and-outposts)
+
+Each campaign ran for 25 days with the current pacing. `bureau` is compared with `research` on the same seeds. The ± is one standard error of the paired difference.
+
+| Policy | Seeds | Upkeep a campaign | Change in funds | Change in defeats a campaign | Evictions a campaign |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Aggressive | 1–40 | 113 | -7 ± 43 | -0.1 ± 0.1 | 0.1 |
+| Discreet | 1–40 | 110 | -98 ± 65 | +0.2 ± 0.8 | 0.6 |
+| Transparent | 1–40 | 113 | -2 ± 9 | -0.7 ± 0.7 | 0.5 |
+| Political | 1–40 | 110 | -119 ± 40 | +1.0 ± 0.9 | 0.6 |
+
+**Outposts cost money and nothing measurable besides.** No policy won or lost clearly more missions. The Workshop runs a second project beside the office, but the script finished 0.3 to 0.9 fewer projects a campaign than without it, because the deposits and rent came out of the same small budget. On seeds 1–20 alone Political lost 3.7 more missions a campaign, which looked like a real cost. On seeds 21–40 it lost 1.75 fewer, so it was chance.
+
+**The script could not test staff.** With hiring and leasing separated, all the upkeep above was deposits and rent. A script told only to hire managed it in 7 of 120 campaigns: 3 of 40 Political, none of 40 Discreet, 3 of 20 Transparent and 1 of 20 Aggressive. It spends its first money on rooms and is then in debt on most days, so it never has a fee and a recruit's price together. Staff rules are covered by scenario tests, not by a trial.
+
+**What to watch when a person plays.** If players are as short of money as the script, nobody will reach the Staff page. Then the fees, or the income, are wrong.
 
 ## Licensing inventions on 2026-12-24
 

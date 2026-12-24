@@ -1,5 +1,5 @@
-//! Renders the research page, sharing a finding, the case boards, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|battle] [width height scale]
+//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|battle] [width height scale]
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -27,7 +27,7 @@ use sim::turn::UnitId;
 struct Out(String);
 
 #[derive(Resource)]
-struct Boards(bool);
+struct Mode(String);
 
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
@@ -153,6 +153,25 @@ fn detective(questions: usize) -> Campaign {
     c
 }
 
+/// Restore Quarters, then sign two people and lease two rooms.
+fn employer() -> Campaign {
+    use sim::{outposts::Outpost, staff::Profession};
+    let (mut c, _) = Campaign::prototype();
+    c.lease(Outpost::Annex).expect("a willing landlord");
+    c.lease(Outpost::Workshop).expect("a willing landlord");
+    c.restore(Room::Quarters).expect("a free crew");
+    c.wait().expect("no mission");
+    c.employ(Profession::Engineer).expect("a free post");
+    c.research(Project::Signals).expect("a free desk");
+    while c.funding() < 60 && c.day() < 40 {
+        c.wait().expect("no mission");
+    }
+    let _ = c.employ(Profession::Medic);
+    let _ = c.research(Project::Training);
+    let _ = c.research(Project::Composites);
+    c
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -184,7 +203,8 @@ fn main() {
         enemy_delay: std::time::Duration::from_millis(100),
     })
     .insert_resource(Out(out))
-    .insert_resource(Boards(mode == "board"));
+    .insert_resource(Mode(mode))
+    .insert_resource(megacity_tactics::results::prototype_faction_names());
     if city {
         let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
@@ -215,6 +235,8 @@ enum Step {
     Key(KeyCode),
     Shot(&'static str),
     Skip,
+    /// Jump to a campaign with people on the payroll and two leases.
+    Hire,
     /// Jump to a campaign with this many questions answered.
     Solve(usize),
 }
@@ -224,7 +246,7 @@ fn drive_city(
     mut frame: Local<u32>,
     mut commands: Commands,
     out: Res<Out>,
-    boards: Res<Boards>,
+    mode: Res<Mode>,
     mut city: ResMut<CityLayer>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
@@ -288,7 +310,24 @@ fn drive_city(
         Key(KeyCode::KeyE),
         Shot("8-file"),
     ];
-    let steps: &[Step] = if boards.0 { &casework } else { &steps };
+    let bureau = [
+        Key(KeyCode::KeyB),
+        Shot("1-ledger"),
+        Press("Staff and outposts"),
+        Shot("2-no-posts"),
+        Hire,
+        Shot("3-staff"),
+        Press("Outposts"),
+        Shot("4-outposts"),
+        Key(KeyCode::Escape),
+        Press("Research"),
+        Shot("5-research"),
+    ];
+    let steps: &[Step] = match mode.0.as_str() {
+        "board" => &casework,
+        "bureau" => &bureau,
+        _ => &steps,
+    };
     *frame += 1;
     let Some(since) = frame.checked_sub(START) else {
         return;
@@ -310,6 +349,7 @@ fn drive_city(
         (2, Press(_)) => mouse.press(MouseButton::Left),
         (3, Press(_)) => mouse.release(MouseButton::Left),
         (0, Skip) => city.campaign = veteran(),
+        (0, Hire) => city.campaign = employer(),
         (0, Solve(questions)) => city.campaign = detective(*questions),
         (12, Shot(name)) => capture(&mut commands, &out, name),
         _ => {}

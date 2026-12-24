@@ -29,6 +29,8 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod bureau;
+pub use bureau::Bench;
 mod captives;
 pub use captives::*;
 mod casework;
@@ -64,6 +66,7 @@ use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::issue::{Grade, Issue};
 use crate::objectives::Task;
 use crate::orchard::Party;
+use crate::outposts::Outpost;
 use crate::pressure::{self, Conditions, Pressure};
 use crate::projects::Project;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
@@ -304,6 +307,28 @@ pub enum CityEvent {
         district: DistrictId,
     },
     ResearchFiled(Project),
+    /// A project finished in a leased room, so its landlord has read the results.
+    FindingLeaked {
+        project: Project,
+        outpost: Outpost,
+        secrecy: u8,
+    },
+    /// The leased clinic treated agents from the case just filed, and kept notes.
+    ClinicTreated {
+        count: u32,
+        secrecy: u8,
+    },
+    /// The week's wages and rent. When rent leaves the Bureau in debt, it counts as late.
+    Payday {
+        wages: i32,
+        rent: i32,
+        late: bool,
+    },
+    /// A landlord took a room back, along with any work in it.
+    Evicted {
+        outpost: Outpost,
+        work: Option<Project>,
+    },
     /// The faction that was given a finding sold it to another.
     FindingSoldOn {
         finding: Knowledge,
@@ -442,6 +467,16 @@ pub enum CityError {
     EvidenceBusy,
     /// The question, the evidence or the pairing is not open.
     NoLink,
+    /// Nobody by that name is applying, or on the payroll.
+    NoApplicant,
+    /// Every post for professionals is filled.
+    NoPost,
+    /// The room is not ours, or there are as many leases as the Bureau can run.
+    NoLease,
+    /// The landlord wants nothing to do with the Bureau at this standing.
+    LandlordRefuses,
+    /// Work is still going on in the leased room.
+    OutpostBusy,
     /// The engineers finish one project before they start another.
     EngineersBusy,
     InsufficientFunds,
@@ -605,6 +640,7 @@ pub struct Campaign {
     assessment: Research,
     heat_research: HeatResearch,
     web: web::Web,
+    bureau: bureau::Bureau,
     audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
@@ -677,6 +713,7 @@ impl Campaign {
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
+            bureau: bureau::Bureau::default(),
             audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
@@ -1276,6 +1313,7 @@ impl Campaign {
             return Err(CityError::WrongSquad);
         }
         let mut events = Vec::new();
+        self.treat_wounded(&mut events);
         if let Some(gear) = report.gear.as_ref().filter(|_| plan.salvage) {
             self.restock(gear, &mut events);
         }
@@ -1543,6 +1581,8 @@ impl Campaign {
             }
         }
 
+        self.settle_accounts(&mut events);
+
         let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;
         // Outside crews compete for cases still open after a day. Resolve in
         // district order so simultaneous dispatches never double-book a crew.
@@ -1664,7 +1704,7 @@ impl Campaign {
                 early_ward: None,
                 third_shift: None,
                 two_taps: None,
-                days_left: self.case_days(),
+                days_left: self.case_days_in(district),
             },
         );
         events.push(CityEvent::IncidentOpened {

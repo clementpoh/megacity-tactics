@@ -245,7 +245,7 @@ impl Campaign {
             return Err(CityError::InsufficientFunds);
         }
         self.funding -= STUDY_COST;
-        self.pressure.add_spread(source, STUDY_SPREAD);
+        self.pressure.add_spread(source, self.study_spread());
         Ok(Research::Studying {
             source,
             ready_day: self.day().saturating_add(STUDY_DAYS),

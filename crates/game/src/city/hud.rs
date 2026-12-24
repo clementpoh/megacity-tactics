@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, live_finding, research, sharing};
+pub(super) use files::{board, bureau, live_finding, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -59,6 +59,8 @@ pub(super) enum OfficePage {
     Rooms(usize),
     Laboratory,
     Research(Shelf),
+    Staff(usize),
+    Outposts,
     /// A finding to trade, and the faction it would go to.
     Sharing(sim::city::Knowledge, Option<sim::grid::FactionId>),
     Board {
@@ -154,6 +156,12 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    Staff,
+    Outposts,
+    Employ(sim::staff::Profession),
+    LetGo(SoldierId),
+    Lease(sim::outposts::Outpost),
+    EndLease(sim::outposts::Outpost),
     Sharing(sim::city::Knowledge),
     Recipients(sim::city::Knowledge, sim::grid::FactionId),
     Share(
@@ -1450,7 +1458,15 @@ pub(super) fn show_city(
             return;
         }
         if let OfficePage::Research(shelf) = selection.office {
-            ui.research(&mut commands, &city, shelf);
+            ui.research(&mut commands, &city, &names, shelf);
+            return;
+        }
+        if let OfficePage::Staff(page) = selection.office {
+            ui.staff(&mut commands, &city, page);
+            return;
+        }
+        if selection.office == OfficePage::Outposts {
+            ui.outposts(&mut commands, &city, &names);
             return;
         }
         if let OfficePage::Sharing(finding, with) = selection.office {
