@@ -6,24 +6,32 @@ use Finish::*;
 use bevy::math::Affine2;
 use sim::sites::Building;
 
-type PaintKey = (Finish, u32);
+// The flag adds a wear map. Those floors catch the lamps or the low sun.
+type PaintKey = (Finish, u32, bool);
 const WHITE: u32 = 0xffffff;
-// The lift junction's own floors. They also carry a wear map.
-const SHAFT: u32 = 0xf2ddc4;
-const TREAD: u32 = 0xfff6ea;
 
 // The floor and gallery share a family but can have different jobs. Keep
 // coloured runners, badges and brass separate from these broad tints.
 fn scheme(site: Location, upper: bool) -> PaintKey {
+    let (finish, tint) = paint(site, upper);
+    let worn = site.floor() < 0
+        || matches!(
+            site.area().architecture(),
+            Architecture::Residential | Architecture::Arcade
+        );
+    (finish, tint, worn)
+}
+
+fn paint(site: Location, upper: bool) -> (Finish, u32) {
     use Building::*;
     if site.area() == Area::Glasshouse && !upper {
         return (Porcelain, 0xffe7db);
     }
     if site.area() == Area::Tunnels {
         return if upper {
-            (Steel, TREAD)
+            (Steel, 0xfff6ea)
         } else {
-            (Concrete, SHAFT)
+            (Concrete, 0xf2ddc4)
         };
     }
     match (site.building(), upper) {
@@ -32,6 +40,8 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         (Skyward, false) => (Marble, 0xd5edf8),
         (Skyward, true) => (Porcelain, 0x90c9ed),
         (Reserve, false) => (Marble, 0xffebcc),
+        // The black galleries need a lighter stone where only lamps reach.
+        (Reserve, true) if site.floor() < 0 => (Marble, 0xada3ae),
         (Reserve, true) => (Marble, 0x817986),
         (Wellspring, _) => (Steel, 0xffe3b2),
         (Palace, _) => (Porcelain, 0x9deaf6),
@@ -70,9 +80,9 @@ impl Materials {
                 .map_or_else(StandardMaterial::default, |images| finish.material(images));
             pieces.insert(finish, materials.add(material));
         }
-        let worn: BTreeMap<_, _> = [(Concrete, SHAFT), (Steel, TREAD)]
+        let worn: BTreeMap<_, _> = [Marble, Oak, Steel, Porcelain, Concrete]
             .into_iter()
-            .filter_map(|key| Some((key, key.0.wear(images.as_deref_mut()?))))
+            .filter_map(|finish| Some((finish, finish.wear(images.as_deref_mut()?))))
             .collect();
         let mut paving = BTreeMap::new();
         for site in Building::all().flat_map(Building::locations) {
@@ -81,7 +91,7 @@ impl Materials {
                 paving.entry(key).or_insert_with(|| {
                     let mut material = materials.get(&pieces[&key.0]).unwrap().clone();
                     material.base_color = color(key.1);
-                    if let Some(map) = worn.get(&key) {
+                    if let Some(map) = worn.get(&key.0).filter(|_| key.2) {
                         material.metallic_roughness_texture = Some(map.clone());
                         material.perceptual_roughness = 1.;
                         material.metallic = 1.;
@@ -157,7 +167,7 @@ mod tests {
         let mut images = Assets::default();
         let mut materials = Assets::default();
         let library = Materials::new(&mut materials, Some(&mut images));
-        assert_eq!(images.len(), 5 * 2 + 2);
+        assert_eq!(images.len(), 5 * 3);
         let palettes: std::collections::BTreeSet<_> = Building::LANDMARKS
             .into_iter()
             .map(|b| {
@@ -166,13 +176,20 @@ mod tests {
             })
             .collect();
         assert_eq!(palettes.len(), Building::LANDMARKS.len());
-        for ((finish, _), variants) in &library.paving {
+        for ((finish, ..), variants) in &library.paving {
             let source = materials.get(&library.pieces[finish]).unwrap();
             for variant in variants {
                 let m = materials.get(variant).unwrap();
                 assert_eq!(m.base_color_texture, source.base_color_texture);
                 assert_eq!(m.normal_map_texture, source.normal_map_texture);
             }
+        }
+        for ((finish, _, worn), variants) in &library.paving {
+            let map = &materials
+                .get(&variants[0])
+                .unwrap()
+                .metallic_roughness_texture;
+            assert_eq!(map.is_some(), *worn, "{finish:?} needs a wear map");
         }
     }
 }

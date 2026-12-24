@@ -143,14 +143,10 @@ pub(super) fn section_light(
 }
 pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
     use sim::sites::Architecture::*;
-    if Mood::of(site).is_some() {
-        return (Color::srgb(0.62, 0.76, 1.), 1500.);
-    }
-    if site.floor() < 0 {
-        return (Color::srgb(0.71, 0.79, 0.97), 2500.);
+    if let Some(mood) = Mood::of(site) {
+        return mood.sun;
     }
     match site.area().architecture() {
-        Residential => (Color::srgb(1., 0.81, 0.64), 7810.),
         Garden if site.area() == sim::sites::Area::Glasshouse => {
             (Color::srgb(1., 0.923, 0.77), 13800.)
         }
@@ -172,24 +168,68 @@ fn daylight_haze() -> DistanceFog {
     }
 }
 
-/// Lamp light for an address with no daylight of its own. Fill and reflections
-/// drop so the lamps set the contrast, and haze separates the lower crossings.
-/// Every other address keeps the Canopy settings.
+/// Light for one kind of address. Fill and reflections drop so the main source
+/// sets the contrast: lamps below ground, late sun in the flats, noon in the
+/// markets. Other addresses keep the Canopy settings.
+#[derive(Clone, Copy)]
 struct Mood {
+    sun: (Color, f32),
     fill: f32,
     reflection: f32,
     haze: Color,
     /// Distances past the framed ground, so zooming never fogs the squad.
     reach: (f32, f32),
+    grade: Graded,
 }
 
 impl Mood {
     fn of(site: sim::sites::Location) -> Option<Self> {
-        (site.area() == sim::sites::Area::Tunnels).then_some(Self {
+        use sim::sites::{Architecture, Area};
+        let shaft = Self {
+            sun: (Color::srgb(0.62, 0.76, 1.), 1500.),
             fill: 200.,
             reflection: 380.,
             haze: Color::srgba(0.25, 0.31, 0.34, 0.55),
             reach: (6., 40.),
+            grade: Graded {
+                glow: 0.11,
+                exposure: 0.4,
+                saturation: 1.06,
+            },
+        };
+        // Daylight already fills the frame, so only the lamps may spread. Dim
+        // the light, never the exposure: that would dim the move outlines too.
+        let day = Graded {
+            glow: 0.05,
+            exposure: 0.,
+            saturation: 0.98,
+        };
+        Some(match site.area().architecture() {
+            // Pax keeps its cells evenly lit, with nowhere to hide.
+            _ if site.area() == Area::Detention => Self {
+                sun: (Color::srgb(0.80, 0.88, 1.), 2300.),
+                fill: 235.,
+                haze: Color::srgba(0.30, 0.35, 0.37, 0.45),
+                ..shaft
+            },
+            _ if site.floor() < 0 => shaft,
+            Architecture::Residential => Self {
+                sun: (Color::srgb(1., 0.85, 0.70), 6750.),
+                fill: 133.,
+                reflection: 440.,
+                haze: Color::srgba(0.86, 0.68, 0.55, 0.25),
+                reach: (8., 60.),
+                grade: day,
+            },
+            Architecture::Arcade => Self {
+                sun: (Color::srgb(1., 0.91, 0.76), 8800.),
+                fill: 130.,
+                reflection: 440.,
+                haze: Color::srgba(0.66, 0.80, 0.85, 0.22),
+                reach: (8., 60.),
+                grade: day,
+            },
+            _ => return None,
         })
     }
 
@@ -203,21 +243,31 @@ impl Mood {
             ..default()
         }
     }
+}
 
+/// The camera settings of the mood it carries, so only these are undone.
+#[derive(Component, Clone, Copy, PartialEq)]
+pub(super) struct Graded {
+    glow: f32,
+    exposure: f32,
+    saturation: f32,
+}
+
+impl Graded {
     /// Only the lamp housings and lit panes are bright enough to spread.
-    fn bloom() -> Bloom {
+    fn bloom(self) -> Bloom {
         Bloom {
-            intensity: 0.11,
+            intensity: self.glow,
             low_frequency_boost: 0.45,
             ..Bloom::NATURAL
         }
     }
 
-    fn grading() -> ColorGrading {
+    fn grading(self) -> ColorGrading {
         ColorGrading {
             global: ColorGradingGlobal {
-                exposure: 0.4,
-                post_saturation: 1.06,
+                exposure: self.exposure,
+                post_saturation: self.saturation,
                 ..default()
             },
             shadows: ColorGradingSection {
@@ -243,10 +293,6 @@ fn framed(pose: &Transform) -> f32 {
     (pose.translation.y / drop).clamp(CameraRig::MIN_DISTANCE, CameraRig::MAX_DISTANCE)
 }
 
-/// Marks the camera while a mood is on it, so only these settings are undone.
-#[derive(Component)]
-pub(super) struct Graded;
-
 /// Follows `section_light`: the city view saves the camera's haze when the
 /// outbound flight starts, so a paused battle hands back the Canopy settings.
 #[allow(clippy::type_complexity)]
@@ -261,7 +307,7 @@ pub(super) fn section_mood(
             &Transform,
             &mut DistanceFog,
             Option<&mut EnvironmentMapLight>,
-            Has<Graded>,
+            Option<&Graded>,
         ),
         With<Camera3d>,
     >,
@@ -272,7 +318,7 @@ pub(super) fn section_mood(
         .and_then(Mood::of);
     let mut changed = false;
     for (camera, pose, mut fog, reflections, graded) in &mut cameras {
-        if mood.is_none() && !graded {
+        if mood.is_none() && graded.is_none() {
             continue;
         }
         changed = true;
@@ -282,19 +328,17 @@ pub(super) fn section_mood(
         if let Some(mut light) = reflections {
             light.intensity = mood.as_ref().map_or(REFLECTION, |m| m.reflection);
         }
-        match (&mood, graded) {
-            (Some(_), false) => {
-                commands
-                    .entity(camera)
-                    .insert((Graded, Mood::bloom(), Mood::grading()));
-            }
-            (None, true) => {
-                commands
-                    .entity(camera)
-                    .remove::<(Graded, Bloom)>()
-                    .insert(ColorGrading::default());
-            }
-            _ => {}
+        let wanted = mood.map(|m| m.grade);
+        if wanted == graded.copied() {
+            continue;
+        }
+        let mut camera = commands.entity(camera);
+        if let Some(grade) = wanted {
+            camera.insert((grade, grade.bloom(), grade.grading()));
+        } else {
+            camera
+                .remove::<(Graded, Bloom)>()
+                .insert(ColorGrading::default());
         }
     }
     if changed && let Some(mut ambient) = ambient {
@@ -502,7 +546,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_lift_junction_changes_the_camera_and_a_pause_puts_it_back() {
+    fn each_mood_replaces_the_last_and_a_pause_puts_the_camera_back() {
         let plan = |name| {
             crate::playtest::sections()
                 .find(|(section, _)| *section == name)
@@ -510,8 +554,8 @@ mod tests {
                 .1
         };
         let mut app = App::new();
-        let mut battle = BattleSim::new(plan("market").start());
-        battle.launch(plan("market"));
+        let mut battle = BattleSim::new(plan("senate").start());
+        battle.launch(plan("senate"));
         app.insert_resource(battle)
             .insert_resource(GlobalAmbientLight {
                 brightness: FILL,
@@ -545,9 +589,30 @@ mod tests {
         assert!(start > framed(&pose), "haze starts beyond the squad");
         assert!(bloom && fill < FILL);
 
+        // Straight from one lit address to another, without a pause between.
+        let grade = |app: &App| *app.world().get::<Graded>(camera).unwrap();
+        let below = grade(&app);
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .launch(plan("residence"));
+        app.update();
+        assert!(grade(&app) != below);
+        let glow = app.world().get::<Bloom>(camera).unwrap().intensity;
+        assert_eq!(glow, grade(&app).glow);
+
         app.insert_resource(BattlePaused);
         app.update();
         assert_eq!(state(&app), canopy);
+    }
+
+    #[test]
+    fn basements_homes_and_markets_have_a_mood_and_the_rest_do_not() {
+        use sim::sites::Architecture::{Arcade, Residential};
+        for site in sim::sites::Building::all().flat_map(sim::sites::Building::locations) {
+            let lit =
+                site.floor() < 0 || matches!(site.area().architecture(), Residential | Arcade);
+            assert_eq!(Mood::of(site).is_some(), lit, "{site:?}");
+        }
     }
 
     #[test]
