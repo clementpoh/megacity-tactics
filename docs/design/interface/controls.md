@@ -13,7 +13,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Action | Default |
 | --- | --- |
 | Move or use the primary action | Left click |
-| Inspect property, compare actions, break a rail or drop | Right click |
+| Inspect property, compare actions, break a rail, drop, throw a canister or place a charge | Right click |
 | Operate a fixture / use stairs or a lift | F / X |
 | Shove / direct map shot, including at a rail | R + click / Shift + click |
 | Preview sight | Hold Alt |
@@ -31,7 +31,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 
 ## City and debrief
 
-The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. E opens [equipment](../equipment.md#what-you-can-play) from squad review or an agent's file, where up and down choose a slot, Enter opens it, arrows choose one of its cards and Enter equips it. Esc goes back to the slots, left and right change agent there, and E closes it from anywhere. At headquarters, **Tour** or Enter on the restoration ledger shows the whole building. Left and right cycle through the overview and all nine rooms in floor order. Enter follows the displayed [room shortcut](../campaign.md#headquarters). Esc from the tour or Field evidence returns to the ledger. On other screens, left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. E opens [equipment](../equipment.md#what-you-can-play) from squad review or an agent's file, where up and down choose a slot, Enter opens it, arrows choose one of its cards and Enter equips it. P buys one more of a belt item that is for sale. Esc goes back to the slots, left and right change agent there, and E closes it from anywhere. At headquarters, **Tour** or Enter on the restoration ledger shows the whole building. Left and right cycle through the overview and all nine rooms in floor order. Enter follows the displayed [room shortcut](../campaign.md#headquarters). Esc from the tour or Field evidence returns to the ledger. On other screens, left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
 
 The [field team report](../soldiers.md#in-the-campaign) scrolls with the wheel, **Page Up** and **Page Down**, or **,** and **.** using the floor bindings. The filing choices stay in place.
 

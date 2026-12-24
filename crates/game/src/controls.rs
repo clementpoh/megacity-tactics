@@ -73,6 +73,7 @@ bindings! {
         Incident: KeyI => "Incident file",
         Landmarks: KeyL => "Landmarks",
         Equipment: KeyE => "Equipment",
+        Buy: KeyP => "Buy a belt item",
         Wait: Space => "Wait a day",
         Previous: ArrowLeft => "Previous page",
         Next: ArrowRight => "Next page",

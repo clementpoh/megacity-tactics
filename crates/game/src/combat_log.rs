@@ -61,6 +61,11 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::TerrainMiss { unit, .. } => format!("{} missed", tag(units, *unit)),
         Event::Vented { unit } => format!("{} vents steam", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
+        Event::Threw { unit, .. } => format!("{} threw a steam canister", tag(units, *unit)),
+        Event::PlacedCharge { unit, .. } => {
+            format!("{} placed a charge · goes off next turn", tag(units, *unit))
+        }
+        Event::ChargeWentOff { .. } => "Breaching charge went off".into(),
         Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
         Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {

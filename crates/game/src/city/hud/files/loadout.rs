@@ -2,10 +2,13 @@
 //! the open one. An item that waits for research is not listed.
 use super::*;
 use sim::{
-    battle::{ATTACK_AP, ATTACK_DAMAGE, SUBDUE_AP, SUBDUE_DAMAGE},
+    battle::{ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE},
     city::Supply,
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
-    equipment::{Armour, BULK_STEP, Item, Loadout, MainWeapon, Secondary, Slot, UNARMED_DAMAGE},
+    equipment::{
+        Armour, BULK_STEP, Belt, Item, Loadout, MainWeapon, Pouch, Secondary, Slot, UNARMED_DAMAGE,
+    },
+    grid::{CHARGE_BLAST, STEAM_ROUNDS},
     ranged::Weapon,
 };
 
@@ -23,6 +26,9 @@ pub(super) fn name(item: Item) -> &'static str {
         Item::Armour(Armour::Composite) => "Composite vest",
         Item::Armour(Armour::SealedSuit) => "Sealed suit",
         Item::Armour(Armour::BulwarkPlate) => "Bulwark plate",
+        Item::Belt(_, Belt::None) => "Empty",
+        Item::Belt(_, Belt::SteamCanister) => "Steam canister",
+        Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
     }
 }
 
@@ -70,6 +76,14 @@ fn effect(item: Item) -> String {
         Item::Armour(Armour::BulwarkPlate) => format!(
             "Stops the first {} damage · Resists shoves · No extra AP per step",
             Armour::BulwarkPlate.points()
+        ),
+        Item::Belt(_, Belt::None) => "Nothing in this slot".into(),
+        Item::Belt(_, Belt::SteamCanister) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Steam blocks sight for {STEAM_ROUNDS} rounds"
+        ),
+        Item::Belt(_, Belt::BreachingCharge) => format!(
+            "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
+            CHARGE_BLAST.source_damage, CHARGE_BLAST.unit_damage
         ),
     }
 }
@@ -131,6 +145,14 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                     pick(armour.is_sealed(), "safe", "knocks down"),
                 ),
             ]
+        }
+        Item::Belt(_, belt) => {
+            let (ap, reach) = match belt {
+                Belt::None => ("none".into(), "none".into()),
+                Belt::SteamCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
+                Belt::BreachingCharge => (PLACE_AP.to_string(), "adjacent".into()),
+            };
+            vec![("AP", ap), ("Range", reach)]
         }
     }
 }
@@ -204,6 +226,8 @@ fn title(slot: Slot) -> &'static str {
         Slot::Main => "MAIN WEAPON",
         Slot::Secondary => "SECONDARY",
         Slot::Armour => "ARMOUR",
+        Slot::Belt(Pouch::First) => "BELT 1",
+        Slot::Belt(Pouch::Second) => "BELT 2",
     }
 }
 
@@ -335,7 +359,21 @@ impl Layout {
                 self.gear_slot(p, city, worn, rack, Slot::Secondary);
             });
             self.figure(p, worn);
-            self.gear_slot(p, city, worn, rack, Slot::Armour);
+            let belt = Pouch::ALL.map(Slot::Belt);
+            // A small window is too short for three frames in one column.
+            let columns: &[&[Slot]] = if self.small {
+                &[&[Slot::Armour], &belt]
+            } else {
+                &[&[Slot::Armour, belt[0], belt[1]]]
+            };
+            for slots in columns {
+                p.spawn(column(if self.small { 12. } else { 8. }))
+                    .with_children(|p| {
+                        for &slot in *slots {
+                            self.gear_slot(p, city, worn, rack, slot);
+                        }
+                    });
+            }
         });
     }
 
@@ -379,7 +417,7 @@ impl Layout {
         .with_children(|p| {
             p.spawn(self.label(title(slot), 13., GREEN, true));
             p.spawn(self.symbols.gear(item, width - 28.));
-            p.spawn(self.label(name(item), 14., INK, true));
+            p.spawn(self.label(name(item), 13., INK, true));
             let mut new = cards(&city.campaign, slot).into_iter();
             if new.any(|(item, _)| city.bookmarks.new_gear(&city.campaign, item)) {
                 p.spawn(self.label("NEW", 13., SEAL, true));
@@ -417,9 +455,15 @@ impl Layout {
             });
             let old = worn.item(rack.slot);
             let (heading, detail) = match rack.card {
+                // The two belt items do different jobs, so their numbers say little.
+                Some(card @ Item::Belt(..)) if card != old => (name(card).to_owned(), effect(card)),
                 Some(card) if card != old => (
                     format!("{} instead of {}", name(card), name(old).to_lowercase()),
                     difference(old, card).join(" · "),
+                ),
+                _ if matches!(old, Item::Belt(_, Belt::None)) => (
+                    "Empty slot".to_owned(),
+                    "Choose an item to fill it.".to_owned(),
                 ),
                 _ => (format!("{} · Equipped", name(old)), effect(old)),
             };
@@ -431,9 +475,24 @@ impl Layout {
                     "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills."
                 )),
                 Slot::Armour => Some("Armour does not stop fire or falls.".to_owned()),
+                Slot::Belt(_) => Some(
+                    "One use each mission. Used items come back free before the next one."
+                        .to_owned(),
+                ),
             };
             if let Some(note) = note {
                 p.spawn(self.label(note, 14., INK, false));
+            }
+            if let Some(Item::Belt(_, kind)) = rack.card
+                && let Some(price) = kind.price()
+            {
+                p.spawn(row(12.)).with_children(|p| {
+                    let key = self.keys.key(Bind::Buy).into();
+                    let text = format!("Buy one more · {price} funds");
+                    self.control(p, Action::Buy(kind), text, Some(key));
+                    let funds = format!("{} funds left", city.campaign.funding());
+                    p.spawn(self.label(funds, 14., INK, false));
+                });
             }
         });
     }
@@ -458,13 +517,25 @@ impl Layout {
             Supply::Limited { free: 0, .. } => {
                 let members = city.campaign.roster().members().iter();
                 let holders: Vec<_> = members
-                    .filter(|m| m.loadout.carries(item))
+                    .filter(|m| {
+                        let kit = m.loadout;
+                        kit.carries(item)
+                            || matches!(item, Item::Belt(_, kind) if kit.belt.contains(&kind))
+                    })
                     .map(|m| m.soldier.id.name())
                     .collect();
-                (format!("With {}", holders.join(" and ")), SEAL)
+                let who = match &holders[..] {
+                    [rest @ .., last] if !rest.is_empty() => {
+                        format!("{} and {last}", rest.join(", "))
+                    }
+                    _ => holders.concat(),
+                };
+                (format!("With {who}"), SEAL)
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
-            _ if item == Item::Armour(Armour::None) => (String::new(), INK),
+            _ if matches!(item, Item::Armour(Armour::None) | Item::Belt(_, Belt::None)) => {
+                (String::new(), INK)
+            }
             Supply::Unlimited | Supply::Locked(_) => ("In stock".to_owned(), INK),
         };
         p.spawn((
