@@ -57,3 +57,5 @@ The equipment screen and enemy inspection name the maker, and the screen shows a
 Clement chose on 2026-12-24 that a captured sealed suit is shown as the Conservancy's until the Bureau has researched its own, and as the Bureau's from then on. Considered: "Captured sealed suit", which hides the maker, and separate counts, which need provenance in the stores.
 
 Not built: licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
+
+**House Amarant is a seller since 2026-12-24.** It sells the field stim, and Pax Mutual sells the cell carbine, at 30 funds each. Both refuse at the same standing as the other makers. Muscle grafts cost standing with Amarant ([ADR 0016](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology)), so a Bureau that uses them may lose its source of stims unless it can make its own.

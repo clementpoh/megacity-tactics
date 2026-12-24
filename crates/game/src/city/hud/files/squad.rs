@@ -99,9 +99,9 @@ impl Layout {
                     SEAL,
                     true,
                 ));
-                p.spawn(self.label(crate::battle_view::shift::briefing(brief), 15., INK, false));
+                p.spawn(self.label(crate::battle_view::shift::briefing(c.changed(), brief), 15., INK, false));
             } else if let Some(lead) = case.two_taps {
-                p.spawn(self.label(passage_brief(lead), 15., GREEN, true));
+                p.spawn(self.label(passage_brief(c.changed(), lead), 15., GREEN, true));
                 p.spawn(self.label(
                     "Evacuate three. Check the north lift, follow the signal or secure the ledger.",
                     15.,
@@ -131,7 +131,11 @@ impl Layout {
                 ));
                 if contact.connection == sim::city::Connection::InspectionCrew {
                     p.spawn(self.label(
-                        "The meal slip puts Okoro here after sign-out. Tomas is still missing.",
+                        if c.changed() == sim::city::Changed::Tomas {
+                            "The meal slip puts Okoro here after sign-out. Tomas is still missing."
+                        } else {
+                            "The meal slip puts Okoro here after sign-out. Four more are missing."
+                        },
                         15.,
                         GREEN,
                         true,
@@ -407,61 +411,8 @@ impl Layout {
                 });
             });
             self.commendations(p, c, id);
-            if id == sim::soldiers::TOMAS
-                && let Some(file) = c.opening_file()
-            {
-                use sim::city::{Finding, INSPECTORS};
-                if let Some(t) = file.encounter {
-                    p.spawn(self.label(crate::battle_view::passage::outcome(t), 15., SEAL, true));
-                    p.spawn(self.label(
-                        crate::battle_view::passage::identification(t),
-                        14.,
-                        INK,
-                        false,
-                    ));
-                    p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
-                }
-                if let Some(r) = file.below {
-                    p.spawn(self.label(
-                        format!("B42 · {}", crate::battle_view::shift::outcome(r)),
-                        14.,
-                        SEAL,
-                        true,
-                    ));
-                    p.spawn(self.label(
-                        crate::battle_view::shift::record(r.shift),
-                        14.,
-                        INK,
-                        false,
-                    ));
-                    if r.shift.read
-                        && c.inspector_file(sim::city::Inspector::Okoro) == Some(Finding::Safe)
-                    {
-                        p.spawn(self.label(
-                            "Okoro’s badge kept clocking in after the rescue.",
-                            14.,
-                            GREEN,
-                            true,
-                        ));
-                    }
-                }
-                rule(p);
-                p.spawn(self.label("INSPECTION CREW   /   06:42:17", 14., GREEN, true));
-                for who in INSPECTORS {
-                    let status = match c.inspector_file(who) {
-                        Some(Finding::Safe) if who == sim::city::Inspector::Das => {
-                            "Safe · Returned from B42"
-                        }
-                        Some(Finding::Deceased) => "Confirmed dead",
-                        Some(Finding::Safe) => "Safe · “He went back for the other four.”",
-                        Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
-                        Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",
-                        Some(Finding::LocalSearch) => "Missing · Local search, no confirmation",
-                        Some(Finding::Unconfirmed) => "Missing · Rescue unconfirmed",
-                        _ => "Missing · Orchard Row register",
-                    };
-                    p.spawn(self.label(format!("{}    {status}", who.name()), 14., INK, false));
-                }
+            if id == sim::soldiers::TOMAS && c.changed() == sim::city::Changed::Tomas {
+                self.inspection(p, c);
             }
             for entry in c
                 .history(id)
@@ -571,7 +522,7 @@ impl Layout {
             p.spawn(row(6.)).with_children(|p| {
                 let back = if c.memorial().any(|entry| entry.agent == id) {
                     "Back to memorial"
-                } else if id == sim::soldiers::TOMAS
+                } else if (id == sim::soldiers::TOMAS && c.changed() == sim::city::Changed::Tomas)
                     || c.roster().missing().iter().any(|(s, _)| s.id == id)
                 {
                     "Back to roster"
@@ -587,5 +538,80 @@ impl Layout {
                 }
             });
         });
+    }
+
+    /// The five names from the Orchard Row register, which stay open in one place.
+    pub(in crate::city::hud) fn inspectors(&self, commands: &mut Commands, c: &Campaign) {
+        self.sheet(commands, |p| {
+            self.noted(
+                p,
+                Some(Mark::Crest(Crest::Vigil)),
+                "BUREAU CASE FILE    /    ORCHARD ROW    ·    INCIDENT 001",
+                15.,
+                GREEN,
+                true,
+            );
+            p.spawn(self.label("The Morning Shift", 23., INK, true));
+            self.inspection(p, c);
+            rule(p);
+            p.spawn(row(6.)).with_children(|p| {
+                self.button(p, Action::Back, "Back to roster");
+            });
+        });
+    }
+
+    fn inspection(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        let Some(file) = c.opening_file() else { return };
+        use sim::city::{Finding, INSPECTORS};
+        if let Some(t) = file.encounter {
+            p.spawn(self.label(crate::battle_view::passage::outcome(t), 15., SEAL, true));
+            p.spawn(self.label(
+                crate::battle_view::passage::identification(t),
+                14.,
+                INK,
+                false,
+            ));
+            p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
+        }
+        if let Some(r) = file.below {
+            p.spawn(self.label(
+                format!("B42 · {}", crate::battle_view::shift::outcome(r)),
+                14.,
+                SEAL,
+                true,
+            ));
+            p.spawn(self.label(crate::battle_view::shift::record(r.shift), 14., INK, false));
+            if r.shift.read && c.inspector_file(sim::city::Inspector::Okoro) == Some(Finding::Safe)
+            {
+                p.spawn(self.label(
+                    "Okoro’s badge kept clocking in after the rescue.",
+                    14.,
+                    GREEN,
+                    true,
+                ));
+            }
+        }
+        rule(p);
+        p.spawn(self.label("INSPECTION CREW   /   06:42:17", 14., GREEN, true));
+        for who in INSPECTORS {
+            let status = match c.inspector_file(who) {
+                Some(Finding::Safe) if who == sim::city::Inspector::Das => {
+                    "Safe · Returned from B42"
+                }
+                Some(Finding::Deceased) => "Confirmed dead",
+                Some(Finding::Safe) if c.changed() != sim::city::Changed::Tomas => {
+                    "Safe · “Someone held the door. I didn’t look back.”"
+                }
+                Some(Finding::InCustody) => "In custody · Taps twice · Holds doors",
+                Some(Finding::Sighted) => "Seen walking · Taps twice · Holds doors",
+                Some(Finding::Safe) => "Safe · “He went back for the other four.”",
+                Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
+                Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",
+                Some(Finding::LocalSearch) => "Missing · Local search, no confirmation",
+                Some(Finding::Unconfirmed) => "Missing · Rescue unconfirmed",
+                _ => "Missing · Orchard Row register",
+            };
+            p.spawn(self.label(format!("{}    {status}", who.name()), 14., INK, false));
+        }
     }
 }

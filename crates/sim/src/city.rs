@@ -29,13 +29,15 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod bureau;
+pub use bureau::Bench;
 mod captives;
 pub use captives::*;
 mod casework;
 pub use casework::Link;
 mod opening;
 use crate::battle::taps::Lead;
-pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
+pub use opening::{Changed, FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
     Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
@@ -43,6 +45,8 @@ pub use service::{
 };
 mod questioning;
 pub use questioning::*;
+mod sharing;
+pub use sharing::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -61,6 +65,8 @@ use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::issue::{Grade, Issue};
 use crate::objectives::Task;
+use crate::orchard::Party;
+use crate::outposts::Outpost;
 use crate::pressure::{self, Conditions, Pressure};
 use crate::projects::Project;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
@@ -223,6 +229,10 @@ impl ResponseRules {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    /// The first case, with the party it takes. `None` for every later mission.
+    pub opening: Option<Party>,
+    /// Who works below. Only Two Taps and The Third Shift show them (ADR 0054).
+    pub changed: Changed,
     pub graft: Option<Graft>,
     pub response: ResponseRules,
     pub early_ward: Option<crate::battle::early_ward::Returnee>,
@@ -300,6 +310,49 @@ pub enum CityEvent {
         district: DistrictId,
     },
     ResearchFiled(Project),
+    /// A project finished in a leased room, so its landlord has read the results.
+    FindingLeaked {
+        project: Project,
+        outpost: Outpost,
+        secrecy: u8,
+    },
+    /// The leased clinic treated agents from the case just filed, and kept notes.
+    ClinicTreated {
+        count: u32,
+        secrecy: u8,
+    },
+    /// The week's wages and rent. When rent leaves the Bureau in debt, it counts as late.
+    Payday {
+        wages: i32,
+        rent: i32,
+        late: bool,
+    },
+    /// A landlord took a room back, along with any work in it.
+    Evicted {
+        outpost: Outpost,
+        work: Option<Project>,
+    },
+    /// The faction that was given a finding sold it to another.
+    FindingSoldOn {
+        finding: Knowledge,
+        seller: FactionId,
+        buyer: FactionId,
+    },
+    /// The week's fee for using a finding.
+    LicencePaid {
+        finding: Knowledge,
+        holder: FactionId,
+        amount: i32,
+    },
+    /// The holder sold the finding on, or no longer deals with the Bureau.
+    LicenceEnded {
+        finding: Knowledge,
+        holder: FactionId,
+    },
+    /// House Amarant learned what the Bureau made from its Vatborn.
+    GraftsKnown {
+        standing: i32,
+    },
     /// Evidence for a case board arrived.
     ClueFiled {
         clue: Clue,
@@ -404,13 +457,29 @@ pub enum CityError {
     SupplierRefuses,
     /// Research has to make the item first.
     NotInvented,
+    /// Only an agent who is ready for duty can have muscle grafts, and only once.
+    NotFit,
     /// The project is finished, under way or not open yet.
     NoProject,
+    /// The Bureau has already been paid for the finding.
+    AlreadyShared,
+    /// That faction will not take the finding, or has nothing to give for it.
+    NoTrade,
     WorkshopClosed,
     /// The evidence office tests one link at a time.
     EvidenceBusy,
     /// The question, the evidence or the pairing is not open.
     NoLink,
+    /// Nobody by that name is applying, or on the payroll.
+    NoApplicant,
+    /// Every post for professionals is filled.
+    NoPost,
+    /// The room is not ours, or there are as many leases as the Bureau can run.
+    NoLease,
+    /// The landlord wants nothing to do with the Bureau at this standing.
+    LandlordRefuses,
+    /// Work is still going on in the leased room.
+    OutpostBusy,
     /// The engineers finish one project before they start another.
     EngineersBusy,
     InsufficientFunds,
@@ -443,8 +512,8 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
-        if self.is_opening() {
-            return crate::orchard::campaign_search();
+        if let Some(party) = self.opening {
+            return crate::orchard::campaign_search(party);
         }
         if let Some(person) = self.early_ward {
             return self.prepare(crate::battle::early_ward::hospital(
@@ -453,11 +522,19 @@ impl MissionPlan {
         }
         if let Some(brief) = self.third_shift {
             return self.prepare(crate::battle::shift::excavation(
-                brief, self.seed, self.heat,
+                self.changed,
+                brief,
+                self.seed,
+                self.heat,
             ));
         }
         if let Some(lead) = self.two_taps {
-            return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
+            return self.prepare(crate::battle::taps::concourse(
+                self.changed,
+                lead,
+                self.seed,
+                self.heat,
+            ));
         }
         let build = if self.response != ResponseRules::Original {
             Location::operation_in
@@ -483,7 +560,7 @@ impl MissionPlan {
     }
     /// Replay an opening recorded before the lift shutters were solid.
     pub fn start_unguarded_opening(self) -> crate::replay::SimState {
-        if self.is_opening() {
+        if self.opening == Some(Party::Six) {
             crate::orchard::unguarded_campaign_search()
         } else {
             self.start()
@@ -566,6 +643,8 @@ pub struct Campaign {
     assessment: Research,
     heat_research: HeatResearch,
     web: web::Web,
+    bureau: bureau::Bureau,
+    audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
     questions: questioning::Questions,
@@ -637,6 +716,8 @@ impl Campaign {
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
+            bureau: bureau::Bureau::default(),
+            audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
             questions: questioning::Questions::default(),
@@ -1049,6 +1130,8 @@ impl Campaign {
             contact: incident.contact,
             stoker,
             large_stoker: false,
+            opening: None,
+            changed: self.changed(),
             issue: None,
             crew: None,
             salvage: false,
@@ -1094,9 +1177,11 @@ impl Campaign {
         {
             return None;
         }
+        let employer = self.employer(plan)?;
         Some(Issue {
-            employer: self.employer(plan)?,
+            employer,
             grade: Grade::on(self.day()),
+            gifts: self.gifts_to(employer),
         })
     }
 
@@ -1124,7 +1209,7 @@ impl Campaign {
         Ok(*plan)
     }
 
-    /// Return the current mission to the packed starting block of journals through v41.
+    /// Return the current mission to the packed starting block of journals through v45.
     /// Call it before the mission starts.
     pub fn recall_spread(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
@@ -1206,7 +1291,12 @@ impl Campaign {
         {
             return Err(CityError::WrongSquad);
         }
-        if taps.map(|t| t.lead) != plan.two_taps {
+        if taps.map(|t| t.lead) != plan.two_taps
+            || taps
+                .map(|t| t.who)
+                .or(shift.map(|s| s.shift.who))
+                .is_some_and(|who| who != plan.changed)
+        {
             return Err(CityError::WrongSquad);
         }
         if opening != search.is_some()
@@ -1236,6 +1326,7 @@ impl Campaign {
             return Err(CityError::WrongSquad);
         }
         let mut events = Vec::new();
+        self.treat_wounded(&mut events);
         if let Some(gear) = report.gear.as_ref().filter(|_| plan.salvage) {
             self.restock(gear, &mut events);
         }
@@ -1421,6 +1512,7 @@ impl Campaign {
         }
         self.advance_research(&mut events);
         self.advance_web(&mut events);
+        self.advance_sharing(&mut events);
         self.advance_questions(&mut events);
         self.advance_casework(&mut events);
         self.hold_captives();
@@ -1501,6 +1593,8 @@ impl Campaign {
                 });
             }
         }
+
+        self.settle_accounts(&mut events);
 
         let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;
         // Outside crews compete for cases still open after a day. Resolve in
@@ -1623,7 +1717,7 @@ impl Campaign {
                 early_ward: None,
                 third_shift: None,
                 two_taps: None,
-                days_left: self.case_days(),
+                days_left: self.case_days_in(district),
             },
         );
         events.push(CityEvent::IncidentOpened {
@@ -1673,6 +1767,9 @@ impl crate::battle::trial::TrialKind {
             graft: None,
             stoker: None,
             large_stoker: false,
+            opening: None,
+            // Trials never show the worker, and their recordings do not name one.
+            changed: Changed::Tomas,
             issue: None,
             crew: None,
             salvage: false,

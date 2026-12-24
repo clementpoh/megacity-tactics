@@ -4,7 +4,7 @@ use crate::results::kind_name;
 use sim::{
     city::{
         CityError, Fate, HELD_EXPOSURE, HELD_SPREAD, Held, LiveFinding, QUESTION_DAYS, Research,
-        STUDY_EXPOSURE, STUDY_SPREAD, Statement, StatementUse,
+        STUDY_EXPOSURE, Statement, StatementUse,
     },
     grid::FactionId,
     heat::DistrictId,
@@ -65,6 +65,9 @@ impl Layout {
     ) {
         let horror = held.kind.is_horror();
         p.spawn(row(10.)).with_children(|p| {
+            if let Some(crew) = held.crew {
+                self.mark(p, Mark::Patch(crew), 40., WHITE);
+            }
             if let Some(mark) = owner(c, held).and_then(Mark::of) {
                 self.mark(p, mark, 40., WHITE);
             }
@@ -85,7 +88,7 @@ impl Layout {
         rule(p);
         for fate in c.fates(held.id) {
             let mark = match fate {
-                Fate::Ransom if held.crew.is_some() => None,
+                Fate::Ransom if held.crew.is_some() => held.crew.map(Mark::Patch),
                 Fate::Return | Fate::Ransom => owner(c, held).and_then(Mark::of),
                 Fate::Sell(buyer) => Mark::of(buyer),
                 Fate::PutDown => None,
@@ -121,7 +124,7 @@ impl Layout {
     }
 
     /// A choice on the left, and on the right what it would change.
-    fn alternative(
+    pub(super) fn alternative(
         &self,
         p: &mut ChildSpawnerCommands,
         action: Action,
@@ -205,9 +208,10 @@ impl Layout {
                 let mut effects = vec![gives, days_text(QUESTION_DAYS)];
                 if horror {
                     effects[1] = format!(
-                        "{} funds  ·  {}  ·  +{STUDY_SPREAD} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
+                        "{} funds  ·  {}  ·  +{} spread in {}  ·  Lab exposure +{STUDY_EXPOSURE}",
                         Campaign::question_cost(held),
                         days_text(QUESTION_DAYS),
+                        c.study_spread(),
                         ward(c, held.district)
                     );
                 }
@@ -293,6 +297,9 @@ impl Layout {
         p.spawn(row(10.)).with_children(|p| {
             if let Some(mark) = Mark::of(statement.accused) {
                 self.mark(p, mark, 40., WHITE);
+            }
+            if let Some(crew) = statement.crew {
+                self.mark(p, Mark::Patch(crew), 40., WHITE);
             }
             p.spawn(column(2.)).with_children(|p| {
                 p.spawn(self.label(title, 22., INK, true));
@@ -456,12 +463,12 @@ fn outcome(c: &Campaign, names: &FactionNames, held: Held, fate: Fate) -> Vec<St
 }
 
 /// Two effects to a line keep the choices readable side by side.
-fn paired(parts: &[String]) -> Vec<String> {
+pub(super) fn paired(parts: &[String]) -> Vec<String> {
     parts.chunks(2).map(|pair| pair.join("  ·  ")).collect()
 }
 
 /// The difference between two campaigns, for the factions named.
-fn changes(
+pub(super) fn changes(
     c: &Campaign,
     after: &Campaign,
     names: &FactionNames,

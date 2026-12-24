@@ -1,13 +1,17 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
 use crate::equipment::{Armour, Belt, Item, MainWeapon, Secondary};
 use crate::grid::FactionId;
-use crate::prototype_map::WATER_MONOPOLY;
+use crate::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
 use crate::sites::{CAISSON, PAX, RESERVE};
 
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 pub const PRICE: i32 = 15;
 /// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
+/// Funds for a cell carbine. Its price includes the licence to charge it.
+pub const CELL_PRICE: i32 = 30;
+/// Funds for one more field stim, which comes back after use.
+pub const STIM_PRICE: i32 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
@@ -15,6 +19,7 @@ pub enum Maker {
     Pax,
     Caisson,
     Conservancy,
+    Amarant,
     /// The Bureau's own workshop, which sells to nobody.
     Bureau,
 }
@@ -26,6 +31,7 @@ impl Maker {
             Self::Pax => "Pax Mutual",
             Self::Caisson => "Caisson Syndicate",
             Self::Conservancy => "Watershed Conservancy",
+            Self::Amarant => "House Amarant",
             Self::Bureau => "Bureau workshop",
         }
     }
@@ -37,6 +43,7 @@ impl Maker {
             Self::Pax => "Pax",
             Self::Caisson => "Caisson",
             Self::Conservancy => "Conservancy",
+            Self::Amarant => "Amarant",
             Self::Bureau => "Bureau",
         }
     }
@@ -49,6 +56,7 @@ impl Maker {
             Self::Pax => Some(PAX),
             Self::Caisson => Some(CAISSON),
             Self::Conservancy => Some(WATER_MONOPOLY),
+            Self::Amarant => Some(BIOTECH_HOUSE),
             Self::Bureau => None,
         }
     }
@@ -60,7 +68,9 @@ pub fn maker(item: Item) -> Option<Maker> {
         Item::Main(MainWeapon::Carbine | MainWeapon::MarksmanRifle)
         | Item::Secondary(Secondary::Pistol)
         | Item::Armour(Armour::Vest) => Maker::Greaves,
-        Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton) => Maker::Pax,
+        Item::Main(MainWeapon::CellCarbine)
+        | Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton) => Maker::Pax,
+        Item::Belt(_, Belt::FieldStim) => Maker::Amarant,
         Item::Secondary(Secondary::Knife)
         | Item::Armour(Armour::Plate)
         | Item::Belt(_, Belt::BreachingCharge) => Maker::Caisson,
@@ -84,7 +94,9 @@ pub fn patrol_maker(item: Item) -> Option<Maker> {
 pub fn price(item: Item) -> Option<i32> {
     let sold = maker(item)? != Maker::Bureau;
     let price = match item {
+        Item::Belt(_, Belt::FieldStim) => STIM_PRICE,
         Item::Belt(..) => CHARGE_PRICE,
+        Item::Main(MainWeapon::CellCarbine) => CELL_PRICE,
         _ => PRICE,
     };
     (sold && item.stock().is_some()).then_some(price)

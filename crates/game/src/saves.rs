@@ -21,9 +21,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 42;
+const VERSION: u8 = 46;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
-const SPREAD: u8 = 42;
+const SPREAD: u8 = 46;
+/// First version whose opening takes nobody and casts a changed worker (ADR 0054).
+const CHANGED: u8 = 42;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -47,6 +49,12 @@ const BELTS: u8 = 36;
 const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
+/// First version with professionals on the payroll and leased rooms (ADR 0017, 0048).
+const BUREAU: u8 = 45;
+/// First version in which findings can be shared (ADR 0016).
+const SHARING: u8 = 44;
+/// The first version that can give an agent muscle grafts (research H6).
+const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -93,7 +101,7 @@ struct Attempt {
     /// Whether the dead dropped their gear and the stores felt it. Since v39.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
-    /// Whether the squad started in pairs by turn order. Since v42.
+    /// Whether the squad started in pairs by turn order. Since v46.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     spread: bool,
     layout: Layout,
@@ -362,6 +370,15 @@ enum SavedUse {
     Silence,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(remote = "sim::city::Payment", rename_all = "snake_case")]
+enum SavedPayment {
+    Funds,
+    Favour,
+    Gear,
+    Licence,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -394,6 +411,21 @@ enum Decision {
     Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// A professional signed, by file number.
+    Employ(u64),
+    LetGo(u64),
+    /// A leased room, by its code, such as "clinic".
+    Lease(String),
+    EndLease(String),
+    /// A finding's number, and the faction it went to.
+    Share {
+        finding: String,
+        with: u8,
+        #[serde(rename = "for", with = "SavedPayment")]
+        payment: sim::city::Payment,
+    },
+    /// Muscle grafts for one agent.
+    Graft(u64),
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -423,6 +455,9 @@ struct Journal {
     version: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     morning_shift: bool,
+    /// This campaign lost Tomas in the lift. Set once, when an older save is first loaded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lost_tomas: bool,
     #[serde(default)]
     seed: Option<u64>,
     // Freeze the migration boundary. Recomputing it every time would
@@ -493,7 +528,17 @@ impl Journal {
             if self.version < 17 || self.original_days != 0 {
                 return Err(invalid("Morning Shift requires current campaign rules"));
             }
-            (Campaign::opening(seed), Vec::new())
+            // Nobody has taken command before the first save of the search, so an older
+            // campaign still at the tram stop can start the new version.
+            if self.version < CHANGED {
+                self.lost_tomas = self.active.is_some() || !self.history.is_empty();
+            }
+            let campaign = if self.lost_tomas {
+                Campaign::opening_without_tomas(seed)
+            } else {
+                Campaign::opening(seed)
+            };
+            (campaign, Vec::new())
         } else {
             Campaign::with_pacing(
                 prototype_districts(),
@@ -614,6 +659,20 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Share {
+                    finding,
+                    with,
+                    payment,
+                } => {
+                    let faction = sim::grid::FactionId(*with);
+                    let shared = sim::city::Knowledge::from_code(finding)
+                        .filter(|_| self.version >= SHARING)
+                        .is_some_and(|k| city.campaign.share(k, faction, *payment).is_ok());
+                    if !shared {
+                        return Err(invalid("invalid trade of a finding"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -683,6 +742,54 @@ impl Journal {
                     city.campaign
                         .research(project)
                         .map_err(|_| invalid("invalid research order"))?;
+                    continue;
+                }
+                Decision::Employ(id) => {
+                    let mut offers = sim::staff::Profession::ALL.into_iter();
+                    let profession = offers
+                        .find(|&p| {
+                            let offer = city.campaign.staff_offer(p);
+                            offer.is_some_and(|e| e.id.0 == *id)
+                        })
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown applicant"))?;
+                    city.campaign
+                        .employ(profession)
+                        .map_err(|_| invalid("invalid employment"))?;
+                    continue;
+                }
+                Decision::LetGo(id) => {
+                    let id = sim::soldiers::SoldierId(*id);
+                    if self.version < BUREAU || city.campaign.let_go(id).is_err() {
+                        return Err(invalid("invalid dismissal"));
+                    }
+                    continue;
+                }
+                Decision::Lease(code) => {
+                    let outpost = sim::outposts::Outpost::from_code(code)
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown outpost"))?;
+                    city.campaign
+                        .lease(outpost)
+                        .map_err(|_| invalid("invalid lease"))?;
+                    continue;
+                }
+                Decision::EndLease(code) => {
+                    let outpost = sim::outposts::Outpost::from_code(code)
+                        .filter(|_| self.version >= BUREAU)
+                        .ok_or_else(|| invalid("unknown outpost"))?;
+                    city.campaign
+                        .end_lease(outpost)
+                        .map_err(|_| invalid("invalid lease"))?;
+                    continue;
+                }
+                Decision::Graft(id) => {
+                    if self.version < GRAFTS {
+                        return Err(invalid("unknown operation"));
+                    }
+                    city.campaign
+                        .graft(sim::soldiers::SoldierId(*id))
+                        .map_err(|_| invalid("invalid operation"))?;
                     continue;
                 }
                 Decision::Link { clue, thread } => {
@@ -822,6 +929,35 @@ impl Slot {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
     }
+    pub fn employ(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::Employ(id.0));
+    }
+    pub fn let_go(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::LetGo(id.0));
+    }
+    pub fn lease(&mut self, outpost: sim::outposts::Outpost) {
+        let code = outpost.code().into();
+        self.journal.history.push(Decision::Lease(code));
+    }
+    pub fn end_lease(&mut self, outpost: sim::outposts::Outpost) {
+        let code = outpost.code().into();
+        self.journal.history.push(Decision::EndLease(code));
+    }
+    pub fn share(
+        &mut self,
+        finding: sim::city::Knowledge,
+        faction: sim::grid::FactionId,
+        payment: sim::city::Payment,
+    ) {
+        self.journal.history.push(Decision::Share {
+            finding: finding.code().into(),
+            with: faction.0,
+            payment,
+        });
+    }
+    pub fn graft(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::Graft(id.0));
+    }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {
             clue: link.clue.code(),
@@ -917,6 +1053,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
     Journal {
         version: VERSION,
         morning_shift: opening,
+        lost_tomas: false,
         seed: Some(seed),
         original_days: 0,
         pre_shift_days: 0,
@@ -1160,7 +1297,7 @@ mod tests {
     /// A campaign saved after doing that must still load.
     #[test]
     fn an_opening_saved_inside_the_open_lift_still_loads() {
-        let mut city = CityLayer::new(Campaign::opening(PROTOTYPE_SEED), Vec::new());
+        let mut city = CityLayer::new(Campaign::opening_without_tomas(PROTOTYPE_SEED), Vec::new());
         let plan = city.campaign.mission().unwrap();
         let old = Layout::capture(
             plan.city_seed,

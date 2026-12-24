@@ -1,5 +1,5 @@
-//! Renders the research page, the case boards, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|battle] [width height scale]
+//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|battle] [width height scale]
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -10,16 +10,16 @@ use megacity_tactics::city::CityLayer;
 use sim::battle::{Battle, Outcome, Side, Unit};
 use sim::boards::Thread;
 use sim::catalogue::{Card, Encounters};
-use sim::city::Campaign;
+use sim::city::{Campaign, Graft, SpecimenChoice};
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
-use sim::equipment::{Armour, Item};
+use sim::equipment::{Armour, Belt, Item, MainWeapon, Pouch};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::headquarters::Room;
 use sim::projects::{Briefing, Project};
 use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
 use sim::replay::SimState;
-use sim::results::mission_report;
+use sim::results::{Disclosure, mission_report};
 use sim::soldiers::{Lineup, Service};
 use sim::turn::UnitId;
 
@@ -27,7 +27,7 @@ use sim::turn::UnitId;
 struct Out(String);
 
 #[derive(Resource)]
-struct Boards(bool);
+struct Mode(String);
 
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
@@ -56,24 +56,46 @@ fn scene() -> SimState {
     SimState::mission(pump_street_gap(12), 3, battle, 0)
 }
 
-/// A campaign that has met all three creatures and finished half of its web.
+/// A campaign that answers its calls, has met every creature and finished most of its web.
 fn veteran() -> Campaign {
+    use sim::disclosure::Filing;
     let (mut c, _) = Campaign::prototype();
     let mut met = false;
-    while c.day() < 90 {
+    let first = [
+        Item::Main(MainWeapon::CellCarbine),
+        Item::Belt(Pouch::First, Belt::FieldStim),
+    ];
+    for item in first {
+        c.buy(item).expect("funds for a first look");
+    }
+    while c.day() < 120 {
         for room in Room::ALL {
             let _ = c.restore(room);
         }
+        let _ = c.study_heat_organ();
+        let _ = c.study_vatborn();
         for project in Project::ALL {
             if !matches!(project, Project::LinkedSights | Project::QuietRounds) {
                 let _ = c.research(project);
             }
         }
-        if c.researched(Project::SealedSuit) && c.researched(Project::BulwarkPlate) {
+        let done = [
+            Project::SealedSuit,
+            Project::BulwarkPlate,
+            Project::MuscleGrafts,
+            Project::HeatCell,
+        ];
+        if done.into_iter().all(|p| c.researched(p)) {
             break;
         }
-        let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
-        if let Some(district) = case.map(|d| d.id).filter(|_| !met) {
+        // Any one case shows the creatures that need no case of their own.
+        let wanted = c.districts().iter().find(|d| {
+            c.incident(d.id).is_some_and(|case| {
+                !met || c.stoker_intel(d.id).is_some() || case.graft == Some(Graft::Vatborn)
+            })
+        });
+        let any = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+        if let Some(district) = wanted.or_else(any).map(|d| d.id) {
             met = true;
             let plan = c.launch(district).expect("an open case");
             let mut report = mission_report(&c.start_operation(plan), plan.context);
@@ -84,7 +106,10 @@ fn veteran() -> Campaign {
                 .collect();
             report.encounters =
                 Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
-            c.debrief(&report).expect("a finished case");
+            let body = (plan.graft == Some(Graft::Vatborn)).then_some(SpecimenChoice::Retain);
+            let filing = Filing::Account(Disclosure::Suppress);
+            c.file_report(&report, filing, body)
+                .expect("a finished case");
         } else {
             c.wait().expect("no mission");
         }
@@ -128,6 +153,25 @@ fn detective(questions: usize) -> Campaign {
     c
 }
 
+/// Restore Quarters, then sign two people and lease two rooms.
+fn employer() -> Campaign {
+    use sim::{outposts::Outpost, staff::Profession};
+    let (mut c, _) = Campaign::prototype();
+    c.lease(Outpost::Annex).expect("a willing landlord");
+    c.lease(Outpost::Workshop).expect("a willing landlord");
+    c.restore(Room::Quarters).expect("a free crew");
+    c.wait().expect("no mission");
+    c.employ(Profession::Engineer).expect("a free post");
+    c.research(Project::Signals).expect("a free desk");
+    while c.funding() < 60 && c.day() < 40 {
+        c.wait().expect("no mission");
+    }
+    let _ = c.employ(Profession::Medic);
+    let _ = c.research(Project::Training);
+    let _ = c.research(Project::Composites);
+    c
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -159,11 +203,13 @@ fn main() {
         enemy_delay: std::time::Duration::from_millis(100),
     })
     .insert_resource(Out(out))
-    .insert_resource(Boards(mode == "board"));
+    .insert_resource(Mode(mode))
+    .insert_resource(megacity_tactics::results::prototype_faction_names());
     if city {
         let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
-            .add_plugins(megacity_tactics::city::CityPlugin);
+            .add_plugins(megacity_tactics::city::CityPlugin)
+            .insert_resource(megacity_tactics::results::prototype_faction_names());
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
         app.add_systems(
             PreUpdate,
@@ -189,6 +235,8 @@ enum Step {
     Key(KeyCode),
     Shot(&'static str),
     Skip,
+    /// Jump to a campaign with people on the payroll and two leases.
+    Hire,
     /// Jump to a campaign with this many questions answered.
     Solve(usize),
 }
@@ -198,7 +246,7 @@ fn drive_city(
     mut frame: Local<u32>,
     mut commands: Commands,
     out: Res<Out>,
-    boards: Res<Boards>,
+    mode: Res<Mode>,
     mut city: ResMut<CityLayer>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
@@ -238,13 +286,48 @@ fn drive_city(
         Shot("3-under-way"),
         Skip,
         Shot("4-later"),
+        Key(KeyCode::ArrowRight),
+        Shot("4-later-creatures"),
+        Press("Share"),
+        Press("Pax Mutual"),
+        Shot("9-share"),
+        Press("License it"),
+        Shot("10-shared"),
         Key(KeyCode::Escape),
         Key(KeyCode::ArrowLeft),
         Key(KeyCode::ArrowRight),
         Key(KeyCode::KeyE),
         Shot("5-equipment"),
+        Press("Greaves carbine"),
+        Key(KeyCode::ArrowRight),
+        Key(KeyCode::ArrowRight),
+        Shot("6-cell-carbine"),
+        Key(KeyCode::Escape),
+        Press("BELT 1"),
+        Key(KeyCode::ArrowDown),
+        Shot("7-field-stim"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyE),
+        Shot("8-file"),
     ];
-    let steps: &[Step] = if boards.0 { &casework } else { &steps };
+    let bureau = [
+        Key(KeyCode::KeyB),
+        Shot("1-ledger"),
+        Press("Staff and outposts"),
+        Shot("2-no-posts"),
+        Hire,
+        Shot("3-staff"),
+        Press("Outposts"),
+        Shot("4-outposts"),
+        Key(KeyCode::Escape),
+        Press("Research"),
+        Shot("5-research"),
+    ];
+    let steps: &[Step] = match mode.0.as_str() {
+        "board" => &casework,
+        "bureau" => &bureau,
+        _ => &steps,
+    };
     *frame += 1;
     let Some(since) = frame.checked_sub(START) else {
         return;
@@ -266,6 +349,7 @@ fn drive_city(
         (2, Press(_)) => mouse.press(MouseButton::Left),
         (3, Press(_)) => mouse.release(MouseButton::Left),
         (0, Skip) => city.campaign = veteran(),
+        (0, Hire) => city.campaign = employer(),
         (0, Solve(questions)) => city.campaign = detective(*questions),
         (12, Shot(name)) => capture(&mut commands, &out, name),
         _ => {}

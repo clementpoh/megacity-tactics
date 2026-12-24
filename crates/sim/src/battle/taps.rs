@@ -1,7 +1,8 @@
 //! Two Taps. The staff gallery runs behind glass along the north edge.
-//! Actions are taken at its public bays. Tomas never occupies a squad seat.
+//! Actions are taken at its public bays. Whoever walks it never occupies a squad seat.
 use super::*;
 use crate::{
+    city::Changed,
     civilians::{Affiliation, Civilian},
     fog::Facing,
     grid::{Fixture, Material, TileGridBuilder},
@@ -40,7 +41,8 @@ pub enum Passage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ledger {
     Archive,
-    WithTomas,
+    /// Whoever walked the gallery has it.
+    Taken,
     Secured,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +53,8 @@ pub enum Order {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Encounter {
+    /// Who the badge belongs to. Squads learn it once `identified` is set.
+    pub who: Changed,
     pub lead: Lead,
     pub identified: Option<Identification>,
     pub passage: Passage,
@@ -102,6 +106,10 @@ impl Encounter {
         });
         h.write_u64(self.ledger as u64);
         h.write_u64(self.traced.into());
+        // Hashes recorded before ADR 0054 are all of Tomas.
+        if let Some(code) = self.who.code() {
+            h.write_u64(code.into());
+        }
     }
 }
 
@@ -113,9 +121,11 @@ impl Battle {
         if at != bay(LIFT) || !self.taps.is_some_and(|t| t.passage == Passage::Waiting) {
             return;
         }
-        let ren = self.units().any(|u| {
-            u.down().is_none() && u.soldier().is_some_and(|s| s.id == crate::soldiers::REN)
-        });
+        // Ren only knows the habit from riding with Tomas.
+        let ren = self.taps.is_some_and(|t| t.who == Changed::Tomas)
+            && self.units().any(|u| {
+                u.down().is_none() && u.soldier().is_some_and(|s| s.id == crate::soldiers::REN)
+            });
         if let Some(t) = &mut self.taps {
             t.identified = Some(if ren {
                 Identification::Ren
@@ -135,7 +145,7 @@ impl Battle {
             }
             t.passage = Passage::Walking(x + 1);
             if x + 1 == ARCHIVE && t.ledger == Ledger::Archive {
-                t.ledger = Ledger::WithTomas;
+                t.ledger = Ledger::Taken;
             }
         }
     }
@@ -150,7 +160,7 @@ impl Battle {
             Order::Copy => t.ledger = Ledger::Secured,
             Order::Hold => {
                 t.passage = Passage::Custody;
-                if t.ledger == Ledger::WithTomas {
+                if t.ledger == Ledger::Taken {
                     t.ledger = Ledger::Secured;
                 }
             }
@@ -161,7 +171,7 @@ impl Battle {
     }
 }
 
-pub(crate) fn concourse(lead: Lead, seed: u64, heat: u32) -> SimState {
+pub(crate) fn concourse(who: Changed, lead: Lead, seed: u64, heat: u32) -> SimState {
     let at = |x, y| GridPos { x, y, z: 0 };
     let mut map = TileGridBuilder::new(17, 10, 1);
     // The long southern detour remains available even if the lift is ignored.
@@ -211,6 +221,7 @@ pub(crate) fn concourse(lead: Lead, seed: u64, heat: u32) -> SimState {
     b.set_persistent_exits(true);
     b.set_objective(&grid, Task::Evacuation, None);
     b.taps = Some(Encounter {
+        who,
         lead,
         identified: None,
         passage: Passage::Waiting,

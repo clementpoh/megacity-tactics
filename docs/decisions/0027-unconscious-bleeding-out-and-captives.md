@@ -207,7 +207,7 @@ Clement (2026-12-23) asked for the agreed ideas that were not built yet. This se
 | Sell a horror to Skyward | horrors | 2 × base | −5 if owned | Secrecy −3, spread +10 in Skyward's home district |
 | Put down | horrors | none | none | Frees the place. The body still serves a study |
 
-- **Hired hands since journal 41** ([ADR 0053](0053-armed-groups.md), proposed): their group pays the ransom, with no standing, and a return waits until a statement has named the employer.
+- **Hired hands since journal 41** ([ADR 0053](0053-armed-groups.md), confirmed by Clement on 2026-12-24): their group pays the ransom, with no standing, and a return waits until a statement has named the employer.
 - **Base prices:** gunman 10, Silt 10, Window 15, Stoker 20, Vatborn 20, Bulwark 30.
 - **The owner always learns of a sale to someone else.** Section 5 says "if the owner learns of it"; a hidden roll would make the price impossible to judge.
 - **A faction with Reserved terms buys nothing,** but still takes its own people and property back. Pax never bids for a horror.
@@ -252,6 +252,16 @@ Clement (2026-12-24) asked for the two agreed rules that were still missing, and
 - **Restrain** costs 1 AP next to an unconscious civilian, keeps them down until the mission ends and adds no further harm. They are then released, and never reach headquarters. This includes a Window that has not turned.
 
 Campaign journal 37 records questions and statements, and tactical recording 34 the two orders. Earlier saves and recordings have neither, so they replay unchanged.
+
+## Field stims (2026-12-24)
+
+House Amarant's field stim gets a downed agent up in the field, as the research web lists for C8. The numbers are placeholders and the details are Claude's choices, open to review:
+
+- **1 AP, one use, on an adjacent agent who is bleeding or unconscious.** They are up at once with 4 HP and act on their next turn.
+- **It is not a cure.** They still count as downed, so they need days to recover after the mission.
+- **It works on the squad only.** Civilians and enemies keep their own rules.
+- **Two bodies cannot stand on one tile,** so it is refused while somebody else is there.
+- **Treating someone who is bleeding counts as a save** for the Medic knack and the shared memory, like first aid.
 
 ## Consequences
 

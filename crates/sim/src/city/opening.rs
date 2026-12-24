@@ -16,10 +16,58 @@ pub struct OpeningFile {
 }
 
 impl MissionPlan {
-    /// Only this operation keeps the empty second badge. A later deployment
-    /// of the same people is an ordinary, consecutively numbered squad.
+    /// A later deployment of the same people is an ordinary squad.
     pub fn is_opening(self) -> bool {
-        self.lineup.is_some_and(Lineup::is_opening)
+        self.opening.is_some()
+    }
+}
+
+/// Who comes back from below with a habit or two, and never says why (ADR 0054). They tap
+/// twice, hold doors open and clock in at 06:42.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Changed {
+    /// Campaigns begun before ADR 0054 lost Tomas in the lift.
+    Tomas,
+    Silva,
+    Yip,
+    Bell,
+}
+
+impl Changed {
+    /// Fixed by the campaign seed. It draws nothing from the campaign's own dice, and never
+    /// picks Okoro or Das, who can both be rescued.
+    pub fn cast(seed: u64) -> Self {
+        // An arbitrary constant keeps this apart from the other streams.
+        match Rng::new(seed ^ 0x0642).next_u64() % 3 {
+            0 => Self::Silva,
+            1 => Self::Yip,
+            _ => Self::Bell,
+        }
+    }
+    pub fn inspector(self) -> Option<Inspector> {
+        match self {
+            Self::Tomas => None,
+            Self::Silva => Some(Inspector::Silva),
+            Self::Yip => Some(Inspector::Yip),
+            Self::Bell => Some(Inspector::Bell),
+        }
+    }
+    pub fn name(self) -> &'static str {
+        self.inspector().map_or("Tomas", Inspector::name)
+    }
+    /// Stable wire values. Recordings from before ADR 0054 have none.
+    pub fn code(self) -> Option<u8> {
+        match self {
+            Self::Tomas => None,
+            Self::Silva => Some(1),
+            Self::Yip => Some(2),
+            Self::Bell => Some(3),
+        }
+    }
+    pub fn decode(code: Option<u8>) -> Option<Self> {
+        [Self::Tomas, Self::Silva, Self::Yip, Self::Bell]
+            .into_iter()
+            .find(|who| who.code() == code)
     }
 }
 
@@ -27,16 +75,27 @@ impl Campaign {
     /// The opening mission and founders are authored. `seed` decides the calls and
     /// applicants that follow.
     pub fn opening(seed: u64) -> Self {
+        Self::open_with(seed, Party::Four)
+    }
+
+    /// Continue a campaign begun before ADR 0054, in which the lift takes Tomas.
+    pub fn opening_without_tomas(seed: u64) -> Self {
+        Self::open_with(seed, Party::Six)
+    }
+
+    fn open_with(seed: u64, party: Party) -> Self {
         let mut city = Self::empty(
             prototype_districts(),
             seed,
             Pacing::CurrentFrom(1),
-            Roster::founders(seed),
+            Roster::founders(seed, party),
         );
-        city.casebook.lift_case();
+        city.casebook.lift_case(party);
         let location = Location::ORCHARD;
         let district = location.building().district();
         city.mission = Some(MissionPlan {
+            opening: Some(party),
+            changed: city.changed(),
             response: crate::city::ResponseRules::Original,
             early_ward: None,
             third_shift: None,
@@ -50,7 +109,7 @@ impl Campaign {
             salvage: false,
             spread: false,
             conditions: Some(city.conditions(district)),
-            lineup: Some(Lineup::founders()),
+            lineup: Some(Lineup::founders(party)),
             city_seed: city.city_seed,
             task: Task::Evacuation,
             team: None,
@@ -66,7 +125,16 @@ impl Campaign {
         city
     }
 
-    /// Tomas remains a separate case, outside the district recovery queue.
+    /// Who works below in this campaign (ADR 0054).
+    pub fn changed(&self) -> Changed {
+        if self.casebook.lost_at_lift() {
+            Changed::Tomas
+        } else {
+            Changed::cast(self.city_seed)
+        }
+    }
+
+    /// The five inspectors remain a separate case, outside the district recovery queue.
     pub fn opening_file(&self) -> Option<OpeningFile> {
         self.opening
     }
@@ -110,6 +178,9 @@ pub enum Finding {
     Safe,
     Deceased,
     LowerRegister,
+    /// Walking, and gone again. Only the changed worker (ADR 0054).
+    Sighted,
+    InCustody,
 }
 
 impl Inspector {
@@ -168,7 +239,13 @@ impl Campaign {
             Inspector::Das if file.encounter.is_some_and(|e| e.ledger == Ledger::Secured) => {
                 Finding::LowerRegister
             }
-            _ => Finding::Missing,
+            _ => match file.encounter.filter(|e| e.identified.is_some()) {
+                Some(e) if self.changed().inspector() == Some(who) => match e.passage {
+                    Passage::Custody => Finding::InCustody,
+                    _ => Finding::Sighted,
+                },
+                _ => Finding::Missing,
+            },
         })
     }
     /// Older journals must generate their original incidents before the first new call.
@@ -211,7 +288,7 @@ impl Campaign {
                 team: None,
                 contact: None,
                 graft: None,
-                days_left: self.case_days(),
+                days_left: self.case_days_in(district),
             },
         );
         events.push(CityEvent::IncidentOpened {
@@ -274,7 +351,7 @@ impl Campaign {
                 stance,
                 contact: None,
                 team: None,
-                days_left: self.case_days(),
+                days_left: self.case_days_in(district),
             },
         );
         events.push(CityEvent::IncidentOpened {

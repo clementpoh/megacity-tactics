@@ -2,6 +2,7 @@
 use super::taps::{Encounter, LAST, LIFT, Ledger, Passage, bay};
 use super::*;
 use crate::{
+    city::Changed,
     civilians::{Affiliation, Civilian},
     fog::Facing,
     grid::{Fixture, Material, TileGridBuilder},
@@ -22,8 +23,9 @@ pub const GATE: GridPos = at(12, 4);
 pub const RELEASE: u32 = 3;
 pub const TAKE_ROLL: u32 = (LAST - LIFT + 1) as u32;
 
+/// Where the changed worker was last known to be (ADR 0054).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tomas {
+pub enum Worker {
     Unseen,
     Free,
     InCustody,
@@ -33,13 +35,13 @@ pub enum Tomas {
 pub struct Brief {
     traced: bool,
     ledger: bool,
-    tomas: Tomas,
+    worker: Worker,
 }
 impl Brief {
     pub const PURSUIT: Self = Self {
         traced: false,
         ledger: false,
-        tomas: Tomas::Free,
+        worker: Worker::Free,
     };
     pub fn traced(self) -> bool {
         self.traced
@@ -47,37 +49,37 @@ impl Brief {
     pub fn ledger(self) -> bool {
         self.ledger
     }
-    pub fn tomas(self) -> Tomas {
-        self.tomas
+    pub fn worker(self) -> Worker {
+        self.worker
     }
     pub fn from_case(case: Option<Encounter>) -> Self {
         let sighting = case.filter(|e| e.identified.is_some());
         Self {
             traced: sighting.is_some_and(|e| e.traced),
             ledger: sighting.is_some_and(|e| e.ledger == Ledger::Secured),
-            tomas: match sighting.map(|e| e.passage) {
-                None => Tomas::Unseen,
-                Some(Passage::Custody) => Tomas::InCustody,
-                _ => Tomas::Free,
+            worker: match sighting.map(|e| e.passage) {
+                None => Worker::Unseen,
+                Some(Passage::Custody) => Worker::InCustody,
+                _ => Worker::Free,
             },
         }
     }
     // Stable wire values. Custody at the far lift also secured the ledger.
     pub fn code(self) -> u8 {
-        match self.tomas {
-            Tomas::Unseen => 0,
-            Tomas::Free => 1 + u8::from(self.traced) + 2 * u8::from(self.ledger),
-            Tomas::InCustody => 5 + u8::from(self.traced),
+        match self.worker {
+            Worker::Unseen => 0,
+            Worker::Free => 1 + u8::from(self.traced) + 2 * u8::from(self.ledger),
+            Worker::InCustody => 5 + u8::from(self.traced),
         }
     }
     pub fn decode(code: u8) -> Option<Self> {
         Some(Self {
             traced: matches!(code, 2 | 4 | 6),
             ledger: code >= 3,
-            tomas: match code {
-                0 => Tomas::Unseen,
-                1..=4 => Tomas::Free,
-                5 | 6 => Tomas::InCustody,
+            worker: match code {
+                0 => Worker::Unseen,
+                1..=4 => Worker::Free,
+                5 | 6 => Worker::InCustody,
                 _ => return None,
             },
         })
@@ -87,7 +89,8 @@ impl Brief {
 pub enum Roll {
     AtClock,
     Bureau,
-    Tomas,
+    /// The changed worker left with it.
+    Taken,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Das {
@@ -97,6 +100,8 @@ pub enum Das {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shift {
+    /// Whose badge opens the gate.
+    pub who: Changed,
     pub brief: Brief,
     pub read: bool,
     pub roll: Roll,
@@ -111,7 +116,7 @@ impl Shift {
         self.brief.ledger || self.read
     }
     pub fn gallery(self, round: u32) -> Option<u16> {
-        (self.brief.tomas == Tomas::Free && (1..=TAKE_ROLL).contains(&round))
+        (self.brief.worker == Worker::Free && (1..=TAKE_ROLL).contains(&round))
             .then(|| LIFT + (round - 1) as u16)
     }
     pub(crate) fn markers(self, b: &Battle) -> Vec<GridPos> {
@@ -137,6 +142,10 @@ impl Shift {
         h.write_u64(self.brief.code().into());
         h.write_u64(self.read.into());
         h.write_u64(self.roll as u64);
+        // Hashes recorded before ADR 0054 are all of Tomas.
+        if let Some(code) = self.who.code() {
+            h.write_u64(code.into());
+        }
     }
 }
 impl Battle {
@@ -167,18 +176,18 @@ impl Battle {
     }
     pub(super) fn advance_shift(&mut self, grid: &mut TileGrid) {
         let Some(s) = &mut self.shift else { return };
-        if s.brief.tomas != Tomas::Free {
+        if s.brief.worker != Worker::Free {
             return;
         }
         if self.round_number == RELEASE {
             grid.open_door(GATE);
         }
         if self.round_number == TAKE_ROLL && s.roll == Roll::AtClock {
-            s.roll = Roll::Tomas;
+            s.roll = Roll::Taken;
         }
     }
 }
-pub(crate) fn excavation(brief: Brief, seed: u64, heat: u32) -> SimState {
+pub(crate) fn excavation(who: Changed, brief: Brief, seed: u64, heat: u32) -> SimState {
     let mut map = TileGridBuilder::new(18, 12, 1);
     for x in 0..18 {
         for y in 0..12 {
@@ -210,7 +219,7 @@ pub(crate) fn excavation(brief: Brief, seed: u64, heat: u32) -> SimState {
         map.exit(exit);
     }
     let mut grid = map.build();
-    if brief.tomas == Tomas::InCustody {
+    if brief.worker == Worker::InCustody {
         grid.open_door(GATE);
     }
     let mut units = squad_units(2, 4, [Facing::SouthEast; 4]);
@@ -220,6 +229,7 @@ pub(crate) fn excavation(brief: Brief, seed: u64, heat: u32) -> SimState {
     b.set_persistent_exits(true);
     b.set_objective(&grid, Task::Rescue, None);
     b.shift = Some(Shift {
+        who,
         brief,
         read: false,
         roll: Roll::AtClock,

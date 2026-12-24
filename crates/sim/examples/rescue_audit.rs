@@ -12,7 +12,10 @@ use sim::{
 
 fn main() -> Result<(), &'static str> {
     for (name, state) in [
-        ("Orchard Row", sim::orchard::mission()),
+        (
+            "Orchard Row",
+            sim::orchard::mission(sim::orchard::Party::Four),
+        ),
         (
             "East Ward",
             SimState::trial(TrialKind::EastWard)

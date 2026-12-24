@@ -156,12 +156,12 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         for _ in 0..60 {
             app.update();
         }
-        assert_eq!(count(&mut app, "Last seen at the upper lift doors"), 1);
+        assert_eq!(count(&mut app, "The lift came up empty"), 1);
         assert_eq!(count(&mut app, "Take command"), 1);
         assert_eq!(count(&mut app, "End turn"), 0);
         assert_eq!(
             app.world().resource::<megacity_tactics::View>().0.level(),
-            0
+            1
         );
         assert_eq!(app.world().resource::<BattleSim>().version(), before);
         tap(&mut app, KeyCode::Enter);
@@ -172,11 +172,12 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         assert!(sim.log().is_empty());
         assert_eq!(
             state_hash(sim.state()),
-            state_hash(&sim::orchard::search().with_extraction(None))
+            state_hash(&sim::orchard::search(sim::orchard::Party::Four).with_extraction(None))
         );
         assert_eq!(count(&mut app, "Search the flooded gallery"), 1);
         assert_eq!(count(&mut app, "E13"), 0);
-        assert_eq!(count(&mut app, "Tomas missing"), 1);
+        assert_eq!(count(&mut app, "Lift came up empty"), 1);
+        assert_eq!(count(&mut app, "Tomas missing"), 0);
         assert_eq!(
             app.world().resource::<megacity_tactics::View>().0.level(),
             1
@@ -188,7 +189,7 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
                 .battle()
                 .unwrap()
                 .active(),
-            Some(UnitId(3))
+            Some(UnitId(2))
         );
         let checkpoint = std::fs::read_dir(dir.path())
             .unwrap()
@@ -202,7 +203,7 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         app.world_mut().resource_mut::<BattleSim>().restart();
         assert_eq!(
             state_hash(app.world().resource::<BattleSim>().state()),
-            state_hash(&sim::orchard::search().with_extraction(None))
+            state_hash(&sim::orchard::search(sim::orchard::Party::Four).with_extraction(None))
         );
     }
 }
@@ -220,12 +221,12 @@ fn restarting_the_investigation_clears_the_evidence_and_restores_the_party() {
     assert!(sim.log().is_empty());
     assert_eq!(
         state_hash(sim.state()),
-        state_hash(&sim::orchard::mission())
+        state_hash(&sim::orchard::mission(sim::orchard::Party::Four))
     );
 }
 
 #[test]
-fn restarting_during_the_ride_or_from_the_file_restores_six() {
+fn restarting_during_the_call_or_from_the_file_starts_again() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = investigation(&dir);
     for ticks in [3, 35, 60] {
@@ -244,7 +245,7 @@ fn restarting_during_the_ride_or_from_the_file_restores_six() {
         );
         assert_eq!(
             state_hash(app.world().resource::<BattleSim>().state()),
-            state_hash(&sim::orchard::mission())
+            state_hash(&sim::orchard::mission(sim::orchard::Party::Four))
         );
     }
 }
@@ -331,10 +332,48 @@ fn campaign(app: &App) -> &sim::city::Campaign {
 
 #[test]
 fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
+    play_the_chapter(false);
+}
+
+/// A campaign begun before ADR 0054, saved by each of the versions it passed through.
+#[test]
+fn a_campaign_that_lost_tomas_plays_on_through_every_older_save() {
+    play_the_chapter(true);
+}
+
+/// An older save that had not taken command yet has nothing to keep.
+#[test]
+fn an_older_save_still_at_the_tram_stop_starts_the_new_opening() {
+    let dir = tempfile::tempdir().unwrap();
+    drop(game(&dir, true));
+    edit_save(&dir, |save| save["version"] = 41.into());
+    let app = game(&dir, true);
+    assert_eq!(campaign(&app).roster().members().len(), 4);
+    assert_ne!(campaign(&app).changed(), sim::city::Changed::Tomas);
+}
+
+fn edit_save(dir: &tempfile::TempDir, edit: impl FnOnce(&mut serde_json::Value)) {
+    let path = dir.path().join("campaign.json");
+    let mut save = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    edit(&mut save);
+    std::fs::write(path, save.to_string()).unwrap();
+}
+
+fn lost_tomas(app: &App) -> bool {
+    campaign(app).changed() == sim::city::Changed::Tomas
+}
+
+fn play_the_chapter(lost: bool) {
     use sim::city::{Disposition, INCIDENT_DAYS};
     use sim::sites::Building;
     let dir = tempfile::tempdir().unwrap();
     let mut app = game(&dir, true);
+    if lost {
+        drop(app);
+        edit_save(&dir, |save| save["lost_tomas"] = true.into());
+        app = game(&dir, true);
+    }
+    assert_eq!(lost_tomas(&app), lost);
     assert!(count(&mut app, "Five inspectors overdue") > 0);
     tap(&mut app, KeyCode::Digit2);
     for _ in 0..6 {
@@ -349,12 +388,16 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     let path = dir.path().join("campaign.json");
     let mut edited: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    // A v17 opening precedes day one. Upgrading at the lift must not
-    // suppress the first ordinary assignment's new premises coverage.
-    edited["version"] = 17.into();
-    edited.as_object_mut().unwrap().remove("pre_contract_days");
-    std::fs::write(&path, edited.to_string()).unwrap();
-    edited["active"]["chosen"][1] = sim::soldiers::TOMAS.0.into();
+    if lost {
+        // A v17 opening precedes day one. Upgrading at the lift must not
+        // suppress the first ordinary assignment's new premises coverage.
+        edited["version"] = 17.into();
+        let fields = edited.as_object_mut().unwrap();
+        fields.remove("pre_contract_days");
+        fields.remove("lost_tomas");
+        std::fs::write(&path, edited.to_string()).unwrap();
+    }
+    edited["active"]["chosen"][1] = sim::soldiers::CASS.0.into();
     let bad = dir.path().join("wrong-badges.json");
     std::fs::write(&bad, edited.to_string()).unwrap();
     assert!(megacity_tactics::saves::install_opening(&mut App::new(), bad).is_err());
@@ -385,6 +428,7 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
         filed
             .history(sim::soldiers::TOMAS)
             .any(|entry| entry.event == sim::city::ServiceEvent::MissingAtLift)
+            == lost
     );
     assert!(filed.opening_file().unwrap().search.contact);
     assert!(filed.mission().is_none());
@@ -395,7 +439,11 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
             .iter()
             .map(|m| m.soldier.id.given_name())
             .collect::<Vec<_>>(),
-        ["Sera", "Imani", "Ren", "Cass", "Vale"]
+        if lost {
+            vec!["Sera", "Imani", "Ren", "Cass", "Vale"]
+        } else {
+            vec!["Sera", "Tomas", "Imani", "Vale"]
+        }
     );
     assert_eq!(
         filed
@@ -414,7 +462,12 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
             .name(),
         "J. Okoro"
     );
-    assert_eq!(count(&mut app, "Tomas missing"), 1);
+    let case = if lost {
+        "Tomas missing"
+    } else {
+        "Inspection crew · Orchard Row"
+    };
+    assert_eq!(count(&mut app, case), 1);
     let mut app = game(&dir, true);
     assert_eq!(campaign(&app), &filed);
     assert_eq!(count(&mut app, "FIELD STAFF"), 1);
@@ -449,9 +502,22 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     );
     tap(&mut app, KeyCode::KeyB);
     assert_eq!(count(&mut app, "Four inspectors missing"), 1);
-    assert_eq!(count(&mut app, "Tomas missing"), 1);
+    assert_eq!(count(&mut app, case), 1);
+    if !lost {
+        assert_eq!(count(&mut app, "Tomas missing"), 0);
+        assert_eq!(count(&mut app, "I didn’t look back"), 1);
+        click_hq(&mut app, "Crew file");
+        app.update();
+        assert_eq!(count(&mut app, "INSPECTION CREW"), 1);
+        assert_eq!(count(&mut app, "J. Okoro    Safe"), 1);
+        // Nobody has met the worker yet, so the file does not say who it is.
+        assert_eq!(count(&mut app, "Missing · Orchard Row register"), 4);
+        tap(&mut app, KeyCode::Escape);
+    }
     tap(&mut app, KeyCode::Escape);
-    upgrade_day_five(&path);
+    if lost {
+        upgrade_day_five(&path);
+    }
     two_taps_after_okoro(&dir, app);
 }
 
@@ -470,7 +536,7 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
     old
 }
 
-/// Take the mission that just started back to the packed block of journals through v41, so
+/// Take the mission that just started back to the packed block of journals through v45, so
 /// that what is played from here can stand in for an older journal.
 fn repack(app: &App, path: &std::path::Path) {
     let mut packed = campaign(app).clone();
@@ -629,7 +695,14 @@ fn two_taps_after_okoro(dir: &tempfile::TempDir, mut app: App) {
         .unwrap()
         .two_taps()
         .unwrap();
-    assert_eq!(t.identified, Some(Identification::Ren));
+    let lost = lost_tomas(&app);
+    let (name, met) = (t.who.name(), t.identified);
+    let expected = if lost {
+        Identification::Ren
+    } else {
+        Identification::LiftLog
+    };
+    assert_eq!(met, Some(expected));
     assert_eq!(t.passage, Passage::Custody);
     assert!(t.traced);
     assert_eq!(t.ledger, Ledger::Secured);
@@ -637,26 +710,23 @@ fn two_taps_after_okoro(dir: &tempfile::TempDir, mut app: App) {
     for _ in 0..20 {
         app.update();
     }
-    assert!(count(&mut app, "Tomas in custody") > 0);
+    let custody = format!("{name} in custody");
+    assert!(count(&mut app, &custody) > 0);
     tap(&mut app, KeyCode::Enter);
     let mut app = game(dir, true);
     let c = campaign(&app);
     assert_eq!(c.opening_file().unwrap().encounter, Some(t));
     assert_eq!(
         INSPECTORS.map(|who| c.inspector_file(who).unwrap()),
-        [
-            Finding::Missing,
-            Finding::Safe,
-            Finding::LowerRegister,
-            Finding::Missing,
-            Finding::Missing
-        ]
+        register(c, [Finding::Safe, Finding::LowerRegister])
     );
     tap(&mut app, KeyCode::KeyB);
-    assert_eq!(count(&mut app, "Tomas in custody"), 1);
+    assert_eq!(count(&mut app, &custody), 1);
     assert_eq!(count(&mut app, "P. Das signed in below"), 1);
     tap(&mut app, KeyCode::Escape);
-    upgrade_before_b42(&dir.path().join("campaign.json"));
+    if lost {
+        upgrade_before_b42(&dir.path().join("campaign.json"));
+    }
     below_after_custody(dir, app);
 }
 
@@ -715,7 +785,7 @@ fn upgrade_before_b42(path: &std::path::Path) {
 
 fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
     use sim::{
-        battle::shift::{CLOCK, Das, Roll, Tomas},
+        battle::shift::{CLOCK, Das, Roll, Worker},
         city::{Finding, INSPECTORS},
         sites::Building,
     };
@@ -730,10 +800,10 @@ fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
         tap(&mut app, KeyCode::Space);
     }
     tap(&mut app, KeyCode::Digit4);
-    assert!(count(&mut app, "volunteered the east gate code") > 0);
+    assert!(count(&mut app, "Their badge opens the east gate") > 0);
     tap(&mut app, KeyCode::Enter);
     let brief = campaign(&app).mission().unwrap().third_shift.unwrap();
-    assert_eq!(brief.tomas(), Tomas::InCustody);
+    assert_eq!(brief.worker(), Worker::InCustody);
     assert!(brief.ledger() && brief.traced());
     repack(&app, &dir.path().join("campaign.json"));
     let mut app = game(dir, true);
@@ -800,18 +870,26 @@ fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
     );
     assert_eq!(
         INSPECTORS.map(|i| city.inspector_file(i).unwrap()),
-        [
-            Finding::Missing,
-            Finding::Safe,
-            Finding::Safe,
-            Finding::Missing,
-            Finding::Missing
-        ]
+        register(city, [Finding::Safe, Finding::Safe])
     );
     tap(&mut app, KeyCode::KeyB);
     assert_eq!(count(&mut app, "P. Das safe · Master roll secured"), 1);
     tap(&mut app, KeyCode::Escape);
     returnee_assessment(dir, app);
+}
+
+/// The five names in order, with the worker's custody on their own entry.
+fn register(
+    c: &sim::city::Campaign,
+    [okoro, das]: [sim::city::Finding; 2],
+) -> [sim::city::Finding; 5] {
+    use sim::city::{Finding, INSPECTORS, Inspector};
+    INSPECTORS.map(|who| match who {
+        Inspector::Okoro => okoro,
+        Inspector::Das => das,
+        _ if c.changed().inspector() == Some(who) => Finding::InCustody,
+        _ => Finding::Missing,
+    })
 }
 
 // Use the actual HQ buttons, with the rectangle supplied by the headless test.
@@ -853,9 +931,11 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     // Replay a pre-assessment journal after the roll was secured.
     let mut old: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    old["version"] = 26.into();
-    without_issue(&mut old);
-    std::fs::write(&path, old.to_string()).unwrap();
+    if lost_tomas(&app) {
+        old["version"] = 26.into();
+        without_issue(&mut old);
+        std::fs::write(&path, old.to_string()).unwrap();
+    }
     app = game(dir, true);
     tap(&mut app, KeyCode::Space);
     assert!(campaign(&app).returnees().is_none());
@@ -917,7 +997,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 42);
+    assert_eq!(invalid["version"], 46);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();
@@ -1114,7 +1194,7 @@ fn third_shift_without_a_ledger_reveals_the_post_at_the_time_desk() {
     );
     app.world_mut().resource_mut::<BattleSim>().restart();
     assert!(!marked(&app));
-    // Let Tomas take the roll. The ordinary rescue route must still work.
+    // Let the worker take the roll. The ordinary rescue route must still work.
     for _ in 0..60 {
         let mut sim = app.world_mut().resource_mut::<BattleSim>();
         if sim.battle().unwrap().round_number() >= 8 {
@@ -1127,7 +1207,7 @@ fn third_shift_without_a_ledger_reveals_the_post_at_the_time_desk() {
     let b = app.world().resource::<BattleSim>().battle().unwrap();
     let r = b.field_report().unwrap().shift.unwrap();
     assert_eq!(r.das, sim::battle::shift::Das::Rescued);
-    assert_eq!(r.shift.roll, sim::battle::shift::Roll::Tomas);
+    assert_eq!(r.shift.roll, sim::battle::shift::Roll::Taken);
     assert!(r.shift.read);
 }
 

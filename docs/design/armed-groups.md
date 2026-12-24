@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
 
-**Partly playable.** Patrols have names and keep their client secret. The behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. The behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
 
 The factions of Daymark do not send their own people to raid each other. They hire someone. These are the people they hire.
 
@@ -17,6 +17,24 @@ The factions of Daymark do not send their own people to raid each other. They hi
 | **Old Garrison** (mercenaries) | Heirs of the founders' disbanded soldiers | Blow through walls, later in the campaign | The Senate, which disbanded them | Pax Mutual |
 
 **House security is separate.** Wellspring's wardens and the Conservancy's bailiffs wear their own colours and guard their own buildings. They are [rosters under a faction](factions.md#minor-organizations), and Pax remains the city's private police.
+
+## How you tell them apart
+
+**Playable.** Clement asked on 2026-12-24 for each group to have its own icon and its own appearance. The designs are Claude's, for Clement to react to. A faction has a round seal with a brass ring. A hired group has a [stitched cloth patch](art-direction.md#symbols-and-crests), because nobody ever granted it a seal.
+
+| Group | Patch | Clothes | From above |
+| --- | --- | --- | --- |
+| **Tallymen** | Five strokes of a tally, cream on oxblood | Oxblood coat, with a ledger strapped to the back | Black bowler with a cream band |
+| **Sumpers** | A dripping tap on yellow | Yellow oilskins, rubber waders and a coil of red hose | Yellow sou'wester |
+| **Ferrymen** | A laden ferry on teal | Teal jacket, orange straps and a wooden crate | Wide straw hat |
+| **Quiet Hours** | A crescent moon and a keyhole on indigo | Indigo uniform with silver shoulders and no pack | Smooth helmet with a silver ridge |
+| **Old Garrison** | A gatehouse on olive | Olive coat, cream webbing and a blanket roll | Steel helmet with a red crest |
+
+- **The outline differs as well as the colour.** The hat is the part the usual camera sees best, and [colour alone never identifies anyone](art-direction.md#symbols-and-crests).
+- **Everyone in a patrol matches.** They wear the patch on the back and on the breast. The armband still turns gold or orange for a unit's state, and damage still marks the coat.
+- **The patch follows the name.** It appears beside the hover text, on a captive's page, on the ransom and on a statement. The turn order shows it only while an agent can see that enemy, so it never gives away that a hidden one is a creature.
+- **The client stays hidden.** Nothing on the clothes points to who paid. The gear still can.
+- **A turned gunman loses the uniform.** They use the [Window](enemies.md) figure, which has no group.
 
 ## In the field
 
@@ -45,7 +63,7 @@ The client is chosen as it is now: the faction on the worst terms with the raide
 
 Caisson alone issues plate, so plate gives Caisson away. That can stay as an easy first deduction, or another faction can share the kit.
 
-**Captives (built, for Clement to confirm).** Returning a gunman earns standing with the employer, which would name them. So the rules he confirmed earlier change a little for hired hands:
+**Captives (built, confirmed 2026-12-24).** Returning a gunman earns standing with the employer, which would name them. So the rules he confirmed earlier change a little for hired hands:
 
 - **Return** opens once a statement has named the client. Everyone from that raid can then go home for standing.
 - **Ransom** is paid by the group itself. It brings the same funds and no standing.
@@ -114,6 +132,5 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 ## Open
 
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
-- Whether returning a captive should wait for a statement, as built.
 - Whether an Evenhand loan is a tempting choice or only a trap. The player must see the price before accepting.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.

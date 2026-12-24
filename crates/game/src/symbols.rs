@@ -5,6 +5,7 @@
 use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
+    crews::Crew,
     equipment::{Armour, Belt, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
@@ -135,6 +136,7 @@ sheet! {
     Gear {
         Carbine,
         MarksmanRifle,
+        CellCarbine,
         Knife,
         Baton,
         Pistol,
@@ -148,6 +150,7 @@ sheet! {
         EmptyBelt,
         SteamCanister,
         BreachingCharge,
+        FieldStim,
     }
 }
 
@@ -156,6 +159,7 @@ impl From<Item> for Gear {
         match item {
             Item::Main(MainWeapon::Carbine) => Self::Carbine,
             Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
+            Item::Main(MainWeapon::CellCarbine) => Self::CellCarbine,
             Item::Secondary(Secondary::Knife) => Self::Knife,
             Item::Secondary(Secondary::Baton) => Self::Baton,
             Item::Secondary(Secondary::Pistol) => Self::Pistol,
@@ -169,6 +173,7 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::None) => Self::EmptyBelt,
             Item::Belt(_, Belt::SteamCanister) => Self::SteamCanister,
             Item::Belt(_, Belt::BreachingCharge) => Self::BreachingCharge,
+            Item::Belt(_, Belt::FieldStim) => Self::FieldStim,
         }
     }
 }
@@ -192,11 +197,12 @@ impl Figure {
 
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
-        grid_cell(
-            main as usize * columns + armour as usize,
-            columns,
-            Self::SIZE,
-        )
+        let row = match main {
+            // The cell carbine is built on the same body and has no painting of its own yet.
+            MainWeapon::Carbine | MainWeapon::CellCarbine => 0,
+            MainWeapon::MarksmanRifle => 1,
+        };
+        grid_cell(row * columns + armour as usize, columns, Self::SIZE)
     }
 }
 
@@ -267,11 +273,21 @@ impl Crest {
     }
 }
 
+/// A gang or private force wears a cloth patch, where a faction has a seal (ADR 0053).
+/// The patches are in `Crew::ALL` order in `art/ui/crews.svg`, in full colour.
+pub(crate) fn patch_rect(crew: Crew) -> Rect {
+    cell(crew as usize, Crew::ALL.len(), 64.)
+}
+
+pub(crate) const PATCH_SHEET: &str = "ui/crews.png";
+pub(crate) const PATCH_SHEET_SIZE: Vec2 = Vec2::new(340., 68.);
+
 /// A picture beside a label or inside a button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mark {
     Symbol(Symbol),
     Crest(Crest),
+    Patch(Crew),
     /// A battle order, drawn as it is on the action bar.
     Order(Icon),
 }
@@ -296,6 +312,7 @@ pub fn item_name(item: Item) -> &'static str {
     match item {
         Item::Main(MainWeapon::Carbine) => "Carbine",
         Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
+        Item::Main(MainWeapon::CellCarbine) => "Cell carbine",
         Item::Secondary(Secondary::Knife) => "Knife",
         Item::Secondary(Secondary::Baton) => "Stun baton",
         Item::Secondary(Secondary::Pistol) => "Pistol",
@@ -309,6 +326,7 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Belt(_, Belt::None) => "Empty",
         Item::Belt(_, Belt::SteamCanister) => "Steam canister",
         Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
+        Item::Belt(_, Belt::FieldStim) => "Field stim",
     }
 }
 
@@ -330,6 +348,7 @@ pub(crate) fn made_name(item: Item, maker: Option<Maker>) -> String {
 pub struct Symbols {
     symbols: Handle<Image>,
     crests: Handle<Image>,
+    patches: Handle<Image>,
     ribbons: Handle<Image>,
     orders: Handle<Image>,
     gear: Handle<Image>,
@@ -346,6 +365,7 @@ impl FromWorld for Symbols {
         Self {
             symbols: load("ui/symbols.png"),
             crests: load("ui/crests.png"),
+            patches: load(PATCH_SHEET),
             ribbons: load("ui/commendations.png"),
             orders: load("ui/tactical.png"),
             gear: load("ui/equipment.png"),
@@ -356,11 +376,12 @@ impl FromWorld for Symbols {
 }
 
 impl Symbols {
-    /// A crest keeps its own colours, so only a symbol takes the tint.
+    /// A crest or patch keeps its own colours, so only a symbol takes the tint.
     pub(crate) fn mark(&self, p: &mut ChildSpawnerCommands, mark: Mark, size: f32, color: Color) {
         match mark {
             Mark::Symbol(s) => p.spawn(self.symbol(s, size, color)),
             Mark::Crest(c) => p.spawn(self.crest(c, size)),
+            Mark::Patch(c) => p.spawn(self.patch(c, size)),
             Mark::Order(o) => p.spawn((
                 Name::new(format!("{o:?} order")),
                 draw(self.orders.clone(), o.rect(), size, color),
@@ -418,6 +439,13 @@ impl Symbols {
         (
             Name::new(format!("{} ribbon", ribbon.title())),
             draw(self.ribbons.clone(), ribbon.rect(), size, Color::WHITE),
+        )
+    }
+
+    pub fn patch(&self, crew: Crew, size: f32) -> impl Bundle + use<> {
+        (
+            Name::new(format!("{crew:?} patch")),
+            draw(self.patches.clone(), patch_rect(crew), size, Color::WHITE),
         )
     }
 
@@ -537,6 +565,13 @@ mod tests {
             UVec2::new(340, 204),
             &cells,
         );
+        let cells = Crew::ALL.map(|c| (format!("{c:?}"), patch_rect(c)));
+        check(
+            include_bytes!("../assets/ui/crews.png"),
+            include_str!("../../../art/ui/crews.svg"),
+            PATCH_SHEET_SIZE.as_uvec2(),
+            &cells,
+        );
     }
 
     #[test]
@@ -545,12 +580,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 784),
+                UVec2::new(1040, 980),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 208),
+                UVec2::new(272, 260),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));

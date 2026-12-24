@@ -33,6 +33,8 @@ fn main() -> Result<(), String> {
                 graft: None,
                 stoker: None,
                 large_stoker: false,
+                opening: None,
+                changed: sim::city::Changed::Silva,
                 issue: None,
                 crew: None,
                 salvage: false,

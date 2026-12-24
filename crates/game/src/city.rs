@@ -485,7 +485,8 @@ fn city_keys(
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
             match (selection.screen, selection.office) {
                 (Screen::Office, OfficePage::History(id, _))
-                    if id == sim::soldiers::TOMAS
+                    if (id == sim::soldiers::TOMAS
+                        && city.campaign.changed() == sim::city::Changed::Tomas)
                         || city
                             .campaign
                             .roster()
@@ -508,11 +509,15 @@ fn city_keys(
                     Screen::Office,
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
-                    | OfficePage::Research
+                    | OfficePage::Research(_)
+                    | OfficePage::Staff(_)
+                    | OfficePage::Outposts
+                    | OfficePage::Sharing(..)
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
                     | OfficePage::Returnees
+                    | OfficePage::Inspectors
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
                     | OfficePage::Person(_),
@@ -560,8 +565,36 @@ fn city_keys(
                 return;
             }
             if click == Some(Action::ResearchDesk) {
-                selection.office = OfficePage::Research;
+                selection.office = OfficePage::Research(hud::Shelf::default());
                 city.refusal = None;
+                return;
+            }
+            if click == Some(Action::Staff) {
+                selection.office = OfficePage::Staff(0);
+                city.refusal = None;
+                return;
+            }
+            if click == Some(Action::Outposts) {
+                selection.office = OfficePage::Outposts;
+                city.refusal = None;
+                return;
+            }
+            if let Some(Action::Sharing(finding)) = click {
+                selection.office = hud::sharing::opening(&city.campaign, finding);
+                city.refusal = None;
+                return;
+            }
+            if let Some(Action::Recipients(finding, faction)) = click {
+                selection.office = OfficePage::Sharing(finding, Some(faction));
+                return;
+            }
+            if let Some(Action::Share(finding, faction, payment)) = click {
+                city.refusal = city.campaign.share(finding, faction, payment).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.share(finding, faction, payment);
+                }
                 return;
             }
             if click == Some(Action::CaseBoard) {
@@ -697,6 +730,10 @@ fn city_keys(
                 selection.office = OfficePage::Memorial(0);
                 return;
             }
+            if click == Some(Action::Inspectors) {
+                selection.office = OfficePage::Inspectors;
+                return;
+            }
             if let Some(Action::History(id, page)) = click {
                 selection.office = OfficePage::History(id, page);
                 return;
@@ -711,7 +748,17 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ (OfficePage::Laboratory | OfficePage::Research) => page,
+                    page @ (OfficePage::Laboratory
+                    | OfficePage::Sharing(..)
+                    | OfficePage::Outposts) => page,
+                    OfficePage::Staff(page) => {
+                        let count = city.campaign.staff().len();
+                        let pages = count.div_ceil(hud::bureau::STAFF_PAGE).max(1);
+                        OfficePage::Staff((page + if next { 1 } else { pages - 1 }) % pages)
+                    }
+                    OfficePage::Research(shelf) => {
+                        OfficePage::Research(shelf.other(&city.campaign).unwrap_or(shelf))
+                    }
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -787,6 +834,47 @@ fn city_keys(
                         && let Some(slot) = save.as_mut()
                     {
                         slot.research(project);
+                    }
+                }
+                Some(Action::Employ(profession)) => match city.campaign.employ(profession) {
+                    Ok(employee) => {
+                        city.refusal = None;
+                        if let Some(slot) = save.as_mut() {
+                            slot.employ(employee.id);
+                        }
+                    }
+                    Err(error) => city.refusal = Some(error),
+                },
+                Some(Action::LetGo(id)) => {
+                    city.refusal = city.campaign.let_go(id).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.let_go(id);
+                    }
+                }
+                Some(Action::Lease(outpost)) => {
+                    city.refusal = city.campaign.lease(outpost).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.lease(outpost);
+                    }
+                }
+                Some(Action::EndLease(outpost)) => {
+                    city.refusal = city.campaign.end_lease(outpost).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.end_lease(outpost);
+                    }
+                }
+                Some(Action::Graft(id)) => {
+                    city.refusal = city.campaign.graft(id).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.graft(id);
                     }
                 }
                 Some(Action::Restore(room)) => {
@@ -1163,6 +1251,71 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::research::name(project),
             hud::research::gives(project)
         ),
+        CityEvent::FindingLeaked {
+            project,
+            outpost,
+            secrecy,
+        } => {
+            let line = format!(
+                "{} has read our work on {}, finished at the {}.",
+                names.name(outpost.landlord()),
+                hud::research::name(project),
+                hud::bureau::premises(outpost)
+            );
+            if secrecy > 0 {
+                format!("{line} Secrecy −{secrecy}.")
+            } else {
+                line
+            }
+        }
+        CityEvent::ClinicTreated { count, secrecy } => format!(
+            "The Amarant clinic treated {count} of our agents and kept its notes. Secrecy −{secrecy}."
+        ),
+        CityEvent::Payday { wages, rent, late } => format!(
+            "Payday: wages −{wages}, rent −{rent}.{}",
+            if late {
+                " The rent left us in debt. Every landlord thinks less of us."
+            } else {
+                ""
+            }
+        ),
+        CityEvent::Evicted { outpost, work } => format!(
+            "{} has locked us out of the {}.{}",
+            names.name(outpost.landlord()),
+            hud::bureau::premises(outpost),
+            work.map_or(String::new(), |project| format!(
+                " Our work on {} is lost and has to start again.",
+                hud::research::name(project)
+            ))
+        ),
+        CityEvent::FindingSoldOn {
+            finding,
+            seller,
+            buyer,
+        } => format!(
+            "{} sold our {} file to {}.",
+            names.name(seller),
+            hud::sharing::name(finding),
+            names.name(buyer)
+        ),
+        CityEvent::LicencePaid {
+            finding,
+            holder,
+            amount,
+        } => format!(
+            "{} paid {amount} funds for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
+        CityEvent::LicenceEnded { finding, holder } => format!(
+            "{} has stopped paying for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
+        CityEvent::GraftsKnown { standing } => format!(
+            "House Amarant knows about our grafts · Standing {}",
+            signed(standing)
+        ),
         CityEvent::ClueFiled { clue, district: id } => format!(
             "New evidence from {} · {}. Open the case board at HQ.",
             district(id),
@@ -1352,10 +1505,18 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NotInvented => "the engineers cannot make that yet",
+        CityError::NotFit => "only for an agent who is fit for duty and has none yet",
         CityError::NoProject => "that project is not open",
+        CityError::AlreadyShared => "we have already been paid for this finding",
+        CityError::NoTrade => "they will not trade for that",
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EvidenceBusy => "the evidence office checks one link at a time",
         CityError::NoLink => "that evidence cannot be checked against this question",
+        CityError::NoApplicant => "nobody else is applying yet",
+        CityError::NoPost => "no free post",
+        CityError::NoLease => "every lease is taken",
+        CityError::LandlordRefuses => "its owner thinks too little of us",
+        CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
         CityError::OutOfStock => "none left in the stores",
@@ -2561,6 +2722,15 @@ mod tests {
         app
     }
 
+    fn patches(app: &mut App, crew: sim::crews::Crew) -> usize {
+        let name = format!("{crew:?} patch");
+        let mut names = app.world_mut().query::<&Name>();
+        names
+            .iter(app.world())
+            .filter(|n| n.as_str() == name)
+            .count()
+    }
+
     #[test]
     fn a_gunman_talks_overnight_and_the_statement_is_used_after_a_reload() {
         use sim::battle::UnitKind;
@@ -2648,6 +2818,8 @@ mod tests {
         let text = hud_text(&mut app);
         let has = |part: &str| text.iter().any(|t| t.contains(part));
         assert!(has(crew.member()) && has("We do not know who paid"));
+        // One patch by the name and one on the ransom.
+        assert_eq!(patches(&mut app, crew), 2);
         assert!(has("A statement naming who paid"));
         assert!(has(&format!("Ransom to {}", crew.name())) && !has("Return to"));
         // An address on bad terms buys nobody, so there may be no sale to describe.
@@ -2679,6 +2851,7 @@ mod tests {
             text.iter()
                 .any(|t| t.ends_with(&format!(" hired {}", crew.name())))
         );
+        assert_eq!(patches(&mut app, crew), 1);
         let before = campaign(&app);
         click(
             &mut app,
@@ -2700,6 +2873,88 @@ mod tests {
         assert!(crate::saves::install(&mut city_app(), old).is_err());
     }
 
+    /// Buy one field stim for the first agent, from the equipment sheet.
+    fn buy_a_field_stim(app: &mut App) {
+        use sim::equipment::{Belt, Item, Pouch, Slot};
+        let campaign = &app.world().resource::<CityLayer>().campaign;
+        let agent = campaign.roster().members()[0].soldier.id;
+        let stim = Item::Belt(Pouch::First, Belt::FieldStim);
+        app.world_mut().resource_mut::<Selection>().loadout = Some(agent);
+        app.update();
+        click(app, Action::Slot(Slot::Belt(Pouch::First)));
+        assert!(hud_text(app).iter().any(|t| t == "None in stores"));
+        app.world_mut().resource_mut::<Selection>().rack.card = Some(stim);
+        app.update();
+        click(app, Action::Buy(stim));
+        click(app, Action::Back);
+    }
+
+    /// From a filed tissue report to an agent with muscle grafts, on the screens and back
+    /// from the save.
+    fn graft_an_agent(path: &std::path::Path) {
+        use sim::headquarters::Room;
+        use sim::projects::Project;
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let mut app = reopened(path);
+        let agent = campaign(&app).roster().members()[0].soldier.id;
+        let wait_until = |app: &mut App, ready: &dyn Fn(&Campaign) -> bool| {
+            for _ in 0..120 {
+                if ready(&campaign(app)) {
+                    return;
+                }
+                click(app, Action::Wait);
+            }
+            panic!(
+                "not ready after 120 days: {} funds",
+                campaign(app).funding()
+            );
+        };
+        let file = |app: &mut App| {
+            app.world_mut().resource_mut::<Selection>().office = OfficePage::Person(agent);
+            app.update();
+        };
+        wait_until(&mut app, &|c| c.clone().restore(Room::Workshop).is_ok());
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Restore(Room::Workshop));
+        for project in [Project::FieldStims, Project::MuscleGrafts] {
+            file(&mut app);
+            assert!(!offers(&mut app, Action::Graft(agent)));
+            app.world_mut().resource_mut::<Selection>().office = OfficePage::Research(default());
+            app.update();
+            if project == Project::MuscleGrafts {
+                assert!(!offers(&mut app, Action::Research(project)));
+                click(&mut app, Action::Next);
+            }
+            wait_until(&mut app, &|c| c.clone().can_research(project).is_ok());
+            click(&mut app, Action::Research(project));
+            wait_until(&mut app, &|c| c.researched(project));
+        }
+        wait_until(&mut app, &|c| c.clone().can_graft(agent).is_ok());
+        file(&mut app);
+        click(&mut app, Action::Graft(agent));
+        let has = |c: &Campaign| {
+            let mut members = c.roster().members().iter();
+            members.any(|m| m.soldier.id == agent && m.soldier.grafted)
+        };
+        assert!(has(&campaign(&app)));
+        assert!(!offers(&mut app, Action::Graft(agent)));
+        let shown = hud_text(&mut app);
+        assert!(shown.iter().any(|t| t.starts_with("Muscle grafts · ")));
+        assert_eq!(campaign(&reopened(path)), campaign(&app));
+
+        // Older versions had no such operation.
+        let saved = std::fs::read(path).unwrap();
+        let mut journal: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+        journal["version"] = 42.into();
+        std::fs::write(path, journal.to_string()).unwrap();
+        let refused = crate::saves::install(&mut city_app(), path.to_owned());
+        assert!(refused.unwrap_err().to_string().contains("operation"));
+    }
+
     #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
         use sim::battle::Outcome;
@@ -2714,22 +2969,35 @@ mod tests {
             app
         };
         let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        // The Bureau bought a stim on the first day, while Amarant would still sell to it.
+        let mut buyer = load();
+        buy_a_field_stim(&mut buyer);
+        let journal = |bytes: &[u8]| serde_json::from_slice::<serde_json::Value>(bytes).unwrap();
+        let bought = journal(&std::fs::read(&path).unwrap())["history"][0].take();
         std::fs::write(
             &path,
             include_bytes!("../tests/fixtures/vatborn-escape.json"),
         )
         .unwrap();
+        drop(load());
+        let mut escape = journal(&std::fs::read(&path).unwrap());
+        let history = escape["history"].as_array_mut().unwrap();
+        history.insert(0, bought);
+        std::fs::write(&path, escape.to_string()).unwrap();
         let mut app = load();
         let d = sim::sites::Location::ISOLATION_WING.building().district();
         assert_eq!(campaign(&app).day(), 5);
         assert!(campaign(&app).incident(d).unwrap().graft == Some(Graft::Vatborn));
         let records = dir.path().join("records");
-        app.world_mut()
-            .resource_mut::<BattleSim>()
-            .record_to(records.clone());
         click(&mut app, Action::Select(2));
         click(&mut app, Action::Launch(2));
-        let plan = campaign(&app).mission().unwrap();
+        // The version 42 journal below repeats this mission, whose squad began in a block.
+        let mut city = app.world_mut().resource_mut::<CityLayer>();
+        let plan = city.campaign.recall_spread().unwrap();
+        let packed = city.campaign.clone();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        battle.record_to(records.clone());
+        battle.launch_campaign(plan, &packed);
         assert!(plan.graft == Some(Graft::Vatborn));
         for _ in 0..20 {
             app.update();
@@ -2890,6 +3158,7 @@ mod tests {
         assert_eq!(count(&mut again), left);
 
         review_bulwark(&mut load(), true);
+        graft_an_agent(&path);
 
         // Replay the same victory from before filing and hand the body back.
         std::fs::write(&path, unfiled).unwrap();
@@ -2959,6 +3228,61 @@ mod tests {
         assert_eq!(kit(&app), Armour::Vest, "looking is free");
         click(&mut app, Action::Equip(plate));
         assert_eq!(kit(&app), Armour::Plate);
+    }
+
+    #[test]
+    fn staff_and_leases_survive_a_reload() {
+        use sim::{headquarters::Room, outposts::Outpost, staff::Profession};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bureau.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let hire = Action::Employ(Profession::Engineer);
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Staff);
+        assert!(!offers(&mut app, hire), "nowhere to put anyone");
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Restore(Room::Quarters));
+        click(&mut app, Action::Staff);
+        click(&mut app, Action::Wait);
+        click(&mut app, hire);
+        let engineer = campaign(&app).staff()[0];
+        click(&mut app, Action::Outposts);
+        click(&mut app, Action::Lease(Outpost::Workshop));
+        click(&mut app, Action::Lease(Outpost::Clinic));
+        assert!(
+            !offers(&mut app, Action::Lease(Outpost::Annex)),
+            "two at most"
+        );
+        click(&mut app, Action::EndLease(Outpost::Clinic));
+
+        let mut app = load();
+        let c = campaign(&app);
+        assert_eq!(c.staff(), [engineer]);
+        assert!(c.leases().eq([Outpost::Workshop]));
+        // The research page says who else will read the result.
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(sim::projects::Project::Signals));
+        let shared = hud_text(&mut app);
+        assert!(
+            shared.iter().any(|t| t.contains("reads the result")),
+            "{shared:?}"
+        );
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Staff);
+        click(&mut app, Action::LetGo(engineer.id));
+        assert!(campaign(&load()).staff().is_empty());
     }
 
     #[test]
@@ -3072,6 +3396,88 @@ mod tests {
         old["version"] = 31.into();
         let mut unknown = journal;
         unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
+    }
+
+    #[test]
+    fn a_shared_finding_survives_a_reload_and_older_journals_refuse_it() {
+        use sim::{
+            city::{Knowledge, LICENCE_DAYS, Payment, RESALE_DAYS},
+            projects::Project,
+            sites::{PAX, SENATE},
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sharing.json");
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(Project::Composites));
+        for _ in 0..Project::Composites.days() {
+            click(&mut app, Action::Wait);
+        }
+        let weave = Knowledge::Project(Project::Composites);
+        click(&mut app, Action::Sharing(weave));
+        click(&mut app, Action::Recipients(weave, SENATE));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"Ask for favour".to_owned()));
+        assert!(!text.contains(&"Ask for gear".to_owned()), "it makes none");
+        click(&mut app, Action::Recipients(weave, PAX));
+        let text = hud_text(&mut app);
+        for line in [
+            "The gunman on their patrols can wear a composite vest.",
+            "Ask for gear",
+            "License it",
+        ] {
+            assert!(text.contains(&line.to_owned()), "{line}: {text:?}");
+        }
+        assert!(text.iter().any(|t| t.contains("% chance they sell it on")));
+        // A licence pays by the week, and the save keeps count.
+        let licensed = dir.path().join("licensed.json");
+        std::fs::copy(&path, &licensed).unwrap();
+        let mut other = reopened(&licensed);
+        click(&mut other, Action::Office);
+        click(&mut other, Action::ResearchDesk);
+        click(&mut other, Action::Sharing(weave));
+        click(&mut other, Action::Recipients(weave, PAX));
+        click(&mut other, Action::Share(weave, PAX, Payment::Licence));
+        let text = hud_text(&mut other);
+        let line = "holds the licence. Next fee of 3 funds in 7 days.";
+        assert!(text.iter().any(|t| t.ends_with(line)), "{text:?}");
+        click(&mut other, Action::ResearchDesk);
+        for _ in 0..LICENCE_DAYS {
+            click(&mut other, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&licensed)), campaign(&other));
+
+        let before = campaign(&app);
+        click(&mut app, Action::Share(weave, PAX, Payment::Funds));
+        let after = campaign(&app);
+        assert_eq!(after.funding(), before.funding() + weave.price());
+        assert!(after.traded(weave));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"We have had our price for this one.".to_owned()));
+        assert_eq!(campaign(&reopened(&path)), after);
+
+        // Whatever Pax decides, the save decides it the same way.
+        click(&mut app, Action::ResearchDesk);
+        for _ in 0..RESALE_DAYS {
+            click(&mut app, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&path)), campaign(&app));
+
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let share = journal["history"].as_array().unwrap();
+        let share = share.iter().position(|d| d.get("Share").is_some()).unwrap();
+        let mut old = journal.clone();
+        old["version"] = 43.into();
+        let mut unknown = journal;
+        unknown["history"][share]["Share"]["finding"] = "S99".into();
         for broken in [old, unknown] {
             let file = dir.path().join("broken.json");
             std::fs::write(&file, broken.to_string()).unwrap();

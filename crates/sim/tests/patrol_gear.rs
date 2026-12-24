@@ -10,7 +10,7 @@ use sim::{
     equipment::Armour,
     fog::Facing,
     grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder},
-    issue::{FULL_DAY, Grade, HOUSE_DAY, Issue, Kit},
+    issue::{FULL_DAY, Gifts, Grade, HOUSE_DAY, Issue, Kit},
     pressure::{Conditions, FLOODED, INFILTRATED, MAX_LEVEL},
     prototype_map::{BIOTECH_HOUSE, POWER_UTILITY},
     ranged::{MARKSMAN_RIFLE, PISTOL, shot_preview},
@@ -64,7 +64,11 @@ fn agent(x: u16, y: u16) -> Unit {
 /// An ordinary section, with a patrol from `employer` in a district this far gone.
 fn section(employer: FactionId, grade: Grade, spread: u8) -> SimState {
     let mut plan = ordinary();
-    plan.issue = Some(Issue { employer, grade });
+    plan.issue = Some(Issue {
+        employer,
+        grade,
+        gifts: Gifts::default(),
+    });
     plan.conditions = Some(Conditions {
         secrecy: MAX_LEVEL,
         spread,
@@ -182,6 +186,7 @@ fn a_dispatch_without_an_issue_keeps_the_old_patrol() {
     street.issue = Some(Issue {
         employer: PAX,
         grade: Grade::Street,
+        gifts: Gifts::default(),
     });
     assert_eq!(state_hash(&old.start()), state_hash(&street.start()));
 
@@ -246,6 +251,7 @@ fn a_turned_patrol_member_keeps_the_kit() {
         plan.issue = Some(Issue {
             employer: RESERVE,
             grade: Grade::Full,
+            gifts: Gifts::default(),
         });
         plan.conditions = Some(Conditions {
             secrecy: MAX_LEVEL,
@@ -389,6 +395,7 @@ fn a_gun_never_gives_a_window_away() {
         plan.issue = Some(Issue {
             employer: PAX,
             grade: Grade::House,
+            gifts: Gifts::default(),
         });
         let state = plan.start();
         let crowd = state.battle().unwrap().crowd().present();

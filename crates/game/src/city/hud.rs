@@ -15,8 +15,8 @@ pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Topic, adjacent_topic, step};
-pub(super) use files::{board, live_finding, research};
+pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
+pub(super) use files::{board, bureau, live_finding, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -58,7 +58,11 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
-    Research,
+    Research(Shelf),
+    Staff(usize),
+    Outposts,
+    /// A finding to trade, and the faction it would go to.
+    Sharing(sim::city::Knowledge, Option<sim::grid::FactionId>),
     Board {
         board: sim::boards::Board,
         /// The chosen question.
@@ -68,6 +72,7 @@ pub(super) enum OfficePage {
     Captives(usize),
     Statements(usize),
     Memorial(usize),
+    Inspectors,
     Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -136,6 +141,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    Inspectors,
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
@@ -150,6 +156,20 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    Staff,
+    Outposts,
+    Employ(sim::staff::Profession),
+    LetGo(SoldierId),
+    Lease(sim::outposts::Outpost),
+    EndLease(sim::outposts::Outpost),
+    Sharing(sim::city::Knowledge),
+    Recipients(sim::city::Knowledge, sim::grid::FactionId),
+    Share(
+        sim::city::Knowledge,
+        sim::grid::FactionId,
+        sim::city::Payment,
+    ),
+    Graft(SoldierId),
     /// Open the case board at the current act.
     CaseBoard,
     Board(sim::boards::Board),
@@ -381,7 +401,15 @@ impl Layout {
                     } else {
                         default()
                     },
-                    padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
+                    padding: UiRect::axes(
+                        px(pad),
+                        px(match action {
+                            // One of these sits on nearly every line of a long list.
+                            Action::Sharing(_) => 3.,
+                            _ if primary => pad,
+                            _ => pad * 0.65,
+                        }),
+                    ),
                     border_radius: BorderRadius::all(px(7)),
                     ..row(if self.small { 5. } else { 7. })
                 },
@@ -1429,8 +1457,20 @@ pub(super) fn show_city(
             ui.laboratory(&mut commands, &city.campaign);
             return;
         }
-        if selection.office == OfficePage::Research {
-            ui.research(&mut commands, &city);
+        if let OfficePage::Research(shelf) = selection.office {
+            ui.research(&mut commands, &city, &names, shelf);
+            return;
+        }
+        if let OfficePage::Staff(page) = selection.office {
+            ui.staff(&mut commands, &city, page);
+            return;
+        }
+        if selection.office == OfficePage::Outposts {
+            ui.outposts(&mut commands, &city, &names);
+            return;
+        }
+        if let OfficePage::Sharing(finding, with) = selection.office {
+            ui.sharing(&mut commands, &city, &names, finding, with);
             return;
         }
         if let OfficePage::Board {
@@ -1454,6 +1494,10 @@ pub(super) fn show_city(
             && let Some(account) = city.campaign.returnees()
         {
             ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
+        if selection.office == OfficePage::Inspectors {
+            ui.inspectors(&mut commands, &city.campaign);
             return;
         }
         if let OfficePage::Memorial(page) = selection.office {

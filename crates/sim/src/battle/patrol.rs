@@ -3,9 +3,10 @@
 use super::*;
 use crate::crews::Crew;
 use crate::equipment::Armour;
-use crate::issue::{Grade, Issue, Kit};
+use crate::issue::{Gifts, Grade, Issue, Kit};
 use crate::pressure::Conditions;
-use crate::ranged::PISTOL;
+use crate::projects::Project;
+use crate::ranged::{MARKSMAN_RIFLE, PISTOL};
 
 impl Unit {
     /// An enemy's own equipment. Agents carry a `Loadout` instead.
@@ -13,6 +14,18 @@ impl Unit {
         self.weapon = Some(kit.weapon());
         self.drilled = kit == Kit::Drilled;
         self.dressed(kit.armour(grade))
+    }
+
+    /// Better equipped than its employer could manage alone, thanks to the Bureau (ADR 0016).
+    fn taught(mut self, gifts: Gifts) -> Self {
+        if gifts.has(Project::GunPattern) {
+            self.weapon = Some(MARKSMAN_RIFLE);
+        }
+        self.drilled |= gifts.has(Project::Training);
+        match gifts.suit() {
+            Some(suit) if suit.points() > self.armour => self.dressed(suit),
+            _ => self,
+        }
     }
 
     fn dressed(mut self, armour: Armour) -> Self {
@@ -43,6 +56,12 @@ impl Battle {
         self.crew
     }
 
+    /// The same battle with its patrol sent by `crew`, for staged scenes and tests.
+    pub fn with_crew(mut self, crew: Crew) -> Self {
+        self.crew = Some(crew);
+        self
+    }
+
     pub(crate) fn name_patrol(&mut self, crew: Option<Crew>) {
         self.crew = crew;
     }
@@ -58,6 +77,7 @@ impl Battle {
     pub(crate) fn arm_patrol(&mut self, issue: Option<Issue>) {
         self.issue = issue;
         let kit = issue.and_then(|i| Some((i.kit()?, i.grade)));
+        let gifts = issue.map(|i| i.gifts).unwrap_or_default();
         let mut people: Vec<&mut Unit> = self
             .units
             .iter_mut()
@@ -73,6 +93,9 @@ impl Battle {
                 None if i < ARMED_PATROL => person.with_weapon(PISTOL),
                 _ => person,
             };
+            if i < ARMED_PATROL {
+                *unit = unit.clone().taught(gifts);
+            }
         }
     }
 

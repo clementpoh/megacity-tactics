@@ -217,6 +217,12 @@ impl BattleSim {
         self.study == Some(Study::Orchard)
     }
 
+    /// Only campaigns begun before ADR 0054 lose Tomas at the lift.
+    pub(crate) fn lost_tomas(&self) -> bool {
+        self.plan
+            .is_some_and(|p| p.opening == Some(sim::orchard::Party::Six))
+    }
+
     pub(crate) fn is_orchard(&self) -> bool {
         self.plan.is_some_and(MissionPlan::is_opening)
             || matches!(
@@ -242,7 +248,7 @@ impl BattleSim {
             _ => study.start(),
         };
         if let Some(recorder) = &mut self.recorder {
-            recorder.set_study(study, &self.start);
+            recorder.set_study(study, sim::orchard::Party::Four, &self.start);
         }
         self.restart();
     }
@@ -530,17 +536,17 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
-fn founder_name(id: UnitId) -> Option<&'static str> {
-    sim::soldiers::FOUNDERS
-        .get(usize::from(id.0.checked_sub(1)?))
-        .copied()
+/// Who sits in this seat of a standalone Orchard Row.
+pub(crate) fn founder(id: UnitId) -> Option<sim::soldiers::SoldierId> {
+    let seats = sim::orchard::Party::Four.seats(false);
+    *seats.get(usize::from(id.0.checked_sub(1)?))?
 }
 
 /// Standalone searches have founder badges without a campaign roster.
 pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> String {
     search
-        .and_then(|_| founder_name(id))
-        .map_or_else(|| format!("S{}", id.0), str::to_owned)
+        .and_then(|_| founder(id))
+        .map_or_else(|| format!("S{}", id.0), |badge| badge.name())
 }
 
 /// Resolve from the dispatch, even after the agent has left the turn queue.
@@ -1250,6 +1256,8 @@ pub struct ShotHover {
     knacks: Vec<sim::soldiers::Knack>,
     mode: sim::ranged::ShotMode,
     text: Option<String>,
+    /// The group the hovered enemy belongs to, for the patch beside the text.
+    crew: Option<sim::crews::Crew>,
     prompts: Vec<(Prompt, String)>,
     cover: Option<GridPos>,
     landing: Option<GridPos>,
@@ -1509,6 +1517,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the patient down first.",
             BattleError::ResistsShove => "Too heavy to shove.",
+            BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
             BattleError::Kneeling => "Stand up first.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
@@ -1594,6 +1603,7 @@ impl Plugin for BattlePlugin {
             .add_systems(Startup, (hud::load_assets, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)
+            .add_observer(crate::models::crews::bind)
             .add_observer(bind_actor_finishes)
             .add_observer(bind_silt_body)
             .add_observer(creatures::bind)
@@ -2194,6 +2204,7 @@ fn draw_highlights(
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
+            | Command::Stim { .. }
             | Command::StabiliseCivilian { .. }
             | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
@@ -2810,6 +2821,22 @@ fn draw_shot(
             .dot(face, target, 0.2 * size, amber.with_alpha(0.4));
         paint.marks.dot(face, target, 0.1 * size, core);
     }
+}
+
+/// The group an enemy belongs to, once the squad can see them. A creature on the same side
+/// has none, so an unseen enemy must not show that it lacks one.
+fn known_crew(
+    battle: &Battle,
+    grid: &TileGrid,
+    unit: &sim::battle::Unit,
+) -> Option<sim::crews::Crew> {
+    let hired = unit.side() == Side::Enemy && !unit.kind().is_horror();
+    let mut squad = battle
+        .units()
+        .filter(|u| u.side() == Side::Squad && u.down().is_none());
+    battle
+        .crew()
+        .filter(|_| hired && squad.any(|agent| agent.sees_unit(grid, unit)))
 }
 
 fn unit_actor(unit: &sim::battle::Unit) -> Actor {
@@ -3765,7 +3792,12 @@ mod tests {
             memory.visible.insert(at);
             let mut aim = ShotHover::default();
             inspection::describe(sim, &memory, &names, at, &mut aim);
-            aim.text.unwrap()
+            // The patch follows the name, so it gives nothing else away.
+            let text = aim.text.unwrap();
+            let named = aim.crew.is_some_and(|crew| text.contains(crew.member()));
+            assert_eq!(named, aim.crew.is_some());
+            assert_eq!(named, text.contains("Old Garrison soldier"));
+            text
         };
         let (mut person, mut window) = (false, false);
         for seed in 0..24 {
@@ -3795,6 +3827,27 @@ mod tests {
             }
         }
         assert!(person && window);
+    }
+
+    #[test]
+    fn the_turn_order_shows_a_patch_only_for_a_gunman_in_sight() {
+        use sim::{crews::Crew, fog::Facing};
+        let at = |x| GridPos { x, y: 13, z: 0 };
+        let unit = |id, side, x, facing| Unit::with_facing(UnitId(id), side, at(x), 8, 1, facing);
+        let battle = |facing, kind| {
+            Battle::new(vec![
+                unit(1, Side::Squad, 9, facing),
+                unit(11, Side::Enemy, 12, Facing::West).with_kind(kind),
+            ])
+            .with_crew(Crew::Sumpers)
+        };
+        let grid = sim::prototype_map::prototype_map();
+        let shown = |b: &Battle, id| known_crew(b, &grid, b.unit(UnitId(id)).unwrap());
+        let facing = battle(Facing::East, UnitKind::Standard);
+        assert_eq!(shown(&facing, 11), Some(Crew::Sumpers));
+        assert_eq!(shown(&facing, 1), None);
+        assert_eq!(shown(&battle(Facing::West, UnitKind::Standard), 11), None);
+        assert_eq!(shown(&battle(Facing::East, UnitKind::Silt), 11), None);
     }
 
     #[test]

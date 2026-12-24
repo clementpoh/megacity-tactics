@@ -72,7 +72,20 @@ Clement agreed to build human research from day one and technology from captured
 
 **Live findings are built** for the Window, Silt, Stoker and Vatborn, with the [price and effects in ADR 0027](0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive).
 
-The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
+The Stoker's Heat cell and the Vatborn's Muscle grafts followed the same day, in the note below. S1, S2 and S5 wait for evidence and belt items.
+
+## Implementation note (2026-12-24): Stoker and Vatborn technology
+
+Clement agreed to give the creatures that had no technology one of their own. That is Heat cell (H4) for the Stoker and Muscle grafts (H6) for the Vatborn. Both needed a human half first, so the Pax cell carbine (C4) and the Amarant field stim (C8) are built with them. The picks come from the research web. How they work is Claude's choice and open to review:
+
+- **C4 and C8 open on the first item the Bureau gets hold of,** as this record intended for conventional projects. Buying one is enough, and losing it afterwards does not close the project.
+- **Heat cell removes the cell carbine's shot limit.** It does not end the Wellspring dependency yet, because cells have no recharge price yet.
+- **Muscle grafts is a decision about a person,** made once for each agent in their file. It costs funds and days off duty and cannot be undone.
+- **The Vatborn's own strengths are what the agent gets:** weight does not slow them, and they shove further.
+- **House Amarant's anger is a single fall in standing** when the research is finished. Repeating it for each operation would punish the player for using what they paid for.
+- **The operation adds no laboratory exposure of its own.** The project already has the usual price in exposure and spread.
+
+Considered: grafts as a piece of armour, which any agent could put on and take off, so nobody would be changed by it. Grafts for the whole squad at once, which removes the choice.
 
 ## Implementation note (2026-12-24): case boards
 
@@ -90,6 +103,24 @@ Clement agreed to build the boards. [Case boards](../design/research.md#case-boa
 Two parts of the proposal are not built. A false lead does not send the squad on a bad mission, and Forensics does not flag false leads.
 
 Alternatives: charging funds for a check would punish the players who are already short of money. Handing out documents at random would leave some campaigns with several answers to one question and none to another.
+
+## Implementation note (2026-12-24): sharing
+
+Clement agreed to build sharing: trading a finding to a faction for favour or gear, at some risk. [Sharing a finding](../design/research.md#sharing-a-finding) describes play. The decision above says what a faction gets, but not the terms. These choices fill the gaps and are open to review:
+
+- **The Bureau is paid once for each finding.** Selling the same page to nine factions would make research a business. Several factions can still end up knowing it.
+- **Gear is a third payment.** Only a faction that makes something scarce can offer it, and it gives its own make.
+- **A licence is a fourth payment.** Clement asked on 2026-12-24 whether sharing should be more like licensing, or whether that would be too strong, and agreed to add it beside the others. One faction pays a third of the price every 7 days. Letting every faction hold a licence would pay up to nine times over. Only starting projects and new technology qualify, because the Bureau cannot license another maker's pattern, and a creature study is a secret rather than a product. The licence ends for good if the holder sells the finding on or stops dealing with the Bureau.
+- **Any faction above −6 standing will trade.** Nobody has a special interest in a subject yet, so the choice turns on standing, on what the faction makes and on who hires patrols against whom.
+- **"Gains the tech" means its patrols.** The gunman on a patrol that the faction pays for can use a shared rifle, suit or training. The rest of the patrol keeps the employer's kit, because a whole patrol in Bulwark plate would be a wall.
+- **"May sell it on" is one roll after three days:** 50%, or 20% at +6 standing or better. It goes to whoever the faction gets on with best. The second buyer keeps it.
+- **News of the horror costs 3 secrecy each time a faction learns it,** the same as selling a captive horror. A resale also adds 10 spread in the second buyer's home district. Sharing it once does not add spread, so a trusted friend is the safer choice.
+- **An owner finds out at once.** Passing on a pattern copied from a faction's gear, or a study of an Amarant creature, costs 5 standing with its owner. This answers part of how an owner finds out. Copying the gear for the Bureau's own use still angers nobody.
+- **Findings that a patrol cannot use and that do not touch the horror carry no risk.** These are Signals, Quiet rounds, Cell carbine and Field stims. The last three still offend whoever makes the original.
+
+A faction's knowledge does not move it toward an ending yet, because endings are not built. The record of who knows what is kept for that.
+
+Alternatives: letting every faction buy every finding would pay up to nine times. Fixed interests for each faction would give each one more character, but would need nine lists to balance before anyone has played it.
 
 ## Phase 4C.2 — heat organ study
 
