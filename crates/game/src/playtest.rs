@@ -28,11 +28,13 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 36;
+const VERSION: u8 = 37;
 /// The first recording whose patrols can use what the Bureau shared (ADR 0016).
-const GIFTS: u8 = 36;
+const GIFTS: u8 = 37;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
+/// The first version whose patrols have a name.
+const NAMED: u8 = 36;
 /// The first version whose dead drop their gear.
 const SALVAGE: u8 = 35;
 #[derive(Serialize, Deserialize)]
@@ -304,6 +306,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
                 grade: sim::issue::Grade::Full,
                 gifts: sim::issue::Gifts::default(),
             });
+            plan.crew = Some(sim::crews::Crew::OldGarrison);
             plan.conditions = Some(sim::pressure::Conditions {
                 spread: sim::pressure::INFILTRATED,
                 ..Default::default()
@@ -394,6 +397,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         large_stoker: false,
         conditions: Some(Default::default()),
         issue: None,
+        crew: None,
         salvage: false,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -478,6 +482,9 @@ struct Header {
     /// Who equipped the patrol (ADR 0022). Since v32.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     issue: Option<RecordedIssue>,
+    /// The gang or private force on the patrol (ADR 0053), by its fixed name. Since v36.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    crew: Option<String>,
     /// Whether the dead drop their gear (ADR 0024). Since v35.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
@@ -846,6 +853,7 @@ impl Recorder {
     pub(crate) fn set_study(&mut self, study: Study, start: &SimState) {
         self.header = Some(Header {
             issue: None,
+            crew: None,
             salvage: false,
             east_ward: false,
             trial: None,
@@ -890,6 +898,7 @@ impl Recorder {
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
             issue: mission.issue.map(Into::into),
+            crew: mission.crew.map(|c| c.key().into()),
             salvage: mission.salvage,
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
@@ -1078,6 +1087,7 @@ fn read_recording(
     }
     let Header {
         issue,
+        crew,
         salvage,
         east_ward,
         trial,
@@ -1106,6 +1116,13 @@ fn read_recording(
         .filter(|taught| taught.is_empty() || (version >= 30 && squad.is_some()))
         .map(sim::projects::Briefing::of)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid research"))?;
+    let crew = crew
+        .map(|key| {
+            sim::crews::Crew::from_key(&key)
+                .filter(|_| version >= NAMED)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid patrol"))
+        })
+        .transpose()?;
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     let graft = match (vatborn_escape, bulwark_breach) {
         (false, false) => None,
@@ -1226,6 +1243,7 @@ fn read_recording(
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
+            || crew.is_some()
             || salvage
             || task.is_some()
             || team.is_some()
@@ -1425,6 +1443,7 @@ fn read_recording(
                 }
             }),
             issue: issue.map(Into::into),
+            crew,
             salvage,
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
@@ -1610,6 +1629,7 @@ mod targeting_recordings {
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
+        header.as_object_mut().unwrap().remove("crew");
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert_eq!(gear(&replay_file(&path).unwrap()), None);
     }
@@ -1643,6 +1663,8 @@ mod targeting_recordings {
         let actual = replay_file(&path).unwrap();
         assert_eq!(state_hash(&actual), state_hash(&expected));
         assert_eq!(actual.battle().unwrap().issue(), plan.issue);
+        assert_eq!(actual.battle().unwrap().crew(), plan.crew);
+        assert!(plan.crew.is_some());
 
         // An older file cannot name a kit, and nobody else can hand one out.
         let text = fs::read_to_string(&path).unwrap();
@@ -1650,12 +1672,14 @@ mod targeting_recordings {
         let header: serde_json::Value = serde_json::from_str(header).unwrap();
         for (field, value) in [
             ("version", serde_json::json!(31)),
-            // Nothing could be shared before this version.
             ("version", serde_json::json!(35)),
+            // Nothing could be shared before this version.
+            ("version", serde_json::json!(36)),
             (
                 "issue",
                 serde_json::json!({"employer": 7, "grade": "full", "gifts": ["S99"]}),
             ),
+            ("crew", serde_json::json!("pax")),
             (
                 "issue",
                 serde_json::json!({"employer": 200, "grade": "full"}),

@@ -160,7 +160,7 @@ Patrols get better equipped as the campaign goes on. The field intelligence lett
 | 6 to 13 | That person has their employer's kit | One resident carries a pistol. At 10 [spread](campaign.md#what-carries-forward) one of the patrol has already turned |
 | From 14 | Everyone also wears the employer's protection | Two residents carry pistols. At 20 spread two of the patrol have already turned |
 
-The employer is the faction on the worst terms with the place you are called to, the same one that pays for a [captive](campaign.md). Hover an enemy to see who hired them and what they carry. [Named gangs and private forces](armed-groups.md#who-sent-them) will replace the anonymous patrol and hide the client (agreed, not built).
+The employer is the faction on the worst terms with the place you are called to, the same one that pays for a [captive](campaign.md). Hover an enemy to see [which gang or private force](armed-groups.md) they belong to and what they carry. Their gear is a clue to who hired them, and only a captive can prove it.
 
 | Employer | Kit | What it changes | What to do about it |
 | --- | --- | --- | --- |
