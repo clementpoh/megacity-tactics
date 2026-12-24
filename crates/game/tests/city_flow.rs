@@ -158,7 +158,7 @@ fn daymark_headquarters_uses_the_operational_name_while_the_archive_is_sealed() 
     let office = texts(&mut app);
     assert!(office.contains("VIGIL"));
     assert!(office.contains("SO THAT THE CITY MAY SLEEP."));
-    assert!(office.contains("ARCHIVE SEALED"));
+    assert!(office.contains("CARETAKER’S OFFICE"));
     tap(&mut app, KeyCode::KeyM);
     let mail = texts(&mut app);
     assert!(mail.contains("BUREAU OF CIVIC ASSURANCE"));
@@ -2152,7 +2152,7 @@ fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
         "Headquarters",
         "Dispatch",
         "Briefing room   ·   2 districts with active incidents",
-        "Archive   ·   Seal intact",
+        "Caretaker’s office   ·   The archive lies below",
         "Quarters   ·   Awaiting restoration",
         "Infirmary   ·   0 agents recovering",
         "Workshop   ·   Work in progress",
