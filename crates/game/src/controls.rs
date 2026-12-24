@@ -60,6 +60,7 @@ bindings! {
         RotateRight: KeyC => "Rotate right",
         ZoomIn: Equal => "Zoom in",
         ZoomOut: Minus => "Zoom out",
+        Overview: KeyM => "Map overview",
         Help: KeyH => "Controls",
         Log: KeyL => "Combat log",
         Older: BracketLeft => "Older entries",
@@ -92,6 +93,8 @@ bindings! {
     Menu {
         Restart: KeyR => "Restart mission…",
         Settings: KeyB => "Key bindings",
+        Speed: KeyE => "Enemy turns",
+        Follow: KeyC => "Camera follows turns",
     }
 }
 use Bind::*;

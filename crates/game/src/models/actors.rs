@@ -28,6 +28,7 @@ pub(crate) enum Accent {
     Active,
     Burning,
     Leaving,
+    Afraid,
     Witness,
 }
 
@@ -87,6 +88,7 @@ impl Accent {
             Self::Active => Color::srgb(0.98, 0.78, 0.28),
             Self::Burning => Color::srgb(0.95, 0.33, 0.16),
             Self::Leaving => Color::srgb(0.47, 0.90, 0.45),
+            Self::Afraid => Color::srgb(1., 0.55, 0.12),
             Self::Witness => Color::srgb(0.71, 0.40, 0.91),
         })
     }

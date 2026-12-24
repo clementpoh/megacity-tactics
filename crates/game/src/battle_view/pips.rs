@@ -9,6 +9,8 @@ use sim::{
 
 const PIP: Vec2 = Vec2::new(4., 7.);
 const PIPS_PER_ROW: u16 = 10;
+const SPENT: Color = Color::srgb(0.2, 0.28, 0.31);
+const ARMOUR: Color = Color::srgb(0.72, 0.85, 1.);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Row {
@@ -40,6 +42,8 @@ struct Vitals {
     full: u16,
     of: u16,
     symbols: Vec<(Symbol, Option<u8>)>,
+    /// Armour left, and what it was at its best.
+    armour: (u16, u16),
 }
 
 impl Vitals {
@@ -49,6 +53,7 @@ impl Vitals {
             full: full.min(of),
             of,
             symbols: vec![],
+            armour: (0, 0),
         }
     }
 
@@ -64,18 +69,31 @@ impl Vitals {
 }
 
 /// `hp` is the health on show, which trails the battle while a shot is still in the air.
-fn unit_vitals(battle: &Battle, u: &sim::battle::Unit, hp: u16, most: u16) -> Vitals {
+fn unit_vitals(
+    battle: &Battle,
+    u: &sim::battle::Unit,
+    hp: u16,
+    most: u16,
+    armour: (u16, u16),
+) -> Vitals {
     let row = match u.side() {
         Side::Squad => Row::Squad,
         Side::Enemy => Row::Enemy,
         Side::Faction(_) => Row::Other,
     };
     if hp > u.hp() {
-        return Vitals::new(row, hp, most);
+        return Vitals {
+            armour,
+            ..Vitals::new(row, hp, most)
+        };
     }
-    let mut vitals = u
-        .down()
-        .map_or_else(|| Vitals::new(row, hp, most), Vitals::down);
+    let mut vitals = u.down().map_or_else(
+        || Vitals {
+            armour,
+            ..Vitals::new(row, hp, most)
+        },
+        Vitals::down,
+    );
     vitals.symbols = unit_symbols(battle, u);
     // The pips already count these two down.
     vitals
@@ -128,6 +146,8 @@ pub(super) struct Pips {
 pub(super) struct Most {
     generation: u64,
     hp: BTreeMap<UnitId, u16>,
+    /// Armour on show, and the most there has been.
+    armour: BTreeMap<UnitId, (u16, u16)>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -152,12 +172,19 @@ pub(super) fn show(
             *most = Most {
                 generation: sim.generation,
                 hp: default(),
+                armour: default(),
             };
         }
         let start = sim.start().battle();
         for u in start.into_iter().chain([battle]).flat_map(Battle::units) {
             let hp = most.hp.entry(u.id()).or_default();
             *hp = u.hp().max(*hp);
+            let (shown, best) = most.armour.entry(u.id()).or_default();
+            *best = u.armour().max(*best);
+            // Like the pips below it, armour waits for the shot to land.
+            if !playback.awaiting_contact() {
+                *shown = u.armour();
+            }
         }
         let eye = GlobalTransform::from(*eye);
         let place = |body: &Transform, fall: &UnitFall, lift: f32| {
@@ -178,9 +205,10 @@ pub(super) fn show(
                 continue;
             }
             if let Some(at) = place(body, fall, lift) {
+                let armour = most.armour.get(&marker.0).copied().unwrap_or_default();
                 let most = most.hp.get(&marker.0).copied().unwrap_or(hp);
                 // The killing shot has not landed yet: leave the pips as they were.
-                let vitals = unit.map(|u| unit_vitals(battle, u, hp, most));
+                let vitals = unit.map(|u| unit_vitals(battle, u, hp, most, armour));
                 wanted.insert(Who::Unit(marker.0), (vitals, at));
             }
         }
@@ -289,6 +317,29 @@ fn draw(p: &mut ChildSpawnerCommands, v: &Vitals, assets: &HudAssets, symbols: &
     let mut column = plate(FlexDirection::Column);
     column.align_items = AlignItems::FlexStart;
     p.spawn((column, back)).with_children(|p| {
+        // Armour goes before health, so it sits on top. Its pips are open squares: the shape
+        // tells the two rows apart without the colour.
+        if v.armour.1 > 0 {
+            p.spawn(Node {
+                column_gap: px(1),
+                ..default()
+            })
+            .with_children(|p| {
+                for i in 0..v.armour.1.min(PIPS_PER_ROW) {
+                    let left = i < v.armour.0;
+                    let ink = if left { ARMOUR } else { SPENT };
+                    p.spawn((
+                        Node {
+                            width: px(PIP.x),
+                            height: px(PIP.x),
+                            border: UiRect::all(px(1)),
+                            ..default()
+                        },
+                        BorderColor::all(ink),
+                    ));
+                }
+            });
+        }
         for first in (0..v.of).step_by(usize::from(PIPS_PER_ROW)) {
             p.spawn(Node {
                 column_gap: px(1),
@@ -296,11 +347,7 @@ fn draw(p: &mut ChildSpawnerCommands, v: &Vitals, assets: &HudAssets, symbols: &
             })
             .with_children(|p| {
                 for i in first..v.of.min(first + PIPS_PER_ROW) {
-                    let ink = if i < v.full {
-                        v.row.ink()
-                    } else {
-                        Color::srgb(0.2, 0.28, 0.31)
-                    };
+                    let ink = if i < v.full { v.row.ink() } else { SPENT };
                     p.spawn((
                         Node {
                             width: px(PIP.x),
@@ -351,7 +398,7 @@ mod tests {
     fn enemy(sim: &BattleSim, hp: Option<u16>) -> Vitals {
         let battle = sim.battle().unwrap();
         let u = battle.unit(UnitId(2)).unwrap();
-        unit_vitals(battle, u, hp.unwrap_or(u.hp()), 5)
+        unit_vitals(battle, u, hp.unwrap_or(u.hp()), 5, (0, 0))
     }
 
     #[test]
@@ -367,6 +414,22 @@ mod tests {
         assert_eq!(enemy(&sim, None), Vitals::new(Row::Waking, wake, wake));
         // The baton is still swinging: the pips wait for it.
         assert_eq!(enemy(&sim, Some(2)), Vitals::new(Row::Enemy, 2, 5));
+    }
+
+    #[test]
+    fn armour_has_its_own_pips_and_a_body_on_the_floor_shows_none() {
+        let mut sim = game();
+        let (unit, target) = (UnitId(1), UnitId(2));
+        let vitals = |sim: &BattleSim, hp: Option<u16>| {
+            let battle = sim.battle().unwrap();
+            let u = battle.unit(target).unwrap();
+            unit_vitals(battle, u, hp.unwrap_or(u.hp()), 5, (2, 3))
+        };
+        assert_eq!(vitals(&sim, None).armour, (2, 3));
+        sim.send(Command::Subdue { unit, target });
+        sim.send(Command::Subdue { unit, target });
+        assert_eq!(vitals(&sim, Some(2)).armour, (2, 3), "still swinging");
+        assert_eq!(vitals(&sim, None).armour, (0, 0));
     }
 
     #[test]

@@ -471,6 +471,9 @@ within the same screen are rejected. **Defaults** resets all bindings.
 The game stores overrides in `saves/controls.json`, separately from campaign
 saves. **Esc**, **Enter** and the mouse gestures stay fixed.
 
+The mission menu also sets how fast enemy turns play (**E**) and whether the
+camera follows turns (**C**). These are kept in `saves/settings.json`.
+
 During a mission, **V** toggles ambient sound and **N** toggles steady
 lighting. Both choices last until you quit. When the squad sees a Silt
 or a turned Window, the room tone changes and shadows drift. These cues

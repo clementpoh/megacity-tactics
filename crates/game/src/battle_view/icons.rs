@@ -94,6 +94,7 @@ sheet! {
     Stand,
     ThrowCanister,
     PlaceCharge,
+    Overview,
 }
 
 impl Icon {
@@ -142,6 +143,7 @@ impl Icon {
             RotateRight => Self::RotateRight,
             ZoomIn => Self::ZoomIn,
             ZoomOut => Self::ZoomOut,
+            Overview => Self::Overview,
             Help => Self::Controls,
             Log => Self::CombatLog,
             Older => Self::OlderEntries,
