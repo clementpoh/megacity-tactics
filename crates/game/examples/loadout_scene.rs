@@ -206,6 +206,14 @@ fn drive_city(
         (KeyP, None),
         (Enter, Some("9-bought")),
         (Escape, Some("10-belts")),
+        // Back to the charge, and buy until the money runs out.
+        (Enter, None),
+        (KeyP, None),
+        (KeyP, None),
+        (KeyP, None),
+        (KeyP, None),
+        (KeyP, None),
+        (KeyP, Some("11-no-funds")),
     ];
     if play(
         *frame,

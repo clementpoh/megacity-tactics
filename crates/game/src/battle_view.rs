@@ -3471,7 +3471,10 @@ mod tests {
                 .unwrap();
             let text = hover(&sim, gunman.pos());
             let turned = gunman.kind() == UnitKind::Window;
-            assert!(text.contains("Pistol") && text.contains("Vest"), "{text}");
+            assert!(
+                text.contains("Greaves pistol") && text.contains("Greaves vest"),
+                "{text}"
+            );
             assert_eq!(text.contains("Aims badly"), turned, "{text}");
             assert_eq!(text.contains("Drilled"), !turned, "{text}");
             assert_eq!(text.contains("Hired by Pax"), !turned, "{text}");

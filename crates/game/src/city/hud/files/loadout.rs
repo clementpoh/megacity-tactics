@@ -2,13 +2,14 @@
 //! the open one. An item that waits for research is not listed.
 use super::*;
 pub(super) use crate::symbols::item_name as name;
+use crate::symbols::made_name;
 use sim::{
     battle::{ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE},
-    city::Supply,
+    city::{CityError, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{Armour, BULK_STEP, Belt, Item, Loadout, Pouch, Secondary, Slot, UNARMED_DAMAGE},
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
-    makers,
+    makers::{self, Maker},
     ranged::Weapon,
 };
 
@@ -199,6 +200,50 @@ pub(in crate::city) fn step(
         return None;
     };
     cards.get(to).map(|(item, _)| *item)
+}
+
+/// For the middle of a line, where "No armour" loses its capital.
+fn in_sentence(item: Item) -> String {
+    match makers::maker(item) {
+        Some(_) => branded(item),
+        None => name(item).to_lowercase(),
+    }
+}
+
+fn branded(item: Item) -> String {
+    made_name(item, makers::maker(item))
+}
+
+/// The buying line for an item that has a price, and whether it can be bought now. If not,
+/// the line says why.
+fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
+    let maker = makers::maker(item)?;
+    let price = makers::price(item)?;
+    if c.supply(item) == Supply::Unlimited {
+        return None;
+    }
+    let refused = c.can_buy(item).err();
+    Some((offer_line(c, maker, price, refused), refused.is_none()))
+}
+
+fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
+    let line = format!("Buy from {} · {price} funds", maker.label());
+    match (refused, maker.faction()) {
+        (None, _) => line,
+        (Some(CityError::SupplierRefuses), Some(faction)) => {
+            // Greaves goes by its patron's standing, so the line has to name the patron.
+            let patron = match maker {
+                Maker::Greaves => " with the Founders’ Reserve",
+                _ => "",
+            };
+            let standing = signed(c.standing(faction));
+            format!(
+                "{} refuses to sell · Standing {standing}{patron}",
+                maker.name()
+            )
+        }
+        (Some(error), _) => format!("{line} · {}", explain(error)),
+    }
 }
 
 fn title(slot: Slot) -> &'static str {
@@ -397,7 +442,10 @@ impl Layout {
         .with_children(|p| {
             p.spawn(self.label(title(slot), 13., GREEN, true));
             p.spawn(self.symbols.gear(item, width - 28.));
-            p.spawn(self.label(name(item), 13., INK, true));
+            p.spawn((
+                self.label(branded(item), 13., INK, true),
+                TextLayout::justify(Justify::Center),
+            ));
             let mut new = cards(&city.campaign, slot).into_iter();
             if new.any(|(item, _)| city.bookmarks.new_gear(&city.campaign, item)) {
                 p.spawn(self.label("NEW", 13., SEAL, true));
@@ -436,16 +484,16 @@ impl Layout {
             let old = worn.item(rack.slot);
             let (heading, detail) = match rack.card {
                 // The two belt items do different jobs, so their numbers say little.
-                Some(card @ Item::Belt(..)) if card != old => (name(card).to_owned(), effect(card)),
+                Some(card @ Item::Belt(..)) if card != old => (branded(card), effect(card)),
                 Some(card) if card != old => (
-                    format!("{} instead of {}", name(card), name(old).to_lowercase()),
+                    format!("{} instead of {}", branded(card), in_sentence(old)),
                     difference(old, card).join(" · "),
                 ),
                 _ if matches!(old, Item::Belt(_, Belt::None)) => (
                     "Empty slot".to_owned(),
                     "Choose an item to fill it.".to_owned(),
                 ),
-                _ => (format!("{} · Equipped", name(old)), effect(old)),
+                _ => (format!("{} · Equipped", branded(old)), effect(old)),
             };
             p.spawn(self.label(heading, 15., GREEN, true));
             p.spawn(self.label(detail, 14., INK, false));
@@ -464,13 +512,14 @@ impl Layout {
                 p.spawn(self.label(note, 14., INK, false));
             }
             if let Some(card) = rack.card
-                && let Some(maker) = makers::maker(card)
-                && let Some(price) = makers::price(card)
-                && city.campaign.supply(card) != Supply::Unlimited
+                && let Some((text, open)) = offer(&city.campaign, card)
             {
                 p.spawn(row(12.)).with_children(|p| {
+                    if !open {
+                        p.spawn(self.label(text, 14., SEAL, true));
+                        return;
+                    }
                     let key = self.keys.key(Bind::Buy).into();
-                    let text = format!("Buy from {} · {price} funds", maker.label());
                     self.control(p, Action::Buy(card), text, Some(key));
                     let funds = format!("{} funds left", city.campaign.funding());
                     p.spawn(self.label(funds, 14., INK, false));
@@ -533,8 +582,29 @@ impl Layout {
         ))
         .with_children(|p| {
             p.spawn(self.symbols.gear(item, picture));
+            if let Some(crest) = makers::maker(item)
+                .and_then(Maker::faction)
+                .and_then(Crest::of)
+            {
+                // In the corner, so the name keeps the whole width.
+                p.spawn(Node {
+                    position_type: PositionType::Absolute,
+                    top: px(5),
+                    left: px(5),
+                    ..default()
+                })
+                .with_children(|p| {
+                    p.spawn(
+                        self.symbols
+                            .crest(crest, if self.small { 22. } else { 28. }),
+                    );
+                });
+            }
             p.spawn(row(6.)).with_children(|p| {
-                p.spawn(self.label(name(item), 15., INK, true));
+                p.spawn((
+                    self.label(branded(item), 15., INK, true),
+                    TextLayout::justify(Justify::Center),
+                ));
                 if city.bookmarks.new_gear(&city.campaign, item) {
                     p.spawn(self.label("NEW", 13., SEAL, true));
                 }
@@ -567,6 +637,36 @@ mod tests {
             Item::Main(MainWeapon::MarksmanRifle),
         );
         assert!(rifle.iter().any(|line| line.starts_with("Damage ")));
+    }
+
+    #[test]
+    fn cards_name_the_maker_and_the_buying_line_says_why_it_cannot_sell() {
+        let rifle = Item::Main(MainWeapon::MarksmanRifle);
+        assert_eq!(branded(rifle), "Greaves marksman rifle");
+        assert_eq!(
+            branded(Item::Armour(Armour::BulwarkPlate)),
+            "Bureau Bulwark plate"
+        );
+        assert_eq!(branded(Item::Armour(Armour::None)), "No armour");
+
+        let (mut c, _) = Campaign::prototype();
+        let line = |c: &Campaign| offer(c, rifle).unwrap();
+        assert_eq!(line(&c), ("Buy from Greaves · 15 funds".into(), true));
+        while c.can_buy(rifle).is_ok() {
+            c.buy(rifle).unwrap();
+        }
+        let (short, open) = line(&c);
+        assert!(!open && short.ends_with(explain(CityError::InsufficientFunds)));
+        let refuses = |maker| offer_line(&c, maker, 15, Some(CityError::SupplierRefuses));
+        assert_eq!(
+            refuses(Maker::Greaves),
+            "Greaves Ordnance refuses to sell · Standing 0 with the Founders’ Reserve"
+        );
+        assert_eq!(
+            refuses(Maker::Pax),
+            "Pax Mutual refuses to sell · Standing 0"
+        );
+        assert!(offer(&c, Item::Main(MainWeapon::Carbine)).is_none());
     }
 
     #[test]

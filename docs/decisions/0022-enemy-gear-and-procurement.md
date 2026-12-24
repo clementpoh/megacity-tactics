@@ -52,4 +52,6 @@ Clement asked on 2026-12-24 that weapons have a brand name: "who manufactured th
 
 Considered: product names such as "Greaves Watchman", which give the player a second name to learn for every item; makers alone without buying, which leaves the choice of maker without consequence, and rival makes of the same gun, which needs far more balancing and turns the choice into comparing numbers.
 
-Not built: makers on the item cards and on enemies' gear, licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
+The equipment screen and enemy inspection name the maker, and the screen shows a refusal before the player tries to buy.
+
+Not built: telling a captured sealed suit from the Bureau's own, licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
