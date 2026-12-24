@@ -18,14 +18,14 @@ Each campaign ran for 25 days with the current pacing. `bureau` is compared with
 
 | Policy | Seeds | Upkeep a campaign | Change in funds | Change in defeats a campaign | Evictions a campaign |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Aggressive | 1–20 | 113 | +1 ± 63 | -0.1 ± 0.1 | 0.1 |
+| Aggressive | 1–40 | 113 | -7 ± 43 | -0.1 ± 0.1 | 0.1 |
 | Discreet | 1–40 | 110 | -98 ± 65 | +0.2 ± 0.8 | 0.6 |
-| Transparent | 1–20 | 111 | -8 ± 15 | -1.1 ± 1.2 | 0.4 |
+| Transparent | 1–40 | 113 | -2 ± 9 | -0.7 ± 0.7 | 0.5 |
 | Political | 1–40 | 110 | -119 ± 40 | +1.0 ± 0.9 | 0.6 |
 
-**Outposts cost money and nothing measurable besides.** No policy won or lost clearly more missions. The Workshop runs a second project beside the office, but the script finished 0.3 to 1.3 fewer projects a campaign than without it, because the deposits and rent came out of the same small budget. On seeds 1–20 alone Political lost 3.7 more missions a campaign, which looked like a real cost. On seeds 21–40 it lost 1.75 fewer, so it was chance.
+**Outposts cost money and nothing measurable besides.** No policy won or lost clearly more missions. The Workshop runs a second project beside the office, but the script finished 0.3 to 0.9 fewer projects a campaign than without it, because the deposits and rent came out of the same small budget. On seeds 1–20 alone Political lost 3.7 more missions a campaign, which looked like a real cost. On seeds 21–40 it lost 1.75 fewer, so it was chance.
 
-**The script could not test staff.** With hiring and leasing separated, all the upkeep above was deposits and rent. A script told only to hire managed it in 7 of the 120 campaigns above (Transparent 3, Political 3, Aggressive 1, Discreet none). It spends its first money on rooms and is then in debt on most days, so it never has a fee and a recruit's price together. Staff rules are covered by scenario tests, not by a trial.
+**The script could not test staff.** With hiring and leasing separated, all the upkeep above was deposits and rent. A script told only to hire managed it in 7 of 120 campaigns: 3 of 40 Political, none of 40 Discreet, 3 of 20 Transparent and 1 of 20 Aggressive. It spends its first money on rooms and is then in debt on most days, so it never has a fee and a recruit's price together. Staff rules are covered by scenario tests, not by a trial.
 
 **What to watch when a person plays.** If players are as short of money as the script, nobody will reach the Staff page. Then the fees, or the income, are wrong.
 ## Selling every finding on 2026-12-24

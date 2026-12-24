@@ -27,7 +27,7 @@ fn work(profession: Profession) -> String {
             "Our own work and copied gear take a day less, but never under a day".into()
         }
         Profession::Scientist => format!(
-            "Studies and new technology take a day less, but never under a day. Lab work spreads {CAREFUL_WORK} less"
+            "Studies and new technology take a day less. Laboratory work spreads {CAREFUL_WORK} less"
         ),
         Profession::Medic => "One wounded agent from each case is back a day sooner".into(),
     }
