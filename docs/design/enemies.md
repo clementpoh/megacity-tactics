@@ -222,6 +222,6 @@ The prototype mission places one Silt in standing water north of the utility spi
 ## Open
 
 - Final names, counts and numbers. Target about 12 regular kinds plus 2 or 3 set pieces (Clement agreed 2026-12-13); trim the rule-breakers first if needed.
-- Whether the kits above suit their factions, what each fields in acts 2 and 3, and how fast the black market passes on what the agency sells.
+- What each faction fields in acts 2 and 3, and how fast the black market passes on what the agency sells.
 - Whether Afterimages need mental exposure to be designed first, or use a placeholder flag.
 - Where a returned Vatborn body goes politically if the player also owes Amarant research.

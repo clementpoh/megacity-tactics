@@ -98,7 +98,7 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 
 ## What is built (2026-12-24)
 
-Clement asked for "Windows that carry guns or have already turned" on 2026-12-24. These choices fill gaps in the two amendments above and await his confirmation.
+Clement asked for "Windows that carry guns or have already turned" on 2026-12-24. Claude proposed these choices to fill gaps in the two amendments above, and Clement agreed to them the same day.
 
 - **Residents with pistols.** From day 6 one resident of an ordinary section carries a pistol, and two from day 14 ([ADR 0022](0022-enemy-gear-and-procurement.md)). The seed picks them from the public bystanders without looking at their nature. The holster shows on the model and in the hover panel. They never fire it.
 - **Turning keeps the gun.** `WINDOW_AIM_PENALTY` is 30. A turned Window fires from wherever it stands if the shot is worth taking (20% or better), otherwise it walks on. It never moves for cover and never goes on Guard.

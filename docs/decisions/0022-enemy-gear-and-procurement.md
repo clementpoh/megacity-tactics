@@ -1,6 +1,6 @@
 # 0022: Enemy gear and how the agency procures gear
 
-- Status: proposed (faction issue built 2026-12-24)
+- Status: faction issue accepted and built 2026-12-24, the rest proposed
 - Date: 2026-12-13
 
 ## Context
@@ -28,7 +28,7 @@ Agreed in principle by Clement on 2026-12-13. The details are in `docs/design/en
 
 ## Amendment (2026-12-24): faction issue, first version
 
-Clement asked for "faction gear that improves over time" on 2026-12-24. The record above does not say who equips whom, or when, so the choices below are Claude's and await his confirmation. The numbers are placeholders.
+Clement asked for "faction gear that improves over time" on 2026-12-24. The record above does not say who equips whom, or when, so Claude proposed the choices below and Clement agreed to them the same day. The numbers are placeholders.
 
 - **The employer pays.** The faction on the worst terms with the raided place hired its patrol (never the Senate), the rule [ADR 0027](0027-unconscious-bleeding-out-and-captives.md) already uses for captives. The employer is fixed at launch, so a retry meets the same patrol.
 - **The campaign day sets the grade.** Days 1 to 5 keep the one street pistol. From `HOUSE_DAY` (6) the gunman has the employer's kit. From `FULL_DAY` (14) the whole patrol wears the employer's protection. The city announces each change. The record above says gear grows with a faction's power, but the campaign has no such number, so the day stands in for it.
