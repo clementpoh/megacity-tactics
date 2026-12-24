@@ -3753,7 +3753,7 @@ mod tests {
     }
 
     #[test]
-    fn hover_shows_who_is_armed_and_who_pays_but_never_who_is_a_window() {
+    fn hover_shows_who_is_armed_and_their_group_but_never_who_pays_or_is_a_window() {
         use sim::civilians::Nature;
         let mut plan = crate::playtest::sections()
             .find(|(name, _)| *name == "patrol")
@@ -3784,7 +3784,8 @@ mod tests {
             );
             assert_eq!(text.contains("Aims badly"), turned, "{text}");
             assert_eq!(text.contains("Drilled"), !turned, "{text}");
-            assert_eq!(text.contains("Hired by Pax"), !turned, "{text}");
+            assert_eq!(text.contains("Old Garrison soldier"), !turned, "{text}");
+            assert!(!text.contains("Pax") && !text.contains("Hired"), "{text}");
             for c in b.crowd().present() {
                 let text = hover(&sim, c.pos());
                 assert_eq!(text.contains("Carries a pistol"), c.weapon().is_some());

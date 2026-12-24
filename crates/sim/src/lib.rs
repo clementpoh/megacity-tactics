@@ -5,6 +5,7 @@ pub mod boards;
 pub mod catalogue;
 pub mod city;
 pub mod civilians;
+pub mod crews;
 pub mod disclosure;
 pub mod enemy_ai;
 pub mod equipment;
