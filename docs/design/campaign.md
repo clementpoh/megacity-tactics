@@ -123,6 +123,10 @@ Open **Staff and outposts** from the ledger. Both are optional, and both send a 
 
 An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, as if we had traded it but without paying, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
 
+### Raids on the office
+
+Holding a gunman, or copying a hostile faction's design, can bring raiders to the office with a day's warning. On the day, defend it or stand aside before anything else can happen. [When they come to the office](headquarters-raid.md) has the rules and what a raid can cost.
+
 ### Captives
 
 Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:

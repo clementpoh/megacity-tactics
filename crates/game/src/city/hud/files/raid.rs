@@ -129,7 +129,10 @@ impl Layout {
             }
             rule(p);
             p.spawn(self.label(
-                "Staff can be killed. If a captive is broken out, Containment closes until we repair it.",
+                match raid.target {
+                    Target::Captive(_) => "Staff can be killed. If they break into the cells, Containment closes until we repair it.",
+                    Target::Papers(_) => "Staff can be killed. A wrecked room closes until we repair it.",
+                },
                 15.,
                 INK,
                 false,

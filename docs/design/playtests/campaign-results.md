@@ -4,11 +4,31 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Raids on the office on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../headquarters-raid.md)
+
+Seeds 1–40 ran for 40 days each with the current pacing. Both groups restore the whole office first and are given a gunman to hold whenever Containment has room. `raids` lets the raiders come. Only Transparent ever earned enough to open Containment, so only its campaigns are compared. This ran before raiders broke the cells, so no Containment repairs are in it.
+
+| Transparent, 40 campaigns | `captives` | `raids` | Change a campaign |
+| --- | ---: | ---: | ---: |
+| Wins | 1,230 | 1,183 | -1.2 ± 0.4 |
+| Defeats | 308 | 332 | +0.6 ± 0.3 |
+| Agents killed | 239 | 252 | +0.3 ± 0.2 |
+| Cases ignored | 768 | 799 | +0.8 ± 0.2 |
+| Total final funds | 1,169 | 836 | -8 ± 4 |
+
+The ± is one standard error of the paired difference.
+
+**Raids set a campaign back, but do not sink it.** Raiders came 22 times in 15 of the 40 campaigns, and the squad held 11 of the 22. Those 15 campaigns won 3.1 ± 0.8 fewer missions each and ended 22 ± 10 funds lower. The other 25 were identical.
+
+**The script could not test the worst of it.** It can seldom pay for staff, so nobody was killed at a desk. Staff losses come from the [standalone trial](../headquarters-raid.md#how-hard-it-is) and scenario tests. The captives were handed to it, so this says nothing about how often a player will be raided.
 
 ## Staff and outposts on 2026-12-24
 
