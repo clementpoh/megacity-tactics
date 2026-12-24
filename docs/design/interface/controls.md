@@ -6,7 +6,11 @@ These are the default bindings. Press **H** in a mission to check the active sho
 
 ## Title screen
 
-Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or **Space** to confirm. **Esc** leaves a submenu. **Settings** changes sound, title animation and fullscreen for the current session. Tactical key bindings stay in the mission pause menu. **Developer Playtests** opens standalone scenarios without selecting a save. Choose **Political missions** for checkpoints or use **Next page** to browse the other studies. Press **Esc** at the tram stop to leave the standalone Morning Shift.
+Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or **Space** to confirm. **Esc** leaves a submenu. **Settings** changes sound, title animation and fullscreen for the current session. Tactical key bindings stay in the mission pause menu.
+
+**New Campaign** opens a three-page briefing before the tram stop. **Enter** turns the page and begins from the last one. **←** and **→** also move between the buttons, which include **Skip briefing** on the first two pages. **Esc** goes back a page, then to the menu. No save is created until the campaign begins.
+
+**Developer Playtests** opens standalone scenarios without selecting a save. Choose **Political missions** for checkpoints or use **Next page** to browse the other studies. Press **Esc** at the tram stop to leave the standalone Morning Shift.
 
 ## Key map
 

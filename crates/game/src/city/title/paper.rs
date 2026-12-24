@@ -1,6 +1,10 @@
 //! One menu layout for keyboard and pointer. The moving miniature stays behind it.
 use super::*;
-use crate::keycap::{ENTER, ESC, Keycap, compact};
+use crate::{
+    keycap::{ENTER, ESC, Keycap, compact},
+    portraits::Portraits,
+    symbols::Symbols,
+};
 use bevy::text::LetterSpacing;
 
 pub(super) const GOLD: Color = Color::srgb(1., 0.824, 0.53);
@@ -35,6 +39,9 @@ fn caption(menu: &Menu, action: Action, preferences: &Preferences, fullscreen: b
     match action {
         Action::Continue => "Continue".into(),
         Action::New => "New Campaign".into(),
+        Action::Turn => "Next".into(),
+        Action::Skip => "Skip briefing".into(),
+        Action::Begin => "Begin The Morning Shift".into(),
         Action::Load => "Load Campaign".into(),
         Action::Settings => "Settings".into(),
         Action::Exit => "Exit".into(),
@@ -75,6 +82,7 @@ fn caption(menu: &Menu, action: Action, preferences: &Preferences, fullscreen: b
 
 type LayoutState = (Vec2, Page, bool, Option<String>);
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     mut commands: Commands,
     roots: Query<Entity, With<Root>>,
@@ -82,6 +90,8 @@ pub(super) fn draw(
     assets: Option<Res<AssetServer>>,
     menu: Res<Menu>,
     preferences: Res<Preferences>,
+    symbols: Res<Symbols>,
+    portraits: Res<Portraits>,
     mut last: Local<Option<LayoutState>>,
 ) {
     let window = windows.single().ok();
@@ -96,8 +106,16 @@ pub(super) fn draw(
         commands.entity(root).despawn();
     }
     let scale = (size.y / 720.).min(size.x / 880.).max(0.35);
-    let width = 408. * scale;
-    let left = ((size.x * 0.245) - width / 2.).max(22. * scale);
+    let reading = match menu.page {
+        Page::Briefing(page) => Some(page),
+        _ => None,
+    };
+    let (left, width) = if reading.is_some() {
+        (briefing::LEFT * scale, briefing::WIDTH * scale)
+    } else {
+        let width = 408. * scale;
+        (((size.x * 0.245) - width / 2.).max(22. * scale), width)
+    };
     let top = (size.y - 556. * scale) / 2.;
     let regular = assets
         .as_ref()
@@ -144,22 +162,33 @@ pub(super) fn draw(
             ]),
         ))
         .with_children(|p| {
-            p.spawn((
-                ImageNode::new(mark),
-                block(left, top, width, 141.67 * scale),
-            ));
-            p.spawn(block(left, top + 151. * scale, width, 33. * scale))
-                .with_children(|p| {
-                    p.spawn(label(
-                        "THE SLUMBERING CITY",
-                        &regular,
-                        18. * scale,
-                        5.4 * scale,
-                        GOLD,
-                    ));
-                });
+            if let Some(page) = reading {
+                briefing::Sheet {
+                    scale,
+                    regular: &regular,
+                    bold: &bold,
+                    symbols: &symbols,
+                    portraits: &portraits,
+                }
+                .draw(p, page);
+            } else {
+                p.spawn((
+                    ImageNode::new(mark),
+                    block(left, top, width, 141.67 * scale),
+                ));
+                p.spawn(block(left, top + 151. * scale, width, 33. * scale))
+                    .with_children(|p| {
+                        p.spawn(label(
+                            "THE SLUMBERING CITY",
+                            &regular,
+                            18. * scale,
+                            5.4 * scale,
+                            GOLD,
+                        ));
+                    });
+            }
             let heading = match menu.page {
-                Page::Home => None,
+                Page::Home | Page::Briefing(_) => None,
                 Page::Load(i) => Some(format!(
                     "LOAD CAMPAIGN    /    {} OF {}",
                     i / PER_PAGE + 1,
@@ -178,15 +207,29 @@ pub(super) fn draw(
                         p.spawn(label(heading, &bold, 13. * scale, 1.55 * scale, DIM));
                     });
             }
-            for (row, action) in menu.actions().into_iter().enumerate() {
+            let actions = menu.actions();
+            let columns = actions.len() as f32;
+            for (row, action) in actions.into_iter().enumerate() {
                 let enabled = menu.enabled(action);
                 let background = if enabled { shade(0.44) } else { shade(0.19) };
-                let mut node = block(
-                    left + 21. * scale,
-                    top + (228. + row as f32 * 51.) * scale,
-                    width - 42. * scale,
-                    44. * scale,
-                );
+                let mut node = if reading.is_some() {
+                    // Side by side under the sheet, with the way forward last.
+                    let gap = 12. * scale;
+                    let each = (width - gap * (columns - 1.)) / columns;
+                    block(
+                        left + row as f32 * (each + gap),
+                        (briefing::TOP + briefing::HEIGHT + 11.) * scale,
+                        each,
+                        44. * scale,
+                    )
+                } else {
+                    block(
+                        left + 21. * scale,
+                        top + (228. + row as f32 * 51.) * scale,
+                        width - 42. * scale,
+                        44. * scale,
+                    )
+                };
                 node.border = UiRect::all(px(1));
                 let mut button = p.spawn((
                     node,
@@ -225,8 +268,9 @@ pub(super) fn draw(
                     p.spawn(label(text, &regular, 14. * scale, 0.25 * scale, DIM));
                 });
             };
-            p.spawn(block(left, top + 538. * scale, width, 24. * scale))
-                .with_children(|p| {
+            let hint = block(left, top + 538. * scale, width, 24. * scale);
+            if reading.is_none() {
+                p.spawn(hint).with_children(|p| {
                     p.spawn((
                         Hint,
                         label(
@@ -242,10 +286,16 @@ pub(super) fn draw(
                         ),
                     ));
                 });
+            }
             let mut footer = block(left, size.y - 47. * scale, width, 23. * scale);
             footer.column_gap = px(26. * scale);
             p.spawn(footer).with_children(|p| {
-                let select = [TITLE_PREVIOUS, TITLE_NEXT[0]].map(Keycap::from);
+                let select = if reading.is_some() {
+                    [BRIEFING_PREVIOUS, BRIEFING_NEXT]
+                } else {
+                    [TITLE_PREVIOUS, TITLE_NEXT[0]]
+                }
+                .map(Keycap::from);
                 keys(p, &select, "Select");
                 keys(p, &[ENTER], "Confirm");
                 keys(p, &[ESC], "Back");
