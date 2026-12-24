@@ -8,7 +8,7 @@ Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and 
 
 ## What you can play
 
-Open an agent's file at headquarters, or squad review before a mission, and press **E**. Keys 1 to 9 pick one of the first nine items, a click picks any of them, and the left and right arrows change agent. A choice stays with the agent until you change it. Nobody can change gear during a mission.
+Open an agent's file at headquarters, or squad review before a mission, and press **E**. The agent stands between a frame for each slot. Open a slot to see a card for every item that fits it, with what would change against the one they carry. [The equipment screen](#the-equipment-screen) has the controls. A choice stays with the agent until you change it. Nobody can change gear during a mission.
 
 | Slot | Item | What it does | Stores |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Bulwark plate | Stops the first 6 damage. Resists shoves like plate, with no slower steps | 2, after Bulwark plate |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 
-- **Research adds to the stores.** Gear that nobody has invented is not listed. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
+- **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
 - **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
@@ -34,7 +34,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 
 ## The equipment screen
 
-**Not built.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals. Clement expects equipment to have its own art, because gear comes out of research. The playable sheet is a text list with one key for each of nine items, so it has no room for pictures or for anything new. This screen replaces it before belt items are added.
+**Playable, with placeholder pictures.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals he has not confirmed. Clement expects equipment to have its own art, because gear comes out of research.
 
 It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) in the agent's file: cream paper, a picture for each item and the agent's name at the top.
 
@@ -48,18 +48,18 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 **Rules for the screen** (proposed)
 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
-- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Marking a card as new, licences and recovered gear are not.
-- **One picture for each item, used everywhere.** The research page, the equipment screen, the Catalogue and the battle use the same picture. A research project can show its item before the project is finished.
-- **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles).
-- **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name.
-- **Keyboard and mouse both work.** Arrows move between slots and cards, Enter equips and Esc goes back. Number keys no longer stand for items, because the list will grow.
+- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Licences and recovered gear are not built.
+- **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. The Catalogue and the battle do not use it yet.
+- **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles). Not built: everything in the stores is the Bureau's own until licences exist.
+- **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name. The sources are [the item sheet](../../art/ui/equipment.svg) and [the figure](../../art/ui/figure.svg), whose armour and main weapon are layers over one body. Run `python3 scripts/export_icons.py` after editing them. The secondary is not drawn on the figure.
+- **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
 **What stays the same.** Slots, stock counts, saved choices and the item names in saves do not change, so the new screen needs no new save version.
 
 **After belt items:** named loadouts that can be saved and given to another agent.
 
-**Still open:** the art style and size of item pictures, and whether the figure is a portrait or the tactical model.
+**Still open:** the art style and size of item pictures, and whether the figure is a portrait or the tactical model. Today it is a drawn silhouette, with the agent's portrait beside their name.
 
 ## Principles
 

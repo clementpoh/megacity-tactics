@@ -6,6 +6,7 @@ use sim::{
     ap::UNITS_PER_AP,
     catalogue::{Card, Entry, Fact, Learned, Line, Subject},
     city::Milestone,
+    equipment::Item,
     ranged::ShotMode,
 };
 
@@ -89,17 +90,32 @@ fn pages(c: &Campaign) -> Vec<Page> {
     pages
 }
 
-/// How much of each page the player has read, by the name of its picture. Pages only ever
+/// How much of each page the player has read, by the name of its picture, and which new
+/// equipment they have looked at. Pages only ever
 /// gain text, so more of it than last time is news. Saved beside the journal's history,
 /// because reading is not a campaign command.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bookmarks(std::collections::BTreeMap<String, usize>);
+
+/// Beside the names of catalogue pages, which have no slash.
+fn gear_page(item: Item) -> String {
+    format!("gear/{}", item.key())
+}
 
 impl Bookmarks {
     pub(in crate::city) fn read(&mut self, c: &Campaign, topic: Topic) {
         if let Some(page) = pages(c).iter().find(|page| page.topic == topic) {
             self.0.insert(topic.picture().into(), page.revision);
         }
+    }
+
+    /// An item that research added and nobody has looked at yet.
+    pub(in crate::city) fn new_gear(&self, c: &Campaign, item: Item) -> bool {
+        item.invention().is_some_and(|p| c.researched(p)) && !self.0.contains_key(&gear_page(item))
+    }
+
+    pub(in crate::city) fn look_at(&mut self, item: Item) {
+        self.0.insert(gear_page(item), 1);
     }
 
     fn is_news(&self, page: &Page) -> bool {

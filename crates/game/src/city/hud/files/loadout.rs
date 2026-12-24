@@ -1,10 +1,12 @@
-//! One agent's equipment (ADR 0024). Every item the Bureau can issue is listed.
+//! One agent's equipment (ADR 0024): the agent, a frame for each slot and the cards that fit
+//! the open one. An item that waits for research is not listed.
 use super::*;
+use crate::symbols::Layer;
 use sim::{
     battle::{ATTACK_AP, ATTACK_DAMAGE, SUBDUE_AP, SUBDUE_DAMAGE},
     city::Supply,
-    civilians::MUFFLED_RADIUS,
-    equipment::{Armour, BULK_STEP, Item, MainWeapon, Secondary, UNARMED_DAMAGE},
+    civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
+    equipment::{Armour, BULK_STEP, Item, Loadout, MainWeapon, Secondary, Slot, UNARMED_DAMAGE},
     ranged::Weapon,
 };
 
@@ -70,6 +72,139 @@ fn effect(item: Item) -> String {
     }
 }
 
+/// What an item does, line by line. Items in one slot have the same lines, so two of them
+/// can be compared.
+fn facts(item: Item) -> Vec<(&'static str, String)> {
+    let shot = |w: Weapon| {
+        let heard = if w.suppressed {
+            MUFFLED_RADIUS
+        } else {
+            GUNFIRE_RADIUS
+        };
+        vec![
+            ("Damage", w.damage.to_string()),
+            ("AP", w.ap.to_string()),
+            ("Accuracy", format!("{}%", w.accuracy)),
+            ("Best range", format!("{} tiles", w.optimal_range)),
+            ("Shot heard", format!("{heard} tiles")),
+            ("Kills", "yes".into()),
+        ]
+    };
+    let melee = |damage: u16, ap: String, kills: &str| {
+        vec![
+            ("Damage", damage.to_string()),
+            ("AP", ap),
+            ("Accuracy", "melee".into()),
+            ("Best range", "adjacent".into()),
+            ("Shot heard", "no shot".into()),
+            ("Kills", kills.into()),
+        ]
+    };
+    match item {
+        Item::Main(main) => shot(main.weapon()),
+        Item::Secondary(Secondary::Knife) => melee(ATTACK_DAMAGE, ATTACK_AP.to_string(), "yes"),
+        Item::Secondary(Secondary::Baton) => melee(SUBDUE_DAMAGE, SUBDUE_AP.to_string(), "never"),
+        Item::Secondary(sidearm) => sidearm.sidearm().map(shot).unwrap_or_default(),
+        Item::Armour(armour) => {
+            let bulk = f32::from(armour.bulk()) / f32::from(sim::ap::UNITS_PER_AP);
+            let pick = |yes, a: &str, b: &str| if yes { a } else { b }.to_owned();
+            vec![
+                ("Damage stopped", armour.points().to_string()),
+                ("Extra AP per step", bulk.to_string()),
+                ("Shoves", pick(armour.is_heavy(), "resisted", "normal")),
+                (
+                    "Live water",
+                    pick(armour.is_sealed(), "safe", "knocks down"),
+                ),
+            ]
+        }
+    }
+}
+
+/// What changes if `new` takes the place of `old`.
+fn difference(old: Item, new: Item) -> Vec<String> {
+    facts(old)
+        .into_iter()
+        .zip(facts(new))
+        .filter(|((_, a), (_, b))| a != b)
+        .map(|((label, a), (_, b))| format!("{label} {a} → {b}"))
+        .collect()
+}
+
+/// Which slot is open, and the card under the cursor. No card means the cursor is on the slot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::city) struct Rack {
+    pub slot: Slot,
+    pub card: Option<Item>,
+}
+
+impl Rack {
+    pub fn open(slot: Slot, card: Item) -> Self {
+        Self {
+            slot,
+            card: Some(card),
+        }
+    }
+}
+
+const COLUMNS: usize = 3;
+
+/// The cards for one slot. An item nobody has invented is left out.
+fn cards(c: &Campaign, slot: Slot) -> Vec<(Item, Supply)> {
+    Item::all()
+        .filter(|item| item.slot() == slot)
+        .map(|item| (item, c.supply(item)))
+        .filter(|(_, supply)| !matches!(supply, Supply::Locked(_)))
+        .collect()
+}
+
+/// The card one step left, right, up or down of `from`, if there is one. Down onto a short
+/// last row stops at its end.
+pub(in crate::city) fn step(
+    c: &Campaign,
+    from: Item,
+    [left, right, up, down]: [bool; 4],
+) -> Option<Item> {
+    let cards = cards(c, from.slot());
+    let at = cards.iter().position(|(item, _)| *item == from)?;
+    let to = if left {
+        at.checked_sub(1)?
+    } else if right {
+        at + 1
+    } else if up {
+        at.checked_sub(COLUMNS)?
+    } else if down {
+        let last = cards.len() - 1;
+        if at / COLUMNS == last / COLUMNS {
+            return None;
+        }
+        (at + COLUMNS).min(last)
+    } else {
+        return None;
+    };
+    cards.get(to).map(|(item, _)| *item)
+}
+
+fn title(slot: Slot) -> &'static str {
+    match slot {
+        Slot::Main => "MAIN WEAPON",
+        Slot::Secondary => "SECONDARY",
+        Slot::Armour => "ARMOUR",
+    }
+}
+
+fn frame(lit: bool, node: Node) -> impl Bundle {
+    (
+        Node {
+            border: UiRect::all(px(2)),
+            border_radius: BorderRadius::all(px(5)),
+            ..node
+        },
+        BorderColor::all(if lit { GREEN } else { RULE }),
+        BackgroundColor(CARD),
+    )
+}
+
 impl Layout {
     /// False if `id` is no longer on the roster.
     pub(in crate::city::hud) fn loadout(
@@ -77,12 +212,14 @@ impl Layout {
         commands: &mut Commands,
         city: &CityLayer,
         id: SoldierId,
+        rack: Rack,
     ) -> bool {
         let roster = city.campaign.roster();
         let Some(member) = roster.members().iter().find(|m| m.soldier.id == id) else {
             return false;
         };
-        self.wide_sheet(commands, 760., |p| {
+        let worn = member.loadout;
+        self.wide_sheet(commands, 1120., |p| {
             p.spawn(row(12.)).with_children(|p| {
                 p.spawn(self.portraits.agent(id, if self.small { 38. } else { 56. }));
                 p.spawn(Node {
@@ -90,88 +227,319 @@ impl Layout {
                     ..column(2.)
                 })
                 .with_children(|p| {
-                    p.spawn(self.label("EQUIPMENT", 14., GREEN, true));
+                    let open = rack.card.filter(|_| self.small);
+                    let heading = open.map_or("EQUIPMENT", |_| title(rack.slot));
+                    p.spawn(self.label(heading, 14., GREEN, true));
                     p.spawn(self.label(id.name(), 23., INK, true));
                 });
-                // Up here, a long list can never push them off a small window.
                 self.button(p, Action::Previous, "‹ Prev");
                 self.button(p, Action::Next, "Next ›");
-                self.button(p, Action::Back, "Done");
-            });
-            // The first nine items have a key. Later ones are picked with the mouse.
-            let keys = DISTRICTS.iter().map(Some).chain(std::iter::repeat(None));
-            let listed: Vec<_> = Item::all()
-                .zip(keys)
-                .map(|(item, key)| (item, key, city.campaign.supply(item)))
-                .filter(|(.., supply)| !matches!(supply, Supply::Locked(_)))
-                .collect();
-            let gap = if listed.len() > DISTRICTS.len() || self.small {
-                2.
-            } else {
-                8.
-            };
-            p.spawn(column(gap)).with_children(|p| {
-                let mut slot = None;
-                for (item, key, supply) in listed {
-                    let title = match item {
-                        Item::Main(_) => "MAIN WEAPON",
-                        Item::Secondary(_) => "SECONDARY",
-                        Item::Armour(_) => "ARMOUR",
-                    };
-                    if slot != Some(title) {
-                        slot = Some(title);
-                        rule(p);
-                        p.spawn(self.label(title, 14., GREEN, true));
-                    }
-                    let key = key.map(|&key| self.keys.key(key).into());
-                    self.stock(p, supply, member, item, key);
+                if self.small && rack.card.is_some() {
+                    self.control(p, Action::Slots, "Slots", Some(ESC));
                 }
-                rule(p);
+                let key = self.keys.key(Bind::Equipment).into();
+                self.control(p, Action::Back, "Done", Some(key));
             });
-            p.spawn(self.label(
-                format!(
-                    "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills. Armour does not stop fire or falls."
-                ),
-                14.,
-                INK,
-                false,
-            ));
+            rule(p);
+            // A small window has room for the slots or for the cards of one.
+            let both = !self.small;
+            p.spawn(Node {
+                align_items: AlignItems::FlexStart,
+                ..row(24.)
+            })
+            .with_children(|p| {
+                if both || rack.card.is_none() {
+                    self.agent_and_slots(p, city, worn, rack);
+                }
+                if both || rack.card.is_some() {
+                    self.gear_cards(p, city, worn, rack);
+                }
+            });
+            rule(p);
+            if let Some(error) = city.refusal {
+                let note = format!("Unavailable · {}", explain(error));
+                p.spawn(self.label(note, 14., SEAL, true));
+            } else {
+                self.gear_keys(p, rack.card.is_some());
+            }
         });
         true
     }
 
-    fn stock(
+    fn gear_keys(&self, p: &mut ChildSpawnerCommands, open: bool) {
+        let [left, right, up, down] = [Bind::Previous, Bind::Next, Bind::Above, Bind::Below]
+            .map(|b| Keycap::from(self.keys.key(b)));
+        let hints: &[(&[Keycap], &str)] = if open {
+            &[
+                (&[left, right, up, down], "Choose a card"),
+                (&[ENTER], "Equip"),
+                (&[ESC], "Back to the slots"),
+            ]
+        } else {
+            &[
+                (&[up, down], "Choose a slot"),
+                (&[ENTER], "Open it"),
+                (&[left, right], "Change agent"),
+            ]
+        };
+        p.spawn(row(18.)).with_children(|p| {
+            for (keys, text) in hints {
+                p.spawn(row(4.)).with_children(|p| {
+                    for &key in *keys {
+                        keycap::compact(p, &self.bold, key);
+                    }
+                    p.spawn(self.label(*text, 14., INK, false));
+                });
+            }
+        });
+    }
+
+    fn agent_and_slots(
         &self,
         p: &mut ChildSpawnerCommands,
-        supply: Supply,
-        member: &sim::soldiers::Member,
-        item: Item,
-        key: Option<Keycap>,
+        city: &CityLayer,
+        worn: Loadout,
+        rack: Rack,
     ) {
-        let equipped = member.loadout.carries(item);
-        p.spawn(row(if self.small { 6. } else { 12. }))
-            .with_children(|p| {
+        let node = if self.small {
+            Node {
+                flex_grow: 1.,
+                justify_content: JustifyContent::Center,
+                ..row(16.)
+            }
+        } else {
+            Node {
+                width: percent(42),
+                flex_shrink: 0.,
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(8.)
+            }
+        };
+        p.spawn(node).with_children(|p| {
+            p.spawn(column(12.)).with_children(|p| {
+                self.gear_slot(p, city, worn, rack, Slot::Main);
+                self.gear_slot(p, city, worn, rack, Slot::Secondary);
+            });
+            self.figure(p, worn);
+            self.gear_slot(p, city, worn, rack, Slot::Armour);
+        });
+    }
+
+    /// Placeholder for the agent's own art: a body, then what it wears and holds.
+    fn figure(&self, p: &mut ChildSpawnerCommands, worn: Loadout) {
+        let height = match self.size.x {
+            _ if self.small => 280.,
+            x if x < 1200. => 290.,
+            _ => 340.,
+        };
+        let width = height * Layer::SIZE.x / Layer::SIZE.y;
+        let armour = Layer::of(worn.item(Slot::Armour)).map(|layer| (layer, GREEN));
+        let weapon = Layer::of(worn.item(Slot::Main)).map(|layer| (layer, INK));
+        p.spawn(Node {
+            width: px(width),
+            height: px(height),
+            flex_shrink: 0.,
+            ..default()
+        })
+        .with_children(|p| {
+            for (layer, color) in [Some((Layer::Body, RULE)), armour, weapon]
+                .into_iter()
+                .flatten()
+            {
                 p.spawn(Node {
-                    width: px(if self.small { 158. } else { 206. }),
-                    flex_shrink: 0.,
+                    position_type: PositionType::Absolute,
                     ..default()
                 })
-                .with_children(|p| self.control(p, Action::Equip(item), name(item), key));
-                p.spawn((
-                    Node {
-                        flex_grow: 1.,
-                        flex_basis: px(0),
-                        ..default()
-                    },
-                    self.label(effect(item), 14., INK, equipped),
-                ));
-                let (status, color) = match supply {
-                    _ if equipped => ("Equipped".to_owned(), GREEN),
-                    Supply::Limited { free: 0, .. } => ("None left".to_owned(), SEAL),
-                    Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
-                    Supply::Unlimited | Supply::Locked(_) => (String::new(), INK),
-                };
-                p.spawn(self.label(status, 14., color, true));
+                .with_children(|p| {
+                    p.spawn(self.symbols.layer(layer, height, color));
+                });
+            }
+        });
+    }
+
+    fn gear_slot(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        worn: Loadout,
+        rack: Rack,
+        slot: Slot,
+    ) {
+        let item = worn.item(slot);
+        let width = if self.small || self.size.x >= 1200. {
+            124.
+        } else {
+            108.
+        };
+        p.spawn((
+            Action::Slot(slot),
+            frame(
+                slot == rack.slot,
+                Node {
+                    width: px(width),
+                    flex_shrink: 0.,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(px(6)),
+                    ..column(4.)
+                },
+            ),
+        ))
+        .with_children(|p| {
+            p.spawn(self.label(title(slot), 13., GREEN, true));
+            p.spawn(self.symbols.gear(item, width - 28., INK));
+            p.spawn(self.label(name(item), 14., INK, true));
+            let mut new = cards(&city.campaign, slot).into_iter();
+            if new.any(|(item, _)| city.bookmarks.new_gear(&city.campaign, item)) {
+                p.spawn(self.label("NEW", 13., SEAL, true));
+            }
+        });
+    }
+
+    fn gear_cards(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        worn: Loadout,
+        rack: Rack,
+    ) {
+        p.spawn(Node {
+            flex_grow: 1.,
+            flex_basis: px(0),
+            ..column(if self.small { 6. } else { 10. })
+        })
+        .with_children(|p| {
+            if !self.small {
+                p.spawn(self.label(title(rack.slot), 14., GREEN, true));
+            }
+            p.spawn(Node {
+                display: Display::Grid,
+                grid_template_columns: RepeatedGridTrack::flex(COLUMNS as u16, 1.),
+                column_gap: px(8),
+                row_gap: px(8),
+                ..default()
+            })
+            .with_children(|p| {
+                for (item, supply) in cards(&city.campaign, rack.slot) {
+                    self.gear_card(p, city, worn, rack.card == Some(item), item, supply);
+                }
             });
+            let old = worn.item(rack.slot);
+            let (heading, detail) = match rack.card {
+                Some(card) if card != old => (
+                    format!("{} instead of {}", name(card), name(old).to_lowercase()),
+                    difference(old, card).join(" · "),
+                ),
+                _ => (format!("{} · Equipped", name(old)), effect(old)),
+            };
+            p.spawn(self.label(heading, 15., GREEN, true));
+            p.spawn(self.label(detail, 14., INK, false));
+            let note = match rack.slot {
+                Slot::Main => None,
+                Slot::Secondary => Some(format!(
+                    "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills."
+                )),
+                Slot::Armour => Some("Armour does not stop fire or falls.".to_owned()),
+            };
+            if let Some(note) = note {
+                p.spawn(self.label(note, 14., INK, false));
+            }
+        });
+    }
+
+    fn gear_card(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        worn: Loadout,
+        lit: bool,
+        item: Item,
+        supply: Supply,
+    ) {
+        let equipped = worn.carries(item);
+        let picture = match self.size.y {
+            _ if self.small => 56.,
+            y if y < 700. => 72.,
+            _ => 100.,
+        };
+        let (status, color) = match supply {
+            _ if equipped => ("Equipped".to_owned(), GREEN),
+            Supply::Limited { free: 0, .. } => {
+                let members = city.campaign.roster().members().iter();
+                let holders: Vec<_> = members
+                    .filter(|m| m.loadout.carries(item))
+                    .map(|m| m.soldier.id.name())
+                    .collect();
+                (format!("With {}", holders.join(" and ")), SEAL)
+            }
+            Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
+            _ if item == Item::Armour(Armour::None) => (String::new(), INK),
+            Supply::Unlimited | Supply::Locked(_) => ("In stock".to_owned(), INK),
+        };
+        p.spawn((
+            Action::Equip(item),
+            frame(
+                lit,
+                Node {
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(px(6)),
+                    ..column(3.)
+                },
+            ),
+        ))
+        .with_children(|p| {
+            p.spawn(self.symbols.gear(item, picture, INK));
+            p.spawn(row(6.)).with_children(|p| {
+                p.spawn(self.label(name(item), 15., INK, true));
+                if city.bookmarks.new_gear(&city.campaign, item) {
+                    p.spawn(self.label("NEW", 13., SEAL, true));
+                }
+            });
+            p.spawn((
+                self.label(effect(item), 13., INK, false),
+                TextLayout::justify(Justify::Center),
+            ));
+            p.spawn(self.label(status, 13., color, true));
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn items_in_a_slot_can_be_compared_line_by_line() {
+        for old in Item::all() {
+            for new in Item::all().filter(|new| new.slot() == old.slot()) {
+                let labels = |item| facts(item).into_iter().map(|(label, _)| label);
+                assert!(labels(old).eq(labels(new)), "{old:?} and {new:?}");
+                assert_eq!(difference(old, new).is_empty(), old == new);
+            }
+        }
+        let rifle = difference(
+            Item::Main(MainWeapon::Carbine),
+            Item::Main(MainWeapon::MarksmanRifle),
+        );
+        assert!(rifle.iter().any(|line| line.starts_with("Damage ")));
+    }
+
+    #[test]
+    fn arrows_stay_on_the_cards_that_are_listed() {
+        let (campaign, _) = Campaign::prototype();
+        let [none, vest, plate] = [Armour::None, Armour::Vest, Armour::Plate].map(Item::Armour);
+        let go = |from, keys| step(&campaign, from, keys);
+        let [left, right, up, down] = std::array::from_fn(|i| std::array::from_fn(|j| i == j));
+        assert_eq!(go(none, right), Some(vest));
+        assert_eq!(go(plate, left), Some(vest));
+        assert_eq!(go(none, left), None);
+        // Nothing is invented yet, so there is no second row.
+        assert_eq!(go(plate, right), None);
+        assert_eq!(go(none, down), None);
+        let last = Item::Secondary(Secondary::SuppressedPistol);
+        let first = Item::Secondary(Secondary::Knife);
+        assert_eq!(go(first, down), Some(last));
+        assert_eq!(go(last, up), Some(first));
+        let pistol = Item::Secondary(Secondary::Pistol);
+        assert_eq!(go(pistol, down), Some(last));
     }
 }

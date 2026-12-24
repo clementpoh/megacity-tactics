@@ -816,18 +816,34 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         tap(&mut game, key);
     }
     // The applicant on file has nothing to equip.
-    tap(&mut game, KeyCode::Digit9);
+    tap(&mut game, KeyCode::Enter);
     assert!(kits(&game).iter().all(|kit| *kit == Loadout::default()));
     // The next file is the first agent. Rifle, suppressed pistol and plate, then the
     // second agent: plate is already out, so they keep the vest.
     for key in [
         KeyCode::ArrowRight,
         KeyCode::KeyE,
-        KeyCode::Digit2,
-        KeyCode::Digit6,
-        KeyCode::Digit9,
+        // Main weapon: one card along.
+        KeyCode::Enter,
         KeyCode::ArrowRight,
-        KeyCode::Digit9,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        // Secondary: the row below.
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        // Armour: past the vest they wear.
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
     ] {
         tap(&mut game, key);
     }

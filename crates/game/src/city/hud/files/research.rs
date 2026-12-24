@@ -145,6 +145,18 @@ impl Layout {
         let done = status == ProjectStatus::Complete;
         p.spawn(row(if self.small { 6. } else { 12. }))
             .with_children(|p| {
+                // The same picture as its card on the equipment slip.
+                let width = if self.small { 28. } else { 36. };
+                let gear = Item::all()
+                    .find(|i| i.invention() == Some(project) || i.pattern() == Some(project));
+                match gear {
+                    Some(item) => p.spawn(self.symbols.gear(item, width, INK)),
+                    None => p.spawn(Node {
+                        width: px(width),
+                        flex_shrink: 0.,
+                        ..default()
+                    }),
+                };
                 p.spawn((
                     Node {
                         width: px(if self.small { 112. } else { 150. }),
