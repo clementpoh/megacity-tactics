@@ -24,7 +24,8 @@ const STEP_WORTH: i32 = 2;
 /// and an enemy already behind something good stays there.
 pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
     let me = battle.unit(id)?;
-    let weapon = me.weapon()?;
+    let mut weapon = me.weapon()?;
+    weapon.accuracy = weapon.accuracy.saturating_sub(me.aim_penalty());
     if adjacent_enemy(grid, battle, id, me.side()).is_some() {
         return None;
     }
@@ -34,7 +35,13 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     let shot = ShotMode::Standard.ap_units(weapon);
     let budget = battle.ap_units(id);
     let mut best: Option<(i32, GridPos, UnitId, GridPos)> = None;
-    let paths = walks(grid, battle, me, budget);
+    // A Window has no idea what cover is. It fires from wherever it has got to.
+    let reach = if me.kind() == UnitKind::Window {
+        0
+    } else {
+        budget
+    };
+    let paths = walks(grid, battle, me, reach);
     // Lowest cost first, then the lowest cell, so equal positions never cause a move.
     let mut cells: Vec<(u16, GridPos)> = paths.iter().map(|(p, (cost, _))| (*cost, *p)).collect();
     cells.sort_unstable();
@@ -88,10 +95,35 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         orders.push(Command::Turn { unit: id, facing });
         left = left.saturating_sub(TURN_UNITS);
     }
-    for _ in 0..left / shot.max(1) {
+    // A drilled gunman always keeps the last shot for whoever moves next, even when it is the
+    // only one. So planning again after a shot gives the rest of the same plan.
+    let shots = left / shot.max(1);
+    let kept = u16::from(me.is_drilled() && shots > 0);
+    for _ in kept..shots {
         orders.push(Command::Shoot { unit: id, target });
     }
+    if kept > 0 {
+        orders.push(Command::Watch { unit: id });
+    }
     Some(orders)
+}
+
+/// A drilled gunman who has only heard about the squad faces that way and holds its lane
+/// instead of going to look. `None` for everyone else.
+pub(super) fn hold(battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
+    let me = battle.unit(id).filter(|me| me.is_drilled())?;
+    let lead = battle.lead(id)?;
+    let shot = ShotMode::Standard.ap_units(me.weapon()?);
+    let mut orders = Vec::new();
+    let mut cost = shot;
+    if !in_front_arc(me.pos(), lead, me.facing())
+        && let Some(facing) = heading(me.pos(), lead)
+    {
+        orders.push(Command::Turn { unit: id, facing });
+        cost += TURN_UNITS;
+    }
+    orders.push(Command::Watch { unit: id });
+    (battle.ap_units(id) >= cost).then_some(orders)
 }
 
 /// The nearest of the eight facings from one cell to another. A climb keeps the old one.
@@ -117,7 +149,7 @@ fn walks(
         for to in crate::path::neighbours(grid, from) {
             if crate::path::corner_blocked(grid, from, to)
                 || !battle.grid_free(to)
-                || is_hazard(grid, to)
+                || is_hazard(grid, me, to)
             {
                 continue;
             }

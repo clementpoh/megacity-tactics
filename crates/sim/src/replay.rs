@@ -149,9 +149,13 @@ impl SimState {
         }
         self
     }
-    pub(crate) fn arm_patrol(&mut self) {
+    /// `issue` is `None` for a dispatch from before employers equipped their patrols.
+    pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {
-            b.arm_patrol();
+            b.arm_patrol(issue);
+            if let (Some(issue), Some(conditions)) = (issue, b.pressure) {
+                b.field_turned(&self.grid, issue, conditions, seed);
+            }
         }
     }
     /// Restore a pre-HP dispatch. Only a starting state can select old rules.

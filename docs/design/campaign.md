@@ -41,6 +41,8 @@ A new campaign starts with two cases. Each new case has a two-day window. After 
 | Secrecy | Whole city | Starts at 100. Disclosing witness accounts makes the press arrive sooner and can reduce future fees. At zero the campaign continues in public. |
 | Spread | District | Persists as heat fades. Defeat adds 10. Investigation wins remove 5 and containment wins remove 10, plus 3 for each finished [case board](research.md#case-boards). Other wins stop the case without reducing spread. |
 
+Patrols carry [better gear](enemies.md#what-you-meet-now) from day 6 and again from day 14.
+
 At 10 spread a hidden Window can appear and Combat or Investigation can bring a [Stoker](enemies.md#stoker-field-study). At 20, flooding and Silt become possible. At 30 containment becomes more likely. See [campaign pressure](../decisions/0038-campaign-pressure.md) for the encounter conditions, press thresholds, outside teams and enemy investigation.
 
 ## Filing and payment

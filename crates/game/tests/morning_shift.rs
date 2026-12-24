@@ -458,7 +458,21 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
             *entry = serde_json::json!({"Debrief": testimony["attempt"].take()});
         }
     }
+    without_issue(&mut old);
     old
+}
+
+/// Before journal 35 every patrol had the same pistol.
+fn without_issue(journal: &mut serde_json::Value) {
+    for entry in journal["history"].as_array_mut().unwrap() {
+        let attempt = match entry.get("Testimony") {
+            Some(_) => entry.pointer_mut("/Testimony/attempt"),
+            None => entry.get_mut("Debrief"),
+        };
+        if let Some(attempt) = attempt.and_then(|a| a.as_object_mut()) {
+            attempt.remove("issued");
+        }
+    }
 }
 
 fn upgrade_day_five(day_two: &std::path::Path) {
@@ -809,6 +823,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     let mut old: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     old["version"] = 26.into();
+    without_issue(&mut old);
     std::fs::write(&path, old.to_string()).unwrap();
     app = game(dir, true);
     tap(&mut app, KeyCode::Space);
