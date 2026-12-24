@@ -14,6 +14,7 @@
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
+//! Use `underground` for the front section of every area below street level.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -225,6 +226,7 @@ fn main() {
                 | "amarant"
                 | "sections"
                 | "areas"
+                | "underground"
                 | "audit"
                 | "cutaways"
                 | "floors"
@@ -277,6 +279,10 @@ fn main() {
                 .collect()
         } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
+        } else if mode.as_deref() == Some("underground") {
+            megacity_tactics::playtest::areas()
+                .filter(|p| p.location.floor() < 0)
+                .collect()
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {

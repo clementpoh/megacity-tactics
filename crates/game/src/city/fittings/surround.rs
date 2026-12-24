@@ -102,6 +102,7 @@ pub(crate) fn show_surround(
     let palette = &assets.fittings.palette;
     let mat = match site.area().architecture() {
         Works if site.area() == Area::Tunnels => palette.vault(),
+        Civic if site.floor() < 0 => palette.vault(),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
         Garden | Arcade if matches!(site.area(), Area::Hospital | Area::Market) => {
@@ -113,7 +114,7 @@ pub(crate) fn show_surround(
     // Work lamps mark the depth of the shafts. The garden has a cool
     // daylight wash and the flats are lit by amber stairwell lamps.
     let (tint, power) = if site.floor() < 0 {
-        (0xff812b, 98000.)
+        (0xffa04f, 265000.)
     } else {
         match site.area().architecture() {
             Garden => (0x8effbc, 58000.),
@@ -126,8 +127,8 @@ pub(crate) fn show_surround(
         Area::Glasshouse => (0xaeebe7, 26000.),
         Area::Hospital => (0xc9ebff, 66000.),
         Area::Factory => (0xffad56, 82000.),
-        // Work lamps carry this shaft. The daylight here is only a trace.
-        Area::Tunnels => (0xffa04f, 265000.),
+        // Pax lights its cells white. Everywhere else below ground is amber.
+        Area::Detention => (0xffe6c8, 230000.),
         _ => (tint, power),
     };
     let brightness = match identity::finish(site) {
@@ -137,10 +138,10 @@ pub(crate) fn show_surround(
     };
     // Keep the lobby lamps under the first gallery, even in the flats.
     let rise = crate::view::Storey::for_area(site.area()).rise();
-    // The open junction needs two more pools beside the service channels.
+    // Below ground the lamps do the work, so they need two more pools.
     let shaft = [(5., 16.5), (19., 7.)]
         .into_iter()
-        .filter(|_| site.area() == Area::Tunnels);
+        .filter(|_| site.floor() < 0);
     for (x, z) in [
         (f32::from(site.entrance()) + 1., 2.),
         (12., 12.),
