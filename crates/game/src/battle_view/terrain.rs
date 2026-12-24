@@ -256,6 +256,30 @@ impl Item {
                         aim.text = Some(format!("{} · {effect}", self.title()));
                     }
                 }
+                Command::SubdueCivilian { .. } => {
+                    // Harm is charged once a person, so ask the rules what this blow adds.
+                    let mut after = sim.state().clone();
+                    let _ = sim::events::apply_with_events_decided(
+                        &mut after,
+                        &SimCommand::Battle(cmd),
+                        true,
+                    );
+                    let added = after
+                        .event_scrutiny()
+                        .saturating_sub(sim.state().event_scrutiny());
+                    aim.text = Some(format!(
+                        "{} · {}% hit · unconscious for {} turns\nCivilian · deliberate harm · +{added} scrutiny",
+                        self.title(),
+                        sim::battle::BASE_HIT_CHANCE,
+                        sim::soldiers::WAKE_TURNS
+                    ));
+                }
+                Command::RestrainCivilian { .. } => {
+                    aim.text = Some(format!(
+                        "{} · Stays down · Released when the mission ends",
+                        self.title()
+                    ));
+                }
                 Command::Restrain { .. } => {
                     aim.text = Some(format!("{} · Stays down · Taken alive", self.title()));
                 }
@@ -527,12 +551,12 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             };
             (Icon::Melee, name, attack)
         }
-        Command::Subdue { .. } => (
+        Command::Subdue { .. } | Command::SubdueCivilian { .. } => (
             Icon::Subdue,
             "Subdue",
             sim::battle::SUBDUE_AP * UNITS_PER_AP,
         ),
-        Command::Restrain { .. } => (
+        Command::Restrain { .. } | Command::RestrainCivilian { .. } => (
             Icon::Restrain,
             "Restrain",
             sim::soldiers::RESTRAIN_AP * UNITS_PER_AP,
@@ -769,6 +793,20 @@ pub(super) fn choices(
                     unit,
                     target: patient.id(),
                 });
+            }
+        }
+        if near
+            && !b.carrying(unit)
+            && occupant.is_none()
+            && let Some(c) = person.filter(|c| c.carrier().is_none())
+        {
+            use sim::soldiers::Down;
+            let civilian = c.id();
+            if matches!(c.down(), Some(Down::Unconscious(_))) {
+                add(Command::RestrainCivilian { unit, civilian });
+            }
+            if actor.has_baton() && matches!(c.down(), None | Some(Down::Unconscious(_))) {
+                add(Command::SubdueCivilian { unit, civilian });
             }
         }
         if near
@@ -1259,6 +1297,77 @@ mod tests {
             None
         );
         assert_eq!(sim.combat_log().all().last().unwrap(), "S1 restrained E2");
+    }
+
+    #[test]
+    fn the_menu_says_what_knocking_out_a_civilian_costs_and_a_click_never_does_it() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        let (unit, civilian) = (UnitId(1), CivilianId(1));
+        let (here, at) = (cell(1, 0), cell(2, 0));
+        let mut map = TileGridBuilder::new(5, 2, 1);
+        for x in 0..5 {
+            map.place(
+                cell(x, 0),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+        let battle = Battle::with_civilians(
+            vec![
+                Unit::with_facing(unit, Side::Squad, here, 10, 9, Facing::East),
+                Unit::with_facing(UnitId(3), Side::Enemy, cell(4, 0), 8, 1, Facing::East),
+            ],
+            vec![Civilian::new(civilian, at, Affiliation::Public)],
+        );
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let find = |sim: &BattleSim, icon| {
+            choices(sim, &memory, &names, at, None, None, ShotMode::Standard)
+                .and_then(|m| m.items.into_iter().find(|i| i.icon == icon))
+        };
+        let preview = |sim: &BattleSim, item: &Item| {
+            let mut aim = ShotHover::default();
+            item.preview(sim, &memory, &names, &mut aim);
+            aim.text.unwrap()
+        };
+
+        // Only the menu offers it, and it names the price first.
+        let subdue = Command::SubdueCivilian { unit, civilian };
+        let clicked =
+            |sim: &BattleSim| command_for_click(sim.state().grid(), sim.battle().unwrap(), at);
+        assert_ne!(clicked(&sim), Some(subdue));
+        assert!(find(&sim, Icon::Restrain).is_none());
+        let item = find(&sim, Icon::Subdue).unwrap();
+        assert_eq!(item.commands, vec![subdue]);
+        let text = preview(&sim, &item);
+        assert!(text.contains("80% hit · unconscious for 3 turns"));
+        assert!(text.contains("Civilian · deliberate harm · +2 scrutiny"));
+
+        for _ in 0..3 {
+            if sim.battle().unwrap().crowd().present()[0].down().is_none() {
+                sim.send(subdue);
+            }
+        }
+        assert!(sim.battle().unwrap().crowd().present()[0].down().is_some());
+        let restrain = find(&sim, Icon::Restrain).unwrap();
+        assert!(preview(&sim, &restrain).contains("Released when the mission ends"));
+        // A second blow costs no more, so the price is not quoted twice.
+        let again = find(&sim, Icon::Subdue).unwrap();
+        assert!(preview(&sim, &again).contains("+0 scrutiny"));
+        restrain.issue(&mut sim);
+        assert!(find(&sim, Icon::Restrain).is_none() && find(&sim, Icon::Subdue).is_none());
+        assert_eq!(
+            sim.combat_log().all().last().unwrap(),
+            "S1 restrained a civilian"
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Taking an enemy alive (ADR 0027): a non-lethal last hit leaves it unconscious, and
-//! restraining it keeps it down until the mission ends.
+//! restraining it keeps it down until the mission ends. Civilians can be knocked out and
+//! restrained too, but they are always released and never become captives.
 use super::*;
 use crate::catalogue::Encounters;
 use crate::soldiers::{Down, RESTRAIN_AP, WAKE_TURNS};
@@ -140,6 +141,81 @@ impl Battle {
             u.down = Some(Down::Restrained);
         }
         effects.events.push(Event::Restrained { unit: id, target });
+        Ok(())
+    }
+
+    /// Someone next to the agent on the same floor, and in nobody's arms.
+    fn civilian_in_reach(
+        &self,
+        grid: &TileGrid,
+        from: GridPos,
+        id: CivilianId,
+    ) -> Result<&Civilian, BattleError> {
+        let person = self.crowd.get(id).ok_or(BattleError::UnknownCivilian)?;
+        if !in_melee_reach(grid, from, person.pos()) {
+            return Err(BattleError::NotAdjacent);
+        }
+        if person.carrier().is_some() {
+            return Err(BattleError::Unavailable);
+        }
+        Ok(person)
+    }
+
+    /// The baton on a member of the public. They see nothing while they are down, and it
+    /// is an assault whoever they turn out to be.
+    pub(super) fn subdue_civilian(
+        &mut self,
+        grid: &TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        civilian: CivilianId,
+        hits: bool,
+    ) -> Result<(), BattleError> {
+        const { assert!(SUBDUE_DAMAGE >= crate::civilians::CIVILIAN_HP) };
+        let (from, left) = self.terrain_actor(id, SUBDUE_AP * UNITS_PER_AP)?;
+        if !self.unit(id).is_some_and(Unit::has_baton) || self.crowd.legacy_injuries {
+            return Err(BattleError::Unavailable);
+        }
+        let person = self.civilian_in_reach(grid, from, civilian)?;
+        if matches!(person.down(), Some(Down::Bleeding(_) | Down::Restrained)) {
+            return Err(BattleError::Unavailable);
+        }
+        let at = person.pos();
+        self.set_ap(id, left);
+        face_target(&mut self.units, id, from, at);
+        effects.acts.push(Act {
+            at,
+            noise: Noise::Quiet,
+            seen: vec![from, at],
+        });
+        effects.events.push(if hits {
+            self.crowd.knock_out(civilian);
+            Event::CivilianKnockedOut { at }
+        } else {
+            Event::CivilianMissed { unit: id, at }
+        });
+        Ok(())
+    }
+
+    pub(super) fn restrain_civilian(
+        &mut self,
+        grid: &TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
+        let (from, left) = self.terrain_actor(id, RESTRAIN_AP * UNITS_PER_AP)?;
+        let person = self.civilian_in_reach(grid, from, civilian)?;
+        if !matches!(person.down(), Some(Down::Unconscious(_))) {
+            return Err(BattleError::Unavailable);
+        }
+        let at = person.pos();
+        self.set_ap(id, left);
+        face_target(&mut self.units, id, from, at);
+        self.crowd.restrain(civilian);
+        effects
+            .events
+            .push(Event::CivilianRestrained { unit: id, at });
         Ok(())
     }
 }

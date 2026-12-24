@@ -91,7 +91,7 @@ Choosing gear before a mission has [its own agreed screen](../equipment.md#the-e
 
 ### The captive choice
 
-**Partly built.** Headquarters has [one page per captive](../campaign.md#captives) with every choice and its forecast. The debrief leads there when someone has no place. Still proposed: offers of standing, gear or research, the projects that holding a captive opens, and the line about released civilians. The original proposal, under [ADR 0027](../../decisions/0027-unconscious-bleeding-out-and-captives.md):
+**Partly built.** Headquarters has [one page per captive](../campaign.md#captives) with every choice and its forecast, including what questioning or watching them would teach. The debrief leads there when someone has no place. Still proposed: offers of standing, gear or research, and the line about released civilians. The original proposal, under [ADR 0027](../../decisions/0027-unconscious-bleeding-out-and-captives.md):
 
 - **One card per captive:** who they are (faction agent, turned Window, horror kind) and what holding them opens in research (interrogation, autopsy).
 - **Fates on each card:**

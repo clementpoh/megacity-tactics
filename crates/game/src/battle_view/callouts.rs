@@ -73,6 +73,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Missed { target, .. } => (Over::Unit(target), "Miss", Tone::Plain, Note),
         Event::HaymakerMiss { unit } => (Over::Unit(unit), "Miss", Tone::Plain, Note),
         Event::TerrainMiss { at, .. } => (Over::Cell(at), "Miss", Tone::Plain, Note),
+        Event::CivilianMissed { at, .. } => (Over::Cell(at), "Miss", Tone::Plain, Note),
         Event::HitCover(part) => (Over::Cell(part.at), "Hit cover", Tone::Plain, Note),
         Event::StrayPart(part) => (Over::Cell(part.at), "Stray", Tone::Plain, Note),
         Event::StrayUnit { at, .. } => (Over::Cell(at), "Stray", Tone::Harm, Note),
@@ -102,7 +103,10 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
         // The crowd's own change says who was hurt, and the grid's says what broke.
-        Event::StrayCivilian { .. } | Event::ShotPart(_) => return None,
+        Event::StrayCivilian { .. }
+        | Event::CivilianKnockedOut { .. }
+        | Event::CivilianRestrained { .. }
+        | Event::ShotPart(_) => return None,
         Event::Hit { .. }
         | Event::ArmourHit { .. }
         // The picture on the floor says it.
@@ -299,6 +303,8 @@ fn people(before: &Before, battle: &Battle, seen: &impl Fn(GridPos) -> bool) -> 
                 ("Bleeding out", Tone::Harm)
             }
             (Some(Down::Bleeding(_)), Some(Down::Unconscious(_))) => ("Stabilised", Tone::Help),
+            (None, Some(Down::Unconscious(_))) => ("Knocked out", Tone::Harm),
+            (Some(Down::Unconscious(_)), Some(Down::Restrained)) => ("Restrained", Tone::Plain),
             (Some(_), None) => ("Awake", Tone::Help),
             (None, None) if now.hp() < old.hp() => ("Hurt", Tone::Harm),
             _ if now.awareness() == Awareness::Witness && old.awareness() != Awareness::Witness => {

@@ -286,7 +286,12 @@ impl Pending {
                         ..Default::default()
                     });
                 }
-                Event::Missed { .. } | Event::Visitors(_) | Event::Operated { .. } => {}
+                Event::Missed { .. }
+                | Event::CivilianKnockedOut { .. }
+                | Event::CivilianMissed { .. }
+                | Event::CivilianRestrained { .. }
+                | Event::Visitors(_)
+                | Event::Operated { .. } => {}
             }
         }
         let mut shot = None;
@@ -328,6 +333,7 @@ impl Pending {
             }
             Command::Attack { unit, .. }
             | Command::Subdue { unit, .. }
+            | Command::SubdueCivilian { unit, .. }
             | Command::AttackPart { unit, .. } => match before.actor(unit).map(Unit::kind) {
                 Some(UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn) => {
                     creature = Some(if matches!(action, Command::AttackPart { .. }) {

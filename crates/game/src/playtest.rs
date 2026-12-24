@@ -28,11 +28,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 34;
+const VERSION: u8 = 35;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose dead drop their gear.
-const SALVAGE: u8 = 34;
+const SALVAGE: u8 = 35;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -468,7 +468,7 @@ struct Header {
     /// Who equipped the patrol (ADR 0022). Since v32.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     issue: Option<RecordedIssue>,
-    /// Whether the dead drop their gear (ADR 0024). Since v34.
+    /// Whether the dead drop their gear (ADR 0024). Since v35.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -641,6 +641,18 @@ enum CommandDef {
         unit: UnitId,
         #[serde(with = "GridPosDef")]
         to: GridPos,
+    },
+    SubdueCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
+    RestrainCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
     },
     StabiliseCivilian {
         #[serde(with = "UnitIdDef")]
@@ -1582,7 +1594,7 @@ mod targeting_recordings {
         let (header, log) = text.split_once('\n').unwrap();
         let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
         assert_eq!(header["salvage"], true);
-        header["version"] = 33.into();
+        header["version"] = 34.into();
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
@@ -1814,6 +1826,14 @@ mod targeting_recordings {
             },
             Command::Subdue { unit, target },
             Command::Restrain { unit, target },
+            Command::SubdueCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
+            Command::RestrainCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
             Command::QuickShot { unit, target },
             Command::AimedShot { unit, target },
             Command::SidearmShot { unit, target },
