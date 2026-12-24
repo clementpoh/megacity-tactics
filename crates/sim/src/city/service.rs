@@ -103,6 +103,7 @@ pub struct Volunteer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServiceEvent {
     Joined,
+    /// Only in campaigns begun before ADR 0054.
     MissingAtLift,
     Help {
         site: Location,
@@ -192,14 +193,22 @@ impl Casebook {
         book
     }
 
-    pub(super) fn lift_case(&mut self) {
-        self.join(crate::soldiers::TOMAS, 1, false);
-        self.entries.push(ServiceEntry {
-            day: 1,
-            agent: crate::soldiers::TOMAS,
-            event: ServiceEvent::MissingAtLift,
-        });
+    pub(super) fn lift_case(&mut self, party: Party) {
+        if party == Party::Six {
+            self.join(crate::soldiers::TOMAS, 1, false);
+            self.entries.push(ServiceEntry {
+                day: 1,
+                agent: crate::soldiers::TOMAS,
+                event: ServiceEvent::MissingAtLift,
+            });
+        }
         self.introduction = Introduction::Inspector;
+    }
+
+    pub(super) fn lost_at_lift(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|e| e.event == ServiceEvent::MissingAtLift)
     }
 
     pub(super) fn join(&mut self, agent: SoldierId, day: u64, introduce: bool) {

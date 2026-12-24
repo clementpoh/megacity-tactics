@@ -303,7 +303,7 @@ pub(super) fn frame_squad(
             focus.0 = (5.6, 4.8);
         } else if start.two_taps().is_some() {
             // Look through the glass from the public floor, with the lift and
-            // the squad together and Tomas moving toward screen right.
+            // the squad together and the changed worker moving toward screen right.
             rig.rotate(-1.91);
             rig.zoom(1.2);
             focus.0 = (5.85, 2.85);
@@ -788,11 +788,13 @@ impl Layout<'_> {
         }
     }
 
-    fn founder(&self, unit: &sim::battle::Unit) -> Option<&'static str> {
+    fn founder(&self, battle: &Battle, unit: &sim::battle::Unit) -> Option<&'static str> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
         }
-        super::founder_name(unit.id())
+        super::field_identity(battle, unit.id())
+            .or_else(|| super::founder(unit.id()))
+            .map(sim::soldiers::SoldierId::given_name)
     }
 
     fn header(
@@ -869,7 +871,7 @@ impl Layout<'_> {
                         })
                         .with_children(|p| {
                             p.spawn(f.label(
-                                match self.founder(unit) {
+                                match self.founder(battle, unit) {
                                     Some(name) if !self.tight => format!("S{} {name}", unit.id().0),
                                     _ => format!("{tag}{}", unit.id().0),
                                 },
@@ -1061,7 +1063,11 @@ impl Layout<'_> {
         match t.passage {
             Passage::Waiting => {
                 p.spawn(f.label(
-                    "Step onto the gold lift bay to check Tomas’s badge.",
+                    if t.who == sim::city::Changed::Tomas {
+                        "Step onto the gold lift bay to check Tomas’s badge."
+                    } else {
+                        "Step onto the gold lift bay to read the badge."
+                    },
                     14.,
                     WHITE,
                     true,
@@ -1070,7 +1076,12 @@ impl Layout<'_> {
             }
             Passage::Walking(x) => {
                 p.spawn(f.label(identification(t), 14., WHITE, true));
-                p.spawn(f.label("Tomas opened the east gate.", 13., MINT, false));
+                p.spawn(f.label(
+                    format!("{} opened the east gate.", t.who.name()),
+                    13.,
+                    MINT,
+                    false,
+                ));
                 if x == LAST {
                     p.spawn(f.label("Last chance · Hold the lift now", 14., CORAL, true));
                 } else {
@@ -1102,9 +1113,9 @@ impl Layout<'_> {
                 } else {
                     p.spawn(f.label(
                         if t.ledger == Ledger::Secured {
-                            "Ledger secured"
+                            "Ledger secured".to_owned()
                         } else {
-                            "Tomas has the ledger"
+                            format!("{} has the ledger", t.who.name())
                         },
                         13.,
                         WHITE,
@@ -1237,7 +1248,7 @@ impl Layout<'_> {
                     p.spawn(f.label("The Morning Shift", 16., WHITE, true));
                     let obj = b.objective();
                     if let Some(search) = obj.search() {
-                        p.spawn(f.label("Tomas missing  ·  Lift offline", 14., CORAL, true));
+                        p.spawn(f.label(if sim.lost_tomas() {"Tomas missing  ·  Lift offline"} else {"Lift came up empty  ·  Offline"}, 14., CORAL, true));
                         let (order, hint) = if b.primary_complete() {
                             ("Arcade evacuation complete.", "Bring the remaining team home.")
                         } else if obj.unattainable(b) {
@@ -1664,7 +1675,7 @@ impl Layout<'_> {
                 let who = if squad { "AGENT" } else { "ENEMY" };
                 let name = super::field_identity(battle, unit.id())
                     .map(|id| id.name())
-                    .or_else(|| self.founder(unit).map(str::to_owned));
+                    .or_else(|| self.founder(battle, unit).map(str::to_owned));
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {
                     p.spawn(f.label(

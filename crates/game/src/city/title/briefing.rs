@@ -7,7 +7,7 @@ use crate::{
     symbols::{Crest, Symbol, Symbols},
 };
 use bevy::prelude::*;
-use sim::soldiers::FOUNDERS;
+use sim::orchard::Party;
 
 pub(super) const PAGES: usize = 3;
 /// The sheet, on a window 720 high and at least 880 wide.
@@ -279,14 +279,14 @@ impl Sheet<'_> {
             ..self.row(0.)
         })
         .with_children(|p| {
-            for (seat, name) in (1..).zip(FOUNDERS) {
+            for (seat, badge) in (1..).zip(Party::Four.seats(false).into_iter().flatten()) {
                 p.spawn(Node {
                     align_items: AlignItems::Center,
                     ..self.column(6.)
                 })
                 .with_children(|p| {
                     p.spawn(self.portraits.standalone(seat, true, 88. * self.scale));
-                    p.spawn(self.text(name, 15., INK, true));
+                    p.spawn(self.text(badge.given_name(), 15., INK, true));
                 });
             }
         });

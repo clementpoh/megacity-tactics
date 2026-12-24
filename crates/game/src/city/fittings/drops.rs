@@ -155,7 +155,7 @@ fn every_authored_mission_draws_ground_below_its_open_edges() {
 #[test]
 fn the_check_catches_a_void_and_a_blank_sheet() {
     let mut world = world();
-    let mut row = BattleSim::new(sim::orchard::search());
+    let mut row = BattleSim::new(sim::orchard::search(sim::orchard::Party::Four));
     row.launch_study(crate::playtest::Study::OrchardSearch);
     let grid = row.start().grid().clone();
     // The gallery floor is left out when the concourse is out of view.

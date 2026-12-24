@@ -98,14 +98,10 @@ impl Portraits {
 
     pub fn standalone(&self, seat: u16, orchard: bool, size: f32) -> impl Bundle + use<> {
         let i = usize::from(seat.saturating_sub(1));
-        self.tile(
-            if orchard {
-                REGULAR + i % FOUNDERS.len()
-            } else {
-                i % REGULAR
-            },
-            size,
-        )
+        let founder = orchard
+            .then(|| crate::battle_view::founder(sim::turn::UnitId(seat)))
+            .flatten();
+        self.tile(founder.map_or(i % REGULAR, preferred), size)
     }
 
     fn tile(&self, index: usize, size: f32) -> impl Bundle + use<> {
@@ -145,8 +141,9 @@ mod tests {
     }
 
     #[test]
-    fn all_six_founders_keep_their_own_faces_including_the_missing_file() {
-        let campaign = Campaign::opening(1);
+    fn all_six_founders_keep_their_own_faces_including_a_missing_file() {
+        // This older opening files all six, with Tomas already missing.
+        let campaign = Campaign::opening_without_tomas(1);
         let portraits = Portraits::from_world(&mut World::new()).assigned(&campaign);
         let mut indices = Vec::new();
         for entry in campaign

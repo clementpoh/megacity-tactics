@@ -68,6 +68,7 @@ pub(super) enum OfficePage {
     Captives(usize),
     Statements(usize),
     Memorial(usize),
+    Inspectors,
     Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -136,6 +137,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    Inspectors,
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
@@ -1454,6 +1456,10 @@ pub(super) fn show_city(
             && let Some(account) = city.campaign.returnees()
         {
             ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
+        if selection.office == OfficePage::Inspectors {
+            ui.inspectors(&mut commands, &city.campaign);
             return;
         }
         if let OfficePage::Memorial(page) = selection.office {
