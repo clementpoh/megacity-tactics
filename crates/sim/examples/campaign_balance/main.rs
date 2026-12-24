@@ -114,7 +114,8 @@ enum Variant {
     Bureau,
     /// Research, and sell every finding the day it is filed.
     Sharing,
-    /// `Bureau`, holding a prisoner in the cells whenever it can. Nobody comes for them.
+    /// Restore the whole office first, then spend like `Bureau`. Hold a prisoner in the cells
+    /// whenever there is room, though nobody comes for them.
     Captives,
     /// `Captives`, with raids on the office. Every other variant leaves them out.
     Raids,
@@ -409,10 +410,17 @@ fn trial(
             city.restore(room).map_err(|e| format!("{e:?}"))?;
             m.construction += i64::from(price);
         }
-        if variant.staffed() {
+        // The cells come before anything else that costs money.
+        let saving = matches!(variant, Variant::Captives | Variant::Raids)
+            && Room::ALL.into_iter().any(|r| {
+                let status = city.headquarters().status(r, city.day());
+                !matches!(status, RoomStatus::Open | RoomStatus::Wrecked)
+            });
+        if variant.staffed() && !saving {
             m.upkeep += expand(&mut city)?;
         }
-        if variant.staffed() || matches!(variant, Variant::Research | Variant::Sharing) {
+        let studies = matches!(variant, Variant::Research | Variant::Sharing);
+        if (variant.staffed() && !saving) || studies {
             m.research += study_and_equip(&mut city)?;
         }
         if variant == Variant::Sharing {

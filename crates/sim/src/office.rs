@@ -6,13 +6,15 @@ use crate::{
         raid::{Custody, Prize, Raid},
     },
     civilians::{Affiliation, Civilian, CivilianId},
+    equipment::Loadout,
     fog::Facing,
     grid::{GridPos, Material, PartKind, TileGrid, TileGridBuilder},
     headquarters::Room,
+    issue::{Gifts, Grade, Issue},
     prototype_map::part,
     ranged::CARBINE,
     replay::SimState,
-    soldiers::{Lineup, Soldier, SoldierId},
+    soldiers::{FIELD_SIZE, Lineup, Soldier, SoldierId},
     staff::{Employee, Profession},
     turn::UnitId,
 };
@@ -189,8 +191,8 @@ pub fn floor_name(level: u8) -> String {
 
 /// Staff who can be in the building at once. Any others are out when the raiders come.
 pub const HOUSE_STAFF: usize = 6;
-/// Raiders in a raid.
-const RAIDERS: u16 = 5;
+/// Raiders in a raid, as many as an ordinary patrol.
+const RAIDERS: u16 = 4;
 /// One staff member's civilian id is this plus their place in `Defence::staff`.
 const FIRST_STAFF: u16 = 20;
 /// A room is wrecked once this fraction of its furniture and partitions is gone.
@@ -315,8 +317,14 @@ pub(crate) fn aftermath(state: &SimState) -> Option<Aftermath> {
     })
 }
 
-/// A raid on a fully restored house, for playing on its own.
+/// A raid on a fully restored house, for playing on its own. The raiders have the kit of the
+/// first days on which a campaign can send any.
 pub fn mission(seed: u64) -> SimState {
+    raid(seed, Grade::on(crate::city::RAID_DAY))
+}
+
+/// `mission`, with raiders in another grade of kit.
+pub fn raid(seed: u64, grade: Grade) -> SimState {
     let hire = |round, profession| {
         Some(Employee {
             id: SoldierId::professional(round, profession),
@@ -338,8 +346,12 @@ pub fn mission(seed: u64) -> SimState {
     let mut state = defence.start(seed);
     let squad = [1, 2, 3, 4].map(|id| Some(Soldier::green(id)));
     if let Some(squad) = Lineup::checked(squad) {
-        state.deploy(squad);
+        state.deploy(squad.with_loadouts([Loadout::default(); FIELD_SIZE]));
     }
-    state.arm_raiders(None);
+    state.arm_raiders(Some(Issue {
+        employer: crate::sites::CAISSON,
+        grade,
+        gifts: Gifts::default(),
+    }));
     state
 }

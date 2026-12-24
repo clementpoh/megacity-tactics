@@ -1,12 +1,14 @@
 //! Plays the raid on the office many times with simple scripted defenders, to see how hard it
 //! is and what decides it. The scripts shoot at whoever they can see and never aim, kneel or
 //! guard, so a player should do better.
+//! Raiders carry what their client issues on that day of the campaign (ADR 0022).
 //!   cargo run --release -p sim --example raid_trial -- [seeds]
 #[path = "support/defence.rs"]
 mod defence;
 use defence::{Policy, play};
 use sim::{
     battle::{Outcome, Side, raid::Custody},
+    issue::Grade,
     office,
 };
 use std::cmp::Reverse;
@@ -16,7 +18,10 @@ fn main() {
         .nth(1)
         .and_then(|s| s.parse().ok())
         .unwrap_or(200_u64);
-    for policy in [Policy::Idle, Policy::Hold, Policy::Chase] {
+    for (grade, policy) in [Grade::House, Grade::Full]
+        .into_iter()
+        .flat_map(|g| [Policy::Idle, Policy::Hold, Policy::Chase].map(|p| (g, p)))
+    {
         let mut won = 0;
         let mut taken = 0;
         let mut stalled = 0;
@@ -24,7 +29,7 @@ fn main() {
         let mut staff_dead = 0;
         let mut rounds = Vec::new();
         for seed in 0..seeds {
-            let mut state = office::mission(seed);
+            let mut state = office::raid(seed, grade);
             let mut stolen = false;
             play(&mut state, policy, |b| {
                 stolen |= matches!(
@@ -45,7 +50,7 @@ fn main() {
         }
         rounds.sort();
         println!(
-            "{policy:?}: held {won}/{seeds}, captive taken at some point {taken}, unfinished {stalled}, \
+            "{grade:?} kit, {policy:?}: held {won}/{seeds}, captive taken at some point {taken}, unfinished {stalled}, \
              agents down {agents_down}, staff killed {staff_dead}, median round {}",
             rounds.get(rounds.len() / 2).map_or(0, |r| r.0)
         );
