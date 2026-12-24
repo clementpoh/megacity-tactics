@@ -52,6 +52,22 @@ The first playable part of [0017](0017-headquarters-and-outposts.md) gives the o
 | Laboratory | 90 | 2 | Quarters |
 | Containment | 110 | 2 | Laboratory |
 
+## Amendment 2026-12-23: digging down (proposed)
+
+Proposed. Built in the simulation and the ledger on 2026-12-24 (`headquarters.rs`, journal version 34): digging, bays, the records stack, the archive door and containment places per room. The office cutaway shows the dug levels below the house and the Caretaker's office in the old archive bay (2026-12-24). Not built: tour stops on the dug levels. Clement asked to keep the house as it looks in the [restored study](../../art/concepts/vigil/restored-v1-agy.jpg), move the sealed archive underground, and make the office extend much further below ground. The choices below that he has not made yet are marked as such and are easy to change.
+
+- **The house stands in a hall.** The office keeps its building: its roofline, its three floors and its rooms. It stands on the floor of a founding-era undercity hall, with stripped classical concrete around and above it instead of sky. It is underground relative to the garden city, but reads as a building on its own street.
+- **The archive moves to the bottom.** The ground floor's right bay no longer holds the sealed archive. It becomes the Caretaker's office, where the archive keys are kept (Clement, 2026-12-24, "for now").
+- **Digging is the progression.** Below the house, the agency digs one level at a time, as a work order for the same crew, with a cost and days like a room. Each level is deeper, older, taller and plainer than the one above, so the finish wears back to bare founding concrete (ADR 0017: deeper means older and closer to the horror). The current four basement rooms keep their places in the house.
+- **The player chooses what most levels become.** A dug level has bays, and the player assigns each bay a room type, such as more quarters, another workshop or a larger containment. This is the coordinator's recommendation, written as a proposal: Clement agreed to go ahead but has not picked between chosen and fixed levels.
+- **A few levels are fixed story levels.** These come at set depths on the way down, for example a founding records stack that holds evidence and an old Veil maintenance gallery. The last of them is the sealed archive door.
+- **Reaching the archive is not opening it.** Digging reaches the door; the archive's cipher research (ADR 0016) opens it. So the player sees the door long before act 2 and works toward it in two ways.
+- **The sealed lift stays.** It runs down past the dug levels and hints at what lies below the archive.
+
+Placeholder sizes to playtest: three bays a level; digging costs 60, 90, 120 and 150 and takes 1, 2, 2 and 3 days, shortened by the workshop like any job. A bay takes a room already open in the house, at that room's price. Each containment room holds the same number of captives. The archive door is at the fourth dug level (Clement, 2026-12-24, "for now").
+
+Open: how many levels and story levels there are; whether deeper rooms are worth more (more containment places, faster research) or only cost more; whether the house's basement rooms move into dug levels.
+
 ## Consequences
 
 The player can let a mission day pay for construction time, or wait and risk losing a case. The ledger reflects the same funding balance as cover-ups and grants. The rendered rooms show which work has finished. Campaign saves now preserve work orders and completed rooms (ADR 0034). Persistent damage, staffing, research and leasing outposts remain future work.

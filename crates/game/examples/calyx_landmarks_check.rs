@@ -4,6 +4,7 @@
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `vigil` to inspect headquarters before, during and after restoration.
+//! Use `vigil-dig` for the levels dug below headquarters and the caretaker's office.
 //! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
@@ -336,6 +337,13 @@ fn main() {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
             vigil::run
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("vigil-dig") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            vigil::dig
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );

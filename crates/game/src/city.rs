@@ -707,6 +707,22 @@ fn city_keys(
                         slot.order(room);
                     }
                 }
+                Some(Action::Dig) => {
+                    city.refusal = city.campaign.dig().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.dig();
+                    }
+                }
+                Some(Action::Build(depth, room)) => {
+                    city.refusal = city.campaign.build(depth, room).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.build(depth, room);
+                    }
+                }
                 Some(Action::Wait) => {
                     let events = city.campaign.wait();
                     if events.is_ok()
@@ -1135,7 +1151,26 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::RoomOpened(r) => {
             format!("Works complete. {} now open at headquarters.", r.name())
         }
+        CityEvent::LevelDug(depth) => dug_line(depth),
+        CityEvent::BayBuilt { depth, room } => format!(
+            "Works complete. A {} is open on level {depth} below the house.",
+            room.name().to_lowercase()
+        ),
         CityEvent::GrantPaid { amount } => format!("Senate grant: +{amount}"),
+    }
+}
+
+/// What the crew found at the bottom of a newly dug level.
+pub fn dug_line(depth: u8) -> String {
+    use sim::headquarters::{BAYS, Level};
+    match sim::headquarters::LEVELS.get(usize::from(depth).saturating_sub(1)) {
+        Some(Level::RecordsStack) => format!(
+            "The crew broke through into level {depth}: a founding-era records stack, shelved floor to vault. Nothing here can be moved."
+        ),
+        Some(Level::Archive) => format!(
+            "The crew reached level {depth} and stopped at a green door under a brass sunburst. The seal is unbroken."
+        ),
+        _ => format!("Level {depth} is dug. It has room for {BAYS} bays."),
     }
 }
 
@@ -1324,7 +1359,7 @@ mod tests {
             "Workshop",
             "Laboratory",
             "Containment",
-            "Archive",
+            "Caretaker",
         ] {
             let mut app = city_app();
             let before = app.world().resource::<CityLayer>().campaign.clone();
@@ -1340,7 +1375,7 @@ mod tests {
                 hud_text(&mut app).iter().any(|text| text.starts_with(room)),
                 "{room}"
             );
-            if room == "Archive" {
+            if room == "Caretaker" {
                 let world = app.world_mut();
                 assert!(
                     !world
@@ -2826,6 +2861,35 @@ mod tests {
         assert_eq!(app.world().resource::<Selection>().screen, Screen::Office);
         click(&mut app, Action::Back);
         assert_eq!(app.world().resource::<Selection>().screen, Screen::Map);
+    }
+
+    #[test]
+    fn the_ledger_digs_below_the_house_and_the_save_replays_it() {
+        use sim::headquarters::{Level, Room::Workshop};
+        let mut app = city_app();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dig.json");
+        crate::saves::install(&mut app, path.clone()).unwrap();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Restore(Workshop));
+        click(&mut app, Action::Wait);
+        click(&mut app, Action::Dig);
+        assert!(app.world().resource::<CityLayer>().refusal.is_none());
+        click(&mut app, Action::Wait);
+        let city = app.world().resource::<CityLayer>();
+        assert!(city.news.contains(&CityEvent::LevelDug(1)));
+        assert_eq!(city.campaign.headquarters().level(1), Some(Level::Bays));
+        click(&mut app, Action::Build(1, Workshop));
+        assert!(app.world().resource::<CityLayer>().refusal.is_none());
+        click(&mut app, Action::Wait);
+        let city = app.world().resource::<CityLayer>();
+        assert_eq!(city.campaign.headquarters().bay(1, 0), Some(Workshop));
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path).unwrap();
+        assert_eq!(
+            restored.world().resource::<CityLayer>().campaign,
+            city.campaign
+        );
     }
 
     #[test]

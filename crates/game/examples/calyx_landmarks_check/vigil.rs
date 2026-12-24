@@ -89,3 +89,87 @@ pub(super) fn run(
         _ => (),
     }
 }
+
+// Wait for grant income until an order is affordable, then start it.
+fn afford(city: &mut CityLayer, price: i32) {
+    while city.campaign.funding() < price {
+        let before = city.campaign.funding();
+        city.news = city.campaign.wait().unwrap();
+        assert!(city.campaign.funding() > before, "dig needs grant income");
+    }
+}
+fn finish(city: &mut CityLayer) {
+    while city.campaign.headquarters().busy() {
+        city.news = city.campaign.wait().unwrap();
+    }
+}
+
+/// The dig below the house: untouched, the first level being dug, bays filled,
+/// and every level down to the archive door, then the caretaker's office close up.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn dig(
+    pending: Query<(), With<Screenshot>>,
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<CityLayer>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    let Some(n) = frame.checked_sub(38) else {
+        return;
+    };
+    let city = &mut *city;
+    match n {
+        0 => keys.press(KeyCode::KeyB),
+        1 => {
+            for room in Room::ALL {
+                if city
+                    .campaign
+                    .headquarters()
+                    .status(room, city.campaign.day())
+                    == sim::headquarters::RoomStatus::Available
+                {
+                    afford(city, room.price());
+                    city.campaign.restore(room).unwrap();
+                    finish(city);
+                }
+            }
+        }
+        30 | 70 | 110 | 150 | 200 => capture(&mut commands, &camera, &out, n),
+        40 => {
+            afford(city, sim::headquarters::Order::Dig(1).price());
+            city.campaign.dig().unwrap();
+        }
+        80 => {
+            finish(city);
+            for room in [Room::Containment, Room::Laboratory] {
+                afford(city, room.price());
+                city.campaign.build(1, room).unwrap();
+                finish(city);
+            }
+            afford(city, Room::Workshop.price());
+            city.campaign.build(1, Room::Workshop).unwrap();
+        }
+        120 => {
+            finish(city);
+            for depth in 2..=4 {
+                afford(city, sim::headquarters::Order::Dig(depth).price());
+                city.campaign.dig().unwrap();
+                finish(city);
+            }
+            afford(city, Room::Quarters.price());
+            city.campaign.build(3, Room::Quarters).unwrap();
+            finish(city);
+        }
+        160 => keys.press(KeyCode::Enter),
+        170 | 180 | 190 => keys.press(KeyCode::ArrowRight),
+        210.. if pending.is_empty() => {
+            exit.write(AppExit::Success);
+        }
+        _ => (),
+    }
+}
