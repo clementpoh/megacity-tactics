@@ -28,7 +28,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 28;
+const VERSION: u8 = 30;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -393,6 +393,8 @@ struct RecordedSoldier(
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
     #[serde(default)] Option<u8>,      // Reflex since v17
+    // Main, secondary and armour since v29. None for the standard issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")] Option<[String; 3]>,
 );
 
 #[derive(Serialize, Deserialize)]
@@ -415,6 +417,9 @@ struct Header {
     conditions: Option<(u8, u8)>,
     #[serde(default)]
     squad: Option<Vec<RecordedSoldier>>,
+    /// Finished research the squad was briefed on, by project number. Since v30.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    research: Vec<String>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -619,6 +624,12 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         target: UnitId,
     },
+    SidearmShot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
     Watch {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -705,6 +716,7 @@ impl Recorder {
             stoker_known: None,
             conditions: None,
             squad: None,
+            research: Vec::new(),
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -748,7 +760,8 @@ impl Recorder {
             conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
             squad: mission.lineup.map(|l| {
                 l.members()
-                    .map(|s| {
+                    .enumerate()
+                    .map(|(i, s)| {
                         let p = s.proficiency;
                         RecordedSoldier(
                             s.id.0,
@@ -769,9 +782,15 @@ impl Recorder {
                                 [s.knacks.count(Deadeye), s.knacks.count(Anatomist)]
                             }),
                             Some(s.reflex),
+                            l.loadout(UnitId(i as u16 + 1))
+                                .map(|kit| kit.items().map(|item| item.key().into())),
                         )
                     })
                     .collect()
+            }),
+            research: mission.lineup.map_or_else(Vec::new, |l| {
+                let taught = l.briefing().projects();
+                taught.map(|p| p.code().into()).collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
             reserved: match mission.response {
@@ -926,6 +945,7 @@ fn read_recording(
         stoker_known,
         conditions,
         squad,
+        research,
         layout,
         version,
         site,
@@ -936,6 +956,13 @@ fn read_recording(
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
+    let briefing = research
+        .iter()
+        .map(|code| sim::projects::Project::from_code(code))
+        .collect::<Option<Vec<_>>>()
+        .filter(|taught| taught.is_empty() || (version >= 30 && squad.is_some()))
+        .map(sim::projects::Briefing::of)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid research"))?;
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     let graft = match (vatborn_escape, bulwark_breach) {
         (false, false) => None,
@@ -1106,6 +1133,8 @@ fn read_recording(
             .map(|entries| {
                 use sim::soldiers::{FIELD_SIZE, Lineup, Soldier, SoldierId};
                 let mut slots = [None; FIELD_SIZE];
+                let count = entries.len();
+                let mut kits = Vec::new();
                 let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid squad");
                 if version < 17 && entries.len() > sim::soldiers::LEGACY_FIELD_SIZE {
                     return Err(invalid());
@@ -1135,6 +1164,7 @@ fn read_recording(
                         assists,
                         extra,
                         reflex,
+                        kit,
                     ),
                 ) in entries.into_iter().enumerate()
                 {
@@ -1146,6 +1176,17 @@ fn read_recording(
                         || (version < 7 && trained)
                     {
                         return Err(invalid());
+                    }
+                    if let Some(keys) = kit {
+                        let [Some(main), Some(secondary), Some(armour)] =
+                            keys.map(|k| sim::equipment::Item::from_key(&k))
+                        else {
+                            return Err(invalid());
+                        };
+                        kits.push(
+                            sim::equipment::Loadout::from_items([main, secondary, armour])
+                                .ok_or_else(invalid)?,
+                        );
                     }
                     let [a, b, c, d] = deeds.unwrap_or_default();
                     let [deadeye, anatomist] = extra.unwrap_or_default();
@@ -1174,6 +1215,15 @@ fn read_recording(
                     });
                 }
                 let lineup = Lineup::checked(slots).ok_or_else(invalid)?;
+                let lineup = if kits.is_empty() {
+                    lineup
+                } else if version < 29 || !specialists || kits.len() != count {
+                    return Err(invalid());
+                } else {
+                    kits.resize(FIELD_SIZE, Default::default());
+                    lineup.with_loadouts(std::array::from_fn(|i| kits[i]))
+                };
+                let lineup = lineup.briefed(briefing);
                 if specialists {
                     Ok(lineup)
                 } else if spotting {
@@ -1487,6 +1537,7 @@ mod targeting_recordings {
             Command::Restrain { unit, target },
             Command::QuickShot { unit, target },
             Command::AimedShot { unit, target },
+            Command::SidearmShot { unit, target },
             Command::Watch { unit },
             Command::Shoot { unit, target },
             Command::ShootPart {

@@ -238,13 +238,17 @@ impl SimState {
 
     /// Additional noise alone, before any secondary consequences of an impact.
     pub fn shot_scrutiny(&self) -> u32 {
-        self.battle().map_or(0, |b| {
-            self.noise_delta(b.round_number(), scrutiny::GUNFIRE_ROUND)
-        })
+        self.shot_scrutiny_of(crate::ranged::CARBINE)
     }
 
-    /// Extra scrutiny beyond the shot itself for a forecast made on observed terrain.
-    pub fn impact_scrutiny(&self, damage: &crate::grid::Damage) -> u32 {
+    /// `shot_scrutiny` for one weapon. A suppressed shot draws none.
+    pub fn shot_scrutiny_of(&self, weapon: crate::ranged::Weapon) -> u32 {
+        self.battle()
+            .map_or(0, |b| self.noise_delta(b.round_number(), weapon.scrutiny()))
+    }
+
+    /// Extra scrutiny beyond the `shot` itself, for a forecast made on observed terrain.
+    pub fn impact_scrutiny(&self, damage: &crate::grid::Damage, shot: u32) -> u32 {
         let bursts = damage.outcomes.iter().fold(0u32, |sum, (_, outcome)| {
             sum.saturating_add(scrutiny::from_damage(outcome))
         });
@@ -261,7 +265,7 @@ impl SimState {
         let noise = self.noise_delta(battle.round_number(), scrutiny::EXPLOSION_ROUND);
         bursts
             .saturating_add(injuries)
-            .saturating_add(noise.saturating_sub(self.shot_scrutiny()))
+            .saturating_add(noise.saturating_sub(shot))
     }
 
     fn noise_delta(&self, round: u32, level: u32) -> u32 {
@@ -511,21 +515,7 @@ pub(crate) fn apply_recording_effects(
                     .map(|effects| {
                         state.scrutiny = state.scrutiny.saturating_add(injuries);
                         state.scrutiny = state.scrutiny.saturating_add(fled);
-                        if battle_command.unit_shot().is_some()
-                            || matches!(
-                                battle_command,
-                                BattleCommand::ShootRail { .. }
-                                    | BattleCommand::LegacyShoot { .. }
-                                    | BattleCommand::ShootPart { .. }
-                                    | BattleCommand::TerrainShot { .. }
-                            )
-                            || effects
-                                .events
-                                .iter()
-                                .any(|e| matches!(e, crate::events::Event::Reaction { .. }))
-                        {
-                            state.record_noise(round_before, scrutiny::GUNFIRE_ROUND);
-                        }
+                        state.record_noise(round_before, effects.gunfire);
                         state.scrutiny = state.scrutiny.saturating_add(effects.outages);
                         for &round in &effects.explosion_rounds {
                             state.record_noise(round, scrutiny::EXPLOSION_ROUND);

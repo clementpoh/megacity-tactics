@@ -35,6 +35,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Steps on dry ground | 2× AP | On sight | 0020.water |
 | Out of water | Dies after ending 2 turns dry in a row | 3 defeated | 0020.dry |
 | Live water | Kills it | 3 defeated | 0020.live |
+| In the water | Once studied, flooded cells where Silt wait show on the map | Study (U5) | 0016.pools |
 
 ### Window
 
@@ -47,6 +48,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Melee attack | 2 AP, 4 damage, 80% from the front, 100% from a flank | 3 defeated | 0035.flank |
 | Turning | A hidden Window turns after it witnesses a horror | 3 defeated | 0021.turn |
 | Sight | Every enemy knows where the squad units it sees are | 3 defeated | 0021.shared |
+| In a crowd | Once studied, a hidden Window an agent can see is marked | Study (U1) | 0016.tell |
 
 ### Stoker
 
@@ -76,6 +78,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Front plate | Hits from the front do no damage | 1 defeated or study | 0046.plate |
 | Live water | Kills it | 1 defeated or study | 0046.water |
 | Collateral when destroyed | 50, House Amarant | Study | 0046.loss |
+| Gap in the plates | Once studied, an Aimed shot does full damage from the front | Study (U12) | 0016.gap |
 
 ### Vatborn
 

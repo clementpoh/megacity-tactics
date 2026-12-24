@@ -4,6 +4,7 @@
 use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
+    equipment::{Armour, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
     objectives::Task,
@@ -126,7 +127,94 @@ impl From<sim::city::Distinction> for Ribbon {
     }
 }
 
+sheet! {
+    /// Row-major order in `art/ui/equipment.svg`: a placeholder silhouette for each item
+    /// until its art exists.
+    Gear {
+        Carbine,
+        MarksmanRifle,
+        Knife,
+        Baton,
+        Pistol,
+        SuppressedPistol,
+        NoArmour,
+        Vest,
+        Plate,
+        Composite,
+        SealedSuit,
+        BulwarkPlate,
+    }
+}
+
+impl From<Item> for Gear {
+    fn from(item: Item) -> Self {
+        match item {
+            Item::Main(MainWeapon::Carbine) => Self::Carbine,
+            Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
+            Item::Secondary(Secondary::Knife) => Self::Knife,
+            Item::Secondary(Secondary::Baton) => Self::Baton,
+            Item::Secondary(Secondary::Pistol) => Self::Pistol,
+            Item::Secondary(Secondary::SuppressedPistol) => Self::SuppressedPistol,
+            Item::Armour(Armour::None) => Self::NoArmour,
+            Item::Armour(Armour::Vest) => Self::Vest,
+            Item::Armour(Armour::Plate) => Self::Plate,
+            Item::Armour(Armour::Composite) => Self::Composite,
+            Item::Armour(Armour::SealedSuit) => Self::SealedSuit,
+            Item::Armour(Armour::BulwarkPlate) => Self::BulwarkPlate,
+        }
+    }
+}
+
+impl Gear {
+    const SIZE: Vec2 = Vec2::new(128., 96.);
+
+    fn rect(self) -> Rect {
+        grid_cell(self as usize, 4, Self::SIZE)
+    }
+}
+
+sheet! {
+    /// Row-major order in `art/ui/figure.svg`: a body, and what it wears and holds. Every
+    /// layer shares one frame, so they stack.
+    Layer {
+        Body,
+        Vest,
+        Plate,
+        Composite,
+        SealedSuit,
+        BulwarkPlate,
+        Carbine,
+        MarksmanRifle,
+    }
+}
+
+impl Layer {
+    pub(crate) const SIZE: Vec2 = Vec2::new(128., 256.);
+
+    fn rect(self) -> Rect {
+        grid_cell(self as usize, 4, Self::SIZE)
+    }
+
+    /// Small items in the secondary slot are not drawn on the figure.
+    pub fn of(item: Item) -> Option<Self> {
+        Some(match item {
+            Item::Main(MainWeapon::Carbine) => Self::Carbine,
+            Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
+            Item::Armour(Armour::Vest) => Self::Vest,
+            Item::Armour(Armour::Plate) => Self::Plate,
+            Item::Armour(Armour::Composite) => Self::Composite,
+            Item::Armour(Armour::SealedSuit) => Self::SealedSuit,
+            Item::Armour(Armour::BulwarkPlate) => Self::BulwarkPlate,
+            Item::Secondary(_) | Item::Armour(Armour::None) => return None,
+        })
+    }
+}
+
 fn cell(index: usize, columns: usize, size: f32) -> Rect {
+    grid_cell(index, columns, Vec2::splat(size))
+}
+
+fn grid_cell(index: usize, columns: usize, size: Vec2) -> Rect {
     // Two clear pixels around each cell.
     let at = Vec2::new((index % columns) as f32, (index / columns) as f32);
     let min = at * (size + 4.) + 2.;
@@ -219,6 +307,8 @@ pub struct Symbols {
     crests: Handle<Image>,
     ribbons: Handle<Image>,
     orders: Handle<Image>,
+    gear: Handle<Image>,
+    figure: Handle<Image>,
 }
 
 impl FromWorld for Symbols {
@@ -232,6 +322,8 @@ impl FromWorld for Symbols {
             crests: load("ui/crests.png"),
             ribbons: load("ui/commendations.png"),
             orders: load("ui/tactical.png"),
+            gear: load("ui/equipment.png"),
+            figure: load("ui/figure.png"),
         }
     }
 }
@@ -257,6 +349,24 @@ impl Symbols {
         )
     }
 
+    /// The one picture of an item, wherever it is shown.
+    pub fn gear(&self, item: Item, width: f32, color: Color) -> impl Bundle + use<> {
+        let gear = Gear::from(item);
+        let size = Gear::SIZE * (width / Gear::SIZE.x);
+        (
+            Name::new(format!("{gear:?} picture")),
+            frame(self.gear.clone(), gear.rect(), size, color),
+        )
+    }
+
+    pub(crate) fn layer(&self, layer: Layer, height: f32, color: Color) -> impl Bundle + use<> {
+        let size = Layer::SIZE * (height / Layer::SIZE.y);
+        (
+            Name::new(format!("{layer:?} layer")),
+            frame(self.figure.clone(), layer.rect(), size, color),
+        )
+    }
+
     pub fn ribbon(&self, ribbon: Ribbon, size: f32) -> impl Bundle + use<> {
         (
             Name::new(format!("{} ribbon", ribbon.title())),
@@ -274,6 +384,10 @@ impl Symbols {
 }
 
 fn draw(image: Handle<Image>, rect: Rect, size: f32, color: Color) -> impl Bundle {
+    frame(image, rect, Vec2::splat(size), color)
+}
+
+fn frame(image: Handle<Image>, rect: Rect, size: Vec2, color: Color) -> impl Bundle {
     (
         ImageNode {
             image,
@@ -282,8 +396,8 @@ fn draw(image: Handle<Image>, rect: Rect, size: f32, color: Color) -> impl Bundl
             ..default()
         },
         Node {
-            width: px(size),
-            height: px(size),
+            width: px(size.x),
+            height: px(size.y),
             flex_shrink: 0.,
             ..default()
         },
@@ -367,6 +481,40 @@ mod tests {
             UVec2::new(340, 204),
             &cells,
         );
+        let cells: Vec<_> = Gear::ALL
+            .iter()
+            .map(|g| (format!("{g:?}"), g.rect()))
+            .collect();
+        check(
+            include_bytes!("../assets/ui/equipment.png"),
+            include_str!("../../../art/ui/equipment.svg"),
+            UVec2::new(528, 300),
+            &cells,
+        );
+        let cells: Vec<_> = Layer::ALL
+            .iter()
+            .map(|l| (format!("{l:?}"), l.rect()))
+            .collect();
+        check(
+            include_bytes!("../assets/ui/figure.png"),
+            include_str!("../../../art/ui/figure.svg"),
+            UVec2::new(528, 520),
+            &cells,
+        );
+    }
+
+    #[test]
+    fn every_item_has_its_own_picture() {
+        let pictures: Vec<_> = Item::all().map(Gear::from).collect();
+        assert_eq!(pictures, Gear::ALL);
+        let worn: Vec<_> = Item::all().filter_map(Layer::of).collect();
+        for (i, layer) in worn.iter().enumerate() {
+            assert!(
+                !worn[..i].contains(layer),
+                "{layer:?} is drawn for two items"
+            );
+        }
+        assert_eq!(worn.len() + 1, Layer::ALL.len(), "every layer but the body");
     }
 
     #[test]

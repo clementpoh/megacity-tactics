@@ -79,6 +79,9 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Hit {
             target, damage: 0, ..
         } => (Over::Unit(target), "Blocked", Tone::Plain, Note),
+        Event::ArmourHit { unit, left: 0, .. } => {
+            (Over::Unit(unit), "Armour gone", Tone::Harm, Note)
+        }
         Event::Rail { at } => (Over::Cell(at), "Railing gone", Tone::Hazard, Note),
         Event::Slam { at, .. } => (Over::Cell(at), "Slammed", Tone::Harm, Note),
         Event::Displaced { from, to, .. } if from.z != to.z => {
@@ -98,6 +101,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         // The crowd's own change says who was hurt, and the grid's says what broke.
         Event::StrayCivilian { .. } | Event::ShotPart(_) => return None,
         Event::Hit { .. }
+        | Event::ArmourHit { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
         | Event::Stood { .. }
@@ -536,6 +540,24 @@ mod tests {
         );
         // The same fall out of sight says nothing.
         assert!(unit_stamps(&before, &fall, &|_| false).is_empty());
+    }
+
+    #[test]
+    fn armour_gets_a_stamp_only_when_it_is_worn_through() {
+        let sim = game(floor(&[]), vec![]);
+        let before = Before::capture(sim.battle(), sim.state().grid(), Command::EndTurn);
+        let unit = UnitId(1);
+        let word = |left| {
+            let hit = [Event::ArmourHit {
+                unit,
+                soaked: 1,
+                left,
+            }];
+            let stamps = unit_stamps(&before, &hit, &|_| true);
+            stamps.first().map(|c| c.word)
+        };
+        assert_eq!(word(2), None);
+        assert_eq!(word(0), Some("Armour gone"));
     }
 
     #[test]

@@ -26,7 +26,7 @@ pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
 pub use hud::Bookmarks;
-use hud::{Action, OfficePage, Screen, Selection};
+use hud::{Action, OfficePage, Rack, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, Graft};
 use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
@@ -95,10 +95,11 @@ impl Plugin for CityPlugin {
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
             .init_resource::<Selection>()
+            .add_message::<CursorMoved>()
             .add_systems(
                 PreUpdate,
-                hud::pointer
-                    .pipe(city_keys)
+                (hud::pointer.pipe(city_keys), hud::point_at_card)
+                    .chain()
                     .after(bevy::input::InputSystems)
                     .after(bevy::ui::UiSystems::Focus)
                     .run_if(not(resource_exists::<view::Flight>))
@@ -287,6 +288,97 @@ fn city_keys(
         }
         return;
     }
+    // The sheet covers the page it opened from, so it takes every key first.
+    if let Some(id) = selection.loadout {
+        use sim::equipment::Slot;
+        let Rack { slot, card } = selection.rack;
+        let previous = pressed(Bind::Previous);
+        let next = pressed(Bind::Next);
+        let up = pressed(Bind::Above);
+        let down = pressed(Bind::Below);
+        let confirm = keys.just_pressed(CONFIRM);
+        let members = city.campaign.roster().members();
+        let Some(at) = members.iter().position(|m| m.soldier.id == id) else {
+            selection.loadout = None;
+            return;
+        };
+        let worn = members[at].loadout;
+        let back = keys.just_pressed(BACK);
+        let item = match click {
+            Some(Action::Equip(item)) => Some(item),
+            _ => card.filter(|_| confirm),
+        };
+        if (back && card.is_some()) || click == Some(Action::Slots) {
+            selection.rack.card = None;
+            city.refusal = None;
+        } else if back || pressed(Bind::Equipment) || click == Some(Action::Back) {
+            selection.loadout = None;
+            city.refusal = None;
+        } else if let Some(Action::Slot(slot)) = click {
+            let card = worn.item(slot);
+            selection.rack = Rack::open(slot, card);
+            city.refusal = None;
+            city.look_at(card);
+        } else if matches!(click, Some(Action::Previous | Action::Next))
+            || (card.is_none() && (previous || next))
+        {
+            // The arrows change agent until a slot is open. Then they move along its cards.
+            let step = if previous || click == Some(Action::Previous) {
+                members.len() - 1
+            } else {
+                1
+            };
+            selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
+            selection.rack.card = None;
+            city.refusal = None;
+        } else if let Some(item) = item {
+            selection.rack = Rack::open(item.slot(), item);
+            city.look_at(item);
+            if worn.carries(item) {
+                city.refusal = None;
+                return;
+            }
+            city.refusal = city.campaign.equip(id, item).err();
+            if city.refusal.is_none()
+                && let Some(slot) = save.as_mut()
+            {
+                slot.equip(id, item);
+            }
+        } else if let Some(card) = card {
+            if let Some(card) = hud::step(&city.campaign, card, [previous, next, up, down]) {
+                selection.rack.card = Some(card);
+                city.refusal = None;
+                city.look_at(card);
+            }
+        } else if confirm {
+            let card = worn.item(slot);
+            selection.rack.card = Some(card);
+            city.look_at(card);
+        } else if up || down {
+            let count = Slot::ALL.len();
+            let by = if up { count - 1 } else { 1 };
+            selection.rack.slot = Slot::ALL[(slot as usize + by) % count];
+        }
+        return;
+    }
+    let first = match (selection.screen, selection.office) {
+        (Screen::Squad(_), _) => selection.squad.first().copied().or_else(|| {
+            let members = city.campaign.roster().members();
+            members.first().map(|m| m.soldier.id)
+        }),
+        (Screen::Office, OfficePage::Person(id)) => Some(id),
+        _ => None,
+    };
+    if first.is_some() && (pressed(Bind::Equipment) || matches!(click, Some(Action::Loadout(_)))) {
+        // An applicant has a personnel file but no equipment yet.
+        selection.loadout = first.filter(|&id| {
+            let mut members = city.campaign.roster().members().iter();
+            members.any(|m| m.soldier.id == id)
+        });
+        selection.rack = Rack::default();
+        city.refusal = None;
+        return;
+    }
     if selection.screen == Screen::Map
         && (keys.just_pressed(CONFIRM) || click == Some(Action::Playtests))
     {
@@ -399,6 +491,7 @@ fn city_keys(
                     Screen::Office,
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
+                    | OfficePage::Research
                     | OfficePage::Captives(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
@@ -444,6 +537,11 @@ fn city_keys(
             }
             if click == Some(Action::Laboratory) {
                 selection.office = OfficePage::Laboratory;
+                return;
+            }
+            if click == Some(Action::ResearchDesk) {
+                selection.office = OfficePage::Research;
+                city.refusal = None;
                 return;
             }
             if click == Some(Action::Captives) {
@@ -523,7 +621,7 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    OfficePage::Laboratory => OfficePage::Laboratory,
+                    page @ (OfficePage::Laboratory | OfficePage::Research) => page,
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -591,6 +689,14 @@ fn city_keys(
                         && let Some(slot) = save.as_mut()
                     {
                         slot.study_heat_organ();
+                    }
+                }
+                Some(Action::Research(project)) => {
+                    city.refusal = city.campaign.research(project).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.research(project);
                     }
                 }
                 Some(Action::Restore(room)) => {
@@ -745,6 +851,13 @@ impl CityLayer {
         self.bookmarks.read(&self.campaign, topic);
     }
 
+    /// Take the new mark off an item, once.
+    fn look_at(&mut self, item: sim::equipment::Item) {
+        if self.bookmarks.new_gear(&self.campaign, item) {
+            self.bookmarks.look_at(item);
+        }
+    }
+
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
         match outcome {
             Ok(events) => {
@@ -877,6 +990,19 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::VatbornCatalogued => {
             "U3 filed · House Amarant grows Vatborn from harvested horror tissue.".into()
         }
+        CityEvent::SampleRecovered {
+            study,
+            district: id,
+        } => format!(
+            "{} open at HQ. The sample came from {}.",
+            hud::research::name(study),
+            district(id)
+        ),
+        CityEvent::ResearchFiled(project) => format!(
+            "{} finished · {}",
+            hud::research::name(project),
+            hud::research::gives(project)
+        ),
         CityEvent::HeatOrganRecovered(id) => format!(
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
@@ -1020,7 +1146,12 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoCaptive => "that choice is not open for this captive",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
+        CityError::NotInvented => "the engineers cannot make that yet",
+        CityError::NoProject => "that project is not open",
+        CityError::WorkshopClosed => "restore the workshop first",
+        CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
+        CityError::OutOfStock => "none left in the stores",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
         CityError::WrongSquad => "check the deployed agents and their availability",
@@ -1930,6 +2061,10 @@ mod tests {
                 Crest::of(PANORAMA),
             ),
             (CityEvent::HeatOrganCatalogued, Some(Crest::Bureau)),
+            (
+                CityEvent::ResearchFiled(sim::projects::Project::Signals),
+                Some(Crest::Bureau),
+            ),
             (CityEvent::ReturneesObserved, None),
         ] {
             app.world_mut().resource_mut::<CityLayer>().news = vec![letter];
@@ -2135,6 +2270,15 @@ mod tests {
         let fixture = include_bytes!("../tests/fixtures/vatborn-escape.json");
         std::fs::write(&path, fixture).unwrap();
         let mut app = load();
+        // Taking anyone alive needs batons, chosen on the equipment sheet.
+        let baton = sim::equipment::Item::Secondary(sim::equipment::Secondary::Baton);
+        for member in campaign(&app).roster().members() {
+            app.world_mut().resource_mut::<Selection>().loadout = Some(member.soldier.id);
+            app.update();
+            click(&mut app, Action::Slot(sim::equipment::Slot::Secondary));
+            click(&mut app, Action::Equip(baton));
+        }
+        click(&mut app, Action::Back);
         click(&mut app, Action::Select(2));
         click(&mut app, Action::Launch(2));
         for _ in 0..20 {
@@ -2404,6 +2548,170 @@ mod tests {
             returned.funding() - retained.funding(),
             sim::city::RETURN_FEE
         );
+    }
+
+    #[test]
+    fn moving_the_mouse_onto_a_card_compares_it_and_a_click_equips_it() {
+        use sim::equipment::{Armour, Item, Slot};
+        let mut app = city_app();
+        app.update();
+        let kit = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.campaign.roster().members()[0].loadout.armour
+        };
+        let agent = app
+            .world()
+            .resource::<CityLayer>()
+            .campaign
+            .roster()
+            .members()[0]
+            .soldier
+            .id;
+        app.world_mut().resource_mut::<Selection>().loadout = Some(agent);
+        app.update();
+        click(&mut app, Action::Slot(Slot::Armour));
+        let plate = Item::Armour(Armour::Plate);
+        let world = app.world_mut();
+        let window = world
+            .query_filtered::<Entity, With<Window>>()
+            .single(world)
+            .unwrap();
+        let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
+        let (_, mut node, mut transform) = buttons
+            .iter_mut(world)
+            .find(|(button, ..)| **button == Action::Equip(plate))
+            .unwrap();
+        node.size = Vec2::splat(20.);
+        *transform = UiGlobalTransform::from_xy(30., 30.);
+        world.write_message(CursorMoved {
+            window,
+            position: Vec2::splat(30.),
+            delta: None,
+        });
+        app.update();
+        let rack = app.world().resource::<Selection>().rack;
+        assert_eq!(rack, Rack::open(Slot::Armour, plate));
+        assert_eq!(kit(&app), Armour::Vest, "looking is free");
+        click(&mut app, Action::Equip(plate));
+        assert_eq!(kit(&app), Armour::Plate);
+    }
+
+    #[test]
+    fn research_survives_a_reload_and_puts_its_gear_on_the_equipment_sheet() {
+        use sim::{
+            city::Supply,
+            equipment::{Armour, Item},
+            projects::Project,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("research.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let vest = Item::Armour(Armour::Composite);
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        assert!(offers(&mut app, Action::Research(Project::Signals)));
+        click(&mut app, Action::Research(Project::Composites));
+        assert_eq!(campaign(&app).workbench(), Some(Project::Composites));
+        // One project at a time, so the others lose their buttons.
+        assert!(!offers(&mut app, Action::Research(Project::Signals)));
+
+        let mut app = load();
+        assert_eq!(campaign(&app).workbench(), Some(Project::Composites));
+        let agent = campaign(&app).roster().members()[0].soldier.id;
+        let sheet = |app: &mut App| {
+            click(app, Action::Office);
+            click(app, Action::Personnel(agent));
+            click(app, Action::Loadout(agent));
+            click(app, Action::Slot(sim::equipment::Slot::Armour));
+        };
+        sheet(&mut app);
+        assert!(offers(&mut app, Action::Equip(Item::Armour(Armour::Plate))));
+        assert!(!offers(&mut app, Action::Equip(vest)), "not invented yet");
+        for back in [Action::Back, Action::Roster] {
+            click(&mut app, back);
+        }
+        for _ in 0..Project::Composites.days() {
+            click(&mut app, Action::Wait);
+        }
+        assert!(campaign(&app).researched(Project::Composites));
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(Project::Training));
+        for _ in 0..Project::Training.days() {
+            click(&mut app, Action::Wait);
+        }
+
+        let is_new = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.bookmarks.new_gear(&city.campaign, vest)
+        };
+        let mut app = load();
+        sheet(&mut app);
+        assert!(is_new(&app), "listed, but nobody has looked at it");
+        // From the vest they wear, down a row to the new one.
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::ArrowDown);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        assert_eq!(app.world().resource::<Selection>().rack.card, Some(vest));
+        click(&mut app, Action::Equip(vest));
+        assert!(!is_new(&app));
+        assert_eq!(
+            campaign(&app).supply(vest),
+            Supply::Limited { free: 2, owned: 3 }
+        );
+
+        // The briefing goes out with the squad, into its recording and the save.
+        let mut app = load();
+        assert!(!is_new(&app), "looking at it is remembered");
+        let records = dir.path().join("records");
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .record_to(records.clone());
+        let ready = campaign(&app);
+        let i = (ready.districts().iter())
+            .position(|d| ready.incident(d.id).is_some())
+            .unwrap();
+        click(&mut app, Action::Select(i));
+        click(&mut app, Action::Launch(i));
+        let state = app.world().resource::<BattleSim>().state();
+        let squad = state.battle().unwrap().unit(sim::turn::UnitId(1)).unwrap();
+        assert!(squad.briefing().has(Project::Training));
+        assert_eq!(squad.loadout().unwrap().armour, Armour::Composite);
+        let hash = sim::replay::state_hash(state);
+        app.update();
+        let record = std::fs::read_dir(records).unwrap().next().unwrap().unwrap();
+        let replayed = crate::playtest::replay_file(&record.path()).unwrap();
+        assert_eq!(hash, sim::replay::state_hash(&replayed));
+        let resumed = load();
+        let state = resumed.world().resource::<BattleSim>().state();
+        assert_eq!(hash, sim::replay::state_hash(state));
+
+        // Older journals cannot hold a research order, and an unknown one is refused.
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mut old = journal.clone();
+        old["version"] = 31.into();
+        let mut unknown = journal;
+        unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
     }
 
     #[test]

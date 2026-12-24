@@ -110,7 +110,7 @@ impl Campaign {
         if complete(self.vatborn_research) {
             studied.extend([Card::Vatborn, Card::Bulwark]);
         }
-        crate::catalogue::entries(&self.creatures, &studied)
+        crate::catalogue::entries(&self.creatures, &studied, |p| self.researched(p))
     }
 
     pub fn researcher_exposure(&self) -> u8 {
@@ -127,6 +127,7 @@ impl Campaign {
         })
         .sum::<u8>()
         .saturating_add(self.held_exposure())
+        .saturating_add(self.web_exposure())
     }
 
     pub fn vatborn_research(&self) -> Research {

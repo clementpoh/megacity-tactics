@@ -927,7 +927,8 @@ fn keyboard_only_rebinding_controls_the_cursor_and_target_cycle() {
     // Target is on the second bindings page. Navigate there and
     // change a key without needing a pointer or a real window.
     for key in [
-        Escape, KeyB, ArrowRight, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown, Enter,
+        Escape, KeyB, ArrowRight, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown,
+        Enter,
     ] {
         press(&mut app, key);
     }

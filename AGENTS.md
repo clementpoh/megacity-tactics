@@ -21,6 +21,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
 | `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/capture.rs` knocking out and restraining enemies (ADR 0027), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
+| `crates/sim/src/equipment.rs`, `battle/gear.rs` | The three equipment slots, what each item is and how many the stores hold (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. |
 | `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
 | `crates/sim/src/catalogue.rs` | Facts about weapons, creatures and surfaces, read from the rule constants (ADR 0050). `examples/reference.rs` writes them to `docs/design/reference.md`. `catalogue/progress.rs` decides which cards a campaign has earned, and `city/hud/files/catalogue.rs` in the game words them, beside `catalogue/articles.rs` for the factions, the city and the Bureau. |
 | `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |
@@ -28,6 +29,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing, panic, the press crew and witnesses (ADR 0008, 0025). Owned by `Battle`. |
 | `crates/sim/src/silt.rs`, `windows.rs` | Silt (ADR 0020) and Windows (ADR 0021). Their rules run in `battle.rs`; these modules hold helpers and constants. |
 | `crates/sim/src/objectives.rs` | The six contracts (combat, rescue, investigation, containment, infiltration, evacuation) and their progress (ADR 0034). |
+| `crates/sim/src/projects.rs`, `city/web.rs` | The research web (ADR 0016): each project's cost, parents and effect, and the campaign's orders, samples and stores. `battle/insight.rs` is what finished studies show in the field. |
 | `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
 | `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
 | `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
@@ -102,8 +104,9 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 3. A debrief choice between suppressing, selectively disclosing and publishing, with funding, standing, heat, secrecy and district spread carried between missions (ADR 0035, 0038).
 4. The connected Morning Shift opening, squad selection for one to six ready agents, recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
+6. Research that leads to gear: human projects from day one, creature studies and the technology they combine into (ADR 0016).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ, Vatborn tissue and Returnees exposure studies, equipment and loadouts beyond the prototype carbine and pistol, collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research" and the Returnees studies, belt items, backpacks, dropped gear and equipment repair (main weapon, secondary and armour are built), collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 

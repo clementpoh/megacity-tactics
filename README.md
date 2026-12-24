@@ -121,6 +121,8 @@ In that campaign, hire Rin on day one, wait one day and open Market ward with **
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
+Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, and armour. See [the items](docs/design/equipment.md#what-you-can-play).
+
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
 To [compare five campaign strategies](docs/design/playtests/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
@@ -171,6 +173,10 @@ cp crates/game/tests/fixtures/bulwark-breach.json "$slot"
 cargo run -- --campaign "$slot"
 ```
 
+### Research that leads to gear
+
+Open **B → Research** on day one. Order **Lean composites**, click **Wait a day** twice, then open an agent's file and press **E** to issue a composite vest. Restore the Workshop to copy the rifle and plate, and the Laboratory to study creatures. Win a mission after bringing down a Window, Silt or Bulwark to open its study. [What each project gives](docs/design/research.md#what-you-can-research)
+
 ### Stoker research
 
 Look for **Stoker** on a district card. Win the Combat or Investigation case to recover tissue. An investigation only requires the two evidence sites. Restore Quarters and the Laboratory, then open **B → Study heat organ**. The order costs 10 funds, adds 1 lab exposure and raises spread in the sample’s district by up to 5. After one day, every team identifies the organ on sight. [Research rules](docs/design/research.md#heat-organ-study)
@@ -211,7 +217,7 @@ After filing B42, advance two more days if you kept the roll or three otherwise.
 
 Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**.
 
-This build writes campaign journal version 30 and tactical recording version 28 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 27 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 27 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 31 and tactical recording version 29 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 27 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 27 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -383,7 +389,7 @@ could hit, including allies and civilians. A solid tracer shows a shot in flight
 
 **Select an enemy** by clicking it or pressing **Tab** to cycle through enemies
 the squad can see. Compare **1 Quick**, **2 Standard** and **3 Aimed** side by
-side. Each shows the current chance and AP cost. Hover for details or select
+side, and **4 Sidearm** if the agent carries one. Each shows the current chance and AP cost. Hover for details or select
 with a number key or the arrows. Standard is the initial choice each turn.
 An unavailable action stays visible so you can inspect the reason.
 

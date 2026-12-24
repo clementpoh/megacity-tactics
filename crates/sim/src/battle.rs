@@ -18,6 +18,8 @@ mod casualties;
 mod encoding;
 mod encounters;
 mod footprint;
+mod gear;
+mod insight;
 pub mod rescue;
 pub mod withdrawal;
 pub use footprint::Footprint;
@@ -215,6 +217,8 @@ pub(crate) struct ActionEffects {
     /// civilians in them so far.
     pub(crate) blasts: Vec<Blast>,
     blasts_resolved: usize,
+    /// Scrutiny of the loudest shot this command fired.
+    pub(crate) gunfire: u32,
 }
 
 impl ActionEffects {
@@ -285,6 +289,9 @@ pub struct Unit {
     facing: crate::fog::Facing,
     /// The unit's gun, if it has one (ADR 0023). `None` by default: melee only.
     weapon: Option<crate::ranged::Weapon>,
+    loadout: Option<crate::equipment::Loadout>,
+    briefing: crate::projects::Briefing,
+    armour: u16,
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
@@ -319,6 +326,9 @@ impl Unit {
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
             weapon: None,
+            loadout: None,
+            briefing: crate::projects::Briefing::default(),
+            armour: 0,
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
@@ -512,6 +522,11 @@ pub enum Command {
         unit: UnitId,
         target: UnitId,
     },
+    /// Fire the gun in the secondary slot (ADR 0024).
+    SidearmShot {
+        unit: UnitId,
+        target: UnitId,
+    },
     Watch {
         unit: UnitId,
     },
@@ -563,6 +578,7 @@ impl Command {
             Self::Shoot { unit, target } => Some((unit, target, ShotMode::Standard)),
             Self::QuickShot { unit, target } => Some((unit, target, ShotMode::Quick)),
             Self::AimedShot { unit, target } => Some((unit, target, ShotMode::Aimed)),
+            Self::SidearmShot { unit, target } => Some((unit, target, ShotMode::Sidearm)),
             _ => None,
         }
     }
@@ -1397,7 +1413,7 @@ impl Battle {
                     return Err(BattleError::Unavailable);
                 }
                 let (from, damage) =
-                    self.fire(grid, effects, unit, deck, Some(ShotMode::Standard))?;
+                    self.fire(grid, effects, unit, deck, Some(ShotMode::Standard), None)?;
                 if roll == AttackRoll::Hit {
                     effects.part_damage(deck, Some(from), grid.strike_rail(deck, to, damage));
                     effects.events.push(Event::Rail { at: deck });
@@ -1424,6 +1440,7 @@ impl Battle {
             Command::Shoot { unit, target }
             | Command::QuickShot { unit, target }
             | Command::AimedShot { unit, target }
+            | Command::SidearmShot { unit, target }
             | Command::LegacyShoot { unit, target } => {
                 self.require_up(unit)?;
                 self.require_active(unit)?;
@@ -1463,7 +1480,7 @@ impl Battle {
                     return Err(BattleError::NotTargetable);
                 }
                 let (from, damage) =
-                    self.fire(grid, effects, unit, at, Some(ShotMode::Standard))?;
+                    self.fire(grid, effects, unit, at, Some(ShotMode::Standard), None)?;
                 if roll == AttackRoll::Hit || matches!(command, Command::ShootPart { .. }) {
                     self.impact(grid, effects, from, at, damage, PartHit::Direct);
                 } else {
@@ -1540,7 +1557,8 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
-        Ok(grid.damage_chain(at, ATTACK_DAMAGE))
+        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::melee_damage);
+        Ok(grid.damage_chain(at, damage))
     }
 
     /// `attack_part`, recording the damage and the noise it made.
@@ -1728,7 +1746,8 @@ impl Battle {
                 .collect();
             // A carrier and their passenger share a cell. Resolve each body once.
             for id in victims {
-                self.hurt_unit(effects, id, blast.profile.unit_damage);
+                let damage = self.soak(id, blast.profile.unit_damage, effects);
+                self.hurt_unit(effects, id, damage);
             }
             self.crowd
                 .injure(&blast.area, blast.source, blast.profile.unit_damage);
@@ -1857,6 +1876,9 @@ impl Battle {
         if !attacker.side.hostile_to(victim.side) {
             return Err(BattleError::FriendlyFire);
         }
+        if attacker.unarmed() && victim.down == Some(crate::soldiers::Down::Restrained) {
+            return Err(BattleError::Unavailable);
+        }
         let (from, at) = attacker
             .contact(grid, &victim)
             .ok_or(BattleError::OutOfRange)?;
@@ -1901,21 +1923,29 @@ impl Battle {
     ) {
         let id = attacker.id;
         let target = victim.id;
-        let damage = victim.impact_damage(from, ATTACK_DAMAGE);
-        if damage > 0 && attacker.side == Side::Squad && victim.hp > 0 {
+        if attacker.unarmed() && victim.down.is_some() {
+            self.knock_out(target, effects);
+            return;
+        }
+        let impact = victim.impact_damage(from, attacker.melee_damage());
+        if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
         }
+        let damage = self.soak(target, impact, effects);
         let remaining = victim.hp.saturating_sub(damage);
         effects.events.push(Event::Hit {
             attacker: id,
             target,
             damage: victim.hp - remaining,
         });
-        if remaining == 0 {
+        if remaining == 0 && attacker.unarmed() {
+            self.knock_out(target, effects);
+        } else if remaining == 0 {
             self.lethal(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;
-            if attacker.kind == UnitKind::Vatborn && damage > 0 {
+            // Armour stops the bruise, not the shove.
+            if attacker.kind == UnitKind::Vatborn && impact > 0 {
                 let tiles = self.punch_distance(attacker, victim);
                 if tiles > 0 {
                     self.fling(grid, effects, from, target, tiles);
@@ -1973,7 +2003,7 @@ impl Battle {
             self.unit(id).ok_or(BattleError::UnknownUnit)?,
             victim,
         );
-        let (from, damage) = self.fire(grid, effects, id, at, mode)?;
+        let (from, damage) = self.fire(grid, effects, id, at, mode, Some(victim))?;
         if roll != AttackRoll::Hit {
             effects.events.push(Event::Missed {
                 attacker: id,
@@ -2011,10 +2041,16 @@ impl Battle {
         id: UnitId,
         to: GridPos,
         mode: Option<ShotMode>,
+        victim: Option<&Unit>,
     ) -> Result<(GridPos, u16), BattleError> {
         let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
         let from = actor.pos;
-        let weapon = crate::ranged::sight(grid, actor, to).map_err(|_| BattleError::OutOfRange)?;
+        // A teammate's eyes help with a chosen shot, never with a reaction.
+        let weapon = match (mode, victim) {
+            (Some(mode), Some(victim)) => crate::ranged::aim_at(grid, self, actor, victim, mode),
+            _ => crate::ranged::sight_with(grid, actor, to, mode.unwrap_or_default()),
+        }
+        .map_err(|_| BattleError::OutOfRange)?;
         if let Some(mode) = mode {
             let ap = self
                 .ap_of(id)
@@ -2031,9 +2067,10 @@ impl Battle {
         face_target(&mut self.units, id, from, to);
         effects.acts.push(Act {
             at: from,
-            noise: Noise::Gunfire,
+            noise: weapon.noise(),
             seen: vec![from, to],
         });
+        effects.gunfire = effects.gunfire.max(weapon.scrutiny());
         Ok((from, weapon.damage))
     }
 
@@ -2079,15 +2116,18 @@ impl Battle {
         contact: Contact,
     ) {
         let target = victim.id;
-        let damage = victim.hp.min(
-            self.unit(attacker)
-                .map_or(amount, |actor| victim.impact_damage(actor.pos, amount)),
-        );
-        let organ_hit = damage > 0
+        let impact = self.unit(attacker).map_or(amount, |actor| match contact {
+            Contact::Direct(Some(mode)) => victim.shot_damage(actor, mode, amount),
+            _ => victim.impact_damage(actor.pos, amount),
+        });
+        let damage = victim.hp.min(self.soak(target, impact, effects));
+        // A shot that armour stops still landed.
+        let landed = impact > 0 && victim.hp > 0;
+        let organ_hit = landed
             && matches!(contact, Contact::Direct(Some(mode))
             if self.unit(attacker).is_some_and(|u| u.targets_heat_organ(victim, mode)));
         if victim.side == Side::Enemy
-            && damage > 0
+            && landed
             && let Some((shooter, _)) = self
                 .units
                 .iter_mut()
@@ -2114,7 +2154,7 @@ impl Battle {
                 }
             }
         }
-        if damage > 0 && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
+        if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
         }
         effects.events.push(if matches!(contact, Contact::Stray) {

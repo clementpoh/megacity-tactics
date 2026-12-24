@@ -81,6 +81,7 @@ fn earned(card: Card, learned: Learned) -> String {
         Learned::Sight => "On sight".into(),
         Learned::Experience => format!("{defeats} defeated"),
         Learned::Study => "Study".into(),
+        Learned::Finding(project) => format!("Study ({})", project.code()),
         Learned::ExperienceOrStudy => format!("{defeats} defeated or study"),
     }
 }
@@ -152,6 +153,7 @@ fn words(fact: Fact) -> (&'static str, String) {
                 ShotMode::Quick => "Quick shot",
                 ShotMode::Standard => "Standard shot",
                 ShotMode::Aimed => "Aimed shot",
+                ShotMode::Sidearm => "Sidearm shot",
             },
             format!("{}, {accuracy} accuracy", ap(ap_units)),
         ),
@@ -197,6 +199,18 @@ fn words(fact: Fact) -> (&'static str, String) {
             "An Aimed hit stops healing and steam for good. Anatomist can use Standard".into(),
         ),
         Fact::FrontPlate => ("Front plate", "Hits from the front do no damage".into()),
+        Fact::AimedShotFindsGap => (
+            "Gap in the plates",
+            "Once studied, an Aimed shot does full damage from the front".into(),
+        ),
+        Fact::MarkedInACrowd => (
+            "In a crowd",
+            "Once studied, a hidden Window an agent can see is marked".into(),
+        ),
+        Fact::MarkedUnderWater => (
+            "In the water",
+            "Once studied, flooded cells where Silt wait show on the map".into(),
+        ),
         Fact::PunchTiles(n) => ("Punch", format!("Throws {}", count(n, "tile"))),
         Fact::HaymakerTiles(n) => (
             "Haymaker",

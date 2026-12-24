@@ -31,6 +31,8 @@ SHEETS = [
     ("symbols.svg", "ui/symbols.png", True),
     ("crests.svg", "ui/crests.png", False),
     ("commendations.svg", "ui/commendations.png", False),
+    ("equipment.svg", "ui/equipment.png", True),
+    ("figure.svg", "ui/figure.png", True),
     ("deadeye.svg", "knacks/deadeye.png", True),
 ]
 
