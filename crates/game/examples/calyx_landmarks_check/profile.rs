@@ -13,16 +13,17 @@ pub(super) struct Run {
     ms: Vec<f64>,
 }
 
-pub(super) fn setup(app: &mut App) {
+pub(super) fn setup(app: &mut App, only: Option<&str>) {
     use sim::sites::Area::*;
     let plans = megacity_tactics::playtest::sections()
-        .filter(|(name, _)| *name == "market")
+        .filter(|(name, _)| only.map_or(matches!(*name, "market" | "caisson"), |o| o == *name))
         .map(|(_, plan)| plan)
         .chain(megacity_tactics::playtest::areas().filter(|p| {
-            matches!(
-                p.location.area(),
-                Security | Glasshouse | Aqueduct | Excavation
-            )
+            only.is_none()
+                && matches!(
+                    p.location.area(),
+                    Security | Glasshouse | Aqueduct | Excavation
+                )
         }))
         .collect();
     app.insert_resource(Plans(plans))

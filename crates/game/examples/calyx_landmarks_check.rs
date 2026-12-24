@@ -13,6 +13,8 @@
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
+//! Use `underground` for the front section of every area below street level.
+//! Use `streets` for the flats, the shops and Pump Street.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -31,6 +33,7 @@
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
+//! Add a section name to time only that one, for example `profile caisson`.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 #[path = "calyx_landmarks_check/boulevards.rs"]
@@ -210,7 +213,7 @@ fn main() {
                 .before(bevy::ui::UiSystems::Focus),
         );
     } else if mode.as_deref() == Some("profile") {
-        profile::setup(&mut app);
+        profile::setup(&mut app, args.next().as_deref());
     } else if matches!(
         mode.as_deref(),
         Some(
@@ -223,6 +226,8 @@ fn main() {
                 | "amarant"
                 | "sections"
                 | "areas"
+                | "underground"
+                | "streets"
                 | "audit"
                 | "cutaways"
                 | "floors"
@@ -275,6 +280,15 @@ fn main() {
                 .collect()
         } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
+        } else if mode.as_deref() == Some("streets") {
+            use sim::sites::Area::*;
+            megacity_tactics::playtest::areas()
+                .filter(|p| matches!(p.location.area(), Residence | Shop | Market))
+                .collect()
+        } else if mode.as_deref() == Some("underground") {
+            megacity_tactics::playtest::areas()
+                .filter(|p| p.location.floor() < 0)
+                .collect()
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
