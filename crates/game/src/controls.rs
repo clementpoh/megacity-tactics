@@ -75,6 +75,8 @@ bindings! {
         Wait: Space => "Wait a day",
         Previous: ArrowLeft => "Previous page",
         Next: ArrowRight => "Next page",
+        Above: ArrowUp => "Slot or card above",
+        Below: ArrowDown => "Slot or card below",
         One: Digit1 => "District 1 / suppress",
         Two: Digit2 => "District 2 / selective",
         Three: Digit3 => "District 3 / publish",

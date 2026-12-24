@@ -14,7 +14,7 @@ mod files;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::research;
-pub(super) use files::{Topic, adjacent_topic};
+pub(super) use files::{Rack, Topic, adjacent_topic, step};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -93,6 +93,7 @@ pub(super) struct Selection {
     pub squad: Vec<SoldierId>,
     /// The equipment sheet, open over the squad or personnel page it came from.
     pub loadout: Option<SoldierId>,
+    pub rack: Rack,
     pub screen: Screen,
 }
 
@@ -130,6 +131,8 @@ pub(super) enum Action {
     History(SoldierId, usize),
     Personnel(SoldierId),
     Loadout(SoldierId),
+    Slot(sim::equipment::Slot),
+    Slots,
     Equip(sim::equipment::Item),
     Roster,
     Rooms,
@@ -164,6 +167,8 @@ impl Action {
         match (self, over) {
             (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), true) => WHITE,
             (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), false) => MINT,
+            (Self::Slot(_) | Self::Equip(_), true) => files::CARD_LIT,
+            (Self::Slot(_) | Self::Equip(_), false) => files::CARD,
             (Self::Select(_), false) => PANEL,
             (_, true) => Color::srgb(0.16, 0.35, 0.39),
             _ => Color::srgb(0.12, 0.23, 0.27),
@@ -1047,6 +1052,37 @@ pub(super) fn pointer(
     click
 }
 
+/// Moving the mouse onto an equipment card puts the cursor there, as an arrow key would.
+pub(super) fn point_at_card(
+    mut moved: MessageReader<CursorMoved>,
+    windows: Query<&Window>,
+    cards: Query<(&ComputedNode, &UiGlobalTransform, &Action)>,
+    mut selection: ResMut<Selection>,
+    mut city: ResMut<CityLayer>,
+) {
+    if moved.read().count() == 0 || selection.loadout.is_none() {
+        return;
+    }
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    let item = cursor.and_then(|p| {
+        cards.iter().find_map(|(node, transform, action)| {
+            let Action::Equip(item) = *action else {
+                return None;
+            };
+            node.contains_point(*transform, p).then_some(item)
+        })
+    });
+    if let Some(item) = item
+        && selection.rack.card != Some(item)
+    {
+        selection.rack.card = Some(item);
+        city.look_at(item);
+    }
+}
+
 fn pick(size: Vec2, point: Vec2, c: &Campaign) -> Option<usize> {
     c.districts().iter().position(|d| {
         let top = view::landmark(d.id);
@@ -1351,7 +1387,7 @@ pub(super) fn show_city(
         return;
     }
     if let Some(id) = selection.loadout
-        && ui.loadout(&mut commands, &city, id)
+        && ui.loadout(&mut commands, &city, id, selection.rack)
     {
         return;
     }

@@ -106,6 +106,19 @@ impl Armour {
     }
 }
 
+/// Where an item goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Slot {
+    #[default]
+    Main,
+    Secondary,
+    Armour,
+}
+
+impl Slot {
+    pub const ALL: [Self; 3] = [Self::Main, Self::Secondary, Self::Armour];
+}
+
 /// One item in the Bureau's stores.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
@@ -120,6 +133,14 @@ impl Item {
         let secondary = Secondary::ALL.into_iter().map(Self::Secondary);
         let armour = Armour::ALL.into_iter().map(Self::Armour);
         main.chain(secondary).chain(armour)
+    }
+
+    pub fn slot(self) -> Slot {
+        match self {
+            Self::Main(_) => Slot::Main,
+            Self::Secondary(_) => Slot::Secondary,
+            Self::Armour(_) => Slot::Armour,
+        }
     }
 
     /// The name used in campaign journals and recordings. Never change one.
@@ -189,11 +210,15 @@ pub struct Loadout {
 
 impl Loadout {
     pub fn items(self) -> [Item; 3] {
-        [
-            Item::Main(self.main),
-            Item::Secondary(self.secondary),
-            Item::Armour(self.armour),
-        ]
+        Slot::ALL.map(|slot| self.item(slot))
+    }
+
+    pub fn item(self, slot: Slot) -> Item {
+        match slot {
+            Slot::Main => Item::Main(self.main),
+            Slot::Secondary => Item::Secondary(self.secondary),
+            Slot::Armour => Item::Armour(self.armour),
+        }
     }
 
     /// `None` unless `items` fill the three slots, one each.

@@ -26,7 +26,7 @@ pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
 pub use hud::Bookmarks;
-use hud::{Action, OfficePage, Screen, Selection};
+use hud::{Action, OfficePage, Rack, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, Graft};
 use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
@@ -95,10 +95,11 @@ impl Plugin for CityPlugin {
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
             .init_resource::<Selection>()
+            .add_message::<CursorMoved>()
             .add_systems(
                 PreUpdate,
-                hud::pointer
-                    .pipe(city_keys)
+                (hud::pointer.pipe(city_keys), hud::point_at_card)
+                    .chain()
                     .after(bevy::input::InputSystems)
                     .after(bevy::ui::UiSystems::Focus)
                     .run_if(not(resource_exists::<view::Flight>))
@@ -289,33 +290,74 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
-        let item = match click {
-            Some(Action::Equip(item)) => Some(item),
-            _ => DISTRICTS
-                .iter()
-                .position(|&key| pressed(key))
-                .and_then(|i| sim::equipment::Item::all().nth(i)),
-        };
+        use sim::equipment::Slot;
+        let Rack { slot, card } = selection.rack;
+        let previous = pressed(Bind::Previous);
+        let next = pressed(Bind::Next);
+        let up = pressed(Bind::Above);
+        let down = pressed(Bind::Below);
+        let confirm = keys.just_pressed(CONFIRM);
         let members = city.campaign.roster().members();
         let Some(at) = members.iter().position(|m| m.soldier.id == id) else {
             selection.loadout = None;
             return;
         };
-        if keys.just_pressed(BACK) || pressed(Bind::Equipment) || click == Some(Action::Back) {
+        let worn = members[at].loadout;
+        let back = keys.just_pressed(BACK);
+        let item = match click {
+            Some(Action::Equip(item)) => Some(item),
+            _ => card.filter(|_| confirm),
+        };
+        if (back && card.is_some()) || click == Some(Action::Slots) {
+            selection.rack.card = None;
+            city.refusal = None;
+        } else if back || pressed(Bind::Equipment) || click == Some(Action::Back) {
             selection.loadout = None;
             city.refusal = None;
-        } else if previous || pressed(Bind::Next) || click == Some(Action::Next) {
-            let step = if previous { members.len() - 1 } else { 1 };
-            selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
+        } else if let Some(Action::Slot(slot)) = click {
+            let card = worn.item(slot);
+            selection.rack = Rack::open(slot, card);
             city.refusal = None;
-        } else if let Some(item) = item.filter(|&item| !members[at].loadout.carries(item)) {
+            city.look_at(card);
+        } else if matches!(click, Some(Action::Previous | Action::Next))
+            || (card.is_none() && (previous || next))
+        {
+            // The arrows change agent until a slot is open. Then they move along its cards.
+            let step = if previous || click == Some(Action::Previous) {
+                members.len() - 1
+            } else {
+                1
+            };
+            selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
+            selection.rack.card = None;
+            city.refusal = None;
+        } else if let Some(item) = item {
+            selection.rack = Rack::open(item.slot(), item);
+            city.look_at(item);
+            if worn.carries(item) {
+                city.refusal = None;
+                return;
+            }
             city.refusal = city.campaign.equip(id, item).err();
             if city.refusal.is_none()
                 && let Some(slot) = save.as_mut()
             {
                 slot.equip(id, item);
             }
+        } else if let Some(card) = card {
+            if let Some(card) = hud::step(&city.campaign, card, [previous, next, up, down]) {
+                selection.rack.card = Some(card);
+                city.refusal = None;
+                city.look_at(card);
+            }
+        } else if confirm {
+            let card = worn.item(slot);
+            selection.rack.card = Some(card);
+            city.look_at(card);
+        } else if up || down {
+            let count = Slot::ALL.len();
+            let by = if up { count - 1 } else { 1 };
+            selection.rack.slot = Slot::ALL[(slot as usize + by) % count];
         }
         return;
     }
@@ -333,6 +375,7 @@ fn city_keys(
             let mut members = city.campaign.roster().members().iter();
             members.any(|m| m.soldier.id == id)
         });
+        selection.rack = Rack::default();
         city.refusal = None;
         return;
     }
@@ -806,6 +849,13 @@ fn city_keys(
 impl CityLayer {
     fn open_page(&mut self, topic: hud::Topic) {
         self.bookmarks.read(&self.campaign, topic);
+    }
+
+    /// Take the new mark off an item, once.
+    fn look_at(&mut self, item: sim::equipment::Item) {
+        if self.bookmarks.new_gear(&self.campaign, item) {
+            self.bookmarks.look_at(item);
+        }
     }
 
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
@@ -2225,6 +2275,7 @@ mod tests {
         for member in campaign(&app).roster().members() {
             app.world_mut().resource_mut::<Selection>().loadout = Some(member.soldier.id);
             app.update();
+            click(&mut app, Action::Slot(sim::equipment::Slot::Secondary));
             click(&mut app, Action::Equip(baton));
         }
         click(&mut app, Action::Back);
@@ -2500,6 +2551,52 @@ mod tests {
     }
 
     #[test]
+    fn moving_the_mouse_onto_a_card_compares_it_and_a_click_equips_it() {
+        use sim::equipment::{Armour, Item, Slot};
+        let mut app = city_app();
+        app.update();
+        let kit = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.campaign.roster().members()[0].loadout.armour
+        };
+        let agent = app
+            .world()
+            .resource::<CityLayer>()
+            .campaign
+            .roster()
+            .members()[0]
+            .soldier
+            .id;
+        app.world_mut().resource_mut::<Selection>().loadout = Some(agent);
+        app.update();
+        click(&mut app, Action::Slot(Slot::Armour));
+        let plate = Item::Armour(Armour::Plate);
+        let world = app.world_mut();
+        let window = world
+            .query_filtered::<Entity, With<Window>>()
+            .single(world)
+            .unwrap();
+        let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
+        let (_, mut node, mut transform) = buttons
+            .iter_mut(world)
+            .find(|(button, ..)| **button == Action::Equip(plate))
+            .unwrap();
+        node.size = Vec2::splat(20.);
+        *transform = UiGlobalTransform::from_xy(30., 30.);
+        world.write_message(CursorMoved {
+            window,
+            position: Vec2::splat(30.),
+            delta: None,
+        });
+        app.update();
+        let rack = app.world().resource::<Selection>().rack;
+        assert_eq!(rack, Rack::open(Slot::Armour, plate));
+        assert_eq!(kit(&app), Armour::Vest, "looking is free");
+        click(&mut app, Action::Equip(plate));
+        assert_eq!(kit(&app), Armour::Plate);
+    }
+
+    #[test]
     fn research_survives_a_reload_and_puts_its_gear_on_the_equipment_sheet() {
         use sim::{
             city::Supply,
@@ -2536,6 +2633,7 @@ mod tests {
             click(app, Action::Office);
             click(app, Action::Personnel(agent));
             click(app, Action::Loadout(agent));
+            click(app, Action::Slot(sim::equipment::Slot::Armour));
         };
         sheet(&mut app);
         assert!(offers(&mut app, Action::Equip(Item::Armour(Armour::Plate))));
@@ -2553,9 +2651,24 @@ mod tests {
             click(&mut app, Action::Wait);
         }
 
+        let is_new = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.bookmarks.new_gear(&city.campaign, vest)
+        };
         let mut app = load();
         sheet(&mut app);
+        assert!(is_new(&app), "listed, but nobody has looked at it");
+        // From the vest they wear, down a row to the new one.
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::ArrowDown);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        assert_eq!(app.world().resource::<Selection>().rack.card, Some(vest));
         click(&mut app, Action::Equip(vest));
+        assert!(!is_new(&app));
         assert_eq!(
             campaign(&app).supply(vest),
             Supply::Limited { free: 2, owned: 3 }
@@ -2563,6 +2676,7 @@ mod tests {
 
         // The briefing goes out with the squad, into its recording and the save.
         let mut app = load();
+        assert!(!is_new(&app), "looking at it is remembered");
         let records = dir.path().join("records");
         app.world_mut()
             .resource_mut::<BattleSim>()
