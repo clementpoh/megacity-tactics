@@ -630,6 +630,7 @@ pub(super) struct Snapshot {
     prompts: Vec<(Prompt, String)>,
     cursor: bool,
     knacks: Vec<sim::soldiers::Knack>,
+    crew: Option<sim::crews::Crew>,
     hint_left: bool,
     tile_left: Option<f32>,
     help: bool,
@@ -678,6 +679,7 @@ pub(super) fn render(
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
         knacks: aim.knacks.clone(),
+        crew: aim.crew,
         hint: aim.text.clone().or_else(|| {
             aim.prompts
                 .is_empty()
@@ -739,8 +741,7 @@ pub(super) fn render(
                 },
             ))
             .with_children(|top| {
-                let levels = sim.state().grid().dims().2;
-                ui.header(top, battle, sim.location(), levels);
+                ui.header(top, battle, &sim);
                 if !state.help {
                     ui.civic(top, &sim);
                 }
@@ -795,18 +796,13 @@ impl Layout<'_> {
         super::founder_name(unit.id())
     }
 
-    fn header(
-        &self,
-        commands: &mut ChildSpawnerCommands,
-        battle: &Battle,
-        location: Option<sim::sites::Location>,
-        levels: u8,
-    ) {
+    fn header(&self, commands: &mut ChildSpawnerCommands, battle: &Battle, sim: &BattleSim) {
         let f = self.assets;
+        let grid = sim.state().grid();
         let level = match (self.orchard, self.state.level) {
             (true, Some(0)) => "Gallery".to_string(),
             (true, Some(1)) => "Concourse".to_string(),
-            _ => floor_label(location, self.state.level),
+            _ => floor_label(sim.location(), self.state.level),
         };
         commands
             .spawn(panel(Node {
@@ -818,7 +814,7 @@ impl Layout<'_> {
                 ..row(4.)
             }))
             .with_children(|p| {
-                self.floors(p, levels);
+                self.floors(p, grid.dims().2);
                 p.spawn(Node {
                     padding: UiRect::horizontal(px(8)),
                     ..column(1.)
@@ -862,6 +858,11 @@ impl Layout<'_> {
                     .with_children(|p| {
                         if !self.tight && squad {
                             self.portrait(p, battle, unit, if self.orchard { 30. } else { 38. });
+                        }
+                        if !self.tight
+                            && let Some(crew) = super::known_crew(battle, grid, unit)
+                        {
+                            p.spawn(self.symbols.patch(crew, 30.));
                         }
                         p.spawn(Node {
                             align_items: AlignItems::Center,
@@ -2001,8 +2002,13 @@ impl Layout<'_> {
                             } else {
                                 14.
                             };
-                            if i == 0 && !self.state.knacks.is_empty() {
+                            if i == 0
+                                && (self.state.crew.is_some() || !self.state.knacks.is_empty())
+                            {
                                 p.spawn(row(6.)).with_children(|p| {
+                                    if let Some(crew) = self.state.crew {
+                                        p.spawn(self.symbols.patch(crew, size + 10.));
+                                    }
                                     for &k in &self.state.knacks {
                                         p.spawn(self.icons.icon(k, size + 4., GOLD));
                                     }

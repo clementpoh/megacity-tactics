@@ -5,6 +5,7 @@
 use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
+    crews::Crew,
     equipment::{Armour, Belt, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
@@ -272,11 +273,21 @@ impl Crest {
     }
 }
 
+/// A gang or private force wears a cloth patch, where a faction has a seal (ADR 0053).
+/// The patches are in `Crew::ALL` order in `art/ui/crews.svg`, in full colour.
+pub(crate) fn patch_rect(crew: Crew) -> Rect {
+    cell(crew as usize, Crew::ALL.len(), 64.)
+}
+
+pub(crate) const PATCH_SHEET: &str = "ui/crews.png";
+pub(crate) const PATCH_SHEET_SIZE: Vec2 = Vec2::new(340., 68.);
+
 /// A picture beside a label or inside a button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mark {
     Symbol(Symbol),
     Crest(Crest),
+    Patch(Crew),
     /// A battle order, drawn as it is on the action bar.
     Order(Icon),
 }
@@ -337,6 +348,7 @@ pub(crate) fn made_name(item: Item, maker: Option<Maker>) -> String {
 pub struct Symbols {
     symbols: Handle<Image>,
     crests: Handle<Image>,
+    patches: Handle<Image>,
     ribbons: Handle<Image>,
     orders: Handle<Image>,
     gear: Handle<Image>,
@@ -353,6 +365,7 @@ impl FromWorld for Symbols {
         Self {
             symbols: load("ui/symbols.png"),
             crests: load("ui/crests.png"),
+            patches: load(PATCH_SHEET),
             ribbons: load("ui/commendations.png"),
             orders: load("ui/tactical.png"),
             gear: load("ui/equipment.png"),
@@ -363,11 +376,12 @@ impl FromWorld for Symbols {
 }
 
 impl Symbols {
-    /// A crest keeps its own colours, so only a symbol takes the tint.
+    /// A crest or patch keeps its own colours, so only a symbol takes the tint.
     pub(crate) fn mark(&self, p: &mut ChildSpawnerCommands, mark: Mark, size: f32, color: Color) {
         match mark {
             Mark::Symbol(s) => p.spawn(self.symbol(s, size, color)),
             Mark::Crest(c) => p.spawn(self.crest(c, size)),
+            Mark::Patch(c) => p.spawn(self.patch(c, size)),
             Mark::Order(o) => p.spawn((
                 Name::new(format!("{o:?} order")),
                 draw(self.orders.clone(), o.rect(), size, color),
@@ -425,6 +439,13 @@ impl Symbols {
         (
             Name::new(format!("{} ribbon", ribbon.title())),
             draw(self.ribbons.clone(), ribbon.rect(), size, Color::WHITE),
+        )
+    }
+
+    pub fn patch(&self, crew: Crew, size: f32) -> impl Bundle + use<> {
+        (
+            Name::new(format!("{crew:?} patch")),
+            draw(self.patches.clone(), patch_rect(crew), size, Color::WHITE),
         )
     }
 
@@ -542,6 +563,13 @@ mod tests {
             include_bytes!("../assets/ui/crests.png"),
             include_str!("../../../art/ui/crests.svg"),
             UVec2::new(340, 204),
+            &cells,
+        );
+        let cells = Crew::ALL.map(|c| (format!("{c:?}"), patch_rect(c)));
+        check(
+            include_bytes!("../assets/ui/crews.png"),
+            include_str!("../../../art/ui/crews.svg"),
+            PATCH_SHEET_SIZE.as_uvec2(),
             &cells,
         );
     }

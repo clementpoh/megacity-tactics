@@ -88,6 +88,7 @@ pub(super) fn describe(
                 // Who hired them is for a captive to say (ADR 0053).
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
+                    aim.crew = Some(crew);
                 }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {

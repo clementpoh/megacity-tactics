@@ -65,6 +65,9 @@ impl Layout {
     ) {
         let horror = held.kind.is_horror();
         p.spawn(row(10.)).with_children(|p| {
+            if let Some(crew) = held.crew {
+                self.mark(p, Mark::Patch(crew), 40., WHITE);
+            }
             if let Some(mark) = owner(c, held).and_then(Mark::of) {
                 self.mark(p, mark, 40., WHITE);
             }
@@ -85,7 +88,7 @@ impl Layout {
         rule(p);
         for fate in c.fates(held.id) {
             let mark = match fate {
-                Fate::Ransom if held.crew.is_some() => None,
+                Fate::Ransom if held.crew.is_some() => held.crew.map(Mark::Patch),
                 Fate::Return | Fate::Ransom => owner(c, held).and_then(Mark::of),
                 Fate::Sell(buyer) => Mark::of(buyer),
                 Fate::PutDown => None,
@@ -293,6 +296,9 @@ impl Layout {
         p.spawn(row(10.)).with_children(|p| {
             if let Some(mark) = Mark::of(statement.accused) {
                 self.mark(p, mark, 40., WHITE);
+            }
+            if let Some(crew) = statement.crew {
+                self.mark(p, Mark::Patch(crew), 40., WHITE);
             }
             p.spawn(column(2.)).with_children(|p| {
                 p.spawn(self.label(title, 22., INK, true));
