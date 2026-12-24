@@ -27,6 +27,8 @@ fn main() {
         let mut stalled = 0;
         let mut agents_down = 0;
         let mut staff_dead = 0;
+        let mut wrecked = 0;
+        let mut broken = 0;
         let mut rounds = Vec::new();
         for seed in 0..seeds {
             let mut state = office::raid(seed, grade);
@@ -46,12 +48,23 @@ fn main() {
             taken += u64::from(stolen);
             agents_down += 4 - b.living(Side::Squad);
             staff_dead += b.crowd().dead().len();
+            broken += state
+                .grid()
+                .iter()
+                .filter(|(_, p)| p.is_some_and(|p| p.kind == sim::grid::PartKind::Rubble))
+                .count();
+            let context = sim::results::MissionContext {
+                district_owner: sim::sites::SENATE,
+                stance: sim::results::Stance::Requested,
+            };
+            let raid = sim::results::mission_report(&state, context).raid;
+            wrecked += raid.map_or(0, |after| after.wrecked.len());
             rounds.push(Reverse(b.round_number()));
         }
         rounds.sort();
         println!(
             "{grade:?} kit, {policy:?}: held {won}/{seeds}, captive taken at some point {taken}, unfinished {stalled}, \
-             agents down {agents_down}, staff killed {staff_dead}, median round {}",
+             agents down {agents_down}, staff killed {staff_dead}, rooms wrecked {wrecked}, parts broken {broken}, median round {}",
             rounds.get(rounds.len() / 2).map_or(0, |r| r.0)
         );
     }

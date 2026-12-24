@@ -765,7 +765,7 @@ impl Journal {
                 }
                 Decision::StandAside => {
                     let taken = city.campaign.stand_aside();
-                    city.news = taken.map_err(|_| invalid("no raid to stand aside for"))?;
+                    city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
                     continue;
                 }
                 Decision::Link { clue, thread } => {
@@ -792,7 +792,8 @@ impl Journal {
                     continue;
                 }
                 Decision::Wait => {
-                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?;
+                    let news = city.campaign.wait();
+                    city.report(news.map_err(|_| invalid("invalid wait"))?);
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -856,10 +857,8 @@ impl Journal {
                     sim::city::SpecimenChoice::Return
                 }
             });
-            city.news = city
-                .campaign
-                .file_report(&report, filing, custody)
-                .map_err(|_| invalid("unfinished debrief"))?;
+            let news = city.campaign.file_report(&report, filing, custody);
+            city.report(news.map_err(|_| invalid("unfinished debrief"))?);
         }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {

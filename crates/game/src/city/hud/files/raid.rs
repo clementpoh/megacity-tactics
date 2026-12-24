@@ -3,6 +3,7 @@ use super::*;
 use sim::{
     city::{Raiders, Target},
     headquarters::{Room, RoomStatus},
+    heat::DistrictId,
 };
 
 /// What they want, in the middle of a sentence.
@@ -42,7 +43,39 @@ pub(super) fn arrival(c: &Campaign, target: Target) -> String {
     )
 }
 
+/// The raid under way in this district, if it is the one with the office in it.
+pub(in crate::city) fn at_door(c: &Campaign, district: DistrictId) -> Option<Raiders> {
+    c.raid_today()
+        .filter(|_| district == Building::Office.district())
+}
+
 impl Layout {
+    /// The office in the panel under the city map.
+    pub(in crate::city::hud) fn raid_details(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        raid: Raiders,
+    ) {
+        let wanted = wanted(&city.campaign, raid.target);
+        p.spawn(Node {
+            flex_grow: 1.,
+            ..row(self.margin)
+        })
+        .with_children(|p| {
+            self.mark(p, Mark::Patch(raid.crew), 48., WHITE);
+            p.spawn(column(2.)).with_children(|p| {
+                p.spawn(self.label("Raiders at our door", 21., WHITE, true));
+                p.spawn(self.label(format!("They want {wanted}."), 16., CORAL, true));
+                let note = city.refusal.map_or(
+                    "Nothing else can happen until we have dealt with them.",
+                    explain,
+                );
+                p.spawn(self.label(note, 14., MUTED, false));
+            });
+        });
+    }
+
     pub(super) fn raid_file(
         &self,
         commands: &mut Commands,
@@ -56,7 +89,7 @@ impl Layout {
                 self.mark(p, Mark::Patch(raid.crew), 44., WHITE);
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label("Raiders at the door", 24., INK, true));
-                    let who = format!("{}  ·  We don't know who pays them", raid.crew.name());
+                    let who = format!("They are {}. We don't know who pays them.", raid.crew.name());
                     p.spawn(self.label(who, 15., INK, false));
                 });
             });
@@ -96,7 +129,7 @@ impl Layout {
             }
             rule(p);
             p.spawn(self.label(
-                "Staff can be killed. A wrecked room closes until we pay half its price to repair it.",
+                "Staff can be killed. If a captive is broken out, Containment closes until we repair it.",
                 15.,
                 INK,
                 false,

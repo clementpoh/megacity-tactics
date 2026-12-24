@@ -1139,6 +1139,10 @@ impl Layout {
                         self.heat_project(p, c);
                     }
                 }
+                // Leave the advice out when orders need the room.
+                let crowded = [c.vatborn_research(), c.heat_research()]
+                    .iter()
+                    .any(|r| matches!(r, sim::city::Research::Recovered(_)));
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
                 } else if let Some((order, _)) = hq.order(c.day()) {
@@ -1155,8 +1159,13 @@ impl Layout {
                     "Prices show funding and days. The workshop cuts two-day jobs to one day."
                         .into()
                 };
-                p.spawn(self.label(message, 15., INK, false));
-                p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
+                if !crowded || city.refusal.is_some() {
+                    p.spawn(self.label(message, 15., INK, false));
+                }
+                if !crowded {
+                    let advice = "Waiting advances all incident deadlines.";
+                    p.spawn(self.label(advice, 14., SEAL, true));
+                }
                 p.spawn(Node {
                     flex_wrap: FlexWrap::Wrap,
                     row_gap: px(5),

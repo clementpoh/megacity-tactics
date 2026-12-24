@@ -87,6 +87,24 @@ fn raiders_win_against_a_squad_that_does_nothing_and_it_replays() {
 }
 
 #[test]
+fn breaking_the_captive_out_wrecks_containment() {
+    let context = sim::results::MissionContext {
+        district_owner: sim::sites::PAX,
+        stance: sim::results::Stance::Requested,
+    };
+    let after = |state: &SimState| {
+        let report = sim::results::mission_report(state, context);
+        report.raid.unwrap()
+    };
+    let state = unopposed();
+    assert!(matches!(
+        after(&state).custody,
+        Some(Custody::Lost | Custody::Taken { .. })
+    ));
+    assert_eq!(after(&state).wrecked, [Room::Containment]);
+}
+
+#[test]
 fn a_room_counts_as_wrecked_once_a_third_of_its_fittings_are_gone() {
     let mut state = mission(SEED);
     let context = sim::results::MissionContext {

@@ -1108,7 +1108,6 @@ impl Campaign {
             // Whatever is loose in the district is not in the house.
             plan.raid = Some(self.defence(raid));
             plan.conditions = modern.then(Conditions::default);
-            plan.stoker = None;
             plan.heat = 0;
         }
         self.mission = Some(plan);

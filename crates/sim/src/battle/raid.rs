@@ -1,7 +1,13 @@
 //! A raid on the office (ADR 0017). The raiders want one thing. One of them has to finish a
 //! turn beside it, then carry it out to the street, so there is always a chance to stop them.
 use super::*;
-use crate::replay::Fnv1a;
+use crate::{
+    grid::{Material, PartKind},
+    replay::Fnv1a,
+};
+
+/// Glass walls this close to the shelf are broken by whoever takes the prize off it.
+const BREAK_IN_REACH: u16 = 2;
 
 /// What the raiders came for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,7 +125,7 @@ impl Battle {
     /// Settle who has the prize after a command. `finished` is whose turn a command ended.
     pub(super) fn advance_raid(
         &mut self,
-        grid: &TileGrid,
+        grid: &mut TileGrid,
         finished: Option<UnitId>,
         effects: &mut ActionEffects,
     ) {
@@ -158,6 +164,9 @@ impl Battle {
             _ => {}
         }
         self.raid = Some(raid);
+        if let (Custody::Kept(shelf), Custody::Taken { at, .. }) = (before, raid.custody) {
+            break_in(grid, shelf, at, effects);
+        }
         let changed = std::mem::discriminant(&before) != std::mem::discriminant(&raid.custody);
         if changed {
             effects.events.push(Event::Prize {
@@ -179,6 +188,28 @@ impl Battle {
                 self.round.remove(id);
                 effects.events.push(Event::RaiderLeft { unit: id });
             }
+        }
+    }
+}
+
+/// Getting a captive out means breaking the cells, so Containment has to be repaired even if
+/// the squad wins them back.
+fn break_in(grid: &mut TileGrid, shelf: GridPos, by: GridPos, effects: &mut ActionEffects) {
+    let cells: Vec<_> = grid
+        .iter()
+        .filter(|(p, part)| {
+            p.z == shelf.z
+                && p.x.abs_diff(shelf.x) <= BREAK_IN_REACH
+                && p.y.abs_diff(shelf.y) <= BREAK_IN_REACH
+                && part.is_some_and(|part| {
+                    (part.kind, part.material) == (PartKind::Wall, Material::Glass)
+                })
+        })
+        .map(|(p, _)| p)
+        .collect();
+    for cell in cells {
+        for (at, outcome) in grid.damage_chain(cell, u16::MAX).outcomes {
+            effects.part_damage(at, Some(by), outcome);
         }
     }
 }
@@ -277,7 +308,7 @@ mod tests {
         ));
         let mut effects = ActionEffects::default();
         b.remove(RAIDER, &mut effects);
-        b.advance_raid(&g, None, &mut effects);
+        b.advance_raid(&mut g, None, &mut effects);
         assert_eq!(b.raid().unwrap().custody(), Custody::Dropped(cell(7)));
         while b.active() != Some(AGENT) {
             b.apply(&mut g, Command::EndTurn).unwrap();

@@ -1053,10 +1053,17 @@ impl CityLayer {
         }
     }
 
+    /// The day's letters, with raiders on top.
+    pub fn report(&mut self, mut events: Vec<CityEvent>) {
+        use CityEvent::{RaidWarning, RaidersArrived};
+        events.sort_by_key(|e| !matches!(e, RaidWarning(_) | RaidersArrived(_)));
+        self.news = events;
+    }
+
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
         match outcome {
             Ok(events) => {
-                self.news = events;
+                self.report(events);
                 self.refusal = None;
             }
             Err(e) => self.refusal = Some(e),
@@ -3197,6 +3204,9 @@ mod tests {
         for copy in ["aside.json", "old.json"] {
             std::fs::copy(dir.path().join("raid.json"), dir.path().join(copy)).unwrap();
         }
+
+        let top = app.world().resource::<CityLayer>().news.first().copied();
+        assert_eq!(top, Some(CityEvent::RaidersArrived(raid.target)));
 
         // The door comes before the day.
         let day = campaign(&app).day();

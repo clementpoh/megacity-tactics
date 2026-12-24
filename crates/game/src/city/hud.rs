@@ -611,8 +611,11 @@ impl Layout {
         selected: bool,
     ) {
         let incident = c.incident(d.id);
+        let raided = raid::at_door(c, d.id).is_some();
         let closed = c.closed_for(d.id);
-        let (status, tint) = if let Some(days) = closed {
+        let (status, tint) = if raided {
+            ("Raid today".to_owned(), CORAL)
+        } else if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
             if a.early_ward.is_some() {
@@ -760,6 +763,11 @@ impl Layout {
         commands.spawn(plate(panel)).with_children(|p| {
             if let Some(d) = c.districts().get(i) {
                 p.spawn(row(m)).with_children(|p| {
+                    if let Some(raid) = raid::at_door(c, d.id) {
+                        self.raid_details(p, city, raid);
+                        self.button(p, Action::File(Building::Office), "Go to the door");
+                        return;
+                    }
                     self.details(p, city, d, names);
                     if let Some(site) = c
                         .incident(d.id)
