@@ -149,3 +149,21 @@ The first part is built: main weapon, secondary and armour, chosen per agent bet
 - **The baton takes the secondary slot,** so an agent who should take captives gives up the knife. Until now every agent had both.
 - **Scarce items have a fixed count,** without provenance. A dead or missing agent's gear returns to the stores, and armour comes back whole. Repair, loss and recovery are later parts of this record.
 - **The pistol fits only the secondary slot.** Without ammunition, a pistol as the main weapon is a worse carbine.
+
+## Implementation note (2026-12-24): belt items
+
+Both belt slots are built, with the steam canister and the breaching charge.
+
+**Clement decided on 2026-12-24:**
+
+- **Used belt items come back free between missions, as a known stopgap.** The design wants the city to pay for what the fight uses, so spent charges should cost money. Armour already comes back free for the same reason: nothing prices repair or restocking yet. Replace both together.
+- **Everyone starts with one steam canister, and the stores hold 2 breaching charges.** The Bureau can buy more.
+- **A charge still goes off if its placer is down or dead.**
+
+**These choices fill gaps and are open to review:**
+
+- **Another charge costs 30 funding and stays in the stores for good,** because used ones come back. The price needs another look when the free refill ends.
+- **Canisters are one for each agent** on the roster and cannot be bought.
+- **A throw needs the thrower's own sight of the cell,** facing included. Section 3 says only "a visible cell". This reading follows the proposed amendment from ADR 0028 (section 12).
+- **A charge waits for its placer's next full turn.** Coming back from a delayed turn does not set it off.
+- **A charge uses the shared blast rule** (ADR 0026) with no fire: walls shield people behind them, and a broken main bursts as usual.

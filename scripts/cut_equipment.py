@@ -7,7 +7,7 @@ Each painting is a grid of items on flat magenta. The order here must match `Gea
 """
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +29,9 @@ ITEMS = [
     ("armour-v1-agy.jpg", 3, 2, 3, 0.96),  # Composite
     ("armour-v1-agy.jpg", 3, 2, 4, 1.0),  # SealedSuit
     ("armour-v1-agy.jpg", 3, 2, 5, 1.0),  # BulwarkPlate
+    ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # EmptyBelt, drawn as an outline
+    ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
+    ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
 ]
 
 
@@ -85,6 +88,16 @@ def cell(image, columns, rows, index):
 def resized(image, size):
     """Premultiplied, so clear pixels do not darken or tint the edge."""
     return image.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
+
+
+def outline(image):
+    """The item's shape as a faint line, for a slot with nothing in it."""
+    shape = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
+    shape = ImageOps.expand(shape, 4)
+    line = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(7)))
+    out = Image.new("RGBA", line.size, (58, 70, 94, 0))
+    out.putalpha(line.point(lambda a: a * 150 // 255))
+    return out
 
 
 def sheet(pictures, columns, size, path):
@@ -152,6 +165,8 @@ def figures(names, size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
+    empty = 12
+    pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.
     sheet(pictures, 4, (64, 48), OUT / "equipment-small.png")

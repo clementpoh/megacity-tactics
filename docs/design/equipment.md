@@ -4,7 +4,7 @@
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** Three of the six slots are built: main weapon, secondary and armour. See [What you can play](#what-you-can-play). Belt items, backpacks, dropped gear, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+**Playable scope.** Five of the six slots are built: main weapon, secondary, armour and two belt slots. See [What you can play](#what-you-can-play). Backpacks, dropped gear, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
 
 ## What you can play
 
@@ -24,13 +24,20 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Sealed suit | Stops the first 4 damage. Live water does not knock the wearer down | 2, after Sealed suit |
 | | Bulwark plate | Stops the first 6 damage. Resists shoves like plate, with no slower steps | 2, after Bulwark plate |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
+| Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
+| | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
 
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
-- **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
+- **Everyone starts with a carbine, knife, vest and one steam canister.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
+- **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall or prop beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
+- **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
+- **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
+- **Belt items work once each mission, then come back free.** This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
+- **Bought charges are kept for good.** With a charge card open, **P** buys one more for the stores. Because used charges come back, 30 funding buys one more charge for every later mission.
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
 - **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.
-- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour. So do missions already under way in an older save.
+- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour and nothing on the belt. So do missions already under way in an older save.
 
 ## The equipment screen
 
@@ -41,7 +48,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 | Part | What it shows |
 | --- | --- |
 | **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
-| **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline. Belt and backpack frames appear when those rules are built |
+| **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline. A backpack frame appears when its rules are built |
 | **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
 | **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise |
 
@@ -55,9 +62,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
-**What stays the same.** Slots, stock counts, saved choices and the item names in saves do not change, so the new screen needs no new save version.
-
-**After belt items:** named loadouts that can be saved and given to another agent.
+**Later:** named loadouts that can be saved and given to another agent.
 
 **Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent wears the blue helmet with the visor down, with their portrait beside their name.
 

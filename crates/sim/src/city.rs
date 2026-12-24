@@ -336,6 +336,8 @@ pub enum CityError {
     NoReadySoldiers,
     WrongSquad,
     OutOfStock,
+    /// The Bureau has nowhere to buy the item.
+    NotForSale,
     /// Research has to make the item first.
     NotInvented,
     /// The project is finished, under way or not open yet.
@@ -809,6 +811,16 @@ impl Campaign {
     ) -> Result<MissionPlan, CityError> {
         let chosen = self.roster.selected(self.day(), ids);
         self.launch_current(district, |_| chosen.map(Lineup::pre_loadouts))
+    }
+
+    /// Journals through v34 recorded a chosen squad with empty belts.
+    pub fn launch_pre_belts(
+        &mut self,
+        district: DistrictId,
+        ids: &[crate::soldiers::SoldierId],
+    ) -> Result<MissionPlan, CityError> {
+        let chosen = self.roster.selected(self.day(), ids);
+        self.launch_current(district, |_| chosen.map(Lineup::pre_belts))
     }
 
     fn launch_current(

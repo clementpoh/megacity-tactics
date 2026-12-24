@@ -5,7 +5,7 @@
 use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
-    equipment::{Armour, Item, MainWeapon, Secondary},
+    equipment::{Armour, Belt, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
     objectives::Task,
@@ -144,6 +144,9 @@ sheet! {
         Composite,
         SealedSuit,
         BulwarkPlate,
+        EmptyBelt,
+        SteamCanister,
+        BreachingCharge,
     }
 }
 
@@ -162,6 +165,9 @@ impl From<Item> for Gear {
             Item::Armour(Armour::Composite) => Self::Composite,
             Item::Armour(Armour::SealedSuit) => Self::SealedSuit,
             Item::Armour(Armour::BulwarkPlate) => Self::BulwarkPlate,
+            Item::Belt(_, Belt::None) => Self::EmptyBelt,
+            Item::Belt(_, Belt::SteamCanister) => Self::SteamCanister,
+            Item::Belt(_, Belt::BreachingCharge) => Self::BreachingCharge,
         }
     }
 }
@@ -408,6 +414,7 @@ fn frame(image: Handle<Image>, rect: Rect, size: Vec2, color: Color) -> impl Bun
 mod tests {
     use super::*;
     use bevy::image::{CompressedImageFormats, ImageType};
+    use sim::equipment::Pouch;
 
     fn check(png: &[u8], svg: &str, size: UVec2, cells: &[(String, Rect)]) {
         assert_eq!(svg.matches("<g id=").count(), cells.len());
@@ -497,12 +504,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 588),
+                UVec2::new(1040, 784),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 156),
+                UVec2::new(272, 208),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));
@@ -520,7 +527,12 @@ mod tests {
 
     #[test]
     fn every_item_has_its_own_picture() {
-        let pictures: Vec<_> = Item::all().map(Gear::from).collect();
+        // An item looks the same in either belt slot.
+        let second = |item: &Item| matches!(item, Item::Belt(Pouch::Second, _));
+        let pictures: Vec<_> = Item::all()
+            .filter(|item| !second(item))
+            .map(Gear::from)
+            .collect();
         assert_eq!(pictures, Gear::ALL);
     }
 

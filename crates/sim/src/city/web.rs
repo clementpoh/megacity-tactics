@@ -2,7 +2,7 @@
 //! studies beside it, and the stores that finished work fills.
 use super::*;
 use crate::battle::UnitKind;
-use crate::equipment::Item;
+use crate::equipment::{Belt, Item};
 use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
 use crate::soldiers::SoldierId;
 use std::collections::BTreeSet;
@@ -14,6 +14,8 @@ pub(super) struct Web {
     /// Projects under way, with the day each is ready.
     working: BTreeMap<Project, u64>,
     done: BTreeSet<Project>,
+    /// Belt items bought on top of the first stock.
+    bought: BTreeMap<Belt, usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,18 +204,45 @@ impl Campaign {
         if item.pattern().is_some_and(|p| self.researched(p)) {
             return Supply::Unlimited;
         }
-        item.stock().map_or(Supply::Unlimited, |owned| {
-            let held = self
-                .roster
-                .members()
-                .iter()
-                .filter(|m| m.loadout.carries(item))
-                .count();
-            Supply::Limited {
-                free: owned.saturating_sub(held),
-                owned,
-            }
+        let members = self.roster.members();
+        let (stock, held) = if let Item::Belt(_, kind) = item {
+            // Either slot draws on the same stock.
+            let belts = members.iter().flat_map(|m| m.loadout.belt);
+            let bought = self.web.bought.get(&kind).copied().unwrap_or_default();
+            let stock = match kind {
+                Belt::SteamCanister => Some(members.len()),
+                Belt::None | Belt::BreachingCharge => item.stock(),
+            };
+            let held = belts.filter(|&held| held == kind).count();
+            (stock.map(|n| n.saturating_add(bought)), held)
+        } else {
+            let held = members.iter().filter(|m| m.loadout.carries(item));
+            (item.stock(), held.count())
+        };
+        stock.map_or(Supply::Unlimited, |owned| Supply::Limited {
+            free: owned.saturating_sub(held),
+            owned,
         })
+    }
+
+    /// Whether the Bureau can buy one more of `kind` today, and what it costs.
+    pub fn can_buy(&self, kind: Belt) -> Result<i32, CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        let price = kind.price().ok_or(CityError::NotForSale)?;
+        if self.funding < price {
+            return Err(CityError::InsufficientFunds);
+        }
+        Ok(price)
+    }
+
+    /// Buy one more for the stores. It is kept for good: used belt items come back free
+    /// between missions. That refill is a stopgap (ADR 0024, amended 2026-12-24).
+    pub fn buy(&mut self, kind: Belt) -> Result<(), CityError> {
+        self.funding -= self.can_buy(kind)?;
+        *self.web.bought.entry(kind).or_default() += 1;
+        Ok(())
     }
 
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.

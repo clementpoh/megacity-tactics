@@ -9,6 +9,8 @@ const KIND_TAG: u64 = 0x5117;
 const WEAPON_TAG: u64 = 0x9EA0;
 /// Marks a chosen loadout and the armour left (ADR 0024).
 const LOADOUT_TAG: u64 = 0x4C4F_4144;
+/// Marks what is left on a belt (ADR 0024).
+const BELT_TAG: u64 = 0x4245_4C54;
 /// Marks finished research taken into the mission (ADR 0016).
 const BRIEFING_TAG: u64 = 0x4252_4945;
 /// Marks an enemy knocked out or restrained (ADR 0027).
@@ -113,6 +115,13 @@ impl Unit {
             h.write_u64(LOADOUT_TAG);
             h.write_u64(loadout.code());
             h.write_u64(u64::from(self.armour));
+            // Only a unit sent out with a belt writes it, so older loadouts hash as before.
+            if loadout != loadout.without_belt() {
+                h.write_u64(BELT_TAG);
+                for item in self.belt {
+                    h.write_u64(item as u64);
+                }
+            }
         }
         if !self.briefing.is_empty() {
             h.write_u64(BRIEFING_TAG);
@@ -299,6 +308,7 @@ impl Battle {
             h.write_u64(u64::from(p.is_forward()));
         }
         self.crowd.encode(h, legacy);
+        self.encode_charges(h);
     }
 }
 

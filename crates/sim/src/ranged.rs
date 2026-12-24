@@ -252,7 +252,7 @@ fn steady(shooter: &Unit) -> u8 {
     if shooter.kneeling() { KNEEL_AIM } else { 0 }
 }
 
-fn distance(a: GridPos, b: GridPos) -> u16 {
+pub(crate) fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
 }
 

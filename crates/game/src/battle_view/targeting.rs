@@ -505,6 +505,81 @@ fn stray_warning(
     format!("Miss may hit · {}", labels.join(", "))
 }
 
+/// Where a steam canister's cloud would hang, and who would be in it.
+pub(super) fn steam(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    text: &mut String,
+) {
+    let mut scratch = sim
+        .state()
+        .grid()
+        .observed_terrain(memory.visible.iter().copied());
+    let cloud = scratch.release_steam(at, sim::battle::CANISTER_RADIUS);
+    overlay
+        .risks
+        .extend(cloud.iter().filter(|p| memory.visible.contains(p)));
+    text.push_str(&format!(
+        "\nSteam on {} tiles · blocks sight for {} rounds",
+        overlay.risks.len(),
+        sim::grid::STEAM_ROUNDS
+    ));
+    in_area(overlay, sim, text);
+}
+
+/// What a breaching charge would do if everyone stood where they stand now.
+pub(super) fn charge(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    text: &mut String,
+) {
+    use sim::grid::CHARGE_BLAST as BLAST;
+    let grid = sim.state().grid();
+    let Some(part) = grid.get(at) else { return };
+    let (kind, hp) = (part.kind, part.hp);
+    let left = hp.saturating_sub(BLAST.source_damage);
+    text.push_str(&format!(
+        "\nGoes off at the start of your next turn\n{} · {hp} HP → {left} HP",
+        part_name(kind)
+    ));
+    let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
+    let blasts = scratch.explode(at, BLAST).blasts;
+    // The charge's own blast hurts people even if the part holds.
+    for blast in blasts {
+        let seen = blast.area.into_iter();
+        overlay
+            .risks
+            .extend(seen.filter(|p| memory.visible.contains(p)));
+    }
+    text.push_str(&format!(
+        "\n{} damage to anyone beside it · +{} scrutiny",
+        BLAST.unit_damage,
+        sim::scrutiny::EXPLOSION_ROUND
+    ));
+    overlay.sound(at, Noise::Explosion);
+    let before = text.len();
+    consequences(overlay, sim, memory, at, BLAST.source_damage, 0, text);
+    // `consequences` counts people itself when the part breaks.
+    if text.len() == before {
+        in_area(overlay, sim, text);
+    }
+}
+
+fn in_area(overlay: &Overlay, sim: &BattleSim, text: &mut String) {
+    let Some(battle) = sim.battle() else { return };
+    let people = battle.crowd().present().iter();
+    let people = people.filter(|c| overlay.risks.contains(&c.pos())).count();
+    let squad = battle.units().filter(|u| u.side() == Side::Squad);
+    let allies = squad.filter(|u| overlay.risks.contains(&u.pos())).count();
+    if allies + people > 0 {
+        text.push_str(&format!("\nIn area · civilians {people} · squad {allies}"));
+    }
+}
+
 /// Resolve on a disposable grid to project visible chain reactions and
 /// surface changes. Only count people the squad can currently identify.
 pub(super) fn consequences(
@@ -578,7 +653,7 @@ pub(super) fn consequences(
             }
         }
     }
-    text.push_str(&format!("\nDestroyed on impact · property {loss}"));
+    text.push_str(&format!("\nDestroyed · property {loss}"));
     if !releases.is_empty() {
         text.push_str(&format!(
             "\nRelease · {} · +{scrutiny} scrutiny",
@@ -628,21 +703,7 @@ pub(super) fn consequences(
             grid.surface(p) != scratch.surface(p) || grid.cloud(p) != scratch.cloud(p)
         }),
     );
-    if let Some(battle) = sim.battle() {
-        let people = battle
-            .crowd()
-            .present()
-            .iter()
-            .filter(|c| overlay.risks.contains(&c.pos()))
-            .count();
-        let allies = battle
-            .units()
-            .filter(|u| u.side() == Side::Squad && overlay.risks.contains(&u.pos()))
-            .count();
-        if allies + people > 0 {
-            text.push_str(&format!("\nIn area · civilians {people} · squad {allies}"));
-        }
-    }
+    in_area(overlay, sim, text);
 }
 
 pub(super) fn part(

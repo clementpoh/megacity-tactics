@@ -15,6 +15,7 @@ impl Unit {
     pub(super) fn equip(&mut self, loadout: Loadout) {
         self.weapon = Some(loadout.main.weapon());
         self.armour = loadout.armour.points();
+        self.belt = loadout.belt;
         self.heavy_armour = loadout.armour.is_heavy();
         self.loadout = Some(loadout);
     }
