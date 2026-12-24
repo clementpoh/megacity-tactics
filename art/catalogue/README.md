@@ -40,4 +40,4 @@ These need a painting before they can have a card. The [enemy roster](../../docs
 | 2 | Seep, Borers, Keelworm |
 | 3 | Folds, the Regard, Husks, Shepherd |
 
-The weapons and gear in the [equipment design](../../docs/design/equipment.md) have none either.
+Heavy weapons and backpacks in the [equipment design](../../docs/design/equipment.md) have none either. The armour, the melee weapons and the belt items have [paintings ready for their pages](../equipment/README.md#daybook-pages).

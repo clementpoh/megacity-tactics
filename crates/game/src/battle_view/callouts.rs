@@ -89,6 +89,9 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             (Over::Cell(to), "Fell", Tone::Harm, Note)
         }
         Event::Vented { unit } => (Over::Unit(unit), "Steam", Tone::Hazard, Note),
+        Event::Threw { at, .. } => (Over::Cell(at), "Steam", Tone::Hazard, Note),
+        Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
+        Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),
         Event::Watching { unit } => (Over::Unit(unit), "On guard", Tone::Plain, Note),
         Event::Prone { unit } => (Over::Unit(unit), "Prone", Tone::Harm, Fallen),
         Event::KnockedDown { unit } => (Over::Unit(unit), "Down", Tone::Harm, Fallen),

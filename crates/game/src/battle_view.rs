@@ -1786,6 +1786,12 @@ fn draw_highlights(
     {
         targeting::brackets(&mut gizmos, storey, at, hud::MINT);
     }
+    // The squad set every charge, so it knows where they are.
+    for charge in battle.charges() {
+        if view.as_ref().is_none_or(|v| v.0.shows(charge.at.z)) && !cut.hides(charge.at) {
+            targeting::brackets(&mut gizmos, storey, charge.at, Color::srgb(1., 0.15, 0.055));
+        }
+    }
     // A committed swing marks a cell throughout the responding turn.
     for u in battle.units() {
         if let Some(at) = u.haymaker_target()

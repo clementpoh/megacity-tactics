@@ -31,6 +31,8 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 ### Throw or place
 
+**Partly playable.** Right-click a tile and choose the throw or the charge to see its area, who is in it and what would break. A placed charge keeps a red marker on its own cell. The second click for civilians, the outlined blast after placing and picking from a strip are proposed.
+
 **Proposed.** Picking a [belt item](#equipment-in-the-battle) would start a preview at the target cell.
 
 - **Throws** need a visible cell in range (ADR 0028), land exactly, and roll nothing. The blast or cloud area is outlined using the sim's blast spread, which walls stop (ADR 0026).

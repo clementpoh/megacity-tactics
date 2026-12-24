@@ -32,6 +32,20 @@ pub enum Element {
 }
 
 impl TileGrid {
+    /// Fill the open cells within `radius` steps of `at` with steam. Walls and props stop it.
+    /// Returns the cells it filled.
+    pub fn release_steam(&mut self, at: GridPos, radius: u16) -> Vec<GridPos> {
+        let (area, _) = self.blast_reach(at, radius);
+        for &p in &area {
+            if let Some(i) = self.index(p) {
+                self.clouds[i] = Some(Cloud::Steam {
+                    rounds: STEAM_ROUNDS,
+                });
+            }
+        }
+        area
+    }
+
     pub(crate) fn vent_steam(&mut self, p: GridPos) {
         if let Some(i) = self.index(p)
             && self.holds_surface(i)

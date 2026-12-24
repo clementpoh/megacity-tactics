@@ -110,6 +110,15 @@ pub const GAS_BARREL_BLAST: BlastProfile = BlastProfile {
     ..GAS_TANK_BLAST
 };
 
+/// A breaching charge on a wall or prop (ADR 0024, 0026).
+pub const CHARGE_BLAST: BlastProfile = BlastProfile {
+    radius: 1,
+    source_damage: 20,
+    area_damage: 0,
+    unit_damage: 4,
+    fire: false,
+};
+
 /// One explosion that happened: where, with which profile, and the open cells it filled.
 /// Units and civilians standing in `area` are caught in it.
 #[derive(Clone, Debug, PartialEq, Eq)]

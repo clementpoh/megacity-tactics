@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Cut the picked paintings in art/equipment into the sheets the game loads (Pillow, NumPy).
+
+Run from anywhere: python3 scripts/cut_equipment.py
+Each painting is a grid of items on flat magenta. The order here must match `Gear` and
+`figure` in crates/game/src/symbols.rs. Tests there check the sizes and the empty gutters.
+"""
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT / "art/equipment"
+OUT = ROOT / "crates/game/assets/ui"
+GUTTER = 2
+
+# Painting, columns, rows, cell, and how much of the game's cell the item may fill.
+ITEMS = [
+    ("guns-v1-agy.jpg", 2, 2, 0, 0.94),  # Carbine
+    ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
+    ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
+    ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
+    ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
+    ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
+    ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
+    ("armour-v1-agy.jpg", 3, 2, 1, 0.96),  # Vest
+    ("armour-v1-agy.jpg", 3, 2, 2, 1.0),  # Plate
+    ("armour-v1-agy.jpg", 3, 2, 3, 0.96),  # Composite
+    ("armour-v1-agy.jpg", 3, 2, 4, 1.0),  # SealedSuit
+    ("armour-v1-agy.jpg", 3, 2, 5, 1.0),  # BulwarkPlate
+    ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # EmptyBelt, drawn as an outline
+    ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
+    ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
+]
+
+
+# A row for each main weapon, a figure for each armour.
+FIGURES = ["figures-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
+ARMOURS = 6
+BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
+
+
+def keyed(name):
+    """The painting with its magenta made transparent and taken out of the edges."""
+    rgb = np.asarray(Image.open(ART / name).convert("RGB")).astype(float) / 255
+    red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    spill = np.minimum(red, blue) - green
+    alpha = 1 - np.clip((spill - 0.12) / 0.68, 0, 1)
+    solid = np.maximum(alpha, 1e-3)[..., None]
+    clean = np.clip((rgb - (1 - solid) * np.array([1.0, 0.0, 1.0])) / solid, 0, 1)
+    # Compression smears the magenta over the outline, so no edge may stay pinker than grey.
+    excess = np.clip(np.minimum(clean[..., 0], clean[..., 2]) - clean[..., 1], 0, 1)
+    clean[..., 0] -= excess
+    clean[..., 2] -= excess
+    alpha[alpha < 0.06] = 0
+    out = np.dstack([clean, alpha])
+    return Image.fromarray((out * 255).round().astype("uint8"), "RGBA")
+
+
+def sleeved(image):
+    """Paint bare arms as navy sleeves, because one figure stands for every agent."""
+    pixels = np.asarray(image).astype(float)
+    red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+    skin = (red > 120) & (red - green > 32) & (green - blue > 8) & (blue > 70)
+    # Take in the soft rim between the skin and its outline.
+    grown = np.asarray(Image.fromarray((skin * 255).astype("uint8")).filter(ImageFilter.MaxFilter(5))) > 0
+    skin |= grown & (red - green > 14) & (green > blue)
+    light = pixels[..., :3].mean(-1, keepdims=True) / 190
+    pixels[..., :3] = np.where(skin[..., None], light * np.array([58.0, 70.0, 94.0]), pixels[..., :3])
+    return Image.fromarray(np.clip(pixels, 0, 255).astype("uint8"), "RGBA")
+
+
+def cell(image, columns, rows, index):
+    """One item, trimmed. It fails if the item runs into the next cell."""
+    w, h = image.width / columns, image.height / rows
+    x, y = index % columns, index // columns
+    tile = image.crop(tuple(round(v) for v in (x * w, y * h, (x + 1) * w, (y + 1) * h)))
+    solid = tile.getchannel("A").point(lambda a: 255 if a > 100 else 0)
+    box = solid.getbbox()
+    if box is None:
+        raise SystemExit(f"cell {index} is empty")
+    if box[0] == 0 or box[1] == 0 or box[2] == tile.width or box[3] == tile.height:
+        raise SystemExit(f"the item in cell {index} touches the edge of its cell: {box}")
+    return tile.crop((box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1))
+
+
+def resized(image, size):
+    """Premultiplied, so clear pixels do not darken or tint the edge."""
+    return image.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
+
+
+def outline(image):
+    """The item's shape as a faint line, for a slot with nothing in it."""
+    shape = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
+    shape = ImageOps.expand(shape, 4)
+    line = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(7)))
+    out = Image.new("RGBA", line.size, (58, 70, 94, 0))
+    out.putalpha(line.point(lambda a: a * 150 // 255))
+    return out
+
+
+def sheet(pictures, columns, size, path):
+    """Each picture is an image and the share of the cell it may fill, centred."""
+    rows = -(-len(pictures) // columns)
+    step = tuple(v + 2 * GUTTER for v in size)
+    out = Image.new("RGBA", (columns * step[0], rows * step[1]))
+    for i, (image, fill) in enumerate(pictures):
+        scale = min(size[0] / image.width, size[1] / image.height) * fill
+        fitted = tuple(max(1, min(limit, round(v * scale))) for v, limit in zip(image.size, size))
+        at = [(i % columns) * step[0], (i // columns) * step[1]]
+        at = tuple(a + GUTTER + (s - f) // 2 for a, s, f in zip(at, size, fitted))
+        out.paste(resized(image, fitted), at)
+    out.save(path, optimize=True)
+    print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
+
+
+def figures(names, size, path):
+    """Every figure at one scale, its feet on the floor of the cell and its helmet in the middle."""
+    cut = []
+    for name in names:
+        image = keyed(name)
+        mask = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
+        solid = np.asarray(mask) > 0
+        rows = np.flatnonzero(solid.any(1))
+        # Helmets stand clear of each other where elbows and barrels may not. Each figure is
+        # everything joined to its helmet.
+        band = solid[rows[0] : rows[0] + (rows[-1] - rows[0]) // 10]
+        columns = np.flatnonzero(band.any(0))
+        helmets = np.split(columns, np.flatnonzero(np.diff(columns) > 1) + 1)
+        helmets = [run for run in helmets if len(run) > 20]
+        if len(helmets) != ARMOURS:
+            raise SystemExit(f"{name} has {len(helmets)} figures, not {ARMOURS}")
+        for armour, helmet in enumerate(helmets):
+            middle = int(helmet[0] + helmet[-1]) // 2
+            whole = mask.copy()
+            ImageDraw.floodfill(whole, (middle, int(rows[0]) + len(band) // 2), 128)
+            whole = whole.point(lambda v: 255 if v == 128 else 0)
+            box = whole.getbbox()
+            if any(box[0] <= run[0] and run[-1] < box[2] for run in helmets if run is not helmet):
+                raise SystemExit(f"two figures touch in {name}")
+            # A soft edge belongs to the figure it borders.
+            near = whole.filter(ImageFilter.MaxFilter(5))
+            alone = image.copy()
+            alone.putalpha(ImageChops.multiply(image.getchannel("A"), near))
+            alone = alone.crop(box)
+            cut.append((sleeved(alone) if armour in BARE_ARMS else alone, middle - box[0]))
+    step = tuple(v + 2 * GUTTER for v in size)
+    out = Image.new("RGBA", (ARMOURS * step[0], len(names) * step[1]))
+    for i, (image, middle) in enumerate(cut):
+        scale = size[1] / image.height
+        fitted = (round(image.width * scale), size[1])
+        shift = round(size[0] / 2 - middle * scale)
+        if shift < 0 or shift + fitted[0] > size[0]:
+            print(f"figure {i} is too wide to centre: moved to fit")
+            shift = min(max(shift, 0), size[0] - fitted[0])
+        if shift < 0:
+            raise SystemExit(f"figure {i} is {fitted[0]} wide, more than its cell")
+        x, y = (i % ARMOURS) * step[0], (i // ARMOURS) * step[1]
+        out.paste(resized(image, fitted), (x + GUTTER + shift, y + GUTTER))
+    out.save(path, optimize=True)
+    print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
+
+
+def main():
+    paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
+    pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
+    empty = 12
+    pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
+    sheet(pictures, 4, (256, 192), OUT / "equipment.png")
+    # The research list shows them at icon size, where the big sheet would shimmer.
+    sheet(pictures, 4, (64, 48), OUT / "equipment-small.png")
+    figures(FIGURES, (208, 384), OUT / "figure.png")
+
+
+if __name__ == "__main__":
+    main()

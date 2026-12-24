@@ -1,0 +1,60 @@
+{
+  "created": "2026-12-24T03:15:55+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/figures-rifle.txt",
+  "prompt_sha256": "8aae66c7a0488596499aa49054ff7eeaf3d9baeaf9859325b0eaaf02d7916f42",
+  "prompt": "Use: a second version of the sheet in Image 1, for the same equipment screen.\n\nRequest: repaint Image 1 with one change. Every one of the six figures now holds the long marksman rifle from the top right of Image 2 in place of the short carbine, in the same two hands, across the body at waist height, pointing down to the lower left. The rifle is clearly longer and slimmer than the carbine was.\n\nKeep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets, torso garments, trousers and boots, the drawing style, and the flat pure magenta background.\n\nExclude: letters, numbers, logos, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/figures-v1-agy.jpg",
+      "role": "sheet to edit",
+      "sha256": "63c41ec60e0472f7ea57610c82e604bb6526d292956c999a8a846fce60c7c0e2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "marksman rifle",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/figures-rifle-v1-agy.jpg",
+    "sha256": "c5ff84e3e6063b698c0ba57720fa8d6ee0362d892d86881ebdc498264617aa38",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "7b1f9c10-2351-43d2-a6d2-e42fef5742d6",
+    "denied_actions": null,
+    "reply": null,
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/7b1f9c10-2351-43d2-a6d2-e42fef5742d6/figures_marksman_rifle_1798082155041.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  },
+  "note": "The first record was deleted by mistake. This one was rebuilt the same day from the prompt and the Antigravity conversation folder."
+}

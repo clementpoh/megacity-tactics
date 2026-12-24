@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-24T02:33:07+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/daybook-tools.txt",
+  "prompt_sha256": "a6e03f7e0e5d2937a86e2afb877aa5aa2ab9b18169c26e21ee80f2ed6167a744",
+  "prompt": "Use: four square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.\n\nRequest: a sheet of exactly four paintings, one per cell of an even grid of two columns and two rows with no borders. Each painting shows one piece of field kit from Image 1, faithful to its shape and colours, as a still life where the bureau would keep or use it.\n\nSubject:\n1. Top left: the field knife from Image 1, laid on an open canvas roll beside a coil of cord and a brass key.\n2. Top right: the stun baton from Image 1, resting in a wooden charging cradle on a desk, its small blue glow lighting the wood.\n3. Bottom left: the steam canister from Image 1, standing on wet pale paving with a thin white wisp curling from its vents.\n4. Bottom right: the breaching charge from Image 1, pressed flat against a concrete wall in an old service tunnel under an amber lamp.\n\nComposition: three-quarter view from slightly above, the piece of kit large and in the middle of its own square, filling about two thirds of it, with a simple uncluttered setting. The four paintings do not share a background.\n\nFinish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.\n\nLight and palette: warm soft daylight for the top two, cool wet daylight for the third, sodium amber for the fourth. Ivory, blue-grey, brass, manila paper and garden green.\n\nExclude: letters, numbers, logos, labels, people, hands, blood, explosions, extra weapons.\n\nOutput: one square image, 1:1.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/kit-v1-agy.jpg",
+      "role": "appearance of the kit",
+      "sha256": "0b7bba2b6b927791967eb567ae8a4074d569a08d2ea0d4917652ee3de62932f2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/pump-street/scale-v1-agy.jpg",
+      "role": "painting style reference",
+      "sha256": "80b76f07156ab3186b532d9885fed2e7b47a90270c4914131759f75797e9f210",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/daybook-tools-v1-agy.jpg",
+    "sha256": "7c7b3fc28e4fb948321297c0990c3b894652177c91b51beae4fd917059702a2b",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "52220ed2-dfe4-4955-96a0-a3a8cec3beda",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/52220ed2-dfe4-4955-96a0-a3a8cec3beda/equipment_encyclopedia_sheet_1798079625771.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/52220ed2-dfe4-4955-96a0-a3a8cec3beda/equipment_encyclopedia_sheet_1798079625771.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

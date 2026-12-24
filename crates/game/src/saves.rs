@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 36;
+const VERSION: u8 = 37;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -31,9 +31,11 @@ const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
 const CAPTIVES: u8 = 30;
 /// First version in which captives can be questioned (ADR 0027).
-const QUESTIONS: u8 = 36;
+const QUESTIONS: u8 = 37;
 /// First version in which agents choose their equipment (ADR 0024).
 const LOADOUTS: u8 = 31;
+/// First version with belt items, and with buying more of them (ADR 0024).
+const BELTS: u8 = 36;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -71,6 +73,9 @@ struct Attempt {
     /// Since v35. Older dispatches replay with one pistol on the patrol.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     issued: bool,
+    /// Whether anyone carried a belt item. Since v36: older dispatches had empty belts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    belts: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -101,6 +106,8 @@ impl Attempt {
             knacks: plan.lineup.is_some_and(|l| l.tracks_knacks()),
             loadouts: plan.lineup.is_some_and(|l| l.has_loadouts()),
             issued: plan.issue.is_some(),
+            // The opening keeps the old issue, whatever its lineup holds.
+            belts: !plan.is_opening() && plan.lineup.is_some_and(|l| l.has_belts()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -133,7 +140,7 @@ impl Attempt {
         if self.stoker && (version < 10 || !self.spotting) {
             return Err(invalid("inconsistent Stoker campaign rules"));
         }
-        if self.loadouts && self.chosen.is_none() {
+        if (self.loadouts && self.chosen.is_none()) || (self.belts && !self.loadouts) {
             return Err(invalid("inconsistent loadout rules"));
         }
         if self.issued && version < ISSUED {
@@ -169,8 +176,10 @@ impl Attempt {
                 .copied()
                 .map(sim::soldiers::SoldierId)
                 .collect();
-            if self.loadouts {
+            if self.belts {
                 city.campaign.launch_with_squad(district, &ids)
+            } else if self.loadouts {
+                city.campaign.launch_pre_belts(district, &ids)
             } else {
                 city.campaign.launch_pre_loadouts(district, &ids)
             }
@@ -325,6 +334,8 @@ enum Decision {
         id: u64,
         item: String,
     },
+    /// One more belt item for the stores, by its key in the first slot.
+    Buy(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
     Recruit(u64),
@@ -574,11 +585,25 @@ impl Journal {
                 }
                 Decision::Equip { id, item } => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|_| self.version >= LOADOUTS)
+                        .filter(|item| {
+                            let belt = matches!(item, sim::equipment::Item::Belt(..));
+                            self.version >= if belt { BELTS } else { LOADOUTS }
+                        })
                         .ok_or_else(|| invalid("unknown equipment"))?;
                     city.campaign
                         .equip(sim::soldiers::SoldierId(*id), item)
                         .map_err(|_| invalid("invalid equipment order"))?;
+                    continue;
+                }
+                Decision::Buy(item) => {
+                    let Some(sim::equipment::Item::Belt(_, kind)) =
+                        sim::equipment::Item::from_key(item).filter(|_| self.version >= BELTS)
+                    else {
+                        return Err(invalid("unknown purchase"));
+                    };
+                    city.campaign
+                        .buy(kind)
+                        .map_err(|_| invalid("invalid purchase"))?;
                     continue;
                 }
                 Decision::Research(code) => {
@@ -705,6 +730,11 @@ impl Slot {
             id: id.0,
             item: item.key().into(),
         });
+    }
+    pub fn buy(&mut self, kind: sim::equipment::Belt) {
+        use sim::equipment::{Item, Pouch};
+        let key = Item::Belt(Pouch::First, kind).key().into();
+        self.journal.history.push(Decision::Buy(key));
     }
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
