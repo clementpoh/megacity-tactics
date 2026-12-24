@@ -1,0 +1,9 @@
+Use: a second version of the sheet in Image 1, for the same equipment screen.
+
+Request: repaint Image 1 with one change. Every one of the six figures now holds the long marksman rifle from the top right of Image 2 in place of the short carbine, in the same two hands, across the body at waist height, pointing down to the lower left. The rifle is clearly longer and slimmer than the carbine was.
+
+Keep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets, torso garments, trousers and boots, the drawing style, and the flat pure magenta background.
+
+Exclude: letters, numbers, logos, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.
+
+Output: one wide image, 16:9.

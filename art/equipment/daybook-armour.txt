@@ -1,0 +1,22 @@
+Use: square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.
+
+Request: a sheet of exactly six paintings, one per square cell of an even grid of three columns and two rows with no borders. Each painting shows one garment from Image 1, faithful to its shape and colours, worn by a plain wooden tailor's stand with no head.
+
+Subject, top row from left to right:
+1. The plain navy work shirt from Image 1, in front of a row of steel lockers.
+2. The light vest with two ivory chest panels from Image 1, in front of a bright garden window.
+3. The heavy ivory plate armour from Image 1, in front of an armourer's rack of tools.
+Subject, bottom row from left to right:
+4. The green-grey woven vest from Image 1, beside a small loom and spools of thread.
+5. The pale yellow sealed suit jacket from Image 1, in a white tiled wash room with wet floor.
+6. The dark ribbed shell armour bound in brass from Image 1, in a laboratory with a cold green lamp.
+
+Composition: each garment is upright, large and in the middle of its own square, seen slightly from the side, filling about three quarters of the square's height. The settings are simple and out of focus. The six paintings do not share a background.
+
+Finish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.
+
+Light and palette: warm soft daylight, except the cold lamp in the sixth. Ivory, navy, brass, manila paper and garden green.
+
+Exclude: letters, numbers, logos, labels, people, faces, hands, weapons.
+
+Output: one wide image, 3:2.

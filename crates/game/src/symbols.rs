@@ -1,6 +1,7 @@
 //! Symbols, ribbons and faction crests shared by the city and the battle (ADR 0030). The shape
 //! behind a symbol says what kind of thing it is. `scripts/export_icons.py` writes the
-//! sheets from the vectors in `art/ui`.
+//! sheets from the vectors in `art/ui`, and `scripts/cut_equipment.py` cuts the equipment
+//! from the paintings in `art/equipment`.
 use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
@@ -129,8 +130,7 @@ impl From<sim::city::Distinction> for Ribbon {
 }
 
 sheet! {
-    /// Row-major order in `art/ui/equipment.svg`: a placeholder silhouette for each item
-    /// until its art exists.
+    /// Row-major order in `scripts/cut_equipment.py`, in full colour.
     Gear {
         Carbine,
         MarksmanRifle,
@@ -167,47 +167,29 @@ impl From<Item> for Gear {
 }
 
 impl Gear {
-    const SIZE: Vec2 = Vec2::new(128., 96.);
+    const SIZE: Vec2 = Vec2::new(256., 192.);
+    /// The same pictures again for a list, where the big ones would shimmer.
+    const SMALL: Vec2 = Vec2::new(64., 48.);
 
-    fn rect(self) -> Rect {
-        grid_cell(self as usize, 4, Self::SIZE)
+    fn rect(self, size: Vec2) -> Rect {
+        grid_cell(self as usize, 4, size)
     }
 }
 
-sheet! {
-    /// Row-major order in `art/ui/figure.svg`: a body, and what it wears and holds. Every
-    /// layer shares one frame, so they stack.
-    Layer {
-        Body,
-        Vest,
-        Plate,
-        Composite,
-        SealedSuit,
-        BulwarkPlate,
-        Carbine,
-        MarksmanRifle,
-    }
-}
+/// The agent in full, from `ui/figure.png`: a column for each armour and a row for each main
+/// weapon. The secondary is too small to show.
+pub(crate) struct Figure;
 
-impl Layer {
-    pub(crate) const SIZE: Vec2 = Vec2::new(128., 256.);
+impl Figure {
+    pub(crate) const SIZE: Vec2 = Vec2::new(208., 384.);
 
-    fn rect(self) -> Rect {
-        grid_cell(self as usize, 4, Self::SIZE)
-    }
-
-    /// Small items in the secondary slot are not drawn on the figure.
-    pub fn of(item: Item) -> Option<Self> {
-        Some(match item {
-            Item::Main(MainWeapon::Carbine) => Self::Carbine,
-            Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
-            Item::Armour(Armour::Vest) => Self::Vest,
-            Item::Armour(Armour::Plate) => Self::Plate,
-            Item::Armour(Armour::Composite) => Self::Composite,
-            Item::Armour(Armour::SealedSuit) => Self::SealedSuit,
-            Item::Armour(Armour::BulwarkPlate) => Self::BulwarkPlate,
-            Item::Secondary(_) | Item::Armour(Armour::None) => return None,
-        })
+    fn rect(armour: Armour, main: MainWeapon) -> Rect {
+        let columns = Armour::ALL.len();
+        grid_cell(
+            main as usize * columns + armour as usize,
+            columns,
+            Self::SIZE,
+        )
     }
 }
 
@@ -309,6 +291,7 @@ pub struct Symbols {
     ribbons: Handle<Image>,
     orders: Handle<Image>,
     gear: Handle<Image>,
+    small_gear: Handle<Image>,
     figure: Handle<Image>,
 }
 
@@ -324,6 +307,7 @@ impl FromWorld for Symbols {
             ribbons: load("ui/commendations.png"),
             orders: load("ui/tactical.png"),
             gear: load("ui/equipment.png"),
+            small_gear: load("ui/equipment-small.png"),
             figure: load("ui/figure.png"),
         }
     }
@@ -351,20 +335,35 @@ impl Symbols {
     }
 
     /// The one picture of an item, wherever it is shown.
-    pub fn gear(&self, item: Item, width: f32, color: Color) -> impl Bundle + use<> {
+    pub fn gear(&self, item: Item, width: f32) -> impl Bundle + use<> {
         let gear = Gear::from(item);
+        let (sheet, cell) = if width <= Gear::SMALL.x {
+            (&self.small_gear, Gear::SMALL)
+        } else {
+            (&self.gear, Gear::SIZE)
+        };
         let size = Gear::SIZE * (width / Gear::SIZE.x);
         (
             Name::new(format!("{gear:?} picture")),
-            frame(self.gear.clone(), gear.rect(), size, color),
+            frame(sheet.clone(), gear.rect(cell), size, Color::WHITE),
         )
     }
 
-    pub(crate) fn layer(&self, layer: Layer, height: f32, color: Color) -> impl Bundle + use<> {
-        let size = Layer::SIZE * (height / Layer::SIZE.y);
+    pub(crate) fn figure(
+        &self,
+        armour: Armour,
+        main: MainWeapon,
+        height: f32,
+    ) -> impl Bundle + use<> {
+        let size = Figure::SIZE * (height / Figure::SIZE.y);
         (
-            Name::new(format!("{layer:?} layer")),
-            frame(self.figure.clone(), layer.rect(), size, color),
+            Name::new(format!("{armour:?} and {main:?} figure")),
+            frame(
+                self.figure.clone(),
+                Figure::rect(armour, main),
+                size,
+                Color::WHITE,
+            ),
         )
     }
 
@@ -411,6 +410,19 @@ mod tests {
     use bevy::image::{CompressedImageFormats, ImageType};
 
     fn check(png: &[u8], svg: &str, size: UVec2, cells: &[(String, Rect)]) {
+        assert_eq!(svg.matches("<g id=").count(), cells.len());
+        for (name, rect) in cells {
+            let min = rect.min.as_uvec2();
+            assert!(svg.contains(&format!(
+                r#"<g id="{name}" transform="translate({} {}) "#,
+                min.x, min.y
+            )));
+        }
+        check_cells(png, size, cells);
+    }
+
+    /// Every cell has a picture in it, and nothing is drawn between them.
+    fn check_cells(png: &[u8], size: UVec2, cells: &[(String, Rect)]) {
         let image = Image::from_buffer(
             png,
             ImageType::Extension("png"),
@@ -421,15 +433,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(image.size(), size);
-        assert_eq!(svg.matches("<g id=").count(), cells.len());
         let pixels = image.data.as_ref().unwrap();
         let mut inside = vec![false; (size.x * size.y) as usize];
         for (name, rect) in cells {
             let (min, max) = (rect.min.as_uvec2(), rect.max.as_uvec2());
-            assert!(svg.contains(&format!(
-                r#"<g id="{name}" transform="translate({} {}) "#,
-                min.x, min.y
-            )));
             let mut visible = false;
             for y in min.y..max.y {
                 for x in min.x..max.x {
@@ -482,25 +489,32 @@ mod tests {
             UVec2::new(340, 204),
             &cells,
         );
-        let cells: Vec<_> = Gear::ALL
-            .iter()
-            .map(|g| (format!("{g:?}"), g.rect()))
-            .collect();
-        check(
-            include_bytes!("../assets/ui/equipment.png"),
-            include_str!("../../../art/ui/equipment.svg"),
-            UVec2::new(528, 300),
-            &cells,
-        );
-        let cells: Vec<_> = Layer::ALL
-            .iter()
-            .map(|l| (format!("{l:?}"), l.rect()))
-            .collect();
-        check(
+    }
+
+    #[test]
+    fn the_equipment_sheets_have_a_picture_in_every_cell() {
+        for (png, cell, size) in [
+            (
+                &include_bytes!("../assets/ui/equipment.png")[..],
+                Gear::SIZE,
+                UVec2::new(1040, 588),
+            ),
+            (
+                &include_bytes!("../assets/ui/equipment-small.png")[..],
+                Gear::SMALL,
+                UVec2::new(272, 156),
+            ),
+        ] {
+            let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));
+            check_cells(png, size, &Gear::ALL.iter().map(named).collect::<Vec<_>>());
+        }
+        let figures = MainWeapon::ALL.into_iter().flat_map(|main| {
+            Armour::ALL.map(|a| (format!("{a:?} and {main:?}"), Figure::rect(a, main)))
+        });
+        check_cells(
             include_bytes!("../assets/ui/figure.png"),
-            include_str!("../../../art/ui/figure.svg"),
-            UVec2::new(528, 520),
-            &cells,
+            UVec2::new(1272, 776),
+            &figures.collect::<Vec<_>>(),
         );
     }
 
@@ -508,14 +522,6 @@ mod tests {
     fn every_item_has_its_own_picture() {
         let pictures: Vec<_> = Item::all().map(Gear::from).collect();
         assert_eq!(pictures, Gear::ALL);
-        let worn: Vec<_> = Item::all().filter_map(Layer::of).collect();
-        for (i, layer) in worn.iter().enumerate() {
-            assert!(
-                !worn[..i].contains(layer),
-                "{layer:?} is drawn for two items"
-            );
-        }
-        assert_eq!(worn.len() + 1, Layer::ALL.len(), "every layer but the body");
     }
 
     #[test]

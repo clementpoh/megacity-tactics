@@ -34,7 +34,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 
 ## The equipment screen
 
-**Playable, with placeholder pictures.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals he has not confirmed. Clement expects equipment to have its own art, because gear comes out of research.
+**Playable.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals he has not confirmed. Clement expects equipment to have its own art, because gear comes out of research, and asked for it to be painted with Antigravity on 2026-12-24.
 
 It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) in the agent's file: cream paper, a picture for each item and the agent's name at the top.
 
@@ -51,7 +51,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Licences and recovered gear are not built.
 - **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. The Catalogue and the battle do not use it yet.
 - **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles). Not built: everything in the stores is the Bureau's own until licences exist.
-- **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name. The sources are [the item sheet](../../art/ui/equipment.svg) and [the figure](../../art/ui/figure.svg), whose armour and main weapon are layers over one body. Run `python3 scripts/export_icons.py` after editing them. The secondary is not drawn on the figure.
+- **The pictures are painted** in the style of the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), so an item looks the same on its card as on the agent. The [equipment paintings](../../art/equipment/README.md) hold the sources and how to add one. A test fails if an item has none. The secondary is not drawn on the figure.
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
@@ -59,7 +59,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 
 **After belt items:** named loadouts that can be saved and given to another agent.
 
-**Still open:** the art style and size of item pictures, and whether the figure is a portrait or the tactical model. Today it is a drawn silhouette, with the agent's portrait beside their name.
+**Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent wears the blue helmet with the visor down, with their portrait beside their name.
 
 ## Principles
 

@@ -1,7 +1,6 @@
 //! One agent's equipment (ADR 0024): the agent, a frame for each slot and the cards that fit
 //! the open one. An item that waits for research is not listed.
 use super::*;
-use crate::symbols::Layer;
 use sim::{
     battle::{ATTACK_AP, ATTACK_DAMAGE, SUBDUE_AP, SUBDUE_DAMAGE},
     city::Supply,
@@ -340,36 +339,14 @@ impl Layout {
         });
     }
 
-    /// Placeholder for the agent's own art: a body, then what it wears and holds.
+    /// The agent in the armour and with the main weapon they carry.
     fn figure(&self, p: &mut ChildSpawnerCommands, worn: Loadout) {
         let height = match self.size.x {
             _ if self.small => 280.,
             x if x < 1200. => 290.,
             _ => 340.,
         };
-        let width = height * Layer::SIZE.x / Layer::SIZE.y;
-        let armour = Layer::of(worn.item(Slot::Armour)).map(|layer| (layer, GREEN));
-        let weapon = Layer::of(worn.item(Slot::Main)).map(|layer| (layer, INK));
-        p.spawn(Node {
-            width: px(width),
-            height: px(height),
-            flex_shrink: 0.,
-            ..default()
-        })
-        .with_children(|p| {
-            for (layer, color) in [Some((Layer::Body, RULE)), armour, weapon]
-                .into_iter()
-                .flatten()
-            {
-                p.spawn(Node {
-                    position_type: PositionType::Absolute,
-                    ..default()
-                })
-                .with_children(|p| {
-                    p.spawn(self.symbols.layer(layer, height, color));
-                });
-            }
-        });
+        p.spawn(self.symbols.figure(worn.armour, worn.main, height));
     }
 
     fn gear_slot(
@@ -401,7 +378,7 @@ impl Layout {
         ))
         .with_children(|p| {
             p.spawn(self.label(title(slot), 13., GREEN, true));
-            p.spawn(self.symbols.gear(item, width - 28., INK));
+            p.spawn(self.symbols.gear(item, width - 28.));
             p.spawn(self.label(name(item), 14., INK, true));
             let mut new = cards(&city.campaign, slot).into_iter();
             if new.any(|(item, _)| city.bookmarks.new_gear(&city.campaign, item)) {
@@ -502,7 +479,7 @@ impl Layout {
             ),
         ))
         .with_children(|p| {
-            p.spawn(self.symbols.gear(item, picture, INK));
+            p.spawn(self.symbols.gear(item, picture));
             p.spawn(row(6.)).with_children(|p| {
                 p.spawn(self.label(name(item), 15., INK, true));
                 if city.bookmarks.new_gear(&city.campaign, item) {
