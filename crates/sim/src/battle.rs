@@ -755,6 +755,8 @@ pub struct Battle {
     beats: Vec<Patrol>,
     charges: Vec<belt::Charge>,
     salvage: Option<salvage::Salvage>,
+    /// The dead, where they fell. Not hashed: they no longer take part.
+    fallen: Vec<Unit>,
 }
 
 impl Battle {
@@ -830,6 +832,7 @@ impl Battle {
             beats: Vec::new(),
             charges: Vec::new(),
             salvage: None,
+            fallen: Vec::new(),
         };
         // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
         // a unit at the start take effect from its next turn.
@@ -2601,6 +2604,12 @@ impl Battle {
         effects.amarant_loss = effects.amarant_loss.saturating_add(loss);
         effects.events.push(Event::Killed { unit: id });
         self.drop_gear(id, effects);
+        if let Some(unit) = self.unit(id).cloned() {
+            self.fallen.push(Unit {
+                carrier: None,
+                ..unit
+            });
+        }
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }

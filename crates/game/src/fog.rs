@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
-use sim::battle::Side;
+use sim::battle::{Battle, Side};
 use sim::fog::squad_view;
 use sim::grid::GridPos;
 
@@ -27,6 +27,15 @@ pub enum FogLook {
     Unseen,
 }
 
+/// Someone who died on the map.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub(crate) enum Body {
+    Unit(u16),
+    Civilian(u16),
+}
+
 /// Store only what the player saw, independent of live simulation data.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Observation {
@@ -35,6 +44,11 @@ pub(crate) struct Observation {
     hp: Option<u16>,
     #[serde(default)]
     detail: crate::city::fittings::Detail,
+    /// Gear on the floor, by its fixed name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    gear: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    bodies: Vec<Body>,
 }
 
 /// Every cell the squad has ever seen.
@@ -82,7 +96,10 @@ impl FogMemory {
         memory
     }
 
-    fn remember(&mut self, grid: &sim::grid::TileGrid, p: GridPos) {
+    fn remember(&mut self, grid: &sim::grid::TileGrid, battle: &Battle, p: GridPos) {
+        let units = battle.fallen().iter().filter(|u| u.cells().any(|c| c == p));
+        let people = battle.crowd().dead().iter().filter(|c| c.pos() == p);
+        let gear = battle.dropped().iter().filter(|d| d.at == p);
         self.seen.insert(p);
         self.terrain.insert(
             p,
@@ -91,6 +108,11 @@ impl FogMemory {
                 layers: crate::cell_looks(grid, p),
                 detail: crate::city::fittings::Detail::observe(grid, p),
                 hp: grid.get(p).map(|part| part.hp),
+                gear: gear.map(|d| d.item.key().to_owned()).collect(),
+                bodies: units
+                    .map(|u| Body::Unit(u.id().0))
+                    .chain(people.map(|c| Body::Civilian(c.id().0)))
+                    .collect(),
             },
         );
     }
@@ -98,9 +120,23 @@ impl FogMemory {
     pub(crate) fn recover(&mut self, state: &sim::replay::SimState, known: &BTreeSet<GridPos>) {
         if let Some(battle) = state.battle() {
             for &p in squad_view(state.grid(), battle).intersection(known) {
-                self.remember(state.grid(), p);
+                self.remember(state.grid(), battle, p);
             }
         }
+    }
+
+    /// Gear on the floor as last seen. Out of sight it stays drawn, like the terrain.
+    pub(crate) fn gear(&self) -> impl Iterator<Item = (GridPos, sim::equipment::Item)> {
+        self.terrain.iter().flat_map(|(&p, seen)| {
+            let items = seen.gear.iter();
+            items.filter_map(move |key| Some((p, sim::equipment::Item::from_key(key)?)))
+        })
+    }
+
+    /// Every body the player has seen.
+    fn bodies(&self) -> BTreeSet<Body> {
+        let cells = self.terrain.values();
+        cells.flat_map(|o| o.bodies.iter().copied()).collect()
     }
 
     pub(crate) fn detail(&self, p: GridPos) -> Option<crate::city::fittings::Detail> {
@@ -126,7 +162,7 @@ impl FogMemory {
         let grid = sim.state().grid();
         let visible = squad_view(grid, battle);
         for &cell in &visible {
-            self.remember(grid, cell);
+            self.remember(grid, battle, cell);
         }
         self.visible = visible;
     }
@@ -208,6 +244,7 @@ pub fn apply_fog(
     if !sim.waiting_for_impact(playback.as_deref()) {
         memory.refresh(&sim);
     }
+    let bodies = memory.bodies();
     let squad = &memory.visible;
     let shown = |position: GridPos,
                  is_squad,
@@ -233,6 +270,14 @@ pub fn apply_fog(
                     || segment.into_iter().all(cell_shown)
             })
     };
+    // A body stays where the player last saw it.
+    let seen_body = |body, at| {
+        let dead = match body {
+            Body::Unit(id) => battle.body(sim::turn::UnitId(id)).is_some(),
+            Body::Civilian(id) => battle.crowd().dead().iter().any(|c| c.id().0 == id),
+        };
+        dead && bodies.contains(&body) && on_viewed_level(&view, at)
+    };
     for (marker, mut visibility, motion, fallen) in &mut units {
         let is_squad = battle.unit(marker.0).map_or_else(
             || fallen.is_some_and(|fall| fall.squad),
@@ -240,22 +285,24 @@ pub fn apply_fog(
         );
         set_visibility(
             &mut visibility,
-            shown(
-                marker.1,
-                is_squad,
-                motion,
-                battle
-                    .unit(marker.0)
-                    .or_else(|| sim.start().battle()?.unit(marker.0))
-                    .map(|u| u.footprint())
-                    .unwrap_or_default(),
-            ),
+            seen_body(Body::Unit(marker.0.0), marker.1)
+                || shown(
+                    marker.1,
+                    is_squad,
+                    motion,
+                    battle
+                        .unit(marker.0)
+                        .or_else(|| sim.start().battle()?.unit(marker.0))
+                        .map(|u| u.footprint())
+                        .unwrap_or_default(),
+                ),
         );
     }
     for (marker, mut visibility, motion) in &mut civilians {
         set_visibility(
             &mut visibility,
-            shown(marker.1, false, motion, sim::battle::Footprint::Single),
+            seen_body(Body::Civilian(marker.0.0), marker.1)
+                || shown(marker.1, false, motion, sim::battle::Footprint::Single),
         );
     }
 }
@@ -412,5 +459,69 @@ pub fn apply_terrain_fog(
             && visible
             && !cut.as_ref().is_some_and(|c| c.hides(cell.0));
         set_visibility(&mut visibility, shown);
+    }
+}
+
+#[cfg(test)]
+mod left_behind {
+    use super::*;
+    use sim::{
+        battle::{Command, Unit},
+        equipment::{Item, Loadout, MainWeapon},
+        fog::Facing,
+        grid::{MapPart, Material, PartKind, TileGridBuilder},
+        replay::SimState,
+        turn::UnitId,
+    };
+
+    #[test]
+    fn bodies_and_dropped_gear_stay_where_they_were_last_seen() {
+        let at = |x| GridPos { x, y: 0, z: 0 };
+        let mut map = TileGridBuilder::new(7, 1, 1);
+        for x in 0..7 {
+            let floor = MapPart {
+                kind: PartKind::Floor,
+                material: Material::Concrete,
+                hp: 20,
+                owner: None,
+                value: 0,
+                embedded: None,
+            };
+            map.place(at(x), floor);
+        }
+        let enemy = |id, x| {
+            Unit::with_facing(UnitId(id), Side::Enemy, at(x), 4, 1, Facing::West)
+                .with_weapon(sim::ranged::MARKSMAN_RIFLE)
+        };
+        let agent = Unit::with_facing(UnitId(1), Side::Squad, at(3), 10, 9, Facing::East)
+            .with_loadout(Loadout::default());
+        let battle = Battle::new(vec![agent, enemy(2, 4), enemy(3, 0)]).with_salvage();
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let mut memory = FogMemory::default();
+        let strike = |target| Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(target),
+        };
+        sim.send(strike(2));
+        // Not seen yet, so nothing gives the death away.
+        assert!(memory.gear().next().is_none() && memory.bodies().is_empty());
+        memory.refresh(&sim);
+        let rifle = Item::Main(MainWeapon::MarksmanRifle);
+        let left = [(at(4), rifle)];
+        assert_eq!(memory.gear().collect::<Vec<_>>(), left);
+        assert_eq!(memory.bodies(), [Body::Unit(2)].into());
+
+        sim.send(Command::Turn {
+            unit: UnitId(1),
+            facing: Facing::West,
+        });
+        memory.refresh(&sim);
+        assert!(!memory.visible.contains(&at(4)));
+        assert_eq!(memory.gear().collect::<Vec<_>>(), left);
+        // The memory is saved with the campaign.
+        let saved = serde_json::to_string(&memory.snapshot()).unwrap();
+        let loaded = FogMemory::restore(serde_json::from_str(&saved).unwrap());
+        assert_eq!(loaded.gear().collect::<Vec<_>>(), left);
+        assert_eq!(loaded.bodies(), [Body::Unit(2)].into());
     }
 }

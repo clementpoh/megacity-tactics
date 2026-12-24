@@ -269,7 +269,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0013.walls | A wall blocks sight to what is behind it | Built | `los.rs` `has_line_of_sight` | `a_wall_blocks_sight_to_what_is_behind_it` | 2026-12-18 |
 | 0013.squad | The squad's view is the union of its units' sight | Built | `fog.rs` `squad_view` | `an_enemy_out_of_sight_is_not_in_the_squad_view` | 2026-12-18 |
 | 0013.memory | A seen-before cell stays remembered, terrain drawn as last seen | Built | `game/src/fog.rs` | `unseen_destruction_keeps_the_last_observed_wall_until_rediscovery` | 2026-12-18 |
-| 0013.hide | A remembered cell shows no unit or civilian, only its terrain | Built | `game/src/fog.rs` | `a_remembered_cell_hides_units_and_civilians_but_keeps_its_terrain` | 2026-12-18 |
+| 0013.hide | A remembered cell shows nobody living. Bodies and dropped gear stay as last seen | Built | `game/src/fog.rs` | `a_remembered_cell_hides_units_and_civilians_but_keeps_its_terrain`, `bodies_and_dropped_gear_stay_where_they_were_last_seen`, `dead_creatures_fold_their_limbs_and_stay_on_the_floor` | 2026-12-24 |
 | 0013.lastseen | The last-known position of a unit is not shown | Not built | none | none | 2026-12-18 |
 | 0013.enemy | An enemy with no sight or lead does not pursue a hidden soldier | Built | `enemy_ai.rs` `nearest_enemy` | `an_enemy_that_sees_no_one_does_not_approach` | 2026-12-18 |
 | 0013.share | Nearby patrols exchange current sightings under ADR 0038 | Built | `battle/awareness.rs` | `a_shared_sighting_expires_without_tracking_the_hidden_scout` | 2026-12-20 |
@@ -477,7 +477,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0047.preview | Forecast visible landings, time the impact and preserve old recordings | Built | `battle_view/targeting.rs`, `models/motion.rs`, `playtest.rs` | `punch_preview_is_read_only_and_hides_unseen_landings`, `fist_impact_is_a_single_bounded_thud`, `vatborn_recordings_preserve_the_original_landing_rules` | 2026-12-21 |
 | 0047.escape | One early Isolation Wing Combat case replaces a patrol member with a Vatborn and excludes the Stoker | Built | `city.rs`, `battle/vatborn.rs` | `v22_waits_keep_existing_calls_before_the_vatborn_escape`, `escape_uses_one_regular_case_and_expires_without_a_body`, `cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3` | 2026-12-22 |
 | 0047.custody | Only a victory offers a body. File once for the recovery fee and standing or retain the sample at a standing cost | Built | `city.rs`, `saves.rs`, `playtest.rs` | `abandoning_the_escape_never_awards_a_specimen`, `cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3`, `vatborn_custody_and_research_survive_filing_and_reload` | 2026-12-22 |
-| 0047.study | The standalone study shows a dragging fist, timed strike, collapse and collateral forecast and replays after restart | Built | `battle_view/creatures/gait/vatborn.rs`, `playtest.rs` | `vatborn_drags_the_loaded_fist_then_strikes_and_recovers`, `creature_deaths_fold_the_limbs_before_despawn`, `vatborn_study_shows_the_cost_and_replays_after_restart` | 2026-12-21 |
+| 0047.study | The standalone study shows a dragging fist, timed strike, collapse and collateral forecast and replays after restart | Built | `battle_view/creatures/gait/vatborn.rs`, `playtest.rs` | `vatborn_drags_the_loaded_fist_then_strikes_and_recovers`, `dead_creatures_fold_their_limbs_and_stay_on_the_floor`, `vatborn_study_shows_the_cost_and_replays_after_restart` | 2026-12-21 |
 
 ## Standalone missions
 

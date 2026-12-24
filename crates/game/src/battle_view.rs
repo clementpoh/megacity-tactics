@@ -797,7 +797,7 @@ type UnitMotionParts = (
     Has<WindowReveal>,
 );
 
-/// Keep one marker per living unit. The marker keeps the exact simulation cell for
+/// Keep one marker per unit, the dead included: a body lies where it fell. The marker keeps the exact simulation cell for
 /// fog and picking, while the model travels along the accepted steps.
 pub fn sync_units(
     mut commands: Commands,
@@ -834,6 +834,19 @@ pub fn sync_units(
                     marker.1 = destination;
                     commands.entity(entity).insert(CellLevel(destination.z));
                 }
+                continue;
+            }
+            // A body stays where it fell.
+            if let (Some(body), Some(mut walk)) =
+                (battle.and_then(|battle| battle.body(marker.0)), walk)
+                && walk.generation == sim.generation
+            {
+                if marker.1 != body.pos() || walk.segment().is_some() {
+                    marker.1 = body.pos();
+                    *walk = WalkMotion::at(body.pos(), sim.generation, storey);
+                    commands.entity(entity).insert(CellLevel(body.pos().z));
+                }
+                seen.insert(marker.0);
                 continue;
             }
             commands.entity(entity).despawn();
@@ -904,9 +917,10 @@ pub fn sync_units(
         }
     }
     if let Some(battle) = battle {
-        for id in battle.unit_ids() {
+        let bodies = battle.fallen().iter().map(|u| u.id());
+        for id in battle.unit_ids().into_iter().chain(bodies) {
             if !seen.contains(&id)
-                && let Some(unit) = battle.unit(id)
+                && let Some(unit) = battle.unit(id).or_else(|| battle.body(id))
                 && unit.carrier().is_none()
             {
                 let pending = steps.remove(&id);
@@ -919,7 +933,7 @@ pub fn sync_units(
                 }
                 let mut pose =
                     creatures::body(Transform::from_translation(storey.centre(origin)), unit);
-                if has_creature_rig(unit.kind()) {
+                if has_creature_rig(unit.kind()) || battle.body(id).is_some() {
                     let (x, z) = unit.facing().step().unwrap_or((-1, 0));
                     pose.rotation = Quat::from_rotation_y((x as f32).atan2(z as f32));
                 }
@@ -1025,7 +1039,8 @@ fn sync_civilians(
     {
         let present = crowd.get(marker.0);
         let evacuee = || crowd.evacuated().iter().find(|c| c.id() == marker.0);
-        let Some(c) = present.or_else(evacuee) else {
+        let dead = crowd.dead().iter().find(|c| c.id() == marker.0);
+        let Some(c) = present.or(dead).or_else(evacuee) else {
             commands.entity(entity).despawn();
             continue;
         };
@@ -1083,10 +1098,11 @@ fn sync_civilians(
             continue;
         }
         let heading = fall.heading(transform.rotation);
-        if c.down().is_some() && walk.segment().is_some() {
+        let lying = c.down().is_some() || dead.is_some();
+        if lying && walk.segment().is_some() {
             walk.advance(time.delta_secs());
         }
-        fall.advance(time.delta_secs(), c.down().is_some(), false);
+        fall.advance(time.delta_secs(), lying, false);
         if fall.is_occupied() {
             *motion = CivilianMotion::default();
             *transform = fall.transform(walk.translation(), heading);
@@ -1138,7 +1154,7 @@ fn sync_civilians(
             );
         }
     }
-    for c in crowd.present() {
+    for c in crowd.present().iter().chain(crowd.dead()) {
         if seen.contains(&c.id()) {
             continue;
         }
@@ -1148,12 +1164,17 @@ fn sync_civilians(
         if look.state == CivilianState::Witness {
             motion.witness(look.press);
         }
+        let mut fall = UnitFall::default();
+        if crowd.get(c.id()).is_none() {
+            // Loaded after they died: already on the ground.
+            fall.advance(1., true, false);
+        }
         let mut e = commands.spawn((
             CivilianMarker(c.id(), c.pos(), look),
             Transform::from_translation(storey.centre(c.pos())),
             WalkMotion::at(c.pos(), sim.generation, storey),
             motion,
-            UnitFall::default(),
+            fall,
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
@@ -2660,6 +2681,19 @@ fn draw_shot(
     }
 }
 
+fn unit_actor(unit: &sim::battle::Unit) -> Actor {
+    match (unit.kind(), unit.side()) {
+        (UnitKind::Stoker(_), _) => Actor::Stoker,
+        (UnitKind::Bulwark, _) => Actor::Bulwark,
+        (UnitKind::Vatborn, _) => Actor::Vatborn,
+        (UnitKind::Silt, _) => Actor::Silt,
+        (UnitKind::Window, _) => Actor::Window,
+        (UnitKind::Standard, Side::Squad) => Actor::Squad,
+        (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
+        (UnitKind::Standard, Side::Faction(_)) => Actor::Staff,
+    }
+}
+
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
 fn dress_markers(
     mut commands: Commands,
@@ -2682,8 +2716,21 @@ fn dress_markers(
     for (entity, marker, current, transform, walk, mut fall, stance) in &mut markers {
         let Some(unit) = battle.unit(marker.0) else {
             knockdowns.remove(&marker.0);
+            let settled = !playback.holds_target(marker.0);
+            let body = battle.body(marker.0);
+            if let (Some(body), Some(assets)) = (body, &assets)
+                && (settled || current.is_none())
+            {
+                let look = ActorLook(unit_actor(body), Accent::Normal);
+                let look = match body.side() {
+                    Side::Faction(f) => ActorLook(look.0, Accent::Uniform(f)),
+                    _ => look,
+                };
+                assets.dress(&mut commands.entity(entity), current, look);
+            }
+            let lying = (settled && body.is_some()).then_some(crate::models::fall::DEFEAT_SECONDS);
             if let Some(mut transform) = transform
-                && let Some(elapsed) = playback.defeat_time(marker.0)
+                && let Some(elapsed) = playback.defeat_time(marker.0).or(lying)
             {
                 let heading = fall.heading(transform.rotation);
                 fall.collapse(elapsed);
@@ -2695,6 +2742,7 @@ fn dress_markers(
                     .start()
                     .battle()
                     .and_then(|b| b.unit(marker.0))
+                    .or(body)
                     .map_or(pose, |unit| creatures::body(pose, unit));
             }
             continue;
@@ -2707,16 +2755,6 @@ fn dress_markers(
                 || battle.has_status(marker.0, Status::KnockedDown)
                 || battle.has_status(marker.0, Status::Prone),
         );
-        let actor = match (unit.kind(), unit.side()) {
-            (UnitKind::Stoker(_), _) => Actor::Stoker,
-            (UnitKind::Bulwark, _) => Actor::Bulwark,
-            (UnitKind::Vatborn, _) => Actor::Vatborn,
-            (UnitKind::Silt, _) => Actor::Silt,
-            (UnitKind::Window, _) => Actor::Window,
-            (UnitKind::Standard, Side::Squad) => Actor::Squad,
-            (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
-            (UnitKind::Standard, Side::Faction(_)) => Actor::Staff,
-        };
         let accent = match look.tint {
             Tint::Squad | Tint::Enemy => Accent::Normal,
             Tint::Uniform(f) => Accent::Uniform(f),
@@ -2727,7 +2765,7 @@ fn dress_markers(
             assets.dress(
                 &mut commands.entity(entity),
                 current,
-                ActorLook(actor, accent),
+                ActorLook(unit_actor(unit), accent),
             );
         }
         if let Some(mut t) = transform {

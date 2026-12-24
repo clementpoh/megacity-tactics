@@ -104,6 +104,22 @@ impl Battle {
         self.salvage = Some(Salvage::default());
     }
 
+    /// Whether the dead leave their gear in this fight.
+    pub fn leaves_gear(&self) -> bool {
+        self.salvage.is_some()
+    }
+
+    /// Everyone who died, where they fell.
+    pub fn fallen(&self) -> &[Unit] {
+        &self.fallen
+    }
+
+    /// The body of a unit that is no longer alive.
+    pub fn body(&self, id: UnitId) -> Option<&Unit> {
+        let mut bodies = self.fallen.iter().rev();
+        bodies.find(|u| u.id == id && self.unit(id).is_none())
+    }
+
     /// Everything on the floor, oldest first.
     pub fn dropped(&self) -> &[Dropped] {
         self.salvage.as_ref().map_or(&[], |s| &s.floor)
@@ -359,6 +375,9 @@ mod tests {
         assert!(b.dropped().is_empty());
         let events = kill(&mut b, B);
         assert!(events.contains(&Event::DroppedGear { unit: B, at: at(2) }));
+        // The body stays where it fell and takes no part.
+        assert_eq!(b.body(B).map(Unit::pos), Some(at(2)));
+        assert!(b.unit(B).is_none() && b.occupant(at(2)).is_none());
         let knife = Item::Secondary(Secondary::Knife);
         assert_eq!(floor(&b), [RIFLE, knife, PLATE]);
         assert_eq!(b.dropped()[2].points, 1);

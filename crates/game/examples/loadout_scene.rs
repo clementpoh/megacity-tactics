@@ -368,6 +368,11 @@ fn drive_drop(
         (ArrowDown, Some("3-take")),
         (Enter, None),
         (F24, Some("4-taken")),
+        (KeyQ, None),
+        (KeyQ, None),
+        (KeyQ, None),
+        (KeyQ, None),
+        (F24, Some("5-behind")),
     ];
     let storey = sim.storey();
     let point = storey.centre(at(12, 13)).with_y(storey.floor(0));

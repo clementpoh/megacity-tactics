@@ -1,8 +1,8 @@
 //! Gear on the floor (ADR 0024), shown with the same pictures as the equipment screen.
 use super::*;
 use crate::symbols::{Gear, Symbols, item_name};
-use sim::battle::Dropped;
-use std::collections::BTreeSet;
+use sim::equipment::Item;
+use std::collections::BTreeMap;
 
 /// The pictures on one tile lie side by side.
 const PLACES: [Vec2; 4] = [
@@ -16,7 +16,7 @@ const PLACES: [Vec2; 4] = [
 #[derive(Component, Clone, Copy, PartialEq)]
 pub(super) struct Picture {
     at: GridPos,
-    item: sim::equipment::Item,
+    item: Item,
     place: Option<usize>,
 }
 
@@ -33,29 +33,29 @@ impl Picture {
     }
 }
 
-/// What lies on a tile, the scarce things first, each kind once.
-fn lying(dropped: &[Dropped], at: GridPos) -> Vec<sim::equipment::Item> {
-    let mut items: Vec<_> = dropped
-        .iter()
-        .filter(|d| d.at == at)
-        .map(|d| d.item)
-        .collect();
+/// "Marksman rifle, Vest", for the tile description.
+pub(super) fn summary(b: &Battle, at: GridPos) -> Option<String> {
+    let items = b.dropped().iter().filter(|d| d.at == at).map(|d| d.item);
+    let names: Vec<_> = order(items.collect()).into_iter().map(item_name).collect();
+    (!names.is_empty()).then(|| format!("On the floor · {}", names.join(", ")))
+}
+
+/// The scarce things first, each kind once.
+fn order(mut items: Vec<Item>) -> Vec<Item> {
     items.sort_by_key(|item| (item.stock().is_none(), *item));
     items.dedup();
     items
 }
 
-/// "Marksman rifle, Vest", for the tile description.
-pub(super) fn summary(b: &Battle, at: GridPos) -> Option<String> {
-    let names: Vec<_> = lying(b.dropped(), at).into_iter().map(item_name).collect();
-    (!names.is_empty()).then(|| format!("On the floor · {}", names.join(", ")))
-}
-
-fn pictures(b: &Battle, shown: impl Fn(GridPos) -> bool) -> Vec<Picture> {
-    let cells: BTreeSet<_> = b.dropped().iter().map(|d| d.at).collect();
+/// Gear as the player last saw it, so it stays put when nobody is looking.
+fn pictures(memory: &FogMemory, shown: impl Fn(GridPos) -> bool) -> Vec<Picture> {
+    let mut piles: BTreeMap<GridPos, Vec<Item>> = BTreeMap::new();
+    for (at, item) in memory.gear().filter(|&(at, _)| shown(at)) {
+        piles.entry(at).or_default().push(item);
+    }
     let mut out = Vec::new();
-    for at in cells.into_iter().filter(|&at| shown(at)) {
-        let items = lying(b.dropped(), at);
+    for (at, items) in piles {
+        let items = order(items);
         let alone = items.len() == 1;
         for (i, item) in items.into_iter().take(PLACES.len()).enumerate() {
             let place = (!alone).then_some(i);
@@ -81,17 +81,28 @@ pub(super) fn sync(
     materials: Option<ResMut<Assets<StandardMaterial>>>,
     mut current: Query<(Entity, &Picture, &mut Transform)>,
     camera: Query<&GlobalTransform, With<Camera3d>>,
+    guns: Query<(Entity, &GunVisual)>,
 ) {
     // A shot shows its victim fall before their gear appears.
     if sim.shot_in_progress(playback.as_deref()) {
         return;
     }
+    // What a body held is on the floor now.
+    if let Some(battle) = sim.battle().filter(|b| b.leaves_gear()) {
+        for (gun, visual) in &guns {
+            if battle.body(visual.0).is_some() {
+                commands.entity(gun).despawn();
+            }
+        }
+    }
     let shown = |at: GridPos| {
-        memory.visible.contains(&at)
-            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
-            && cut.as_ref().is_none_or(|c| !c.hides(at))
+        view.as_ref().is_none_or(|v| v.0.shows(at.z)) && cut.as_ref().is_none_or(|c| !c.hides(at))
     };
-    let mut wanted = sim.battle().map(|b| pictures(b, shown)).unwrap_or_default();
+    let mut wanted = if sim.battle().is_some() {
+        pictures(&memory, shown)
+    } else {
+        Vec::new()
+    };
     // Turn each card upright for the player, however the camera has orbited.
     let facing = camera.iter().next().map_or(0., |eye| {
         let ahead = eye.forward();
