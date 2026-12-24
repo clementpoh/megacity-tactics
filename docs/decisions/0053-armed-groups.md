@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed, not built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names and hidden clients built
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -38,9 +38,15 @@ Proposed by Claude, and not confirmed:
 
 The full design is in [Gangs and private forces](../design/armed-groups.md).
 
+## First step built (2026-12-24)
+
+- **Five names, no new behaviour.** The group is fixed at launch from the mission's seed. The usual client's group has weight `USUAL_WEIGHT` (3) against 1 for each other. The Old Garrison is available from `FULL_DAY` (14). Nobody raids their own usual client.
+- **The scripted campaign cases have a group too,** because their captives already had an employer. The Morning Shift and the standalone trials do not.
+- **The captive rules above are built as proposed.** One statement names the client for everyone on that raid, and still counts once it has been used.
+- **Older saves keep the old rules.** Campaign journal 41 and tactical recording 36 record the group. The name does not affect the state hash, because it changes nothing in a fight yet.
+
 ## Consequences
 
 - Five behaviours is a judgement, not a measured limit. Better equipped patrols already raised defeats, so each behaviour needs its own trial.
 - Sumpers need the collateral tally to know who broke a part. Quiet Hours need enemies that leave the map, and Tallymen need enemies that can move a civilian.
-- Missions saved by an earlier version must keep their anonymous patrols.
 - "A private security firm" leaves the shortlist of minor organizations.

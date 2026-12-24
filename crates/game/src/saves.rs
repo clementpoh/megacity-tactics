@@ -21,7 +21,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 41;
+/// First version whose patrols belong to a named group that keeps its client secret
+/// (ADR 0053).
+const NAMED: u8 = 41;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -79,6 +82,9 @@ struct Attempt {
     /// Since v35. Older dispatches replay with one pistol on the patrol.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     issued: bool,
+    /// Since v41. Older dispatches replay with an anonymous patrol.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    named: bool,
     /// Whether anyone carried a belt item. Since v36: older dispatches had empty belts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     belts: bool,
@@ -115,6 +121,7 @@ impl Attempt {
             knacks: plan.lineup.is_some_and(|l| l.tracks_knacks()),
             loadouts: plan.lineup.is_some_and(|l| l.has_loadouts()),
             issued: plan.issue.is_some(),
+            named: plan.crew.is_some(),
             // The opening keeps the old issue, whatever its lineup holds.
             belts: !plan.is_opening() && plan.lineup.is_some_and(|l| l.has_belts()),
             salvage: plan.salvage,
@@ -156,7 +163,7 @@ impl Attempt {
         if self.salvage && (version < SALVAGE || !self.loadouts) {
             return Err(invalid("inconsistent salvage rules"));
         }
-        if self.issued && version < ISSUED {
+        if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
         }
         let district = DistrictId(self.district);
@@ -223,6 +230,13 @@ impl Attempt {
                 .recall_issue()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.named {
+            plan
+        } else {
+            city.campaign
+                .recall_crew()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         let plan = if self.salvage {
             plan
         } else {
@@ -231,6 +245,7 @@ impl Attempt {
                 .map_err(|_| invalid("invalid dispatch"))?
         };
         if plan.issue.is_some() != self.issued
+            || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker

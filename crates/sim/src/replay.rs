@@ -158,6 +158,11 @@ impl SimState {
             }
         }
     }
+    pub(crate) fn name_patrol(&mut self, crew: Option<crate::crews::Crew>) {
+        if let Some(b) = &mut self.battle {
+            b.name_patrol(crew);
+        }
+    }
     pub(crate) fn count_gear(&mut self) {
         if let Some(b) = &mut self.battle {
             b.count_gear();

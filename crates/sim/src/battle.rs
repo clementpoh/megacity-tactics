@@ -732,6 +732,8 @@ pub struct Battle {
     encounters: crate::catalogue::Encounters,
     // Not hashed: its effects are on the units.
     issue: Option<crate::issue::Issue>,
+    // Not hashed: a name for the view, which changes nothing in a fight yet.
+    crew: Option<crate::crews::Crew>,
     pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
@@ -813,6 +815,7 @@ impl Battle {
             trial: None,
             encounters: Default::default(),
             issue: None,
+            crew: None,
             amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
