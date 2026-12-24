@@ -28,7 +28,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 35;
+const VERSION: u8 = 36;
+/// The first recording whose patrols can use what the Bureau shared (ADR 0016).
+const GIFTS: u8 = 36;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose dead drop their gear.
@@ -300,6 +302,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
             plan.issue = Some(sim::issue::Issue {
                 employer: sim::sites::PAX,
                 grade: sim::issue::Grade::Full,
+                gifts: sim::issue::Gifts::default(),
             });
             plan.conditions = Some(sim::pressure::Conditions {
                 spread: sim::pressure::INFILTRATED,
@@ -424,10 +427,13 @@ struct RecordedSoldier(
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
 
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct RecordedIssue {
     employer: u8,
     grade: RecordedGrade,
+    /// Project numbers the employer got from the Bureau. Since v36.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    gifts: Vec<String>,
 }
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -446,6 +452,7 @@ impl From<sim::issue::Issue> for RecordedIssue {
                 Grade::House => RecordedGrade::House,
                 Grade::Full => RecordedGrade::Full,
             },
+            gifts: (issue.gifts.projects()).map(|p| p.code().into()).collect(),
         }
     }
 }
@@ -459,6 +466,9 @@ impl From<RecordedIssue> for sim::issue::Issue {
                 RecordedGrade::House => Grade::House,
                 RecordedGrade::Full => Grade::Full,
             },
+            gifts: sim::issue::Gifts::of(
+                (issue.gifts.iter()).filter_map(|code| sim::projects::Project::from_code(code)),
+            ),
         }
     }
 }
@@ -1172,8 +1182,10 @@ fn read_recording(
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })
-        || issue.is_some_and(|i| {
+        || issue.as_ref().is_some_and(|i| {
             version < 32
+                || (version < GIFTS && !i.gifts.is_empty())
+                || (i.gifts.iter()).any(|code| sim::projects::Project::from_code(code).is_none())
                 || conditions.is_none()
                 || !sim::factions::TEAMS.contains(&FactionId(i.employer))
         })
@@ -1604,7 +1616,11 @@ mod targeting_recordings {
 
     #[test]
     fn a_recording_keeps_the_employers_kit() {
-        let plan = sections().find(|(name, _)| *name == "patrol").unwrap().1;
+        let mut plan = sections().find(|(name, _)| *name == "patrol").unwrap().1;
+        let shared = [sim::projects::Project::BulwarkPlate];
+        let plain = state_hash(&plan.start());
+        plan.issue.as_mut().unwrap().gifts = sim::issue::Gifts::of(shared);
+        assert_ne!(state_hash(&plan.start()), plain);
         let start = plan.start();
         let dir = tempfile::tempdir().unwrap();
         let mut recorder = Recorder::new(dir.path().to_path_buf());
@@ -1634,6 +1650,12 @@ mod targeting_recordings {
         let header: serde_json::Value = serde_json::from_str(header).unwrap();
         for (field, value) in [
             ("version", serde_json::json!(31)),
+            // Nothing could be shared before this version.
+            ("version", serde_json::json!(35)),
+            (
+                "issue",
+                serde_json::json!({"employer": 7, "grade": "full", "gifts": ["S99"]}),
+            ),
             (
                 "issue",
                 serde_json::json!({"employer": 200, "grade": "full"}),

@@ -91,6 +91,23 @@ Two parts of the proposal are not built. A false lead does not send the squad on
 
 Alternatives: charging funds for a check would punish the players who are already short of money. Handing out documents at random would leave some campaigns with several answers to one question and none to another.
 
+## Implementation note (2026-12-24): sharing
+
+Clement agreed to build sharing: trading a finding to a faction for favour or gear, at some risk. [Sharing a finding](../design/research.md#sharing-a-finding) describes play. The decision above says what a faction gets, but not the terms. These choices fill the gaps and are open to review:
+
+- **The Bureau is paid once for each finding.** Selling the same page to nine factions would make research a business. Several factions can still end up knowing it.
+- **Gear is a third payment.** Only a faction that makes something scarce can offer it, and it gives its own make.
+- **Any faction above −6 standing will trade.** Nobody has a special interest in a subject yet, so the choice turns on standing, on what the faction makes and on who hires patrols against whom.
+- **"Gains the tech" means its patrols.** The gunman on a patrol that the faction pays for can use a shared rifle, suit or training. The rest of the patrol keeps the employer's kit, because a whole patrol in Bulwark plate would be a wall.
+- **"May sell it on" is one roll after three days:** 50%, or 20% at +6 standing or better. It goes to whoever the faction gets on with best. The second buyer keeps it.
+- **News of the horror costs 3 secrecy each time a faction learns it,** the same as selling a captive horror. A resale also adds 10 spread in the second buyer's home district. Sharing it once does not add spread, so a trusted friend is the safer choice.
+- **An owner finds out at once.** Passing on a pattern copied from a faction's gear, or a study of an Amarant creature, costs 5 standing with its owner. This answers part of how an owner finds out. Copying the gear for the Bureau's own use still angers nobody.
+- **Findings that a patrol cannot use and that do not touch the horror carry no risk.** Signals and Quiet rounds are the only two, and Quiet rounds still offends Pax Mutual.
+
+A faction's knowledge does not move it toward an ending yet, because endings are not built. The record of who knows what is kept for that.
+
+Alternatives: letting every faction buy every finding would pay up to nine times. Fixed interests for each faction would give each one more character, but would need nine lists to balance before anyone has played it.
+
 ## Phase 4C.2 — heat organ study
 
 The [first project](../design/research.md#heat-organ-study) tests whether paying for knowledge changes the next encounter. A successful [Stoker case](0040-tactical-targeting.md) supplies one sample automatically. Keep the first source district. Further samples never replace the original or restart work. A defeat, a restarted attempt and the standalone arena grant no sample.

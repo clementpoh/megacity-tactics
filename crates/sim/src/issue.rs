@@ -1,8 +1,9 @@
 //! What a patrol was sent out with (ADR 0022). People escalate by gear: the campaign day
 //! sets how well an employer equips its hired hands, and the employer sets which kit.
-use crate::equipment::Armour;
+use crate::equipment::{Armour, Item};
 use crate::grid::FactionId;
 use crate::pressure::{self, Conditions};
+use crate::projects::Project;
 use crate::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
 use crate::ranged::{MARKSMAN_RIFLE, PISTOL, Weapon};
 use crate::sites::{CAISSON, PANORAMA, PAX};
@@ -98,6 +99,52 @@ impl Kit {
 pub struct Issue {
     pub employer: FactionId,
     pub grade: Grade,
+    /// What the Bureau's research has taught the employer.
+    pub gifts: Gifts,
+}
+
+/// Finished projects that a faction got from the Bureau and its patrols can use (ADR 0016).
+/// Only whoever carries the patrol's gun gets the benefit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Gifts(u32);
+
+impl Gifts {
+    /// Keeps only the projects that a patrol can use.
+    pub fn of(projects: impl IntoIterator<Item = Project>) -> Self {
+        let bits = projects
+            .into_iter()
+            .filter(|&p| {
+                matches!(p, Project::GunPattern | Project::Training) || Self::suit_of(p).is_some()
+            })
+            .fold(0, |bits, p| bits | 1 << p as u32);
+        Self(bits)
+    }
+
+    pub fn has(self, project: Project) -> bool {
+        self.0 & 1 << project as u32 != 0
+    }
+
+    pub fn projects(self) -> impl Iterator<Item = Project> {
+        Project::ALL.into_iter().filter(move |&p| self.has(p))
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    fn suit_of(project: Project) -> Option<Armour> {
+        Armour::ALL.into_iter().find(|&a| {
+            let item = Item::Armour(a);
+            item.invention() == Some(project) || item.pattern() == Some(project)
+        })
+    }
+
+    /// The strongest suit among them.
+    pub fn suit(self) -> Option<Armour> {
+        self.projects()
+            .filter_map(Self::suit_of)
+            .max_by_key(|suit| suit.points())
+    }
 }
 
 impl Issue {

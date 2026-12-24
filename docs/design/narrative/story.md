@@ -243,6 +243,6 @@ The [gear ownership table](../research.md#who-owns-which-gear) ties conventional
 - Calendar anchors are the backstop: each anchor drops a key clue for the current board.
 - Limits on links and the cost of false leads stop brute-forcing every pair.
 
-**Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror.
+**Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror. [Sharing a finding](../research.md#sharing-a-finding) is playable. What a faction knows does not lead to an ending yet.
 
 The [project catalogue](../research.md#count) owns the draft counts and dependencies. The three proposed boards sit outside that count. Campaign length and research pacing still need testing.

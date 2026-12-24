@@ -8,6 +8,7 @@ mod loadout;
 mod personnel;
 pub(in crate::city) mod research;
 mod returnees;
+pub(in crate::city) mod sharing;
 mod squad;
 use crate::battle_view::icons::Icon;
 use crate::city::{landmarks, office, skyline};
@@ -806,6 +807,7 @@ impl Layout {
                     INK,
                     false,
                 ));
+                self.share_button(p, c, sim::city::Knowledge::VatbornTissue);
             }
         }
         rule(p);
@@ -876,6 +878,7 @@ impl Layout {
                     true,
                 ));
                 p.spawn(self.label("All teams identify the organ on sight.", 14., INK, false));
+                self.share_button(p, c, sim::city::Knowledge::HeatOrgan);
             }
         }
         rule(p);
@@ -1186,6 +1189,7 @@ impl Layout {
             Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
                 (desk("Field recovery"), "RECEIVED")
             }
+            Some(FindingSoldOn { .. }) => (desk("Field intelligence"), "LEAKED"),
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
             Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),

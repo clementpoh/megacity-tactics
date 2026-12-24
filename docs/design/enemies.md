@@ -173,6 +173,8 @@ The utility and Amarant patrols wear the Watershed Conservancy's own sealed suit
 
 The scripted cases, the opening and the standalone studies keep their own enemies. Nobody on a patrol kneels.
 
+An employer that got [research from the Bureau](research.md#sharing-a-finding) also puts it on the gunman: a marksman rifle, a stronger suit or the habit of holding a lane, from the first day.
+
 Play one late patrol on its own with `cargo run -- --section patrol`.
 
 ### Where enemy gear comes from

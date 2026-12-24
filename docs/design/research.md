@@ -1,8 +1,8 @@
 # Research web
 
-[Design guide](README.md) · [Case boards](#case-boards) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
+[Design guide](README.md) · [Case boards](#case-boards) · [Sharing a finding](#sharing-a-finding) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8) and the [case boards](#case-boards).
+**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the revelation boards' place in the story.
 
@@ -69,6 +69,32 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 
 The questions and evidence are written in `city/hud/files/board.rs`. [Scripted campaigns](playtests/campaign-results.md#case-boards-on-2026-12-24) show how long the boards take.
 
+## Sharing a finding
+
+**Playable.** Trade a finished project to a faction for something the Bureau needs now, and take the risk of what they do with it. Every number is a placeholder, and [ADR 0016](../decisions/0016-research-structure.md#implementation-note-2026-12-24-sharing) lists the gaps that the build had to fill.
+
+Open headquarters with **B**, select **Research**, then **Share** beside a finished project. Vatborn tissue and the heat organ have theirs under **Field evidence**. Pick who gets it, then what to ask for. The page shows what each choice changes before you commit.
+
+| Track | Funds | or standing | or gear |
+| --- | ---: | ---: | --- |
+| Our own work | 10 | 2 | 1 piece |
+| Gear we can copy | 20 | 4 | 1 piece |
+| Creature studies | 20 | 4 | 1 piece |
+| New technology | 30 | 6 | 2 pieces |
+
+- **Each finding pays once.** The Bureau keeps everything the finding gave it.
+- **Gear is what that faction makes:** marksman rifles from the Founders' Reserve through Greaves Ordnance, suppressed pistols from Pax Mutual, plate from the Caisson Syndicate and sealed suits from the Watershed Conservancy. The others make nothing the Bureau can carry, and nobody offers what the Bureau can already make for itself.
+- **A faction at −6 standing or below will not trade.**
+
+**What can go wrong**
+
+- **Their patrols use it.** The gunman on any patrol that faction pays for can carry the rifle, wear the suit or hold a lane on Guard. Bring them down and the gear is yours.
+- **They may sell it on.** After 3 days there is a 50% chance, or 20% at +6 standing or better. It goes to the faction they get on with best, whose patrols can then use it too.
+- **News of the horror gets out.** Each faction that learns a creature study or a new technology costs 3 secrecy. If it is sold on, spread also rises by 10 in the second buyer's home district.
+- **Its owner minds.** Passing on a copied pattern costs 5 standing with the maker. So does telling anyone what is in a Vatborn or a Bulwark, with House Amarant.
+
+[Scripted campaigns](playtests/campaign-results.md#selling-every-finding-on-2026-12-24) show what selling everything does.
+
 ## Exposure assessment
 
 **Playable case study.** [The Returnees](opening-chapter.md#the-returnees) supplies an observation at 06:42, even when the squad recovered no records. The file stays at HQ. With Quarters and the Laboratory restored, open **The Returnees** and select **Assess exposure**. The preview shows 10 funds, one day, one point of lab exposure and the increase in Market ward spread (5, capped at 100). The project draws on the same staff and risks as the tissue studies.
@@ -83,7 +109,7 @@ A wait or a mission filing advances the work. Read the results in correspondence
 
 ## Vatborn tissue
 
-**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, sharing and preserving arbitrary documents remain [proposed](evidence.md).
+**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, passing on and preserving arbitrary documents remain [proposed](evidence.md).
 
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
@@ -289,7 +315,8 @@ What differs is the fight that leads up to that last hit, and the player learns 
 ## Open
 
 - Whether A3 and A4 wait for an act as well as time.
-- Which conventional projects anger their owner if it finds out, and how it finds out.
+- How an owner finds out that the Bureau copied its gear, when the Bureau tells nobody. [Sharing the pattern](#sharing-a-finding) already angers it.
+- Whether factions should want different findings. Today every faction pays the same.
 - Whether hybrids that need act 3 evidence (H7, H8, H13 to H15) arrive too late to matter.
 - Whether 53 is too many for a short campaign. Trimming conventional second projects that nothing depends on (C2, C7, C11, C13) would leave 49.
 - Whether H12 arrives with enough campaign left to use it, since it comes from the act 2 set piece.

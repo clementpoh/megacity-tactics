@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 41;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -42,6 +42,8 @@ const BELTS: u8 = 36;
 const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
+/// First version in which findings can be shared (ADR 0016).
+const SHARING: u8 = 41;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -330,6 +332,14 @@ enum SavedUse {
     Silence,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(remote = "sim::city::Payment", rename_all = "snake_case")]
+enum SavedPayment {
+    Funds,
+    Favour,
+    Gear,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -362,6 +372,13 @@ enum Decision {
     Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// A finding's number, and the faction it went to.
+    Share {
+        finding: String,
+        with: u8,
+        #[serde(rename = "for", with = "SavedPayment")]
+        payment: sim::city::Payment,
+    },
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -582,6 +599,20 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Share {
+                    finding,
+                    with,
+                    payment,
+                } => {
+                    let faction = sim::grid::FactionId(*with);
+                    let shared = sim::city::Knowledge::from_code(finding)
+                        .filter(|_| self.version >= SHARING)
+                        .is_some_and(|k| city.campaign.share(k, faction, *payment).is_ok());
+                    if !shared {
+                        return Err(invalid("invalid trade of a finding"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -789,6 +820,18 @@ impl Slot {
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
+    }
+    pub fn share(
+        &mut self,
+        finding: sim::city::Knowledge,
+        faction: sim::grid::FactionId,
+        payment: sim::city::Payment,
+    ) {
+        self.journal.history.push(Decision::Share {
+            finding: finding.code().into(),
+            with: faction.0,
+            payment,
+        });
     }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {

@@ -2,7 +2,7 @@
 //! A project that nothing has opened yet is not listed.
 use super::*;
 use sim::{
-    city::{CityError, ProjectStatus},
+    city::{CityError, Knowledge, ProjectStatus},
     equipment::{Armour, Item},
     headquarters::Room,
     projects::{Project, SIGNALS_DAYS, Track},
@@ -179,7 +179,7 @@ impl Layout {
                 let quote = format!("{} funds / {}d", project.cost(), project.days());
                 match status {
                     ProjectStatus::Complete => {
-                        p.spawn(self.label("DONE", 14., GREEN, true));
+                        self.share_button(p, c, Knowledge::Project(project));
                     }
                     ProjectStatus::Working(days) => {
                         let left = format!("{} left", days_text(days));
