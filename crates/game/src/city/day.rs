@@ -185,8 +185,7 @@ mod tests {
 
     #[test]
     fn night_falls_and_lifts_before_the_first_case_arrives() {
-        for n in [0, 1, 2] {
-            let day = day(n);
+        for day in [Passing::new(&[]), day(1), day(2)] {
             assert_eq!(day.night(), 0.);
             assert_eq!(at(&day, DARK).night(), 1.);
             assert_eq!(at(&day, DAWN).night(), 1.);

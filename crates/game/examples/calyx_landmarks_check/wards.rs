@@ -92,6 +92,7 @@ fn trouble(c: &mut Campaign) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run(
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
