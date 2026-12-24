@@ -24,6 +24,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/equipment.rs`, `battle/gear.rs` | The equipment slots, what each item is and how many the stores hold (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. `battle/belt.rs` is throwing canisters and placing charges. `battle/salvage.rs` is gear on the floor, and what comes home or is lost. |
 | `crates/sim/src/makers.rs` | Who makes each item and its price (ADR 0022). `Campaign::buy` in `city/web.rs` is the order. |
 | `crates/sim/src/issue.rs`, `battle/patrol.rs` | What a patrol was sent out with (ADR 0022): the grade by campaign day, the kit by employer, and who has already turned (ADR 0021). |
+| `crates/sim/src/crews.rs` | The gangs and private forces a faction can hire (ADR 0053), and which one a raid gets. |
 | `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
 | `crates/sim/src/catalogue.rs` | Facts about weapons, creatures and surfaces, read from the rule constants (ADR 0050). `examples/reference.rs` writes them to `docs/design/reference.md`. `catalogue/progress.rs` decides which cards a campaign has earned, and `city/hud/files/catalogue.rs` in the game words them, beside `catalogue/articles.rs` for the factions, the city and the Bureau. |
 | `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |

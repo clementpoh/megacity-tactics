@@ -2,9 +2,9 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
 
-**Not built.** Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+**Partly playable.** Patrols have names and keep their client secret. The behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
 
-The factions of Daymark do not send their own people to raid each other. They hire someone. Today those people are anonymous gunmen. Here they get names, habits and reasons of their own.
+The factions of Daymark do not send their own people to raid each other. They hire someone. These are the people they hire.
 
 ## The five groups
 
@@ -20,7 +20,7 @@ The factions of Daymark do not send their own people to raid each other. They hi
 
 ## In the field
 
-The details in this section are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
+The details in this section are proposed and not built. For now every group fights the same way. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
 
 - **Tallymen: stop the one who is leaving.** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians.
 - **Sumpers: watch the floor.** One of them breaks a water main or a valve, and the ordinary [flooding rules](tactical.md) do the rest. Silt welcome the water, and a cut cable makes it deadly to everyone, the Sumpers included.
@@ -32,24 +32,26 @@ The details in this section are proposed. Each group changes what the player has
 
 ## Who sent them
 
-**You see the group. You do not see who paid.** Inspecting an enemy today names the employer from day 6. That gives away the one thing a [captive](campaign.md#captives) spends a day telling you.
+**Playable.** You see the group. You do not see who paid. Hover an enemy to see which group they belong to. A [captive](campaign.md#captives) can tell you the rest in a day.
 
 | What you have | What it tells you |
 | --- | --- |
-| Their clothes and habits | Which group it is, always |
+| Hovering over them | Which group it is, from day 1 |
 | Their usual client (proposed) | A guess. Any faction except the Senate can hire any group |
-| Their gear, from day 6 | A better guess. The client still pays for [the kit](enemies.md#what-you-meet-now), so sealed suits point to Wellspring, Watershed or Amarant |
+| Their gear, from day 6 | A better guess. The client still pays for [the kit](enemies.md#what-you-meet-now), so sealed suits point to Wellspring, Watershed or Amarant. The maker's name on an item is only who made it |
 | A captive's statement | Proof, which can be shown or sold |
 
-The client is chosen as it is now: the faction on the worst terms with the raided address. The group is then drawn from those available, with the usual client's group more likely. A group never raids its own usual client.
+The client is chosen as it is now: the faction on the worst terms with the raided address. The group is then drawn from those available. The usual client's group is three times as likely as each of the others, and a group never raids its own usual client. The Old Garrison can be hired from day 14. The grudges have no effect yet.
 
 Caisson alone issues plate, so plate gives Caisson away. That can stay as an easy first deduction, or another faction can share the kit.
 
-**Captives (proposed).** Returning a gunman today earns standing with the employer, which would name them. This needs a small change to rules Clement has already confirmed:
+**Captives (built, for Clement to confirm).** Returning a gunman earns standing with the employer, which would name them. So the rules he confirmed earlier change a little for hired hands:
 
 - **Return** opens once a statement has named the client. Everyone from that raid can then go home for standing.
 - **Ransom** is paid by the group itself. It brings the same funds and no standing.
-- **Sell** still costs standing with the client. The report says that word reached whoever hired them. Seeing whose standing fell is one way to find out, at a price.
+- **Sell** still costs standing with the client. The page gives the price without the name. Seeing whose standing fell is one way to find out, at a price.
+
+Captives already in the cells of an older save, and missions already under way, keep the old rules and a named employer. So do the Morning Shift and the standalone trials, whose patrols have no group.
 
 ## A respectable front: Evenhand Household Credit
 
@@ -104,7 +106,7 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 
 ## Order of building
 
-1. **Names and secrecy.** Show the group and hide the client, with the captive changes. This changes no difficulty.
+1. **Names and secrecy (built).** Show the group and hide the client, with the captive changes. This changes no difficulty.
 2. **Tallymen, Sumpers and Quiet Hours.** They play most differently from one another. Measure each alone.
 3. **Evenhand,** once the Tallymen are in the field.
 4. **Ferrymen and their market, then the Old Garrison.**
@@ -112,6 +114,6 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 ## Open
 
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
-- Whether returning a captive should wait for a statement, as proposed.
+- Whether returning a captive should wait for a statement, as built.
 - Whether an Evenhand loan is a tempting choice or only a trap. The player must see the price before accepting.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.

@@ -478,6 +478,7 @@ fn without_issue(journal: &mut serde_json::Value) {
         };
         if let Some(attempt) = attempt.and_then(|a| a.as_object_mut()) {
             attempt.remove("issued");
+            attempt.remove("named");
             attempt.remove("salvage");
         }
     }

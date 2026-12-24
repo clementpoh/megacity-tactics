@@ -1133,10 +1133,10 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     match *e {
         CityEvent::PatrolsEquipped(grade) => match grade {
             sim::issue::Grade::Full => {
-                "Everyone on patrol now wears their employer's protection".into()
+                "Everyone on patrol now wears protection their client paid for".into()
             }
             sim::issue::Grade::Street | sim::issue::Grade::House => {
-                "Patrols now carry their employer's own gear, not just a street pistol".into()
+                "Patrols now carry their client's own gear, a clue to who hired them".into()
             }
         },
         CityEvent::GearLost { item, count } => {
@@ -2643,6 +2643,7 @@ mod tests {
         match journal {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
+                fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
             }
             serde_json::Value::Array(items) => items.iter_mut().for_each(before_salvage),
@@ -2726,15 +2727,31 @@ mod tests {
         let v36 = dir.path().join("v36.json");
         std::fs::write(&v36, plain.to_string()).unwrap();
         for _ in 0..2 {
-            assert_eq!(campaign(&reopened(&v36)), campaign(&app));
+            // Its captives had an employer and no group.
+            let old = campaign(&reopened(&v36));
+            assert_eq!(
+                old.captives()[index],
+                sim::city::Held { crew: None, ..held }
+            );
+            assert!(old.fates(held.id).contains(&sim::city::Fate::Return));
+            assert_eq!(old.funding(), campaign(&app).funding());
         }
 
         let question = Action::Question(held.id);
-        assert!(
-            hud_text(&mut app)
-                .iter()
-                .any(|t| t.starts_with("A statement against "))
+        let crew = held.crew.unwrap();
+        let text = hud_text(&mut app);
+        let has = |part: &str| text.iter().any(|t| t.contains(part));
+        assert!(has(crew.member()) && has("We do not know who paid"));
+        assert!(has("A statement naming who paid"));
+        assert!(has(&format!("Ransom to {}", crew.name())) && !has("Return to"));
+        // An address on bad terms buys nobody, so there may be no sale to describe.
+        assert_eq!(
+            has("-5 standing with whoever paid"),
+            has("Sell to "),
+            "{text:?}"
         );
+        let names = crate::results::prototype_faction_names();
+        assert!(!has(&names.name(held.owner.unwrap())), "{text:?}");
         click(&mut app, question);
         let text = hud_text(&mut app);
         assert!(
@@ -2752,7 +2769,10 @@ mod tests {
         click(&mut app, Action::Office);
         click(&mut app, Action::Statements);
         let text = hud_text(&mut app);
-        assert!(text.iter().any(|t| t.ends_with(" hired gunmen")));
+        assert!(
+            text.iter()
+                .any(|t| t.ends_with(&format!(" hired {}", crew.name())))
+        );
         let before = campaign(&app);
         click(
             &mut app,

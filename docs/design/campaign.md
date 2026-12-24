@@ -128,10 +128,10 @@ An outpost also gives us a day longer to answer new cases in its district. Its l
 Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:
 
 - **Keep** it by doing nothing. Containment holds four once restored and nobody before that. A Bulwark or a large Stoker takes two places. Each horror held adds 1 spread a day where it was caught and 1 lab exposure.
-- **Return** it to its owner for standing, or **Ransom** it for funds and a little standing. Gunmen belong to the rival that hired them. Vatborn and Bulwarks belong to House Amarant. Wild horrors belong to nobody and cannot be returned.
+- **Return** it to its owner for standing, or **Ransom** it for funds and a little standing. A gunman can go back only once a captive from the same raid has [named who hired them](armed-groups.md#who-sent-them). Their own gang or company pays the ransom, which earns no standing. Vatborn and Bulwarks belong to House Amarant. Wild horrors belong to nobody and cannot be returned.
 - **Sell** a gunman to the people they raided, or a horror to House Amarant, Panorama or Skyward. An owner always finds out. Selling a horror costs secrecy and raises spread in the buyer's home district. Skyward pays most and does the most harm.
 - **Put down** a horror to free its place without a sale.
-- **Ask who hired them** to have a gunman talk. It takes a day and gives one statement for the whole raid. They are worth less standing to their employer afterwards. Once [named groups](armed-groups.md#who-sent-them) are built, this is how you prove who paid.
+- **Ask who hired them** to have a gunman talk. It takes a day and gives one statement for the whole raid. They are worth less standing to their employer afterwards. This is how you prove who paid.
 - **Watch it alive** to learn something a body cannot show. The creature's study has to be finished first. It costs 10 funds, a day, 5 spread and 1 lab exposure. Windows and Silt give a count at every open case, shown in its dossier.
 
 A **statement** proves what a faction did. Open **Statements** from the ledger to show it to the faction that was wronged, sell it back to the one that did it, or hold it. Each can be used once. [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#questioning-captives-and-knocking-out-civilians-2026-12-24) has the prices.
