@@ -78,9 +78,15 @@ impl Unit {
         self.briefing
     }
 
+    /// What a blow, shot or blast of `damage` would take off hit points, after armour.
+    pub fn past_armour(&self, damage: u16) -> u16 {
+        damage.saturating_sub(self.armour)
+    }
+
     /// Take `damage` on the armour first. Returns what is left for hit points.
     pub(super) fn soak(&mut self, damage: u16, effects: &mut ActionEffects) -> u16 {
-        let soaked = self.armour.min(damage);
+        let left = self.past_armour(damage);
+        let soaked = damage - left;
         if soaked > 0 {
             self.armour -= soaked;
             effects.events.push(Event::ArmourHit {
@@ -89,7 +95,7 @@ impl Unit {
                 left: self.armour,
             });
         }
-        damage - soaked
+        left
     }
 }
 

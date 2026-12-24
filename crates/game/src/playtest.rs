@@ -332,6 +332,14 @@ pub fn areas() -> impl Iterator<Item = MissionPlan> {
         })
 }
 
+/// A new squad with the old issue, which these trials keep (ADR 0024): a carbine, a knife and
+/// a baton, with no armour.
+fn trial_squad() -> Option<sim::soldiers::Lineup> {
+    let (campaign, _) = sim::city::Campaign::prototype();
+    let lineup = campaign.roster().lineup(campaign.day());
+    lineup.map(sim::soldiers::Lineup::pre_loadouts)
+}
+
 /// Standalone service concourse with a replacement squad and the manifest lead.
 pub fn two_taps() -> MissionPlan {
     let mut mission = preview(
@@ -339,7 +347,7 @@ pub fn two_taps() -> MissionPlan {
         sim::objectives::Task::Evacuation,
     );
     mission.two_taps = Some(sim::battle::taps::Lead::Manifest);
-    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission.lineup = trial_squad();
     mission
 }
 
@@ -347,7 +355,7 @@ pub fn two_taps() -> MissionPlan {
 pub fn third_shift() -> MissionPlan {
     let mut mission = preview(sim::sites::Location::B42, sim::objectives::Task::Rescue);
     mission.third_shift = Some(sim::battle::shift::Brief::PURSUIT);
-    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission.lineup = trial_squad();
     mission
 }
 
@@ -357,7 +365,7 @@ pub fn early_ward() -> MissionPlan {
         sim::objectives::Task::Evacuation,
     );
     mission.early_ward = Some(sim::battle::early_ward::Returnee::Das);
-    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission.lineup = trial_squad();
     mission
 }
 
@@ -1420,6 +1428,7 @@ fn read_recording(
 #[cfg(test)]
 mod targeting_recordings {
     use super::*;
+    use crate::battle_view::BattleSim;
     #[test]
     fn coverage_and_independent_recordings_preserve_their_own_teams() {
         use sim::{city::ResponseRules, factions::Cooperation::*};
@@ -1604,6 +1613,48 @@ mod targeting_recordings {
             assert_eq!(rebuilt.grid().fitted(), version >= 2);
         }
     }
+    /// The Bureau's current issue would give these a vest and no baton (ADR 0024).
+    #[test]
+    fn standalone_trials_keep_the_old_issue_and_older_recordings_replay() {
+        use sim::battle::{ATTACK_DAMAGE, Side};
+        let current = sim::city::Campaign::prototype().0.roster().lineup(1);
+        for plan in [two_taps(), third_shift(), early_ward()] {
+            let start = plan.start();
+            let site = plan.location.key();
+            let squad = || {
+                let units = start.battle().unwrap().units();
+                units.filter(|u| u.side() == Side::Squad)
+            };
+            assert!(squad().count() > 0, "{site}");
+            for u in squad() {
+                assert_eq!((u.loadout(), u.armour()), (None, 0), "{site}");
+                assert_eq!(u.weapon(), Some(sim::ranged::CARBINE), "{site}");
+                assert_eq!(u.melee_damage(), ATTACK_DAMAGE, "{site}");
+                assert!(!u.unarmed() && u.has_baton(), "{site}");
+            }
+            // For a while these started with the current issue, and wrote it down.
+            let vested = MissionPlan {
+                lineup: current,
+                ..plan
+            };
+            assert_ne!(state_hash(&vested.start()), state_hash(&start), "{site}");
+            for plan in [plan, vested] {
+                let dir = tempfile::tempdir().unwrap();
+                let mut game = BattleSim::new(prototype_mission(FactionId(2), 0, 1));
+                game.record_to(dir.path().to_path_buf());
+                game.launch(plan);
+                for _ in 0..12 {
+                    game.send(Command::EndTurn);
+                }
+                let expected = game.state().clone();
+                drop(game);
+                let mut files = fs::read_dir(dir.path()).unwrap();
+                let actual = replay_file(&files.next().unwrap().unwrap().path()).unwrap();
+                assert_eq!(state_hash(&actual), state_hash(&expected), "{site}");
+            }
+        }
+    }
+
     #[test]
     fn original_and_new_shots_round_trip_in_one_journal() {
         let old: Entry = serde_json::from_str(r#"{"shoot":{"unit":1,"target":13}}"#).unwrap();
