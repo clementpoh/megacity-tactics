@@ -135,6 +135,7 @@ fn drive_city(
         (Escape, None),
         (ArrowDown, None),
         (Enter, Some("4-secondary")),
+        (ArrowRight, Some("4-baton")),
         (Escape, None),
         (ArrowDown, None),
         (Enter, None),
