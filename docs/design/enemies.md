@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster](#shape-of-the-roster) · [First appearances](#first-appearances) · [Field studies](#stoker-field-study)
 
-Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies (faction security, undercity gangs, Skyward's Lidless) are in [factions.md](factions.md); this file covers what the agency fights that is not a human faction.
+Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies are in [Gangs and private forces](armed-groups.md) and [factions.md](factions.md) (faction security, Skyward's Lidless); this file covers what the agency fights that is not a human faction.
 
 ## Playable encounters
 
@@ -160,7 +160,7 @@ Patrols get better equipped as the campaign goes on. The field intelligence lett
 | 6 to 13 | That person has their employer's kit | One resident carries a pistol. At 10 [spread](campaign.md#what-carries-forward) one of the patrol has already turned |
 | From 14 | Everyone also wears the employer's protection | Two residents carry pistols. At 20 spread two of the patrol have already turned |
 
-The employer is the faction on the worst terms with the place you are called to, the same one that pays for a [captive](campaign.md). Hover an enemy to see who hired them and what they carry.
+The employer is the faction on the worst terms with the place you are called to, the same one that pays for a [captive](campaign.md). Hover an enemy to see who hired them and what they carry. [Named gangs and private forces](armed-groups.md#who-sent-them) will replace the anonymous patrol and hide the client (agreed, not built).
 
 | Employer | Kit | What it changes | What to do about it |
 | --- | --- | --- | --- |
