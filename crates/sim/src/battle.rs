@@ -984,6 +984,9 @@ impl Battle {
     pub fn counts_unrest(&self) -> bool {
         self.crowd.unrest
     }
+    pub(crate) fn forget_exits(&mut self) {
+        self.crowd.persistent_exits = false;
+    }
     /// Whether a burning agent can be saved like a civilian, and evacuation orders work
     /// diagonally (ADR 0028, sections 5 and 11).
     pub fn even_rescue(&self) -> bool {

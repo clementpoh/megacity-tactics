@@ -296,6 +296,8 @@ fn build(party: Party, search: Option<Search>, shaft: Shaft) -> SimState {
         Affiliation::Faction(CAISSON),
     ));
     let mut battle = Battle::with_civilians(agents, people);
+    // The first mission's crowd follows the same rules as every later one (ADR 0025, 0028).
+    battle.set_persistent_exits(true);
     battle.set_objective(&grid, Task::Evacuation, None);
     if let Some(search) = search {
         battle.begin_search(search);

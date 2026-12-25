@@ -270,10 +270,17 @@ fn without_collapse_restores_the_old_maps_exactly() {
         let owner = site.building().owner(crate::grid::FactionId(1));
         add(site.operation(owner, 0, 4, Task::Investigation, None));
     }
+    // Orchard Row had crowd rules of its own at the time.
+    let old_crowd = |state: SimState| {
+        state
+            .without_persistent_exits()
+            .without_cover_seeking()
+            .without_unrest()
+    };
     for party in [Party::Four, Party::Six] {
-        add(orchard::mission(party));
-        add(orchard::search(party));
-        add(orchard::campaign_search(party));
+        add(old_crowd(orchard::mission(party)));
+        add(old_crowd(orchard::search(party)));
+        add(old_crowd(orchard::campaign_search(party)));
     }
     add(crate::prototype_map::prototype_mission(
         crate::prototype_map::DISTRICT_OWNER,
