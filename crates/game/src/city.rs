@@ -447,6 +447,16 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if click == Some(Action::Senate)
+        || (selection.screen == Screen::Office
+            && matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+            && pressed(Bind::Two))
+    {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Senate;
+        city.refusal = None;
+        return;
+    }
     if let Some(Action::Catalogue(topic)) = click {
         selection.screen = Screen::Office;
         selection.office = OfficePage::Catalogue(topic);
@@ -579,6 +589,7 @@ fn city_keys(
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
                     | OfficePage::Returnees
+                    | OfficePage::Senate
                     | OfficePage::Inspectors
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
@@ -815,7 +826,8 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ (OfficePage::Laboratory
+                    page @ (OfficePage::Senate
+                    | OfficePage::Laboratory
                     | OfficePage::Sharing(..)
                     | OfficePage::Outposts) => page,
                     OfficePage::Staff(page) => {
@@ -1140,7 +1152,11 @@ impl CityLayer {
     /// The day's letters, with raiders on top.
     pub fn report(&mut self, mut events: Vec<CityEvent>) {
         use CityEvent::{RaidWarning, RaidersArrived};
-        events.sort_by_key(|e| !matches!(e, RaidWarning(_) | RaidersArrived(_)));
+        events.sort_by_key(|e| match e {
+            RaidWarning(_) | RaidersArrived(_) => 0,
+            CityEvent::SenateForecast(_) | CityEvent::SenateVote(_) => 1,
+            _ => 2,
+        });
         self.news = events;
     }
 
@@ -1261,6 +1277,14 @@ fn support_text(support: Support) -> String {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::SenateForecast(r) => format!(
+            "Senate vote on day {} · {} · Review at HQ",
+            r.vote_day,
+            hud::senate::outlook(r)
+        ),
+        CityEvent::SenateVote(v) => {
+            format!("Senate vote · {} · Review at HQ", hud::senate::result(v))
+        }
         CityEvent::PatrolsEquipped(grade) => match grade {
             sim::issue::Grade::Full => {
                 "Everyone on patrol now wears protection their client paid for".into()
@@ -3618,6 +3642,61 @@ mod tests {
         click(&mut app, Action::Wait);
         assert!(campaign(&app).raid_expected().is_some());
         assert_eq!(campaign(&load("old.json")), campaign(&app));
+    }
+
+    #[test]
+    fn senate_forecast_and_probation_survive_reloading_the_journal() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("senate.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Senate);
+        assert!(hud_text(&mut app).iter().any(|t| t == "Vote on day 90"));
+        click(&mut app, Action::Back);
+        for _ in 0..60 {
+            click(&mut app, Action::Wait);
+        }
+        let layer = app.world().resource::<CityLayer>();
+        assert!(matches!(
+            layer.news.first(),
+            Some(CityEvent::SenateForecast(_))
+        ));
+        assert!(!layer.campaign.on_probation());
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Mail);
+        click(&mut app, Action::Senate);
+        let forecast = hud_text(&mut app);
+        assert!(forecast.iter().any(|t| t.contains("At risk")));
+        assert!(forecast.iter().any(|t| t.contains("30 days left")));
+        assert!(forecast.iter().any(|t| t.contains("out of reach")));
+        click(&mut app, Action::Back);
+        for _ in 60..90 {
+            click(&mut app, Action::Wait);
+        }
+        let layer = app.world().resource::<CityLayer>();
+        assert!(matches!(layer.news.first(), Some(CityEvent::SenateVote(_))));
+        let before = layer.campaign.clone();
+        assert!(before.on_probation());
+        let mut restored = load();
+        assert_eq!(restored.world().resource::<CityLayer>().campaign, before);
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Senate);
+        let text = hud_text(&mut restored);
+        assert!(text.iter().any(|t| t == "ON PROBATION"));
+        assert!(text.iter().any(|t| t == "Vote on day 180"));
+        assert!(
+            text.iter()
+                .any(|t| t.contains("Day 90 · Bureau placed on probation"))
+        );
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Wait);
+        assert_eq!(restored.world().resource::<CityLayer>().campaign.day(), 92);
     }
 
     #[test]

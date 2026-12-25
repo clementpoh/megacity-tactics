@@ -2,7 +2,7 @@
 
 [Design guide](../README.md) · [Calendar proposal](../narrative/campaign-structure.md#calendar-anchors) · [Campaign simulator](campaign-balance.md) · [Dated results](campaign-results.md#senate-votes-on-2026-12-25)
 
-**Simulation study only.** Would the Senate close a Bureau that is keeping the city safe? Could a struggling Bureau earn another chance? The simulator records two quarters and compares different answers on the same campaigns. The trial scores possible revocations separately from the live campaign.
+**Study of possible defeat.** The [playable review](../campaign.md#senate-review) now uses the one-third test with the neglect check. Further failures extend probation. Revocation appears only in this study. Would the Senate close a Bureau that is keeping the city safe? Could a struggling Bureau earn another chance? The simulator records two quarters and compares different answers on the same campaigns. The trial scores possible revocations separately from the live campaign.
 
 ## What the Senate sees
 

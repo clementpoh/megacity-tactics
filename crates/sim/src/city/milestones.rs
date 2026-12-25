@@ -79,6 +79,8 @@ impl Milestone {
             | CityEvent::InquiryClosed { .. }
             | CityEvent::LevelDug(_)
             | CityEvent::BayBuilt { .. }
+            | CityEvent::SenateForecast(_)
+            | CityEvent::SenateVote(_)
             | CityEvent::GrantPaid { .. } => return None,
         })
     }

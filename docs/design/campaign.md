@@ -162,6 +162,14 @@ Open **Staff and outposts** from the ledger. Both are optional, and both send a 
 
 An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, as if we had traded it but without paying, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
 
+### Senate review
+
+Open **HQ** and press **2** or choose the Senate button on the restoration ledger. The review shows the next vote, the last decision and the service target. **Esc** returns to the ledger. Mail carries a forecast after day 60 and a decision after day 90, repeating every 90 days.
+
+Win at least one in three closed cases to pass. Defeats and expired calls count against that share. Raids and open cases do not count. The number of wins needed assumes no further defeats or expiries. For example, with 4 wins in 15 cases, winning the next 2 gives 6 in 17, enough to pass.
+
+Below target, a hostile Senate can fail the Bureau over public alarm, debt on most days or outbreaks in most districts. Zero wins with expired calls and widespread outbreaks can fail a review even with Senate support. A failed review puts the Bureau **on probation** until it passes a vote. Each quarter starts fresh on cases and days in debt. Funding and operations continue through repeated failures. See [ADR 0038](../decisions/0038-campaign-pressure.md#quarterly-senate-review-and-probation-2026-12-25) for the thresholds and [the trials](playtests/senate.md) for the proposed consequences.
+
 ### Raids on the office
 
 Holding a gunman, or copying a hostile faction's design, can bring raiders to the office with a day's warning. On the day, defend it or stand aside before anything else can happen. [When they come to the office](headquarters-raid.md) has the rules and what a raid can cost.

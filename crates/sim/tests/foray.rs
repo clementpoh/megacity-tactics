@@ -118,6 +118,8 @@ fn a_raid_leaves_the_case_in_its_district_open_and_the_clock_running() {
         .unwrap();
     let before = c.incident(site.district()).unwrap();
     raid(&mut c, site, Goal::Gear, Outcome::SquadWon);
+    let q = c.senate_review().quarter;
+    assert_eq!((q.days, q.wins, q.defeats), (1, 0, 0));
     let after = c.incident(site.district()).unwrap();
     assert_eq!(after.location, before.location);
     assert_eq!(after.days_left, before.days_left - 1);

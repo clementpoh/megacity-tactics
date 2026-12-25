@@ -29,6 +29,10 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod senate;
+pub use senate::{
+    CASES_PER_WIN, FORECAST_LEAD, QUARTER_DAYS, Quarter, SenateReview, SenateVote, Verdict,
+};
 mod bureau;
 pub use bureau::Bench;
 mod captives;
@@ -278,6 +282,8 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    SenateForecast(SenateReview),
+    SenateVote(SenateVote),
     /// Enemies taken alive reached headquarters.
     CaptivesTaken {
         count: u32,
@@ -657,6 +663,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    senate: senate::Senate,
     next_ward: u64,
     next_shift: u64,
     next_lead: u64,
@@ -735,6 +742,7 @@ impl Campaign {
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
             next_ward: 0,
+            senate: senate::Senate::default(),
             next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
@@ -995,7 +1003,7 @@ impl Campaign {
     }
 
     fn pass_day(&mut self, modern: bool) -> Vec<CityEvent> {
-        let events = self.end_day(HOURS_PER_DAY, modern);
+        let events = self.end_day(HOURS_PER_DAY, modern, None);
         self.remember(&events);
         events
     }
@@ -1421,7 +1429,7 @@ impl Campaign {
             // Nobody outside owns the office or files a report on it, so there is no fee,
             // no cover-up and no standing to settle.
             self.settle_raid(defence, report, &mut events);
-            events.extend(self.end_day(MISSION_HOURS, true));
+            events.extend(self.end_day(MISSION_HOURS, true, None));
             self.take_in(plan, report, None, false, &[], &mut events);
             self.remember(&events);
             return Ok(events);
@@ -1597,7 +1605,7 @@ impl Campaign {
                 file.encounter = Some(t);
                 self.next_lead = self.day().saturating_add(2);
             }
-            events.extend(self.end_day(MISSION_HOURS, modern));
+            events.extend(self.end_day(MISSION_HOURS, modern, raid.is_none().then_some(outcome)));
         }
         self.take_in(plan, report, custody, organ, &studies, &mut events);
         self.remember(&events);
@@ -1606,7 +1614,12 @@ impl Campaign {
 
     /// Run the clock forward `hours` and settle the day: heat decays, the grant is paid,
     /// inquiries count down, stale incidents go to their owners, and new cases open.
-    fn end_day(&mut self, hours: u64, modern: bool) -> Vec<CityEvent> {
+    fn end_day(
+        &mut self,
+        hours: u64,
+        modern: bool,
+        case: Option<crate::battle::Outcome>,
+    ) -> Vec<CityEvent> {
         let mut events = Vec::new();
         let surge =
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
@@ -1732,6 +1745,7 @@ impl Campaign {
         if surge {
             self.open_incident(&mut events);
         }
+        self.review_day(case, &mut events);
         events
     }
 
