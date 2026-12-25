@@ -20,6 +20,8 @@ pub(super) fn trim(area: Area) -> Paint {
     use Area::*;
     match area {
         Tunnels => caisson::OCHRE,
+        Halls => depths::GREEN,
+        Excavation => depths::EARTH,
         Assembly => RED.tint(0x871833),
         Banking | Offices | Vault => livery(sim::sites::RESERVE),
         Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
@@ -225,8 +227,8 @@ enum Runner {
     Sound,
     Relay,
     Ribs,
-    Rivets,
-    Rails,
+    Blanks,
+    Survey,
     Rosette,
 }
 
@@ -249,8 +251,8 @@ fn runner(area: Area) -> (Runner, u32) {
         Studio => Runner::Sound,
         Transmission => Runner::Relay,
         Access => Runner::Ribs,
-        Halls => Runner::Rivets,
-        Excavation => Runner::Rails,
+        Halls => Runner::Blanks,
+        Excavation => Runner::Survey,
         Plaza => Runner::Rosette,
         _ => match area.architecture() {
             Works => Runner::Industrial,
@@ -268,8 +270,6 @@ fn inlay(m: &mut Batch, pattern: Runner, hue: Paint) -> bool {
         Orbit => NAVY.tint(0x223656),
         Checkpoint | Sound | Ribs => hue,
         Relay => NAVY.tint(0x1e424c),
-        Rivets => CLAY.tint(0xae452a),
-        Rails => NAVY.tint(0x493934),
         Rosette => IVORY,
         _ => return false,
     };
@@ -325,23 +325,6 @@ fn inlay(m: &mut Batch, pattern: Runner, hue: Paint) -> bool {
                 }
             }
         }
-        Rivets => {
-            for x in [-0.32, 0.32] {
-                bar(m, x, 0., 0.184, 1., 0., NAVY);
-                for z in [-0.25, 0.25] {
-                    m.disk(v(x, 0.169, z), 0.058, 0.005, BRASS);
-                }
-            }
-            bar(m, 0., 0., 0.24, 0.24, std::f32::consts::FRAC_PI_4, IVORY);
-        }
-        Rails => {
-            for z in [-0.333, 0., 0.333] {
-                bar(m, 0., z, 0.89, 0.14, 0., OAK);
-            }
-            for x in [-0.27, 0.27] {
-                m.block(v(x, 0.17, 0.), v(0.086, 0.006, 1.), 0., BRASS);
-            }
-        }
         Rosette => {
             for j in 0..8 {
                 let a = j as f32 * std::f32::consts::FRAC_PI_4;
@@ -384,9 +367,11 @@ impl Floors {
             (29, 0xf3e4bf),
             (30, 0x51616b),
             (31, 0x485663),
-            // Pale cut stone shows up even under the excavation walkways.
-            (32, 0xbc9170),
-            (33, 0xc79e7c),
+            // The Reserve vault uses Works keys 32 and 33.
+            (34, 0x8caba6),
+            (35, 0x96b6ae),
+            (36, 0xc07b55),
+            (37, 0xb57050),
         ] {
             let mut m = Batch::enamel();
             m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., NAVY);
@@ -432,6 +417,8 @@ impl Floors {
                     wellspring::lane(&mut m, area);
                 } else if matches!(key.0, Runner::Gauge | Runner::Drain) {
                     waterworks::lane(&mut m, area);
+                } else if matches!(key.0, Runner::Blanks | Runner::Survey) {
+                    depths::lane(&mut m, area);
                 } else if key.0 == Runner::Conveyor {
                     factory::paving(&mut m, factory::BLUE, true);
                 } else if key.0 == Runner::Twin {
@@ -579,7 +566,8 @@ impl Floors {
                 Area::Vault => 32,
                 Area::Control => 28,
                 Area::Substation => 30,
-                Area::Excavation => 32,
+                Area::Halls => 34,
+                Area::Excavation => 36,
                 _ => 0,
             };
             base + ((p.x + p.y) % 2) as u8
