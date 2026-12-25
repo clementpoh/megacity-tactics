@@ -41,6 +41,7 @@ pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
     large_stoker_study, stoker_study,
 };
+mod collapse;
 pub mod early_ward;
 pub mod shift;
 pub mod taps;
@@ -228,6 +229,9 @@ pub(crate) struct ActionEffects {
     /// civilians in them so far.
     pub(crate) blasts: Vec<Blast>,
     blasts_resolved: usize,
+    /// Raised floors that gave way, and how many have landed so far (ADR 0055).
+    pub(crate) fallen: Vec<crate::grid::Fallen>,
+    fallen_resolved: usize,
     /// Scrutiny of the loudest shot this command fired.
     pub(crate) gunfire: u32,
 }
@@ -244,6 +248,7 @@ impl ActionEffects {
         }
         self.isolated.extend(damage.isolated);
         self.blasts.extend(damage.blasts);
+        self.fallen.extend(damage.fallen);
     }
 
     /// Record damage to the part at `at`. A part broken by an attack is violence seen at
@@ -1856,28 +1861,34 @@ impl Battle {
     ///
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
     fn resolve_hazards(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
-        self.broken_mounts(grid, effects);
-        while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
-            effects.blasts_resolved += 1;
-            let victims: Vec<_> = self
-                .units()
-                .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
-                .map(Unit::id)
-                .collect();
-            // A carrier and their passenger share a cell. Resolve each body once.
-            for id in victims {
-                let damage = self.soak(id, blast.profile.unit_damage, effects);
-                self.hurt_unit(effects, id, damage);
-            }
-            self.crowd
-                .injure(&blast.area, blast.source, blast.profile.unit_damage);
-            effects.acts.push(Act {
-                at: blast.source,
-                noise: Noise::Explosion,
-                seen: Vec::new(),
-            });
-            self.knockback(grid, effects, &blast);
+        loop {
             self.broken_mounts(grid, effects);
+            while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
+                effects.blasts_resolved += 1;
+                let victims: Vec<_> = self
+                    .units()
+                    .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
+                    .map(Unit::id)
+                    .collect();
+                // A carrier and their passenger share a cell. Resolve each body once.
+                for id in victims {
+                    let damage = self.soak(id, blast.profile.unit_damage, effects);
+                    self.hurt_unit(effects, id, damage);
+                }
+                self.crowd
+                    .injure(&blast.area, blast.source, blast.profile.unit_damage);
+                effects.acts.push(Act {
+                    at: blast.source,
+                    noise: Noise::Explosion,
+                    seen: Vec::new(),
+                });
+                self.knockback(grid, effects, &blast);
+                self.broken_mounts(grid, effects);
+            }
+            self.bring_down(grid, effects);
+            if effects.blasts_resolved == effects.blasts.len() {
+                break;
+            }
         }
         // Rehydrate on contact, including flooding during another unit's action.
         for (unit, _) in &mut self.units {

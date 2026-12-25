@@ -362,6 +362,57 @@ fn no_generated_section_draws_a_wall_you_can_walk_or_see_through() {
     });
 }
 
+/// Beds and sofas must burn (ADR 0055), so what is drawn as one must be wood on the map.
+fn check_beds(label: &str, plan: Plan<'_>) -> usize {
+    let mut beds = 0;
+    for (p, part) in plan.original.iter() {
+        let Some(part) = part.filter(|part| part.kind == PartKind::Prop) else {
+            continue;
+        };
+        let (shape, shade) = part_look(part);
+        let visual = plan.fit_out(p, Look::Part(shape, shade), || {
+            Detail::observe(plan.original, p)
+        });
+        if let Some(Visual {
+            model: Model::Built(Fitting::Furniture(kind @ (Ward | Cot | Sofa))),
+            ..
+        }) = visual
+        {
+            beds += 1;
+            assert_eq!(
+                part.material,
+                sim::grid::Material::Wood,
+                "{label}: {kind:?} at {p:?}"
+            );
+        }
+    }
+    beds
+}
+
+#[test]
+fn beds_and_sofas_are_wood_wherever_they_are_drawn() {
+    let mut beds = 0;
+    for site in Building::all().flat_map(Building::locations) {
+        let owner = site.building().owner(sim::prototype_map::DISTRICT_OWNER);
+        for seed in [sim::city::PROTOTYPE_SEED, 7] {
+            let task = sim::objectives::Task::Combat;
+            let state = site.operation_in(seed, owner, 0, 17, task, None);
+            let plan = Plan {
+                site: Some(site),
+                orchard: false,
+                early_ward: false,
+                storey: Storey::for_area(site.area()),
+                original: state.grid(),
+            };
+            beds += check_beds(&format!("{site:?}, seed {seed}"), plan);
+        }
+    }
+    for (label, game) in authored_missions() {
+        beds += check_beds(&label, staged(&game));
+    }
+    assert!(beds > 100, "{beds}");
+}
+
 /// Every mission with a map of its own. Add new ones here for all the map checks.
 pub(super) fn authored_missions() -> Vec<(String, BattleSim)> {
     use crate::playtest::{Study, early_ward, third_shift, two_taps};

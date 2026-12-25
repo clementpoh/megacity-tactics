@@ -108,6 +108,7 @@ enum Variant {
     PreLoadouts,
     PreIssue,
     PreSpread,
+    PreCollapse,
     Research,
     /// `Research`, with professionals hired and rooms leased.
     Bureau,
@@ -139,6 +140,11 @@ impl Variant {
     /// Rules from before the squad started in pairs by turn order.
     fn pre_spread(self) -> bool {
         self.pre_issue() || self == Self::PreSpread
+    }
+
+    /// Rules from before raised floors fell and furniture and glass broke easily.
+    fn pre_collapse(self) -> bool {
+        self.pre_spread() || self == Self::PreCollapse
     }
 }
 
@@ -421,32 +427,35 @@ fn trial(
             } else {
                 plan
             };
-            if let Some((report, _)) = orders::run(
-                plan,
-                match variant {
-                    Variant::PreGuns
-                    | Variant::PreEscape
-                    | Variant::PreCover
-                    | Variant::PreTeams => attempt
-                        .start_operation(plan)
+            let start = attempt.start_operation(plan);
+            let start = match variant {
+                Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams => {
+                    start
                         .without_cover_seeking()
                         .without_unrest()
-                        .without_exit_queues(),
-                    Variant::PreUnrest => attempt
-                        .start_operation(plan)
-                        .without_unrest()
-                        .without_exit_queues(),
-                    Variant::Team
-                    | Variant::FirstOut
-                    | Variant::SkipFourth
-                    | Variant::Research
-                    | Variant::Bureau
-                    | Variant::Sharing
-                    | Variant::Licensing
-                    | Variant::PreIssue
-                    | Variant::PreSpread
-                    | Variant::PreLoadouts => attempt.start_operation(plan),
-                },
+                        .without_exit_queues()
+                }
+                Variant::PreUnrest => start.without_unrest().without_exit_queues(),
+                Variant::Team
+                | Variant::FirstOut
+                | Variant::SkipFourth
+                | Variant::Research
+                | Variant::Bureau
+                | Variant::Sharing
+                | Variant::Licensing
+                | Variant::PreIssue
+                | Variant::PreSpread
+                | Variant::PreCollapse
+                | Variant::PreLoadouts => start,
+            };
+            let start = if variant.pre_collapse() {
+                start.without_collapse()
+            } else {
+                start
+            };
+            if let Some((report, _)) = orders::run(
+                plan,
+                start,
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
                     first_out: variant == Variant::FirstOut,
@@ -560,7 +569,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|research|sharing|licensing|bureau] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -593,6 +602,7 @@ fn main() -> Result<(), String> {
         "pre-loadouts" => Variant::PreLoadouts,
         "pre-issue" => Variant::PreIssue,
         "pre-spread" => Variant::PreSpread,
+        "pre-collapse" => Variant::PreCollapse,
         "research" => Variant::Research,
         "bureau" => Variant::Bureau,
         "sharing" => Variant::Sharing,

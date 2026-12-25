@@ -88,13 +88,18 @@ fn build((parts, _): &Scenario) -> TileGrid {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(512))]
 
-    /// A part that is destroyed always becomes rubble on that cell, and the rubble
-    /// keeps no value, no embedded system and no hit points.
+    /// A part that is destroyed becomes rubble on that cell, and the rubble keeps no value,
+    /// no embedded system and no hit points. A raised floor leaves a hole (ADR 0055).
     #[test]
     fn destroyed_parts_become_rubble((parts, hits) in scenario()) {
         let mut g = build(&(parts, hits.clone()));
         for (p, amount) in hits {
+            let raised_floor = p.z > 0 && g.get(p).is_some_and(|c| c.kind == PartKind::Floor);
             if let DamageOutcome::Destroyed { .. } = g.damage(p, amount) {
+                if raised_floor {
+                    prop_assert_eq!(g.get(p), None);
+                    continue;
+                }
                 let part = g.get(p).expect("destroyed cell must still hold rubble");
                 prop_assert_eq!(part.kind, PartKind::Rubble);
                 prop_assert_eq!(part.value, 0);
@@ -169,7 +174,7 @@ proptest! {
         }
     }
 
-    /// The collateral tally equals the owned value of every part that ended as rubble
+    /// The collateral tally equals the owned value of every part that ended as rubble or a hole
     /// (its own value to its owner, its embedded system's value to that owner), counted
     /// once. The builder refuses rubble, so all rubble at the end was destroyed here.
     #[test]
@@ -182,8 +187,8 @@ proptest! {
         let end = replay(SimState::new(start.clone(), 0), &log);
         let mut expected: BTreeMap<FactionId, u32> = BTreeMap::new();
         for ((p, before), (_, after)) in start.iter().zip(end.grid().iter()) {
-            let (Some(before), Some(after)) = (before, after) else { continue };
-            if after.kind != PartKind::Rubble {
+            let Some(before) = before else { continue };
+            if after.is_some_and(|after| after.kind != PartKind::Rubble) {
                 continue;
             }
             let embedded = before.embedded.map(|e| (e.owner, e.value));

@@ -159,6 +159,14 @@ impl SimState {
         }
         self
     }
+    /// Restore a map from before furniture and glass broke easily and floors could fall
+    /// (ADR 0055). Only a starting state can select old rules.
+    pub fn without_collapse(mut self) -> Self {
+        if self.tick == 0 {
+            self.grid.forget_collapse();
+        }
+        self
+    }
     /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
     /// starting state can select old rules.
     pub fn without_exit_queues(mut self) -> Self {

@@ -227,6 +227,7 @@ fn build(party: Party, search: Option<Search>, shaft: Shaft) -> SimState {
     for p in EXITS {
         map.exit(p);
     }
+    map.soften(|_| false);
     let mut grid = map.build();
     // The early shift left the steam on. The same vent can renew the
     // screen later, using the ordinary two-round cloud lifetime.

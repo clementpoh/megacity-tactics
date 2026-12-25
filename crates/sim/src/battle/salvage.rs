@@ -127,6 +127,10 @@ impl Battle {
         self.salvage.as_ref().map_or(&[], |s| &s.floor)
     }
 
+    pub(super) fn gear_on_floor(&mut self) -> impl Iterator<Item = &mut Dropped> {
+        self.salvage.iter_mut().flat_map(|s| &mut s.floor)
+    }
+
     /// The orders that take each thing on `at`: one for each item, or one for each belt slot
     /// if both are full. Reach and AP are not checked.
     pub fn takings(&self, unit: UnitId, at: GridPos) -> Vec<Command> {

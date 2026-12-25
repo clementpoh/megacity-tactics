@@ -222,7 +222,7 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 - **ADR 0026:** blasts of radius 2 or more knock units back. The open question on pushing barrels is answered: barrels can be shoved. Carrying and throwing them is still open.
 - **ADR 0023:** forced movement into a watcher's arc draws the watch shot, as a step does.
 - **ADR 0034:** controls are fixtures under the `Interact` rule, with eight-neighbour reach.
-- **ADR 0004:** collapse will drop units and debris by section 3 when it is built.
+- **ADR 0004:** collapse drops units and debris by section 3 ([ADR 0055](0055-collapse-and-easy-breaking.md)).
 
 ## Decided questions (2026-12-20)
 

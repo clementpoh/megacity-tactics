@@ -54,9 +54,9 @@ Use 0040 for the current targeting interface. See 0035 and 0036 for specific con
 
 ## Maps and terrain
 
-Start with 0034 for the six contracts and section controls. Use 0036 for interactions, displacement and falling.
+Start with 0034 for the six contracts and section controls. Use 0036 for interactions, displacement and falling, and 0055 for collapse.
 
-[0032 Room assembly and floors](0032-map-generation.md) · [0034 Section operations and controls](0034-section-operations.md) · [0004 Tile destruction](0004-tile-destruction-on-3d-grid.md) · [0010 Surfaces](0010-surfaces.md) · [0026 Tanks and blasts](0026-gas-and-water-tanks.md) · [0036 Interactive terrain and falling](0036-interactive-terrain-forced-movement-and-falling.md)
+[0032 Room assembly and floors](0032-map-generation.md) · [0034 Section operations and controls](0034-section-operations.md) · [0004 Tile destruction](0004-tile-destruction-on-3d-grid.md) · [0010 Surfaces](0010-surfaces.md) · [0026 Tanks and blasts](0026-gas-and-water-tanks.md) · [0036 Interactive terrain and falling](0036-interactive-terrain-forced-movement-and-falling.md) · [0055 Collapse and easy breaking](0055-collapse-and-easy-breaking.md)
 
 [Design](../design/tactical.md#maps-and-destruction) · [Rules and tests](../design/implemented.md#maps-and-terrain)
 
