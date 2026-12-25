@@ -2251,9 +2251,11 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
     let id = UnitId(10);
     for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
+        // One blow has to be enough, and the Borer's hide stops part of it.
+        let hp = if kind == UnitKind::Borer { 2 } else { 4 };
         let mut app = app_with_models(state(vec![
             Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
-            Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East).with_kind(kind),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), hp, 1, Facing::East).with_kind(kind),
         ]));
         app.update();
         let root = marker(&mut app, id);

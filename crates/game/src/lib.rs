@@ -180,8 +180,26 @@ struct MapBlueprint(TileGrid);
 /// Where the game's shipped assets live: the crate's `assets` folder, fixed at compile time.
 /// Bevy otherwise looks next to the binary, which hides every model when the game is run from
 /// `target/debug` (ADR 0019 playtest).
+///
+/// Every app that loads these files asks for this path while it is being put together, so this
+/// also makes the loader's threads before Bevy can make smaller ones.
 pub fn asset_root() -> std::path::PathBuf {
+    roomy_loader();
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets")
+}
+
+/// Give the asset threads a deep stack. A model waits for its textures by running other loads
+/// on the same thread, so enough models at once overflow the usual 2 MB and end the game.
+fn roomy_loader() {
+    use bevy::tasks::{IoTaskPool, TaskPoolBuilder, available_parallelism};
+    IoTaskPool::get_or_init(|| {
+        TaskPoolBuilder::new()
+            // Bevy's own share: a quarter of the cores, from one to four.
+            .num_threads(((available_parallelism() + 2) / 4).clamp(1, 4))
+            .thread_name("IO Task Pool".into())
+            .stack_size(16 * 1024 * 1024)
+            .build()
+    });
 }
 
 /// The map's size in cells, for clamping the camera's pan.
