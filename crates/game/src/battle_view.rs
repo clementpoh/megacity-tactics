@@ -13,6 +13,7 @@ use std::time::Duration;
 mod callouts;
 pub(crate) mod early_ward;
 mod feedback;
+mod field_kit;
 mod follow;
 mod hud;
 pub(crate) mod icons;
@@ -877,6 +878,8 @@ pub fn publish_grid(
 #[derive(Component, PartialEq, Eq)]
 pub struct FieldDress {
     identity: sim::soldiers::SoldierId,
+    main: sim::equipment::MainWeapon,
+    secondary: sim::equipment::Secondary,
     armour: sim::equipment::Armour,
     pack: sim::equipment::Backpack,
 }
@@ -892,6 +895,8 @@ impl FieldDress {
         let kit = unit.loadout().unwrap_or_default();
         Some(Self {
             identity,
+            main: kit.main,
+            secondary: kit.secondary,
             armour: kit.armour,
             pack: kit.backpack,
         })
@@ -1845,6 +1850,8 @@ impl Plugin for BattlePlugin {
                         dropped::sync,
                         goods::sync,
                         free_hands,
+                        field_kit::belts,
+                        field_kit::held_props,
                         carry_agents,
                         passage::gallery,
                         passage::sync,
@@ -2667,6 +2674,7 @@ pub struct UnitAssets {
     models: BTreeMap<Actor, Handle<WorldAsset>>,
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
     kits: BTreeMap<&'static str, Handle<WorldAsset>>,
+    parts: field_kit::Parts,
     carbine: Handle<WorldAsset>,
     pistol: (Handle<Mesh>, Handle<StandardMaterial>),
 }
@@ -2709,6 +2717,7 @@ fn unit_assets(
         models: BTreeMap::new(),
         locomotion: HashMap::new(),
         kits,
+        parts: field_kit::Parts::new(&server),
         carbine: crate::models::scene(&server, "carbine"),
         pistol: (
             server.add(Cuboid::default().into()),
@@ -2881,26 +2890,24 @@ fn start_figure_player(
             }
         }
     }
-    if armed
-        && let Some(marker) = marker
-        && let Some(socket) = children.iter_descendants(entity).find(|&child| {
-            names
-                .get(child)
-                .is_ok_and(|name| name.as_str() == "carbine_socket")
-        })
-    {
-        commands.spawn((
-            ChildOf(socket),
-            GunVisual(marker.0, Vec3::new(0., 0.047, 0.245)),
-            WorldAssetRoot(assets.carbine.clone()),
-            Visibility::Inherited,
-        ));
-    }
     let held = |name: &str| {
         children
             .iter_descendants(entity)
             .find(|&child| names.get(child).is_ok_and(|n| n.as_str() == name))
     };
+    if let (Some(dress), Some(marker)) = (dress, marker) {
+        if let Some((_, bones)) = crate::models::motion::rig(entity, &children, &names) {
+            let bone = |label: &str| {
+                bones
+                    .iter()
+                    .find(|&id| names.get(id).is_ok_and(|n| n.as_str() == label))
+            };
+            field_kit::suit(&mut commands, &assets.parts, marker.0, bone, dress);
+        }
+        if armed && let Some(socket) = held("carbine_socket") {
+            field_kit::held(&mut commands, &assets, socket, marker.0, dress);
+        }
+    }
     if pistol && let Some(marker) = marker {
         let gun = sim
             .as_ref()
@@ -2956,13 +2963,19 @@ struct GunVisual(UnitId, Vec3);
 fn free_hands(
     sim: Res<BattleSim>,
     playback: Res<CombatPlayback>,
-    mut props: Query<(&GunVisual, &mut Visibility)>,
+    mut props: Query<(&GunVisual, Has<field_kit::Sidearm>, &mut Visibility)>,
 ) {
     let Some(battle) = sim.battle() else { return };
-    for (prop, mut visible) in &mut props {
-        let hidden = battle.carrying(prop.0)
+    for (prop, small, mut visible) in &mut props {
+        let drawn = playback
+            .shot()
+            .is_some_and(|(id, shot, _)| id == prop.0 && shot.sidearm);
+        let hidden = small != drawn
+            || battle.carrying(prop.0)
             || battle.unit(prop.0).is_some_and(|u| u.carrier().is_some())
-            || playback.gesture(prop.0).is_some();
+            || playback
+                .gesture(prop.0)
+                .is_some_and(|(g, _)| g.task != hands::Task::Reload);
         visible.set_if_neq(if hidden {
             Visibility::Hidden
         } else {
