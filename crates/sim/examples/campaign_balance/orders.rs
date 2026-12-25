@@ -570,6 +570,17 @@ pub(super) fn run(
     strategy: Strategy,
     context: impl std::fmt::Display,
 ) -> Result<Option<(MissionReport, bool)>, String> {
+    Ok(run_with_rounds(plan, initial, strategy, context)?
+        .map(|(report, withdrew, _)| (report, withdrew)))
+}
+
+/// Include the terminal round for comparisons of matched deployments.
+pub(super) fn run_with_rounds(
+    plan: MissionPlan,
+    initial: replay::SimState,
+    strategy: Strategy,
+    context: impl std::fmt::Display,
+) -> Result<Option<(MissionReport, bool, u32)>, String> {
     let Strategy {
         loud,
         first_out,
@@ -614,7 +625,13 @@ pub(super) fn run(
                 .active()
                 .filter(|&id| b.unit(id).is_some_and(|u| u.side() == Side::Squad))
             {
-                let command = replay::Command::Battle(Command::Abandon { unit });
+                // Once the field is clear only Secure is legal, even
+                // if the script stalled before finishing the objective.
+                let command = replay::Command::Battle(if b.holds_field() {
+                    Command::Secure { unit }
+                } else {
+                    Command::Abandon { unit }
+                });
                 apply(&mut state, &command).map_err(|e| format!("withdrawal refused: {e:?}"))?;
                 log.push(command);
                 withdrew = true;
@@ -645,7 +662,7 @@ pub(super) fn run(
                 if report != mission_report(&rebuilt, plan.context) {
                     return Err(format!("report diverged on replay: {plan:?}"));
                 }
-                return Ok(Some((report, withdrew)));
+                return Ok(Some((report, withdrew, b.round_number())));
             }
             stall = Some(describe_stall(plan, &rebuilt, &log, &memory)?);
         }

@@ -508,6 +508,9 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     if north {
         lift_bank(high, site, gate);
     }
+    if north && market::junction(site) {
+        market::arch(high, v(threshold_x(site), 0., -12.));
+    }
     if site.area() == Area::Assembly {
         senate::chamber(base, high, gate, quarter);
         return;
@@ -551,7 +554,11 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
                 base.block(q + v(k, 0., 0.09), v(0.061, 1.36, 0.09), 0., SHADE);
             }
         }
-        if lift {
+        // A narrow pitch beside the lift, two full pitches round the corner.
+        if market::junction(site) && matches!((quarter, j), (0, -2) | (1, 2 | 3)) {
+            base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
+            market::booth(base, high, p, j);
+        } else if lift {
             base.block(p + v(0., -0.36, -2.32), v(3.46, 0.41, 4.6), 0., IRON);
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);

@@ -825,8 +825,10 @@ impl Fitting {
             Look::Part(Shape::Slab, Shade::Floor | Shade::WoodFloor)
         ) && !grid.is_exit(pos)
         {
-            if area == Market && site.wing() == sim::sites::Wing::Front && pos.z == 0 {
-                return None;
+            if market::junction(site) && pos.z == 0 {
+                // Clear the raised kerb and street furniture across the lift
+                // and fruit stalls. Retain the rest of the original plaza.
+                return market::apron(pos).then_some(Self::Floor(site));
             }
             if basins::contains(site, grid, pos) {
                 return Some(Self::Basin(basins::edges(site, grid, pos)));
