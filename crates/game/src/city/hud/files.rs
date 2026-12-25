@@ -23,7 +23,7 @@ pub(in crate::city) use captives::live_finding;
 pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub(crate) use loadout::difference;
-pub(in crate::city) use loadout::{Rack, step};
+pub(in crate::city) use loadout::{Rack, from_ferrymen, step};
 pub(in crate::city) use research::Shelf;
 use sim::{battle::Outcome, sites::Area};
 

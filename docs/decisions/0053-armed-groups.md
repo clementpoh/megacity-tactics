@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen, the Sumpers and the Ferrymen built, and the lender
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen, the Sumpers and the Ferrymen built, and the lender and the Ferrymen's market
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -91,6 +91,14 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **The crate is worth 15 funds and letting it go costs nothing** (proposed). A penalty would make it another objective instead of a temptation.
 - **They are the easiest group, at 0.9% of missions lost against 13.4%.** That follows from the agreed behaviour, because a patrol that ignores the squad rarely hurts it.
 - **Campaign journal 58 and tactical recording 48.** The crate is part of the starting state, so an older save or recording plays on without one.
+
+## The Ferrymen's market built (2026-12-25)
+
+- **Scarce guns and plate at 25 funds, to anyone.** It is the way round a maker who refuses, at two thirds more than the maker's 15.
+- **It costs only money** (Claude's pick). A hidden price in standing or secrecy would make a safety net into a second penalty for having angered somebody.
+- **Shown only when it is useful.** The card names the Ferrymen once the maker refuses, because until then the maker is always cheaper.
+- **The Bureau cannot sell to them yet.**
+- **Campaign journal 60** records what was bought from them.
 
 ## Consequences
 
