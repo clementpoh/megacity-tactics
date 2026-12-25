@@ -104,7 +104,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 ## Principles
 
 - **Loadout is a political choice.** Each gear family belongs to a faction (see [Research structure](narrative/story.md#research-structure)), so what a soldier carries says whom the agency depends on.
-- **Every item adds a verb.** Gear that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. A better number may come with a new verb, never alone.
+- **Every item adds a verb.** Gear that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. A better number may come with a new verb, never alone. Vests and the composite vest already bend this: they only add armour points.
 - **No inventory busywork.** No weight tables and no item tetris. Ammunition is counted in magazines, not rounds. Loadouts persist and refill themselves from the armoury.
 - **The city pays for what the fight uses.** Matter is scarce, so worn armour, spent charges and lost guns cost the agency money and dependence after the mission.
 
@@ -215,7 +215,7 @@ Backpacks can be picked up from the dead like any item. The prototype has no bac
 
 **No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
 
-**Melee** keeps ADR 0019's rules (base hit 100, flank bonus). A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: a stun baton knocks down (ADR 0009) for taking captives, a Caisson breaching tool damages walls and props in melee.
+**Melee** keeps ADR 0019's flank bonus over the base hit of 80, so a flank always hits. A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: the stun baton (built) knocks out instead of killing, for taking captives, and a Caisson breaching tool damages walls and props in melee.
 
 **Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none (a suppressed weapon is the one quiet way to shoot, see [Loudness](#loudness)). That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
 

@@ -282,7 +282,7 @@ impl Battle {
         };
         let path = match target {
             Some((_, at)) => neighbours_on_level(at)
-                .filter(|&p| orthogonal_neighbour(grid, p, at))
+                .filter(|&p| self.in_order_reach(grid, p, at))
                 .filter_map(route)
                 .min_by_key(|path| path.cost),
             None if from != *post => route(*post),
@@ -300,7 +300,7 @@ impl Battle {
         if let Some((civilian, at)) = target
             && self
                 .unit(id)
-                .is_some_and(|u| orthogonal_neighbour(grid, u.pos(), at))
+                .is_some_and(|u| self.in_order_reach(grid, u.pos(), at))
             && let Some(ap) = self.ap_of(id).spend(u16::from(EVACUATE_AP) * UNITS_PER_AP)
             && self.crowd.order_evacuation(civilian).is_ok()
         {

@@ -10,7 +10,7 @@
 
 use std::collections::VecDeque;
 
-use super::{Blast, BlastProfile, Damage, GridPos, TileGrid, neighbours_on_level};
+use super::{Blast, BlastProfile, Damage, GridPos, PartKind, TileGrid, neighbours_on_level};
 
 impl TileGrid {
     /// Set off an explosion at `source` with `profile`, and report everything it did,
@@ -32,8 +32,12 @@ impl TileGrid {
             return;
         };
         // A charge stuck to a wall or prop hits it first.
-        if profile.source_damage > 0 && !self.holds_surface(origin) {
-            self.damage_into(source, profile.source_damage, out);
+        if profile.source_damage > 0 {
+            if self.breaks_through(source) {
+                self.blow_through(source, profile.source_damage, out);
+            } else if !self.holds_surface(origin) {
+                self.damage_into(source, profile.source_damage, out);
+            }
         }
         let (area, edge) = self.blast_reach(source, profile.radius);
         if profile.fire {
@@ -44,12 +48,26 @@ impl TileGrid {
         out.blasts.push(Blast {
             source,
             profile,
-            area,
+            area: area.clone(),
         });
         if profile.area_damage > 0 {
             for (_, p) in edge {
                 self.damage_into(p, profile.area_damage, out);
             }
+            for p in area {
+                if self.breaks_through(p) {
+                    self.blow_through(p, profile.area_damage, out);
+                }
+            }
+        }
+    }
+
+    /// Damage a raised floor. One already covered in rubble gives way at once.
+    fn blow_through(&mut self, p: GridPos, damage: u16, out: &mut Damage) {
+        if self.get(p).is_some_and(|c| c.kind == PartKind::Rubble) {
+            out.fallen.extend(self.open_hole(p));
+        } else {
+            self.damage_into(p, damage, out);
         }
     }
 

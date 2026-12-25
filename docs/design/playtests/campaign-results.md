@@ -4,11 +4,26 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Collapse and easy breaking on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../../decisions/0055-collapse-and-easy-breaking.md)
+
+Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaigns that took cases in each group.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls | Property damage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sturdy furniture and floors (`pre-collapse`) | 1,654 | 284 | 284 / 1,938 = 14.7% | 183 | 37 | 7,910 |
+| Easy breaking and collapse (`team`) | 1,680 | 261 | 261 / 1,941 = 13.4% | 180 | 37 | 27,285 |
+
+**No clear change in difficulty.** The gap is 1.2 points, and one standard error is about 1.1. The script never sets charges, shoots at parts on purpose or drops a floor under anyone, so it mostly measures glass and furniture that give way to stray shots. It cannot say how strong a planned collapse is.
+
+**Missions cost about three times as much in broken property**: 27,285 / 1,941 = 14.1 a mission, against 7,910 / 1,938 = 4.1. Final standing did not clearly move.
 
 ## Starting in pairs on 2026-12-24
 

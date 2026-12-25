@@ -90,7 +90,7 @@ impl Landing {
 }
 
 impl Battle {
-    fn landing(
+    pub(super) fn landing(
         &self,
         g: &TileGrid,
         hole: GridPos,
@@ -154,7 +154,13 @@ impl Battle {
         }
         self.hurt_at(e, land.impact, land.damage);
     }
-    fn relocate(&mut self, g: &mut TileGrid, e: &mut ActionEffects, from: GridPos, land: Landing) {
+    pub(super) fn relocate(
+        &mut self,
+        g: &mut TileGrid,
+        e: &mut ActionEffects,
+        from: GridPos,
+        land: Landing,
+    ) {
         let to = land.at;
         let id = self
             .units
@@ -516,11 +522,12 @@ impl Battle {
     }
     /// Project only the provided (observed) blast chain. Resolve each impact
     /// on its own copy so unit order, intervening walls and rails agree with play.
-    pub fn blast_motion(&self, grid: &TileGrid, blasts: &[Blast]) -> Vec<Event> {
+    pub fn blast_motion(&self, grid: &TileGrid, damage: &Damage) -> Vec<Event> {
         let mut scratch = self.clone();
         let mut board = grid.clone();
         let mut effects = ActionEffects {
-            blasts: blasts.to_vec(),
+            blasts: damage.blasts.clone(),
+            fallen: damage.fallen.clone(),
             ..ActionEffects::default()
         };
         scratch.resolve_hazards(&mut board, &mut effects);

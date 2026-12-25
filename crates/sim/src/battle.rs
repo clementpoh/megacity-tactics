@@ -41,6 +41,7 @@ pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
     large_stoker_study, stoker_study,
 };
+mod collapse;
 pub mod early_ward;
 pub mod shift;
 pub mod taps;
@@ -228,6 +229,9 @@ pub(crate) struct ActionEffects {
     /// civilians in them so far.
     pub(crate) blasts: Vec<Blast>,
     blasts_resolved: usize,
+    /// Raised floors that gave way, and how many have landed so far (ADR 0055).
+    pub(crate) fallen: Vec<crate::grid::Fallen>,
+    fallen_resolved: usize,
     /// Scrutiny of the loudest shot this command fired.
     pub(crate) gunfire: u32,
 }
@@ -244,6 +248,7 @@ impl ActionEffects {
         }
         self.isolated.extend(damage.isolated);
         self.blasts.extend(damage.blasts);
+        self.fallen.extend(damage.fallen);
     }
 
     /// Record damage to the part at `at`. A part broken by an attack is violence seen at
@@ -752,6 +757,9 @@ pub struct Battle {
     /// Hired hands who went home. Nobody saw them die.
     walked_out: Vec<UnitId>,
     pub(crate) amphibious_silt: bool,
+    /// Agents and civilians share the fire and first aid rules, and evacuation orders
+    /// reach the eight neighbours (ADR 0028, sections 5 and 11).
+    pub(crate) even_rescue: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -836,6 +844,7 @@ impl Battle {
             posts: Default::default(),
             walked_out: Vec::new(),
             amphibious_silt: true,
+            even_rescue: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -966,11 +975,13 @@ impl Battle {
 
     pub(crate) fn use_legacy_injuries(&mut self) {
         self.crowd.legacy_injuries = true;
+        self.even_rescue = false;
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
         self.crowd.hides = enabled;
         self.crowd.unrest = enabled;
+        self.crowd.queues = enabled;
     }
     /// Whether people use cover on their own (ADR 0025, amended 2026-12-23).
     pub fn uses_cover(&self) -> bool {
@@ -979,6 +990,29 @@ impl Battle {
     /// Whether people run out through a hazard and a fleeing crowd draws scrutiny (ADR 0028).
     pub fn counts_unrest(&self) -> bool {
         self.crowd.unrest
+    }
+    /// Whether people wait behind others leaving by the same exit (ADR 0025).
+    pub fn queues_at_exits(&self) -> bool {
+        self.crowd.queues
+    }
+    pub(crate) fn forget_queues(&mut self) {
+        self.crowd.queues = false;
+    }
+    pub(crate) fn forget_exits(&mut self) {
+        self.crowd.persistent_exits = false;
+    }
+    /// Whether a burning agent can be saved like a civilian, and evacuation orders work
+    /// diagonally (ADR 0028, sections 5 and 11).
+    pub fn even_rescue(&self) -> bool {
+        self.even_rescue
+    }
+    /// Whether someone at `from` is close enough to order `to` out.
+    pub fn in_order_reach(&self, grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+        if self.even_rescue {
+            in_melee_reach(grid, from, to)
+        } else {
+            orthogonal_neighbour(grid, from, to)
+        }
     }
     pub(crate) fn forget_unrest(&mut self) {
         self.crowd.unrest = false;
@@ -1775,7 +1809,7 @@ impl Battle {
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
         let target_pos = target.pos();
-        if !orthogonal_neighbour(grid, unit.pos, target_pos) {
+        if !self.in_order_reach(grid, unit.pos, target_pos) {
             return Err(BattleError::OutOfRange);
         }
         let ap = self
@@ -1834,28 +1868,34 @@ impl Battle {
     ///
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
     fn resolve_hazards(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
-        self.broken_mounts(grid, effects);
-        while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
-            effects.blasts_resolved += 1;
-            let victims: Vec<_> = self
-                .units()
-                .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
-                .map(Unit::id)
-                .collect();
-            // A carrier and their passenger share a cell. Resolve each body once.
-            for id in victims {
-                let damage = self.soak(id, blast.profile.unit_damage, effects);
-                self.hurt_unit(effects, id, damage);
-            }
-            self.crowd
-                .injure(&blast.area, blast.source, blast.profile.unit_damage);
-            effects.acts.push(Act {
-                at: blast.source,
-                noise: Noise::Explosion,
-                seen: Vec::new(),
-            });
-            self.knockback(grid, effects, &blast);
+        loop {
             self.broken_mounts(grid, effects);
+            while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
+                effects.blasts_resolved += 1;
+                let victims: Vec<_> = self
+                    .units()
+                    .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
+                    .map(Unit::id)
+                    .collect();
+                // A carrier and their passenger share a cell. Resolve each body once.
+                for id in victims {
+                    let damage = self.soak(id, blast.profile.unit_damage, effects);
+                    self.hurt_unit(effects, id, damage);
+                }
+                self.crowd
+                    .injure(&blast.area, blast.source, blast.profile.unit_damage);
+                effects.acts.push(Act {
+                    at: blast.source,
+                    noise: Noise::Explosion,
+                    seen: Vec::new(),
+                });
+                self.knockback(grid, effects, &blast);
+                self.broken_mounts(grid, effects);
+            }
+            self.bring_down(grid, effects);
+            if effects.blasts_resolved == effects.blasts.len() {
+                break;
+            }
         }
         // Rehydrate on contact, including flooding during another unit's action.
         for (unit, _) in &mut self.units {
@@ -2617,7 +2657,8 @@ impl Battle {
     }
 
     /// Burn damage at the start of the unit's turn, counting the burn down. A burn that
-    /// kills removes the unit, which can decide the battle.
+    /// kills removes the unit, which can decide the battle. An agent who is already down
+    /// loses time instead (`burn_down_agent`).
     fn tick_burn(&mut self, id: UnitId, effects: &mut ActionEffects) {
         let Some(turns) = self.status_turns(id, Status::Burning) else {
             return;
@@ -2636,7 +2677,7 @@ impl Battle {
                 });
             }
         }
-        if remaining == 0 {
+        if remaining == 0 && !self.burn_down_agent(id, effects) {
             self.lethal(id, effects);
         }
     }

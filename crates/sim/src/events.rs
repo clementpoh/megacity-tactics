@@ -29,6 +29,12 @@ pub enum Event {
         to: GridPos,
         damage: u16,
     },
+    /// Part of a raised floor fell from `at` and hit `to` (ADR 0055).
+    Collapsed {
+        at: GridPos,
+        to: GridPos,
+        kind: crate::grid::PartKind,
+    },
     Slam {
         at: GridPos,
         damage: u16,

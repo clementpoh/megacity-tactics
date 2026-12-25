@@ -70,4 +70,4 @@ Open: how many levels and story levels there are; whether deeper rooms are worth
 
 ## Consequences
 
-The player can let a mission day pay for construction time, or wait and risk losing a case. The ledger reflects the same funding balance as cover-ups and grants. The rendered rooms show which work has finished. Campaign saves now preserve work orders and completed rooms (ADR 0034). Persistent damage, staffing, research and leasing outposts remain future work.
+The player can let a mission day pay for construction time, or wait and risk losing a case. The ledger reflects the same funding balance as cover-ups and grants. The rendered rooms show which work has finished. Campaign saves now preserve work orders and completed rooms (ADR 0034). Research, staff and leased outposts have been built since. Persistent damage remains future work.

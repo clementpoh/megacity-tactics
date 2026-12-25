@@ -212,6 +212,7 @@ impl Pending {
                 | Event::DroppedGear { .. }
                 | Event::Took { .. }
                 | Event::Slam { .. }
+                | Event::Collapsed { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
                 | Event::ArmourHit { .. }
@@ -400,6 +401,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
     };
     match event {
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
+        Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
         Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
             visible.contains(at)
         }

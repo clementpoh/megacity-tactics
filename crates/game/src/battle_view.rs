@@ -309,6 +309,21 @@ impl BattleSim {
         } else {
             state.without_unrest()
         };
+        let state = if start.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
+        let state = if start.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
+        let state = if start.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
+        };
         self.begin(
             plan,
             if start.extraction {
@@ -1534,7 +1549,9 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::BattleOver => "The battle is over. Open the mission menu to restart.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
-            BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
+            BattleError::NotTargetable => {
+                "Not a target: only walls and props can be attacked. A charge can bring down a raised floor."
+            }
             BattleError::UnknownCivilian => "No civilian like that nearby.",
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",
@@ -3529,7 +3546,10 @@ fn mouse_click(
             target: patient.id(),
         };
         aim.prompts.clear();
-        aim.text = match patient.down() {
+        aim.text = match b.care_deadline(grid, patient.id()) {
+            Some(Down::Unconscious(_)) if b.threatened_by_fire(grid, patient.id()) => {
+                Some("Stable · the fire will restart the bleeding".into())
+            }
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Restrained) => Some("Restrained".into()),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {

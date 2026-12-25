@@ -1005,7 +1005,7 @@ impl Layout<'_> {
             .units()
             .filter(|u| u.side() == Side::Squad && u.down().is_some())
         {
-            let (label, turns, color) = match patient.down() {
+            let (label, turns, color) = match b.care_deadline(sim.state().grid(), patient.id()) {
                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
                 Some(Down::Unconscious(_)) if patient.id() == SURVIVOR => ("Recover", 0, GOLD),
                 Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable", 0, MINT),
@@ -1459,7 +1459,7 @@ impl Layout<'_> {
                             !b.extraction_enabled() && u.side() == Side::Squad && u.down().is_some()
                         }) {
                             use sim::soldiers::Down;
-                            let (label, turns, color) = match patient.down() {
+                            let (label, turns, color) = match b.care_deadline(sim.state().grid(), patient.id()) {
                                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
                                 Some(Down::Unconscious(n)) => ("Waking", n, MINT),
                                 Some(Down::Restrained) | None => continue,

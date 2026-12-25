@@ -109,6 +109,20 @@ impl Location {
         })
     }
 
+    /// Whether the furniture at `p` is a bed or a sofa: wood and cloth, whatever the room's
+    /// other fittings are made of. Follows what the game draws there.
+    fn upholstered(self, rooms: Option<crate::assembly::Assembly>, p: GridPos) -> bool {
+        match (self.area(), self.plan_position(p)) {
+            (Residence | Detention, _) => true,
+            (Hospital, None) => p.z == 0 && p.y == 1,
+            (Hospital, Some((x, y))) => match rooms {
+                Some(rooms) => rooms.kind(x, y) == Some(crate::grid::RoomKind::Ward),
+                None => y >= 2,
+            },
+            _ => false,
+        }
+    }
+
     pub fn mission(self, owner: FactionId, heat: u32, seed: u64) -> SimState {
         self.operation(owner, heat, seed, crate::objectives::Task::Combat, None)
     }
@@ -562,6 +576,7 @@ impl Location {
         for (id, beat) in beats {
             let _ = battle.set_beat(id, beat);
         }
+        grid.soften(|p| self.upholstered(rooms, p));
         dispatch(self, grid.build(), battle, heat, seed, task, team)
     }
 }

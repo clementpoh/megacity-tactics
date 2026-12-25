@@ -156,7 +156,8 @@ fn golden_replay_of_a_fixed_mission() {
             amount: 99,
         },
     ];
-    let end = replay(start(42), &log);
+    // Recorded before ADR 0055. Old recordings must keep reaching this hash.
+    let end = replay(start(42).without_collapse(), &log);
     insta::assert_debug_snapshot!("golden_fixed_mission_collateral", end.collateral());
     insta::assert_snapshot!(
         "golden_fixed_mission_hash",

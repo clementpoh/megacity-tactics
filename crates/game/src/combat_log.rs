@@ -45,11 +45,27 @@ pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
     }
 }
 
+/// What fell, over how many tiles, and how far.
+fn collapse_line(kind: PartKind, tiles: usize, levels: u8) -> String {
+    let what = match kind {
+        PartKind::Wall => "Wall",
+        PartKind::Prop => "Prop",
+        PartKind::Floor | PartKind::Rubble | PartKind::Stairs => "Floor",
+    };
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    format!(
+        "{what} collapsed · {tiles} tile{} fell {levels} level{}",
+        s(tiles),
+        s(levels.into())
+    )
+}
+
 /// One line for an event, in the player's terms.
 pub fn line_for(event: &Event, units: &[Unit]) -> String {
     match event {
         Event::Slam { damage, .. } => format!("Collision · {damage} damage"),
         Event::Rail { .. } => "Railing broken".into(),
+        Event::Collapsed { at, to, kind } => collapse_line(*kind, 1, at.z - to.z),
         Event::Displaced { from, to, damage } => {
             if from.z != to.z {
                 format!("Fall · {} levels · {damage} damage", from.z.abs_diff(to.z))
@@ -275,7 +291,24 @@ impl CombatLog {
             .iter()
             .filter(|e| matches!(e,Event::Moved{unit,..} if Some(*unit)==thrown))
             .count();
+        let collapse = |event: &Event| match event {
+            // A floor blown apart falls as rubble. It is one collapse all the same.
+            Event::Collapsed { at, to, kind } => {
+                let floor = *kind == PartKind::Rubble;
+                Some((if floor { PartKind::Floor } else { *kind }, at.z - to.z))
+            }
+            _ => None,
+        };
         for (i, event) in events.iter().enumerate() {
+            // A deck comes down a tile at a time. Report it once for each kind and drop.
+            if let Some(piece) = collapse(event) {
+                let same = |e: &&Event| collapse(e) == Some(piece);
+                if !events[..i].iter().any(|e| same(&e)) {
+                    let tiles = events.iter().filter(same).count();
+                    self.push(collapse_line(piece.0, tiles, piece.1));
+                }
+                continue;
+            }
             if let Event::Killed { unit } = event
                 && events[..i].last()
                     == Some(&Event::Drying {
