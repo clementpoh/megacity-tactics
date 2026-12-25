@@ -1632,7 +1632,8 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle() {
                     for charge in b.charges() {
-                        p.spawn(f.label(super::charge_line(b, charge.placer, charge.round), 13., GOLD, true));
+                        let tint = if charge.theirs { CORAL } else { GOLD };
+                        p.spawn(f.label(super::charge_line(b, charge), 13., tint, true));
                     }
                     for (owner, _) in b.drones() {
                         let who = super::field_name(b, owner);

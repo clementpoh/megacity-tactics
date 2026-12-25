@@ -273,6 +273,9 @@ pub struct MissionPlan {
     /// Whether the Ferrymen come for a crate (ADR 0053). False for every other group, or a
     /// dispatch from before this rule.
     pub goods: bool,
+    /// Whether one of the Old Garrison has a breaching charge (ADR 0053). False for every
+    /// other group, or a dispatch from before this rule.
+    pub breach: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -706,6 +709,9 @@ impl MissionPlan {
         state.name_patrol(self.crew);
         if self.goods {
             state.place_goods();
+        }
+        if self.breach {
+            state.issue_charge();
         }
         state
     }
@@ -1265,6 +1271,7 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            breach: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1297,6 +1304,7 @@ impl Campaign {
         // Defenders keep their posts.
         plan.spread = plan.raid.is_none();
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
+        plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1358,6 +1366,14 @@ impl Campaign {
     pub fn recall_goods(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.goods = false;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the Old Garrison of journals through v61, who fought
+    /// like anyone else. Call it before the mission starts.
+    pub fn recall_breach(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.breach = false;
         Ok(*plan)
     }
 
@@ -1996,6 +2012,7 @@ impl crate::battle::trial::TrialKind {
             salvage: false,
             spread: false,
             goods: false,
+            breach: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

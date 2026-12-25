@@ -65,7 +65,7 @@ pub(super) fn keep(grid: &TileGrid, battle: &Battle, id: UnitId, post: GridPos) 
 /// any place beside it will do.
 fn to_post(grid: &TileGrid, battle: &Battle, me: &Unit, post: GridPos) -> Vec<Command> {
     let hazard = |p| {
-        if is_hazard(grid, me, p) {
+        if is_hazard(grid, battle, me, p) {
             HAZARD_DETOUR
         } else {
             0
@@ -139,7 +139,7 @@ pub(super) fn way_out(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Ve
                 exit,
                 |p| !battle.grid_free(p),
                 |p| {
-                    if near(p) || is_hazard(grid, me, p) {
+                    if near(p) || is_hazard(grid, battle, me, p) {
                         HAZARD_DETOUR
                     } else {
                         0

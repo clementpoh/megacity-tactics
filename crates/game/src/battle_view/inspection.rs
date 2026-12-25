@@ -106,6 +106,9 @@ pub(super) fn describe(
                     } else if b.fetching(u.id()).is_some() {
                         facts.push("Here for the crate".into());
                     }
+                    if b.sapping(u.id()) {
+                        facts.push("Has a breaching charge".into());
+                    }
                     if b.minds_its_business(u.id()) {
                         facts.push(format!("Leaves you alone beyond {ELBOW_ROOM} tiles"));
                     }

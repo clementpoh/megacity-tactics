@@ -433,6 +433,8 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
             .is_none_or(|u| u.side() == Side::Squad || u.cells().any(|p| visible.contains(&p)))
     };
     match event {
+        // Everyone hears a charge being fixed, and has to know where it is to get clear.
+        Event::PlacedCharge { .. } => true,
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
         Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
         Event::GasLeak { at }

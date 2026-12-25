@@ -47,7 +47,7 @@ fn walk(grid: &TileGrid, battle: &Battle, me: &Unit, main: GridPos) -> Option<(u
                 p,
                 |q| !battle.grid_free(q),
                 |q| {
-                    if is_hazard(grid, me, q) {
+                    if is_hazard(grid, battle, me, q) {
                         HAZARD_DETOUR
                     } else {
                         0

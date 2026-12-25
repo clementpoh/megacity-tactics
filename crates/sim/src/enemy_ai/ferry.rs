@@ -34,7 +34,7 @@ pub(super) fn next_order(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option
         at,
         |p| p != at && !battle.grid_free(p),
         |p| {
-            if is_hazard(grid, me, p) {
+            if is_hazard(grid, battle, me, p) {
                 HAZARD_DETOUR
             } else {
                 0

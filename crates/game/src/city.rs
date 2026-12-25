@@ -3162,6 +3162,7 @@ mod tests {
                 fields.remove("spread");
                 fields.remove("streetcraft");
                 fields.remove("goods");
+                fields.remove("breach");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3410,6 +3411,7 @@ mod tests {
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
         city.campaign.recall_goods().unwrap();
+        city.campaign.recall_breach().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
@@ -3648,6 +3650,7 @@ mod tests {
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
         city.campaign.recall_goods().unwrap();
+        city.campaign.recall_breach().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();

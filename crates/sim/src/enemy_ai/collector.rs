@@ -64,7 +64,7 @@ fn nearest_debtor(
                 c.pos(),
                 |p| p != c.pos() && !battle.grid_free(p),
                 |p| {
-                    if is_hazard(grid, me, p) {
+                    if is_hazard(grid, battle, me, p) {
                         HAZARD_DETOUR
                     } else {
                         0
