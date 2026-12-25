@@ -2,7 +2,6 @@
 //! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
-use crate::equipment::Belt;
 use crate::grid::CHARGE_BLAST;
 use crate::soldiers::Down;
 
@@ -22,7 +21,8 @@ pub struct Charge {
     pub at: GridPos,
     /// The round it was placed in. It goes off in the next one.
     pub round: u32,
-    /// Set by a Breacher: it breaks the part it is on and spares whoever is beside it.
+    /// Caisson's shaped charge, or any charge set by a Breacher: it breaks the part it is on
+    /// and spares whoever is beside it.
     pub shaped: bool,
     /// Set by a gunman, so the Bureau does not pay for what it breaks (ADR 0053).
     pub theirs: bool,
@@ -87,7 +87,7 @@ impl Battle {
         {
             *slot = Belt::None;
             // What a gunman uses up never came from the stores.
-            if unit.side == Side::Squad {
+            if unit.side == Side::Squad && !item.is_spent() {
                 self.note_used(item);
             }
         }
@@ -141,7 +141,7 @@ impl Battle {
         }
     }
 
-    /// Fix a breaching charge to an adjacent wall or prop, or to a raised floor beside or
+    /// Fix a breaching or shaped charge to an adjacent wall or prop, or to a raised floor beside or
     /// under the agent.
     pub(super) fn place(
         &mut self,
@@ -149,11 +149,11 @@ impl Battle {
         e: &mut ActionEffects,
         id: UnitId,
         at: GridPos,
+        item: Belt,
     ) -> Result<(), BattleError> {
-        let item = Belt::BreachingCharge;
         let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
         let (from, initiative) = (unit.pos, unit.initiative);
-        let shaped = unit.has_knack(Knack::Breacher);
+        let shaped = item == Belt::ShapedCharge || unit.has_knack(Knack::Breacher);
         let theirs = unit.side == Side::Enemy;
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
@@ -209,6 +209,12 @@ impl Battle {
         face_target(&mut self.units, id, from, at);
         if matches!(down, Some(Down::Bleeding(_))) {
             self.credit_guardian(grid, id, target);
+            self.assisted_recovery(
+                grid,
+                id,
+                at,
+                self.care_deadline(grid, target) == Some(Down::Bleeding(1)),
+            );
             self.credit_save(id, target);
         }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {

@@ -80,6 +80,7 @@ fn repack(game: &App, path: &std::path::Path) {
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("talents");
     attempt.remove("streetcraft").unwrap();
     attempt.remove("goods");
     attempt.remove("breach");
@@ -370,7 +371,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 50);
+    assert_eq!(header["version"], 52);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -427,6 +428,7 @@ fn only_legacy_recordings_default_to_pump_street() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("talents");
     header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("goods");
     header.as_object_mut().unwrap().remove("breach");
@@ -779,12 +781,13 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 50);
+    assert_eq!(old["version"], 52);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
     old.as_object_mut().unwrap().remove("salvage");
     old.as_object_mut().unwrap().remove("spread");
+    old.as_object_mut().unwrap().remove("talents");
     old.as_object_mut().unwrap().remove("streetcraft");
     old.as_object_mut().unwrap().remove("goods");
     old.as_object_mut().unwrap().remove("breach");
@@ -1092,7 +1095,80 @@ fn open_range_gear_goes_from_the_shop_to_a_mission_and_back_from_the_save() {
 
     // Nor could a recording from before it.
     let text = std::fs::read_to_string(&recording).unwrap();
-    let old = text.replacen(r#""version":50"#, r#""version":47"#, 1);
+    let (header, log) = text.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
+    header["version"] = 47.into();
+    header.as_object_mut().unwrap().remove("breach");
+    header.as_object_mut().unwrap().remove("talents");
+    let old = format!("{header}\n{log}");
+    std::fs::write(&recording, old).unwrap();
+    assert!(replay_file(&recording).is_err());
+}
+
+/// The items for friends came in recording version 52 (ADR 0058).
+#[test]
+fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
+    use sim::equipment::{Belt, Item, MainWeapon, Pouch};
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = app();
+    let (gun, gas) = (
+        Item::Main(MainWeapon::HeavyGun),
+        Item::Belt(Pouch::First, Belt::GasCanister),
+    );
+    {
+        let c = &mut game.world_mut().resource_mut::<CityLayer>().campaign;
+        assert!(c.buy(gun).is_err(), "nobody is a friend yet");
+        let mut after = c.clone();
+        for item in [gun, gas] {
+            // A clean mission for its maker, played out on a copy to keep the case open.
+            let faction = c.maker(item).and_then(|m| m.faction()).unwrap();
+            let mut open = after.districts().iter().map(|d| d.id);
+            let district = open.find(|&d| after.incident(d).is_some()).unwrap();
+            let plan = after.launch(district).unwrap();
+            let mut report = sim::results::mission_report(&plan.start(), plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.standing.faction = faction;
+            report.standing.from_outcome = 10;
+            let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+            report.soldiers = squad
+                .map(|agent| sim::soldiers::Service::returned(agent, 0, false))
+                .collect();
+            after.debrief(&report).unwrap();
+        }
+        let agent = after.roster().members()[0].soldier.id;
+        for item in [gun, gas] {
+            after.buy(item).unwrap();
+            after.equip(agent, item).unwrap();
+        }
+        *c = after;
+    }
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(dir.path().to_owned());
+    let (key, _) = open_district(&game);
+    tap(&mut game, key);
+    let mut sim = game.world_mut().resource_mut::<BattleSim>();
+    let unit = UnitId(1);
+    while sim.battle().unwrap().active() != Some(unit) {
+        sim.send(Command::EndTurn);
+    }
+    let agent = sim.battle().unwrap().unit(unit).unwrap();
+    assert_eq!(agent.loadout().unwrap().main, MainWeapon::HeavyGun);
+    let at = agent.pos();
+    sim.send(Command::Toss {
+        unit,
+        at,
+        item: Belt::GasCanister,
+    });
+    let used = sim.battle().unwrap().unit(unit).unwrap();
+    assert!(!used.holds(Belt::GasCanister));
+    let hash = state_hash(sim.state());
+    game.update();
+    let recording = std::fs::read_dir(dir.path()).unwrap().next().unwrap();
+    let recording = recording.unwrap().path();
+    assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
+    let text = std::fs::read_to_string(&recording).unwrap();
+    let old = text.replacen(r#""version":52"#, r#""version":51"#, 1);
     assert_ne!(old, text);
     std::fs::write(&recording, old).unwrap();
     assert!(replay_file(&recording).is_err());
@@ -1134,6 +1210,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
     assert!(attempt.remove("named").is_some());
     assert!(attempt.remove("salvage").is_some());
     assert!(attempt.remove("spread").is_some());
+    attempt.remove("talents");
     assert!(attempt.remove("streetcraft").is_some());
     attempt.remove("goods");
     attempt.remove("breach");
@@ -1186,6 +1263,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
     assert!(attempt.remove("named").is_some());
     assert!(attempt.remove("salvage").is_some());
     assert!(attempt.remove("spread").is_some());
+    attempt.remove("talents");
     assert!(attempt.remove("streetcraft").is_some());
     attempt.remove("goods");
     attempt.remove("breach");
@@ -1235,6 +1313,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("salvage");
     old["active"].as_object_mut().unwrap().remove("spread");
+    old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("goods");
     old["active"].as_object_mut().unwrap().remove("breach");
@@ -1285,6 +1364,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
     std::fs::write(&path, old.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("spread");
+    old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("goods");
     old["active"].as_object_mut().unwrap().remove("breach");
@@ -1345,6 +1425,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
     let journal = read();
     let mut old = journal.clone();
     old["version"] = 46.into();
+    old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("goods");
     old["active"].as_object_mut().unwrap().remove("breach");
@@ -1430,6 +1511,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
     attempt.remove("issued").unwrap();
     attempt.remove("salvage").unwrap();
     attempt.remove("spread").unwrap();
+    attempt.remove("talents");
     attempt.remove("streetcraft").unwrap();
     attempt.remove("goods");
     attempt.remove("breach");
@@ -1622,6 +1704,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -1812,6 +1895,10 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             entry["Selective"]
                 .as_object_mut()
                 .unwrap()
+                .remove("talents");
+            entry["Selective"]
+                .as_object_mut()
+                .unwrap()
                 .remove("streetcraft");
             entry["Selective"]
                 .as_object_mut()
@@ -1895,6 +1982,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -1945,6 +2033,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("talents");
     header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("goods");
     header.as_object_mut().unwrap().remove("breach");
@@ -2003,6 +2092,7 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -2091,6 +2181,7 @@ fn check_staffed_lineup(version: u8) {
         ("salvage", 39),
         ("spread", 46),
         ("fieldcraft", 52),
+        ("talents", 63),
         ("streetcraft", 56),
         ("goods", 58),
         ("breach", 62),
@@ -2128,6 +2219,7 @@ fn check_staffed_lineup(version: u8) {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("talents");
     header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("goods");
     header.as_object_mut().unwrap().remove("breach");
@@ -2330,6 +2422,7 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -2423,6 +2516,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -2494,6 +2588,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("talents");
     header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("goods");
     header.as_object_mut().unwrap().remove("breach");
@@ -2868,6 +2963,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         "salvage",
         "spread",
         "fieldcraft",
+        "talents",
         "streetcraft",
         "goods",
         "breach",
@@ -3120,6 +3216,51 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
     assert!(city(&load()).kits.is_empty());
 }
 
+#[test]
+fn a_v62_dispatch_keeps_streetcraft_without_new_abilities_on_reload() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v62.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let mut game = load();
+    let campaign = &city(&game).campaign;
+    let i = campaign
+        .districts()
+        .iter()
+        .position(|d| campaign.clone().launch(d.id).is_ok())
+        .unwrap();
+    tap(&mut game, KEYS[i]);
+    let mut plan = city(&game).campaign.mission().unwrap();
+    assert!(plan.lineup.unwrap().tracks_talents());
+    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
+    let fingerprint = state_hash(&city(&game).campaign.start_operation(plan));
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    old["version"] = 62.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
+    old["active"]
+        .as_object_mut()
+        .unwrap()
+        .remove("talents")
+        .unwrap();
+    old["active"]["start_hash"] = fingerprint.into();
+    old["active"]["hash"] = fingerprint.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    for _ in 0..2 {
+        let game = load();
+        assert_eq!(city(&game).campaign.mission(), Some(plan));
+        assert_eq!(
+            state_hash(game.world().resource::<BattleSim>().state()),
+            fingerprint
+        );
+    }
+}
+
 /// The Ferrymen of version 57 had no crate and fought like anyone else.
 #[test]
 fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
@@ -3146,6 +3287,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     let new = state_hash(state);
     plan.goods = false;
     plan.breach = false;
+    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert_eq!(before.battle().unwrap().goods(), None);
     let before = state_hash(&before);
@@ -3160,6 +3302,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("goods");
     old["active"].as_object_mut().unwrap().remove("breach");
+    old["active"].as_object_mut().unwrap().remove("talents");
     old["active"]["start_hash"] = before.into();
     old["active"]["hash"] = before.into();
     std::fs::write(&path, old.to_string()).unwrap();
@@ -3212,6 +3355,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     assert!(armed(state));
     let new = state_hash(state);
     plan.breach = false;
+    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert!(!armed(&before));
     let before = state_hash(&before);
@@ -3225,6 +3369,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     std::fs::write(&path, old.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("breach");
+    old["active"].as_object_mut().unwrap().remove("talents");
     old["active"]["start_hash"] = before.into();
     old["active"]["hash"] = before.into();
     std::fs::write(&path, old.to_string()).unwrap();

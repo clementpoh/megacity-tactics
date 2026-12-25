@@ -48,23 +48,22 @@ pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
 /// Visit the same rounded samples in either direction, reporting the first
 /// obstruction from the viewer. Keep corner and deck tests in canonical order.
 pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
-    trace_through(grid, from, to, false)
+    trace_through(grid, from, to, |_| false)
 }
 
 /// The path of a bullet: like `trace`, but steam and smoke hide a target without stopping a shot.
 pub fn trace_shot(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
-    trace_through(grid, from, to, true)
+    trace_through(grid, from, to, |_| true)
 }
 
-fn trace_through(
+pub(crate) fn trace_through(
     grid: &TileGrid,
     from: GridPos,
     to: GridPos,
-    ignore_haze: bool,
+    ignore_haze: impl Fn(Obstruction) -> bool,
 ) -> Result<(), Obstruction> {
-    let clear = ignore_haze
-        || (from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1);
-    if let Some(haze) = haze(grid, from).filter(|_| !clear) {
+    let clear = from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1;
+    if let Some(haze) = haze(grid, from).filter(|&o| !clear && !ignore_haze(o)) {
         return Err(haze);
     }
     walk(grid, from, to, |at| {
@@ -72,7 +71,7 @@ fn trace_through(
         {
             return Err(Obstruction::Wall(at));
         }
-        if let Some(haze) = haze(grid, at).filter(|_| !clear) {
+        if let Some(haze) = haze(grid, at).filter(|&o| !clear && !ignore_haze(o)) {
             return Err(haze);
         }
         Ok(())

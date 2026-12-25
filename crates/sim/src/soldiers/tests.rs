@@ -639,6 +639,7 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
         .unwrap()
         .members()
         .map(|before| Service {
+            joint: None,
             before,
             after: None,
             wounded: false,

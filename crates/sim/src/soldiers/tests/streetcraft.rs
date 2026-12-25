@@ -50,7 +50,19 @@ fn next_round(s: &mut SimState) {
 fn the_uncanny_slot_is_separate_from_the_three_ordinary_ones() {
     assert_eq!(UNCANNY_CAP, 1);
     let uncanny: Vec<_> = Knack::ALL.into_iter().filter(|k| k.uncanny()).collect();
-    assert_eq!(uncanny, [BorrowedEyes]);
+    assert_eq!(
+        uncanny,
+        [
+            BorrowedEyes,
+            WaterReader,
+            ColdReader,
+            HeatSense,
+            Matador,
+            Undertow,
+            BadFeeling,
+            DejaVu
+        ]
+    );
     let full = |extra: &[Knack]| {
         Knacks::checked(Knack::ALL.map(|k| {
             if [Quickdraw, Medic, Bouncer].contains(&k) || extra.contains(&k) {

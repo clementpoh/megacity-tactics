@@ -261,7 +261,18 @@ impl Battle {
             trial.encode(h);
         }
         if let Some(lineup) = self.lineup() {
-            h.write_u64(if lineup.tracks_streetcraft() {
+            if lineup.tracks_talents() {
+                self.encode_civic(h);
+                self.encode_field_skills(h);
+                self.encode_uncanny(h);
+                self.encode_pairs(h);
+                for mask in lineup.pairs() {
+                    h.write_u64(mask.into());
+                }
+            }
+            h.write_u64(if lineup.tracks_talents() {
+                0x524f5338
+            } else if lineup.tracks_streetcraft() {
                 0x524f5337
             } else if lineup.tracks_fieldcraft() {
                 0x524f5336
@@ -351,6 +362,8 @@ impl Battle {
             h.write_u64(0x524553435545);
         }
         self.encode_charges(h);
+        self.encode_chalk(h);
+        self.encode_drones(h);
         self.encode_salvage(h);
     }
 }

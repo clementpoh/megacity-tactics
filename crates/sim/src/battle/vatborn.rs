@@ -71,6 +71,7 @@ impl Battle {
         let (id, from) = (actor.id, actor.pos);
         if actor.haymaker.is_some() {
             // A vacated tile consumes the wind-up without choosing a replacement.
+            self.resolve_dodge(id);
             self.set_haymaker(id, None);
             effects.events.push(Event::HaymakerMiss { unit: id });
             return;
@@ -81,6 +82,7 @@ impl Battle {
                 .and_then(|other| actor.contact(grid, other))
         {
             face_target(&mut self.units, id, from, at);
+            self.mark_dodge(id, target, at, from);
             self.set_haymaker(id, Some(at));
         }
     }

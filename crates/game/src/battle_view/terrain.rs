@@ -267,6 +267,34 @@ impl Item {
                     targeting::charge(&mut aim.overlay, sim, memory, at, shaped, &mut text);
                     aim.text = Some(text);
                 }
+                Command::PlaceShaped { at, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::charge(&mut aim.overlay, sim, memory, at, true, &mut text);
+                    aim.text = Some(text);
+                }
+                Command::Gag { civilian, .. } if self.enabled => {
+                    aim.text = Some(format!(
+                        "{} · C{} will not count as a witness\nThe order is spent for good",
+                        self.title(),
+                        civilian.0
+                    ));
+                }
+                Command::Fly { to, .. } if self.enabled => {
+                    aim.landing = Some(to);
+                    aim.text = Some(format!(
+                        "{} · Shows the squad all it can see from there\nUntil this agent’s next turn · Gunmen can shoot it down",
+                        self.title()
+                    ));
+                }
+                Command::Chalk { at, .. } if self.enabled => {
+                    aim.overlay.risks.insert(at);
+                    aim.text = Some(format!(
+                        "{} · No horror walks through for {} rounds\nPeople still can · +{} spread in this district",
+                        self.title(),
+                        sim::battle::CHALK_ROUNDS,
+                        sim::battle::CHALK_SPREAD
+                    ));
+                }
                 Command::Stim { target, .. } => {
                     aim.text = Some(format!(
                         "{} · {} · up at once at {} HP\nUsed up · Still needs days to recover",
@@ -447,6 +475,12 @@ impl Item {
                     (Command::Throw { .. } | Command::Toss { .. }, BattleError::Blocked) => {
                         "This agent cannot see that tile from here."
                     }
+                    (Command::Chalk { .. }, BattleError::Unavailable) => {
+                        "This doorway has just been marked."
+                    }
+                    (Command::Fly { .. }, BattleError::Unavailable) => {
+                        "The drone is already there."
+                    }
                     (Command::Reload { .. }, BattleError::Unavailable) => "The cell is still full.",
                     (Command::Dose { .. }, BattleError::Unavailable) => {
                         "One is already at work, or there is no room for more AP."
@@ -488,6 +522,15 @@ fn taking(
         text.push_str(&format!("\nLeaves {} here", item_name(old).to_lowercase()));
         for line in crate::city::gear_difference(old, item) {
             text.push_str(&format!("\n{line}"));
+        }
+    }
+    if item == Gear::Main(sim::equipment::MainWeapon::HeavyGun) {
+        let second = actor.belt_slot(sim::equipment::Pouch::Second);
+        if second != Belt::None {
+            text.push_str(&format!(
+                "\nIt fills Belt 2, so the {} stays here too",
+                crate::symbols::belt_name(second).to_lowercase()
+            ));
         }
     }
     if let Gear::Armour(_) = item {
@@ -593,6 +636,45 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.gun(mode).map_or(0, |w| mode.cost_for(w, actor));
     let (icon, name, cost) = match cmd {
+        Command::Talent {
+            unit,
+            knack,
+            at,
+            choice,
+        } => {
+            let name = if knack == Knack::Wrestler && choice == 1 {
+                "Release hold"
+            } else if knack == Knack::IOweYou && b.assisting(unit, UnitId(choice.into())) {
+                "Cancel aid"
+            } else {
+                knack.name()
+            };
+            let cost = match knack {
+                Knack::Doorman
+                | Knack::IOweYou
+                | Knack::OldRoutine
+                | Knack::Matador
+                | Knack::Slipstream
+                | Knack::FollowThrough
+                | Knack::Sidestep
+                | Knack::FiremansLift
+                | Knack::LastOneOut => 0,
+                Knack::Wrestler if choice == 1 => 0,
+                Knack::FurnitureMover | Knack::Wrestler => SHOVE_AP * UNITS_PER_AP,
+                Knack::Leapfrog => b
+                    .unit(UnitId(choice.into()))
+                    .and_then(|ally| {
+                        Some(
+                            b.movement_cost(g, unit, actor.pos(), ally.pos())?
+                                + b.movement_cost(g, unit, ally.pos(), at)?
+                                + b.rise_units(unit),
+                        )
+                    })
+                    .unwrap_or_default(),
+                _ => UNITS_PER_AP,
+            };
+            (Icon::Confirm, name, cost)
+        }
         Command::Passage { order, .. } => {
             use sim::battle::taps::{ACTION_AP, Order};
             let (icon, title) = match order {
@@ -706,6 +788,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             match item {
                 sim::equipment::Belt::FoamCanister => "Throw foam canister",
                 sim::equipment::Belt::FlashCanister => "Throw flash canister",
+                sim::equipment::Belt::GasCanister => "Throw gas canister",
+                sim::equipment::Belt::WaterCanister => "Throw water canister",
                 _ => "Throw decoy speaker",
             },
             sim::battle::THROW_AP * UNITS_PER_AP,
@@ -725,6 +809,26 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             Icon::PlaceCharge,
             "Place breaching charge",
             sim::battle::PLACE_AP * UNITS_PER_AP,
+        ),
+        Command::PlaceShaped { .. } => (
+            Icon::PlaceCharge,
+            "Place shaped charge",
+            sim::battle::PLACE_AP * UNITS_PER_AP,
+        ),
+        Command::Gag { .. } => (
+            Icon::GagOrder,
+            "Serve gag order",
+            sim::battle::GAG_AP * UNITS_PER_AP,
+        ),
+        Command::Fly { .. } => (
+            Icon::FlyDrone,
+            "Send drone here",
+            sim::battle::FLY_AP * UNITS_PER_AP,
+        ),
+        Command::Chalk { .. } => (
+            Icon::ChalkDoor,
+            "Ward doorway",
+            sim::battle::CHALK_AP * UNITS_PER_AP,
         ),
         Command::Stim { .. } => (
             Icon::Stabilise,
@@ -810,7 +914,13 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             .map_or_else(
                 || "—".to_owned(),
                 |(preview, _)| {
-                    if preview.damage == 0 {
+                    if actor.gun(mode).is_some_and(|g| g.sedative) {
+                        if target.can_be_sedated() {
+                            format!("{}%", preview.chance)
+                        } else {
+                            "No effect".to_owned()
+                        }
+                    } else if preview.damage == 0 {
                         "Plate".to_owned()
                     } else {
                         format!("{}%", preview.chance)
@@ -824,7 +934,17 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     Item {
         icon,
         name,
-        detail: if let Command::CarryAgent { target, .. } = cmd {
+        detail: if let Command::Talent { knack, choice, .. } = cmd {
+            if knack == Knack::TrafficWarden
+                && let Some(exit) = g.exits().get(usize::from(choice))
+            {
+                format!("Exit {}, {} · {detail}", exit.x, exit.y)
+            } else if knack.shared() {
+                format!("{} · {detail}", field_name(b, UnitId(choice.into())))
+            } else {
+                detail
+            }
+        } else if let Command::CarryAgent { target, .. } = cmd {
             format!("{} · {detail}", field_name(b, target))
         } else if let Command::DelayAfter { after, .. } = cmd {
             format!("{} · {detail}", streetcraft::queue_name(b, after))
@@ -930,7 +1050,20 @@ pub(super) fn choices(
     } else if !memory.visible.contains(&at) && memory.knows(at) && g.get(at).is_some() {
         // Just as for a normal click, remembered cells only permit walking.
         // Never inspect a hidden occupant, device or current property details.
-        items.push(walk()?);
+        items.extend(walk());
+        // A drone is for looking where nobody can see now. If the way has been shut since,
+        // the order is refused then, so that the menu gives nothing away.
+        if b.drone_reach(&targeting::as_known(g, memory), unit)
+            .contains(&at)
+            && !b.carrying(unit)
+        {
+            let mut fly = item(sim, memory, actor, Command::Fly { unit, to: at });
+            fly.enabled |= b.check(g, Command::Fly { unit, to: at }) == Err(BattleError::Blocked);
+            items.push(fly);
+        }
+        if items.is_empty() {
+            return None;
+        }
         ("Remembered tile".to_owned(), None)
     } else if let Some(part) = g.get(at) {
         if !memory.visible.contains(&at) {
@@ -1132,7 +1265,31 @@ pub(super) fn choices(
             .then_some(throw);
             let orders = charge.into_iter().chain(throw);
             items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
-            let tosses = [Belt::FoamCanister, Belt::FlashCanister, Belt::DecoySpeaker]
+            if (wall || floor) && actor.holds(Belt::ShapedCharge) {
+                let place = Command::PlaceShaped { unit, at };
+                items.push(item(sim, memory, actor, place));
+            }
+            if (near || at == from) && actor.holds(Belt::WardingChalk) && g.is_doorway(at) {
+                items.push(item(sim, memory, actor, Command::Chalk { unit, at }));
+            }
+            if near
+                && actor.holds(Belt::GagOrder)
+                && let Some(c) = person.filter(|c| c.can_be_gagged())
+            {
+                let civilian = c.id();
+                items.push(item(sim, memory, actor, Command::Gag { unit, civilian }));
+            }
+            if b.drone_reach(g, unit).contains(&at) {
+                items.push(item(sim, memory, actor, Command::Fly { unit, to: at }));
+            }
+            let kinds = [
+                Belt::FoamCanister,
+                Belt::WaterCanister,
+                Belt::GasCanister,
+                Belt::FlashCanister,
+                Belt::DecoySpeaker,
+            ];
+            let tosses = kinds
                 .into_iter()
                 .filter(|&kind| !part.blocks() && actor.holds(kind))
                 .map(|item| Command::Toss { unit, at, item })
@@ -1525,7 +1682,7 @@ mod tests {
     #[test]
     fn the_menu_offers_what_each_faction_sells_and_says_what_it_would_do() {
         use sim::civilians::{Affiliation, Civilian, CivilianId};
-        use sim::equipment::{Belt, Loadout, MainWeapon, Secondary};
+        use sim::equipment::{Backpack, Belt, Loadout, MainWeapon, Secondary};
         let mut map = TileGridBuilder::new(14, 3, 1);
         let floor = MapPart {
             kind: PartKind::Floor,
@@ -1600,6 +1757,30 @@ mod tests {
                 "threw a decoy speaker",
             ),
             (
+                belt(Belt::GasCanister),
+                there,
+                Icon::ThrowCanister,
+                "Gas on 5 tiles",
+                "threw a gas canister",
+            ),
+            (
+                belt(Belt::WaterCanister),
+                there,
+                Icon::ThrowCanister,
+                "Water on 5 tiles",
+                "threw a water canister",
+            ),
+            (
+                Loadout {
+                    backpack: Backpack::SpotterDrone,
+                    ..Loadout::default()
+                },
+                there,
+                Icon::FlyDrone,
+                "Shows the squad all it can see",
+                "sent up a drone",
+            ),
+            (
                 belt(Belt::Tonic),
                 here,
                 Icon::Tonic,
@@ -1627,6 +1808,92 @@ mod tests {
         };
         let (enabled, text, _) = run(full, here, Icon::Reload);
         assert!(!enabled && text.contains("still full"), "{text}");
+    }
+
+    #[test]
+    fn the_menu_offers_the_items_for_friends_only_where_they_work() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::equipment::{Armour, Belt, Loadout, Secondary};
+        let part = |kind| MapPart {
+            kind,
+            material: Material::Concrete,
+            hp: 20,
+            owner: None,
+            value: 0,
+            embedded: None,
+        };
+        let mut map = TileGridBuilder::new(8, 2, 1);
+        for x in 0..8 {
+            map.place(cell(x, 0), part(PartKind::Floor));
+        }
+        // A counter to blow open, and the only door.
+        let counter = GridPos { x: 1, y: 0, z: 0 };
+        map.place(counter, part(PartKind::Prop));
+        map.device(cell(1, 0), Device::Door);
+        let map = map.build();
+        let run = |belt, horror, armour, at, icon| {
+            let units = vec![
+                Unit::with_facing(UnitId(1), Side::Squad, cell(1, 0), 10, 9, Facing::All)
+                    .with_loadout(Loadout {
+                        secondary: Secondary::SedativePistol,
+                        belt: [belt, Belt::None],
+                        ..Loadout::default()
+                    }),
+                Unit::with_facing(UnitId(2), Side::Enemy, cell(4, 0), 8, 1, Facing::West)
+                    .with_loadout(Loadout {
+                        armour,
+                        ..Loadout::default()
+                    }),
+            ];
+            // Whoever sees a Vatborn is a witness from the start.
+            let kind = if horror {
+                UnitKind::Vatborn
+            } else {
+                UnitKind::Standard
+            };
+            let units = units
+                .into_iter()
+                .map(|u| match u.side() {
+                    Side::Enemy => u.with_kind(kind),
+                    _ => u,
+                })
+                .collect();
+            let person = Civilian::new(CivilianId(1), cell(0, 0), Affiliation::Public);
+            let battle = Battle::with_civilians(units, vec![person]);
+            let sim = BattleSim::new(SimState::mission(map.clone(), 0, battle, 0));
+            let mut memory = FogMemory::default();
+            memory.visible.extend((0..8).map(|x| cell(x, 0)));
+            memory.visible.insert(counter);
+            let names = crate::results::prototype_faction_names();
+            let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard)?;
+            let item = menu.items.into_iter().find(|i| i.icon == icon)?;
+            let mut aim = ShotHover::default();
+            item.preview(&sim, &memory, &names, &mut aim);
+            Some((item.enabled, aim.text.unwrap()))
+        };
+        let (gag, chalk) = (Belt::GagOrder, Belt::WardingChalk);
+        let bare = Armour::None;
+        let says = |shown: Option<(bool, String)>, words: &str| {
+            let (enabled, text) = shown.expect(words);
+            assert!(enabled && text.contains(words), "{words} in {text}");
+        };
+        says(
+            run(gag, true, bare, cell(0, 0), Icon::GagOrder),
+            "spent for good",
+        );
+        assert_eq!(run(gag, false, bare, cell(0, 0), Icon::GagOrder), None);
+        says(
+            run(chalk, false, bare, cell(1, 0), Icon::ChalkDoor),
+            "No horror walks through for 2 rounds",
+        );
+        assert_eq!(run(chalk, false, bare, cell(0, 0), Icon::ChalkDoor), None);
+        says(
+            run(Belt::ShapedCharge, false, bare, counter, Icon::PlaceCharge),
+            "Spares anyone beside it",
+        );
+        let dart = |armour| run(Belt::None, false, armour, cell(4, 0), Icon::Sidearm);
+        says(dart(bare), "asleep for 3 turns");
+        says(dart(Armour::Vest), "armour stops the dart");
     }
 
     #[test]

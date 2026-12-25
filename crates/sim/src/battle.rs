@@ -10,7 +10,8 @@ mod belt;
 mod pack;
 pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
 pub use gadgets::{
-    DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, FOAM_CANISTER_RADIUS, HAIL_AP, HAIL_RADIUS, RELOAD_AP,
+    DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, FOAM_CANISTER_RADIUS, GAG_AP, GAS_CANISTER_RADIUS,
+    HAIL_AP, HAIL_RADIUS, RELOAD_AP, WATER_CANISTER_RADIUS,
 };
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
@@ -21,7 +22,11 @@ mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
+mod chalk;
+mod drone;
 pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
+pub use chalk::{CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD};
+pub use drone::{DRONE_RANGE, FLY_AP};
 mod casualties;
 #[cfg(test)]
 mod creature_tests;
@@ -44,9 +49,13 @@ mod salvage;
 mod sapper;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
+mod civic_knacks;
+mod field_knacks;
+mod partners;
 mod spotting;
 mod stoker;
 mod streetcraft;
+mod uncanny;
 pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
@@ -69,6 +78,7 @@ pub use terrain::{
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
+use crate::equipment::Belt;
 use crate::events::Event;
 use crate::grid::{
     Blast, Damage, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid,
@@ -213,6 +223,27 @@ pub(crate) enum AttackRoll {
     Stray(crate::ranged::Stray),
 }
 
+/// Ranged misses may stray. A reaction in melee never hits a bystander.
+#[derive(Clone, Copy)]
+pub(crate) enum Reaction {
+    Melee(u8),
+    Shot(ShotPreview),
+}
+impl Reaction {
+    pub(crate) fn chance(self) -> u8 {
+        match self {
+            Self::Melee(chance) => chance,
+            Self::Shot(preview) => preview.chance,
+        }
+    }
+    pub(crate) fn cover(self) -> Option<GridPos> {
+        match self {
+            Self::Melee(_) => None,
+            Self::Shot(preview) => preview.cover,
+        }
+    }
+}
+
 enum PartHit {
     Cover,
     Direct,
@@ -232,6 +263,8 @@ pub struct CoverImpact {
 /// Transient results of a command, kept outside the battle and replay hash.
 #[derive(Default)]
 pub(crate) struct ActionEffects {
+    ruptures: Vec<(GridPos, EmbeddedSystem)>,
+    left_door: Option<(UnitId, GridPos)>,
     shoved: Option<CivilianId>,
     pub(crate) outages: u32,
     pub(crate) amarant_loss: u32,
@@ -294,6 +327,17 @@ impl ActionEffects {
                 noise: noise_of(&outcome),
                 seen: by.map_or(Vec::new(), |by| vec![by, at]),
             });
+        }
+        if let DamageOutcome::Destroyed {
+            released: Some(line),
+            ..
+        } = outcome
+            && matches!(
+                line.system,
+                EmbeddedSystem::PowerConduit | EmbeddedSystem::WaterMain
+            )
+        {
+            self.ruptures.push((at, line.system));
         }
         self.damage.push(outcome);
     }
@@ -479,6 +523,12 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Talent {
+        unit: UnitId,
+        knack: Knack,
+        at: GridPos,
+        choice: u8,
+    },
     Passage {
         unit: UnitId,
         order: taps::Order,
@@ -718,7 +768,7 @@ pub enum Command {
         unit: UnitId,
         civilian: CivilianId,
     },
-    /// Throw a foam canister, flash canister or decoy speaker from the belt (ADR 0058).
+    /// Throw a canister or decoy speaker from the belt (ADR 0058).
     Toss {
         unit: UnitId,
         at: GridPos,
@@ -735,6 +785,31 @@ pub enum Command {
     /// Take a tonic from the belt (ADR 0058).
     Dose {
         unit: UnitId,
+    },
+    /// Serve a gag order on an adjacent witness (ADR 0058).
+    Gag {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    /// Fix a shaped charge from the belt to an adjacent wall or prop (ADR 0058).
+    PlaceShaped {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Fly the spotter drone to `to` and look around from there (ADR 0058).
+    Fly {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// An enemy's standard shot at the drone that `owner` has up (ADR 0058).
+    ShootDrone {
+        unit: UnitId,
+        owner: UnitId,
+    },
+    /// Mark a doorway that no horror may cross (ADR 0058).
+    Chalk {
+        unit: UnitId,
+        at: GridPos,
     },
 }
 
@@ -867,6 +942,10 @@ pub struct Battle {
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
+    civic: civic_knacks::CivicState,
+    field_skills: field_knacks::FieldSkills,
+    uncanny: uncanny::UncannyState,
+    partners: partners::PartnerState,
     lineup: Option<crate::soldiers::Lineup>,
     // Keep the seats even if a participant is later removed from the map.
     pub(crate) stabilisations: Vec<(UnitId, UnitId)>,
@@ -885,6 +964,9 @@ pub struct Battle {
     /// Enemies with no beat do not patrol.
     beats: Vec<Patrol>,
     charges: Vec<belt::Charge>,
+    chalk: chalk::Chalk,
+    /// Where each agent's spotter drone hovers.
+    drones: std::collections::BTreeMap<UnitId, GridPos>,
     salvage: Option<salvage::Salvage>,
     /// The dead, where they fell. Not hashed: they no longer take part.
     fallen: Vec<Unit>,
@@ -954,6 +1036,10 @@ impl Battle {
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
+            civic: Default::default(),
+            field_skills: Default::default(),
+            uncanny: Default::default(),
+            partners: Default::default(),
             lineup: None,
             stabilisations: Vec::new(),
             staff_guide: None,
@@ -968,6 +1054,8 @@ impl Battle {
             round_number: 1,
             beats: Vec::new(),
             charges: Vec::new(),
+            chalk: Default::default(),
+            drones: Default::default(),
             salvage: None,
             fallen: Vec::new(),
         };
@@ -1410,7 +1498,7 @@ impl Battle {
                 AttackRoll::Hit
             } else {
                 AttackRoll::Miss {
-                    cover: preview.cover,
+                    cover: preview.cover(),
                 }
             }
         })
@@ -1433,6 +1521,10 @@ impl Battle {
                 }
             }
             Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
+                Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
+            }
+            Command::ShootDrone { unit, owner } => {
+                let at = *self.drones.get(&owner)?;
                 Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
             }
             Command::Attack { unit, target } | Command::Subdue { unit, target } => {
@@ -1458,7 +1550,7 @@ impl Battle {
         grid: &mut TileGrid,
         command: Command,
         roll: AttackRoll,
-        mut reaction: impl FnMut(&Battle, &TileGrid, &Unit, &Unit, ShotPreview) -> AttackRoll,
+        mut reaction: impl FnMut(&Battle, &TileGrid, &Unit, &Unit, Reaction) -> AttackRoll,
     ) -> Result<ActionEffects, BattleError> {
         if let Command::FileTrial(choice) = command {
             self.file_trial(choice)?;
@@ -1477,8 +1569,12 @@ impl Battle {
         let start = self.before();
         self.check_hands(grid, command)?;
         self.check_posture(command)?;
+        self.check_grapple(grid, command)?;
         self.apply_command(grid, &mut effects, command, roll)?;
         if matches!(command, Command::Secure { .. } | Command::Abandon { .. }) {
+            if self.lineup.is_some_and(|l| l.tracks_talents()) {
+                self.credit_field_skills(grid, &effects, command);
+            }
             return Ok(effects);
         }
         let actor = if matches!(
@@ -1489,12 +1585,21 @@ impl Battle {
                 | Command::Shove { .. }
                 | Command::Judo { .. }
                 | Command::Extract { .. }
+                | Command::Talent {
+                    knack: Knack::LastOneOut,
+                    ..
+                }
                 | Command::Trial { .. }
         ) {
             initial
         } else {
             self.active()
         };
+        if let Command::Move { unit, to } = command
+            && let Some(index) = ids.iter().position(|&id| id == unit)
+        {
+            self.field_step(grid, &mut effects, unit, before[index], to, &mut reaction);
+        }
         self.resolve_hazards(grid, &mut effects);
         // A reaction may remove the creature the moment it enters view.
         self.observe_search(grid);
@@ -1503,6 +1608,9 @@ impl Battle {
         let mut cursor = 0;
         while let Some(event) = effects.events.get(cursor).copied() {
             cursor += 1;
+            if let Event::Bleeding { unit } = event {
+                self.help_fallen_partner(grid, &mut effects, unit);
+            }
             let Event::Moved { unit, to } = event else {
                 continue;
             };
@@ -1539,7 +1647,7 @@ impl Battle {
                 let Some(preview) = crate::ranged::reaction(grid, watcher, mover) else {
                     continue;
                 };
-                let roll = reaction(self, grid, watcher, mover, preview);
+                let roll = reaction(self, grid, watcher, mover, Reaction::Shot(preview));
                 let impact_cell = crate::ranged::target_cell(grid, watcher, mover);
                 let victim = mover.clone();
                 let remaining = watcher.reactions.saturating_sub(1);
@@ -1571,6 +1679,18 @@ impl Battle {
             | Command::PullCivilian { unit, .. }
             | Command::Interact { unit, .. }
             | Command::Climb { unit, .. }
+            | Command::Talent {
+                unit,
+                knack:
+                    Knack::Sidestep
+                    | Knack::Slipstream
+                    | Knack::FollowThrough
+                    | Knack::FiremansLift
+                    | Knack::Leapfrog
+                    | Knack::FurnitureMover
+                    | Knack::Matador,
+                ..
+            }
             | Command::Drop { unit, .. } => [Some(unit), None],
             Command::Swap { unit, target } => [Some(unit), Some(target)],
             _ => [None, None],
@@ -1595,6 +1715,7 @@ impl Battle {
         let finished = initial.filter(|_| command == Command::EndTurn);
         self.advance_raid(grid, finished, &mut effects);
         self.free_the_held(grid, &mut effects);
+        self.land_drones();
         self.settle_goods(grid, initial, ferrymen, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
@@ -1618,6 +1739,12 @@ impl Battle {
         self.observe_organ(grid);
         self.record_sightings(grid);
         self.credit_streetcraft(grid, &effects, &start, command != Command::EndTurn);
+        if self.lineup.is_some_and(|l| l.tracks_talents()) {
+            self.credit_civic(grid, &effects, command);
+            self.credit_field_skills(grid, &effects, command);
+            self.credit_uncanny(grid, &effects, command);
+            self.credit_pairs(grid, &effects, command, initial);
+        }
         Ok(effects)
     }
 
@@ -1664,7 +1791,13 @@ impl Battle {
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
                 let knelt = self.unit(unit).is_some_and(Unit::kneeling);
+                let from = self.unit(unit).map(Unit::pos);
                 self.move_unit(grid, unit, to, 0)?;
+                if let Some(at) =
+                    from.filter(|&p| grid.device(p) == Some(crate::grid::Device::Door))
+                {
+                    effects.left_door = Some((unit, at));
+                }
                 if knelt {
                     effects.events.push(Event::Rose { unit });
                 }
@@ -1700,10 +1833,30 @@ impl Battle {
                 let mode = command
                     .unit_shot()
                     .map_or(ShotMode::Standard, |(_, _, mode)| mode);
+                // Nothing to add to someone already tied up.
+                if victim.down == Some(crate::soldiers::Down::Restrained)
+                    && self
+                        .unit(unit)
+                        .and_then(|u| u.gun(mode))
+                        .is_some_and(|g| g.sedative)
+                {
+                    return Err(BattleError::Unavailable);
+                }
                 self.resolve_shot(grid, effects, unit, &victim, roll, Some(mode))
             }
             Command::Throw { unit, at } => self.throw(grid, effects, unit, at),
-            Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
+            Command::PlaceCharge { unit, at } => {
+                self.place(grid, effects, unit, at, Belt::BreachingCharge)
+            }
+            Command::PlaceShaped { unit, at } => {
+                self.place(grid, effects, unit, at, Belt::ShapedCharge)
+            }
+            Command::Gag { unit, civilian } => self.gag(grid, effects, unit, civilian),
+            Command::Fly { unit, to } => self.fly(grid, effects, unit, to),
+            Command::ShootDrone { unit, owner } => {
+                self.shoot_drone(grid, effects, unit, owner, roll)
+            }
+            Command::Chalk { unit, at } => self.mark_doorway(grid, effects, unit, at),
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
             Command::Heal { unit, target } => self.heal(grid, effects, unit, target),
@@ -1763,6 +1916,39 @@ impl Battle {
                 self.attack_part_recording(grid, effects, unit, at)
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
+            Command::Talent {
+                unit,
+                knack,
+                at,
+                choice,
+            } => {
+                self.require_active(unit)?;
+                self.require_up(unit)?;
+                if !grid.in_bounds(at) {
+                    return Err(BattleError::OffMap);
+                }
+                if knack.shared() {
+                    return self.pair_order(grid, effects, unit, knack, at, choice);
+                }
+                if !self.trained(unit, knack) {
+                    return Err(BattleError::Untrained);
+                }
+                match knack {
+                    Knack::Plumber
+                    | Knack::LiveWire
+                    | Knack::Doorman
+                    | Knack::FurnitureMover
+                    | Knack::Locksmith
+                    | Knack::Improviser
+                    | Knack::FamiliarFace
+                    | Knack::TrafficWarden
+                    | Knack::SteadyVoice => {
+                        self.civic_order(grid, effects, unit, knack, at, choice)
+                    }
+                    Knack::Matador if choice == 0 => self.matador(grid, effects, unit, at),
+                    _ => self.field_order(grid, effects, unit, knack, at, choice),
+                }
+            }
             Command::DelayAfter { unit, after } => self.delay_after(grid, effects, unit, after),
             Command::Swap { unit, target } => self.swap(grid, effects, unit, target),
             Command::Climb { unit, to } => self.climb(grid, effects, unit, to),
@@ -1880,6 +2066,7 @@ impl Battle {
             .flat_map(|(u, _)| u.cells())
             .collect();
         self.crowd.notice(grid, &horrors, &self.jammers());
+        self.remember_witnesses(grid);
         self.notice_responders(grid, &horrors);
     }
 
@@ -1890,8 +2077,17 @@ impl Battle {
         id: UnitId,
         at: GridPos,
     ) -> Result<(), BattleError> {
-        use crate::grid::Fixture;
         self.require_active(id)?;
+        self.operate_for(grid, effects, id, at)
+    }
+    fn operate_for(
+        &mut self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        use crate::grid::Fixture;
         self.require_up(id)?;
         let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
         if actor.side() != Side::Squad {
@@ -1921,7 +2117,13 @@ impl Battle {
                     return Err(BattleError::Unavailable);
                 }
             }
-            Fixture::Device(d) => self.operate(grid, effects, at, d)?,
+            Fixture::Device(d) => {
+                let swimmers = self.swimmers(grid, d);
+                let credit = self.control_deed(grid, id, at, d);
+                self.operate(grid, effects, at, d)?;
+                self.credit_stranded(grid, id, swimmers);
+                self.credit_control(grid, id, at, credit);
+            }
             Fixture::Vent => grid.vent(at),
             Fixture::Lift => {
                 let to = GridPos { z: at.z ^ 1, ..at };
@@ -1966,6 +2168,7 @@ impl Battle {
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
         let target_pos = target.pos();
+        let panicked = target.movement() == crate::civilians::Movement::Fleeing;
         if !self.in_order_reach(grid, unit.pos, target_pos) {
             return Err(BattleError::OutOfRange);
         }
@@ -1989,8 +2192,15 @@ impl Battle {
             self.staff_guide = Some(id);
         }
         let group = self.usher_group(grid, id, civilian);
+        self.guide(id, civilian, panicked);
         for &other in &group {
-            let _ = self.crowd.order_evacuation(other);
+            let frightened = self
+                .crowd
+                .get(other)
+                .is_some_and(|c| c.movement() == crate::civilians::Movement::Fleeing);
+            if self.crowd.order_evacuation(other).is_ok() {
+                self.guide(id, other, frightened);
+            }
         }
         if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
             && agent.deeds.is_some()
@@ -2211,11 +2421,24 @@ impl Battle {
         });
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
+            if attacker.side == Side::Enemy && victim.side == Side::Squad && victim.down.is_none() {
+                self.practise(target, Knack::Sidestep);
+                if victim.has_knack(Knack::Sidestep) {
+                    self.field_skills.dodge.insert(target);
+                }
+            }
             effects.events.push(Event::Missed {
                 attacker: id,
                 target,
             });
             return Ok(());
+        }
+        if attacker.side == Side::Squad
+            && victim.side == Side::Enemy
+            && victim.down.is_none()
+            && !crate::fog::in_front_arc(at, from, victim.facing)
+        {
+            self.practise(id, Knack::Opportunist);
         }
         self.melee_hit(grid, effects, &attacker, &victim, from);
         Ok(())
@@ -2324,6 +2547,13 @@ impl Battle {
                 attacker: id,
                 target,
             });
+        }
+        let gun = self.unit(id).and_then(|u| u.gun(mode.unwrap_or_default()));
+        if gun.is_some_and(|g| g.sedative) {
+            if roll == AttackRoll::Hit {
+                self.dart(effects, id, victim);
+            }
+            return Ok(());
         }
         use crate::ranged::Stray;
         if self.carries_current(id, mode) {
@@ -2595,6 +2825,8 @@ impl Battle {
             return;
         };
         self.wear_off(id, effects);
+        self.finish_uncanny_turn(grid, id);
+        self.finish_field_steps(id);
         if self.amphibious_silt
             && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
             && unit.kind == UnitKind::Silt
@@ -2634,6 +2866,7 @@ impl Battle {
                     continue;
                 }
                 self.expire_marks(id);
+                self.drones.remove(&id);
                 if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                     unit.quickdraw_used = false;
                 }
@@ -2684,16 +2917,25 @@ impl Battle {
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.advance_shift(grid);
         self.advance_passage();
-        self.crowd.health_phase(grid);
-        self.turn_windows();
+        let supported: Vec<_> = self
+            .crowd
+            .present()
+            .iter()
+            .filter(|c| c.down().is_some() && self.keeping_alive(grid, c.pos()))
+            .map(Civilian::id)
+            .collect();
+        self.crowd.health_phase(grid, &supported);
+        self.turn_windows(grid);
         // Civilians react to this turn's violence before they move (ADR 0025).
         self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units().flat_map(Unit::cells).collect();
         let previous_exits = self.crowd.evacuated().len();
         let guide = self.press_guide();
+        let escorts = self.escorts(grid);
         self.crowd.civilian_phase(
             grid,
             (&units, guide),
+            &escorts,
             self.reserved_exit(),
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
@@ -2701,6 +2943,7 @@ impl Battle {
         self.ward_procession(grid, &units);
         self.tram_departures();
         self.credit_evacuations(previous_exits);
+        self.expire_seals(grid);
         let entered: Vec<_> = self
             .crowd
             .present()
@@ -2729,6 +2972,7 @@ impl Battle {
         };
         let before = burning(grid);
         effects.record(self.round_number, None, grid.tick_surfaces());
+        self.chalk.fade();
         self.pulse(grid, &mut effects.events);
         if before || burning(grid) {
             effects.burning_rounds += 1;
@@ -2764,13 +3008,14 @@ impl Battle {
     /// Windows that have witnessed a horror turn into enemies before civilians move, so a
     /// fleeing Window cannot slip out first (ADR 0021). They join the next round. A Window
     /// whose unit id is already taken stays a civilian.
-    fn turn_windows(&mut self) {
+    fn turn_windows(&mut self, grid: &TileGrid) {
         for c in self.crowd.take_turning_windows() {
             let unit = crate::windows::turned(&c);
             if self.unit(unit.id).is_some() {
                 self.crowd.return_civilian(c);
                 continue;
             }
+            self.see_window_turn(grid, &unit);
             self.units.push((unit, Ap::empty()));
         }
     }

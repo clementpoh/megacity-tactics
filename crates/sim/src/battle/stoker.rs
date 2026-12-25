@@ -64,6 +64,8 @@ impl Battle {
     }
 
     pub(super) fn pulse(&mut self, grid: &mut TileGrid, events: &mut Vec<Event>) {
+        self.uncanny.vents.clear();
+        let track = self.lineup.is_some_and(|l| l.tracks_talents());
         for (u, _) in &mut self.units {
             // An unconscious creature neither heals nor vents (ADR 0027).
             if u.down.is_some() {
@@ -89,7 +91,11 @@ impl Battle {
                     .flat_map(crate::grid::neighbours_on_level)
                     .filter(|&p| !u.occupies(p))
                 {
+                    let clear = grid.cloud(p).is_none();
                     grid.vent_steam(p);
+                    if track && clear && grid.cloud(p).is_some() {
+                        self.uncanny.vents.push((u.id, p));
+                    }
                 }
             }
         }

@@ -228,6 +228,16 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let seen = nearest_enemy(grid, &work, me_id, me_side).filter(|_| !hurrying);
         let calm = work.minds_its_business(me_id);
         let lead = work.lead(me_id).filter(|_| errand.is_none() && !calm);
+        if seen.is_none()
+            && !calm
+            && !hurrying
+            && let Some(order) = gunner::swat(grid, &work, me_id)
+        {
+            if !take(&mut work, &mut plan, order) {
+                return plan;
+            }
+            continue;
+        }
         if let Some(post) = work.guard_post(me_id)
             && !seen.is_some_and(|at| guards::within_reach(post, at))
         {
@@ -362,7 +372,7 @@ pub(crate) fn nearest_enemy(
 
 /// Route to a safe pool or a cell in reach of prey. Use actual movement
 /// costs, preferring water on ties. Never deliberately enter a live pool.
-fn silt_route(
+pub(crate) fn silt_route(
     grid: &TileGrid,
     battle: &Battle,
     me: &Unit,
@@ -414,7 +424,11 @@ fn step_toward(
         grid,
         from,
         goal,
-        |p| p != goal && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))),
+        |p| {
+            battle.bars(actor, p)
+                || (p != goal
+                    && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))))
+        },
         |p| {
             if is_hazard(grid, battle, actor, p) {
                 HAZARD_DETOUR

@@ -100,6 +100,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Tossed { at, item, .. } => match item {
             Belt::FoamCanister => (Over::Cell(at), "Foam", Tone::Help, Note),
             Belt::FlashCanister => (Over::Cell(at), "Flash", Tone::Hazard, Note),
+            Belt::GasCanister => (Over::Cell(at), "Gas", Tone::Hazard, Note),
+            Belt::WaterCanister => (Over::Cell(at), "Water", Tone::Plain, Note),
             _ => (Over::Cell(at), "Decoy", Tone::Plain, Note),
         },
         Event::Dazzled { unit } => (Over::Unit(unit), "Dazzled", Tone::Harm, Note),
@@ -107,6 +109,16 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Reloaded { unit } => (Over::Unit(unit), "Reloaded", Tone::Help, Note),
         Event::Dosed { unit } => (Over::Unit(unit), "Tonic", Tone::Help, Note),
         Event::WoreOff { unit, .. } => (Over::Unit(unit), "Tonic wears off", Tone::Harm, Note),
+        Event::Gagged { at, .. } => (Over::Cell(at), "Gagged", Tone::Plain, Note),
+        // Whoever it puts out is stamped "Knocked out".
+        Event::Darted { asleep: true, .. } => return None,
+        Event::Darted { target, .. } => (Over::Unit(target), "No effect", Tone::Plain, Note),
+        Event::Flew { to, .. } => (Over::Cell(to), "Drone", Tone::Help, Note),
+        Event::ShotDrone { at, down: true, .. } => {
+            (Over::Cell(at), "Drone shot down", Tone::Harm, Note)
+        }
+        Event::ShotDrone { at, .. } => (Over::Cell(at), "Miss", Tone::Plain, Note),
+        Event::Chalked { at, .. } => (Over::Cell(at), "Warded", Tone::Help, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
         Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),
         Event::Watching { unit } => (Over::Unit(unit), "On guard", Tone::Plain, Note),

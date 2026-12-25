@@ -78,6 +78,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
         civilians_dead: 0,
         civilians_taken: 0,
         goods: false,
+        chalk: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -272,6 +273,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
     let mut c = start();
     for item in Item::all() {
         let expected = match item {
+            _ if item.is_for_friends() => Err(CityError::NotForSale),
             Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
             Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
             Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),

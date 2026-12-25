@@ -94,14 +94,7 @@ impl TileGrid {
             let step = u16::from(GAS_LEAK_ROUNDS.saturating_sub(rounds)) + 1;
             let (area, _) = self.blast_reach(p, step.min(GAS_CLOUD_RADIUS));
             for q in area {
-                let Some(i) = self.index(q) else { continue };
-                if matches!(self.clouds[i], Some(Cloud::Steam { .. })) {
-                    continue;
-                }
-                self.clouds[i] = Some(Cloud::Gas { rounds: GAS_ROUNDS });
-                if self.surfaces[i].is_some_and(|s| s.burns() || s.live()) {
-                    self.terrain.sparks.push(q);
-                }
+                self.fill_with_gas(q);
             }
             if rounds > 1 {
                 self.terrain.leaks.insert(p, rounds - 1);
@@ -215,7 +208,36 @@ impl TileGrid {
         area
     }
 
-    /// Where foam released at `at` would go.
+    /// Fill the open cells within `radius` steps of `at` with gas, as a leak does. Gas that
+    /// reaches fire or live water goes off when the hit is settled.
+    pub(crate) fn release_gas(&mut self, at: GridPos, radius: u16) {
+        for p in self.foam_reach(at, radius) {
+            self.fill_with_gas(p);
+        }
+    }
+
+    fn fill_with_gas(&mut self, p: GridPos) {
+        let Some(i) = self.index(p) else { return };
+        if matches!(self.clouds[i], Some(Cloud::Steam { .. })) {
+            return;
+        }
+        self.clouds[i] = Some(Cloud::Gas { rounds: GAS_ROUNDS });
+        if self.surfaces[i].is_some_and(|s| s.burns() || s.live()) {
+            self.terrain.sparks.push(p);
+        }
+    }
+
+    /// The gas that would go off at once if a canister of it broke at `at`. Empty if nothing
+    /// there would light it.
+    pub fn gas_burst(&self, at: GridPos, radius: u16) -> Vec<GridPos> {
+        let mut after = self.clone();
+        let mut damage = Damage::default();
+        after.release_gas(at, radius);
+        after.settle(&mut damage);
+        damage.blasts.into_iter().flat_map(|b| b.area).collect()
+    }
+
+    /// Where foam or gas released at `at` would go.
     pub fn foam_reach(&self, at: GridPos, radius: u16) -> Vec<GridPos> {
         self.blast_reach(at, radius).0
     }

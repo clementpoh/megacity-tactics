@@ -145,6 +145,22 @@ impl TileGrid {
         self.get(p).is_some_and(|v| v.kind == PartKind::Wall)
             && self.device(p) == Some(Device::Door)
     }
+    /// Whether `p` is a way through a wall: a door, open or shut, or an open cell with a wall
+    /// on two opposite sides.
+    pub fn is_doorway(&self, p: GridPos) -> bool {
+        let wall = |x: Option<u16>, y: Option<u16>| {
+            let (Some(x), Some(y)) = (x, y) else {
+                return false;
+            };
+            self.get(GridPos { x, y, ..p })
+                .is_some_and(|part| part.kind == PartKind::Wall)
+        };
+        let framed = (wall(p.x.checked_sub(1), Some(p.y)) && wall(p.x.checked_add(1), Some(p.y)))
+            || (wall(Some(p.x), p.y.checked_sub(1)) && wall(Some(p.x), p.y.checked_add(1)));
+        let door = self.fixture(p) == Some(Fixture::Door)
+            || matches!(self.device(p), Some(Device::Door | Device::Locked));
+        door || (framed && crate::path::is_standable(self, p))
+    }
     pub fn screened(&self, p: GridPos) -> bool {
         self.switched(p) && self.device(p) == Some(Device::Curtain)
     }

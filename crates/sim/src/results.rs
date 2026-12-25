@@ -218,6 +218,8 @@ pub struct MissionReport {
     pub civilians_taken: u32,
     /// Whether the squad came away with the Ferrymen's crate (ADR 0053).
     pub goods: bool,
+    /// Doorways marked with Skyward's chalk (ADR 0058).
+    pub chalk: u8,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -398,6 +400,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         goods: state
             .battle()
             .is_some_and(crate::battle::Battle::goods_secured),
+        chalk: state.battle().map_or(0, crate::battle::Battle::chalk_used),
         standing: StandingChange {
             from_deaths: i32::try_from(civilians_dead)
                 .unwrap_or(i32::MAX)

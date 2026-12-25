@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use proptest::prelude::*;
-use sim::battle::Outcome;
+use sim::battle::{CHALK_SPREAD, Outcome};
 use sim::city::{
     Campaign, CityError, CityEvent, DAILY_GRANT, EXPOSE_FUNDING_CUT, GOODS_FUNDS, IGNORED_STANDING,
     INCIDENT_DAYS, INQUIRY_DAYS, START_FUNDING, VICTORY_PAYMENT, prototype_districts,
@@ -46,6 +46,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         civilians_dead: 0,
         civilians_taken: 0,
         goods: false,
+        chalk: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -101,6 +102,29 @@ fn a_crate_brought_home_is_sold() {
     assert!(sold && !lost);
     assert_eq!(with - without, GOODS_FUNDS);
     assert_eq!(liked, same, "losing it offends nobody");
+}
+
+#[test]
+fn each_chalked_doorway_adds_to_the_districts_spread() {
+    let (mut c, _) = Campaign::prototype();
+    let district = open(&c);
+    let plan = c.launch(district).unwrap();
+    let filed = |chalk| {
+        let mut c = c.clone();
+        let report = MissionReport {
+            chalk,
+            ..report(&plan, 0, 0)
+        };
+        let events = c.debrief(&report).unwrap();
+        let told = events.contains(&CityEvent::ChalkSpread {
+            district,
+            amount: chalk * CHALK_SPREAD,
+        });
+        (told, c.conditions(district).spread)
+    };
+    let (told, plain) = filed(0);
+    assert!(!told);
+    assert_eq!(filed(3), (true, plain + 3 * CHALK_SPREAD));
 }
 
 #[test]
