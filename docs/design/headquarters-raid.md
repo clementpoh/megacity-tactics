@@ -45,6 +45,8 @@ Choose **Raid on the office** under the title menu's playtests, or run `cargo ru
 | A staff member is wounded | They are off work for three days on full pay |
 | A staff member dies | They are gone for good |
 
+On the headquarters tour, a striped cordon and a red lamp mark a wrecked room. Look for the collapsed bunk in Quarters, the broken bench in the Workshop or Laboratory and the shattered tanks in Containment. The damage stays visible while the crew works. The fittings return when the room reopens.
+
 A room counts as wrecked when a third of its fittings are destroyed. Raiders smash the glass of the cells to get a captive out. In 1,800 scripted raids nothing else wrecked a room, so in practice this means Containment, unless you use explosives indoors.
 
 ## How hard it is

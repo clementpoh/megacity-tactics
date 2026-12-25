@@ -5,7 +5,7 @@
 //! Use `raid` for a building file that offers raids, the squad review and the first turn.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `vigil` to inspect headquarters before, during and after restoration.
-//! Use `vigil-dig` for the levels dug below headquarters and the caretaker's office.
+//! Use `vigil-dig` for excavation, the underground tour, raid damage and a repair.
 //! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `wards` for a quiet city, one in trouble and a day passing over it at 10 fps.
