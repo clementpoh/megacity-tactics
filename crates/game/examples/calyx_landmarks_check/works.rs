@@ -1,4 +1,4 @@
-//! Works interiors. Compare the utilities and the factory from matching cameras.
+//! Compare the Reserve, utilities and factory interiors from matching cameras.
 //! Only the display copy of the reception desk is damaged.
 use super::*;
 use megacity_tactics::{
@@ -10,6 +10,9 @@ use sim::sites::Area;
 
 pub(super) fn study(mode: &str) -> Option<(Area, bool)> {
     let area = match mode.strip_suffix("-line").unwrap_or(mode) {
+        "banking" => Area::Banking,
+        "offices" => Area::Offices,
+        "vault" => Area::Vault,
         "factory" => Area::Factory,
         "control" => Area::Control,
         "substation" => Area::Substation,
@@ -84,10 +87,31 @@ fn frame(
         grid.0.damage(p, hp);
     }
     view.0 = view.0.at(level);
-    *camera.0 = face(&mut target, eye, aim);
+    *camera.0 = if i >= 4 {
+        desk_view(&mut target, site, eye, aim, i >= 5)
+    } else {
+        face(&mut target, eye, aim)
+    };
     if n % 20 == 19 {
         capture(&mut commands, camera.1, &out, i);
     }
+}
+
+// The original camera track centres on the works desk at x = 7.5.
+// Look over the neighbouring column or filing cabinet in the two civic rooms.
+fn desk_view(
+    target: &mut CameraTarget,
+    site: sim::sites::Location,
+    mut eye: Vec3,
+    aim: Vec3,
+    close: bool,
+) -> Transform {
+    let dx = Vec3::X * (f32::from(site.reception().x) - 7.);
+    if close && matches!(site.area(), Area::Banking | Area::Offices) {
+        eye.y += 0.37;
+        eye.z -= 0.19;
+    }
+    face(target, eye + dx, aim + dx)
 }
 
 // Keep the cutaway facing the staged camera as it passes the corner.
@@ -104,6 +128,7 @@ fn line(
     mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
     mut view: ResMut<View>,
     mut target: ResMut<CameraTarget>,
+    sim: Res<BattleSim>,
     mut commands: Commands,
     out: Res<Output>,
     pending: Query<(), With<Screenshot>>,
@@ -124,6 +149,7 @@ fn line(
         t * t * (3. - 2. * t)
     };
     let v = Vec3::new;
+    let site = sim.location().unwrap();
     view.0 = view.0.at(0);
     let (eye, aim) = match n {
         0..=104 => {
@@ -142,12 +168,19 @@ fn line(
         }
         _ => {
             let t = ease(195, 135);
-            (
-                v(8.09 - 0.86 * t, 1.34 + 0.13 * t, 3.42 + 0.07 * t),
-                v(7.5, 0.68, 2.5),
-            )
+            // Stay on the aisle side of the column beside the bond press.
+            let eye = if site.area() == Area::Banking {
+                v(8.09 + 0.22 * t, 1.34 - 0.18 * t, 3.42 - 0.36 * t)
+            } else {
+                v(8.09 - 0.86 * t, 1.34 + 0.13 * t, 3.42 + 0.07 * t)
+            };
+            (eye, v(7.5, 0.68, 2.5))
         }
     };
-    *camera.0 = face(&mut target, eye, aim);
+    *camera.0 = if n >= 105 {
+        desk_view(&mut target, site, eye, aim, n >= 195)
+    } else {
+        face(&mut target, eye, aim)
+    };
     capture(&mut commands, camera.1, &out, n);
 }

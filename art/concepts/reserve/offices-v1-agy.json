@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T12:05:51+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/reserve/offices.txt",
+  "prompt_sha256": "cd885b6d4275615b35957204bf3e653a45410cead52d95dca1f5e5a44a59fa90",
+  "prompt": "Use: Original architectural concept painting for a retrofuture civic bank.\nScene: Use Image 1 for the era, palette and brushwork. Upstairs in the same bank is a sunlit correspondence room, rows of low walnut partitions with fluted pale glass upper panels, emerald green banker lamps and heaving trays of outgoing post. Angled view from above an unattended typist's desk filling the lower half of the frame. A chunky sea green manual typewriter with round bone keys and a cream letter still in the carriage. On the right another copy of the letter lies on top of a stack of envelopes, with a conspicuous brown coffee ring on it. A warm parquet aisle with a long deep green carpet and gold piping leads away towards the high windows.\nFinish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.\nExclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/reserve/banking-v1-agy.jpg",
+      "role": "bank appearance reference",
+      "sha256": "8b5de0d9f4bb06df6bada5b717fadefe9097bee290c3262b61eb1065f44c033a",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b1b2869433d37fc9228f538d8d898e79fda64fa6",
+    "branch": "codex/founders-reserve",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/reserve/offices-v1-agy.jpg",
+    "sha256": "86ae5952a4ef7b4e56ec42c9a085edf451c6746b6351962c2225d5c098afe500",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "ea09f4e6-0f46-403d-8e7a-855676e47168",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/ea09f4e6-0f46-403d-8e7a-855676e47168/correspondence_room_1798200399779.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/ea09f4e6-0f46-403d-8e7a-855676e47168/correspondence_room_1798200399779.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -56,17 +56,17 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Banking => (
             "The tellers have closed every counter but one.",
             "Bond desk · Someone has paid the whole queue’s debts in their own names.",
-            Some(Bonds),
+            Some(BondPress),
         ),
         Offices => (
             "A typist keeps getting copies of letters she hasn’t sent.",
             "Out tray · Tomorrow’s post has a ring from this morning’s cup.",
-            Some(Files),
+            Some(Typewriter),
         ),
         Vault => (
             "The custody book lists a deposit from an empty box.",
             "Sealed packets · A child’s milk tooth rattles in each one.",
-            Some(Bonds),
+            Some(CustodyBox),
         ),
         Reservoir => (
             "The night reading is one household short.",
@@ -175,8 +175,11 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         ),
     }
 }
-pub(super) fn desk_model(area: Area) -> Option<Piece> {
-    scene(area).2
+pub(super) fn desk_model(site: Location) -> Option<Piece> {
+    if site == Location::OFFICE {
+        return Some(Files);
+    }
+    scene(site.area()).2
 }
 
 pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Option<&'static str> {
