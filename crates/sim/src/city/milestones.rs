@@ -56,6 +56,11 @@ impl Milestone {
             | CityEvent::Reissued { .. }
             | CityEvent::CaptivesTaken { .. }
             | CityEvent::PapersSeized { .. }
+            | CityEvent::LoanRepaid { .. }
+            | CityEvent::LoanMissed { .. }
+            | CityEvent::LenderTrace(_)
+            | CityEvent::LenderProven
+            | CityEvent::LenderSecretOut
             | CityEvent::CaptiveTalked { .. }
             | CityEvent::LiveFindingFiled(_)
             | CityEvent::HeatOrganRecovered(_)

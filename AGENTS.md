@@ -41,6 +41,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
 | `crates/sim/src/city/raids.rs` | Raids on the office in a campaign (ADR 0017): what brings them, the day's warning, defending or standing aside, and what the building and staff lose. |
 | `crates/sim/src/city/questioning.rs` | What a captive gives away alive (ADR 0027): statements against an employer, and the second finding of a creature's study. |
+| `crates/sim/src/city/lender.rs` | Evenhand, the Tallymen's front (ADR 0053): the loan, the evidence that ties it to the gang, and what to do with it. |
 | `crates/sim/src/city/foray.rs` | Raids the Bureau starts (ADR 0056): which buildings, for gear or evidence, what justifies one, and how long the owner stays on alert. |
 | `crates/sim/src/city/friends.rs` | What a friendly faction gives (ADR 0057): discounts, licences and the other offers, and the limit on standing. Every price the campaign charges goes through it. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |

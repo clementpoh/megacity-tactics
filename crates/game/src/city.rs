@@ -40,6 +40,7 @@ use sim::sites::Building;
 use crate::battle_view::{BattlePaused, BattleSim};
 use crate::fog::FogMemory;
 use crate::results::{FactionNames, MissionResults};
+use crate::saves::Deal;
 
 /// The campaign, what happened last, and whether the city map is up.
 #[derive(Resource, Clone, Debug)]
@@ -588,6 +589,7 @@ fn city_keys(
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
+                    | OfficePage::Lender
                     | OfficePage::Returnees
                     | OfficePage::Senate
                     | OfficePage::Inspectors
@@ -731,6 +733,26 @@ fn city_keys(
                 city.refusal = None;
                 return;
             }
+            if click == Some(Action::Lender) {
+                selection.office = OfficePage::Lender;
+                city.refusal = None;
+                return;
+            }
+            let deal = match click {
+                Some(Action::Borrow) => Some(Deal::Borrow),
+                Some(Action::Repay) => Some(Deal::Repay),
+                Some(Action::Expose(verdict)) => Some(Deal::Settle(verdict)),
+                _ => None,
+            };
+            if let Some(deal) = deal {
+                city.refusal = deal.carry_out(&mut city.campaign).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.deal(deal);
+                }
+                return;
+            }
             if let OfficePage::Statements(index) = selection.office {
                 if let Some(Action::UseStatement(id, how)) = click {
                     city.refusal = city.campaign.use_statement(id, how).err();
@@ -833,6 +855,7 @@ fn city_keys(
                     page @ (OfficePage::Senate
                     | OfficePage::Laboratory
                     | OfficePage::Sharing(..)
+                    | OfficePage::Lender
                     | OfficePage::Outposts) => page,
                     OfficePage::Staff(page) => {
                         let count = city.campaign.staff().len();
@@ -1612,6 +1635,11 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             names.name(accused),
             names.name(recipient)
         ),
+        CityEvent::LoanRepaid { .. }
+        | CityEvent::LoanMissed { .. }
+        | CityEvent::LenderTrace(_)
+        | CityEvent::LenderProven
+        | CityEvent::LenderSecretOut => hud::lender::news(e).unwrap_or_default(),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
             Support::SourceProtection => {
@@ -1695,6 +1723,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoCaptive => "that choice is not open for this captive",
         CityError::NothingToLearn => "there is nothing more to learn from this captive",
         CityError::StudyFirst => "finish the study of its kind first",
+        CityError::NoLoan => "Evenhand has nothing to offer us today",
+        CityError::NoVerdict => "there is nothing to decide about Evenhand",
         CityError::NoStatement => "that is not open for this statement",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
@@ -2997,6 +3027,123 @@ mod tests {
         crate::saves::install(&mut app, path.to_owned()).unwrap();
         app.update();
         app
+    }
+
+    /// A campaign that has spent everything on the office and owes Evenhand for it.
+    #[test]
+    fn a_loan_is_offered_when_money_is_short_and_survives_a_reload() {
+        use sim::city::{LOAN, LOAN_DAYS, REPAYMENT, SHORT_OF_FUNDS};
+        use sim::headquarters::Room;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("loan.json");
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let shows = |a: &mut App, part: &str| hud_text(a).iter().any(|t| t.contains(part));
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        assert!(!shows(&mut app, "Evenhand"), "nothing to borrow for");
+        for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
+            while campaign(&app).funding() >= SHORT_OF_FUNDS
+                && campaign(&app).restore(room).is_err()
+            {
+                click(&mut app, Action::Wait);
+            }
+            if campaign(&app).funding() >= SHORT_OF_FUNDS {
+                click(&mut app, Action::Restore(room));
+            }
+        }
+        let before = campaign(&app);
+        assert!(before.funding() < SHORT_OF_FUNDS);
+        click(&mut app, Action::Lender);
+        // Both numbers, the day and the price of missing it come before the choice.
+        let due = format!("Collected on day {}", before.day() + LOAN_DAYS);
+        let back = format!("{REPAYMENT} to pay back");
+        for part in [
+            &back,
+            &due,
+            "If we are short that day",
+            "“Field reconciliation”",
+        ] {
+            assert!(shows(&mut app, part), "{part}");
+        }
+        click(&mut app, Action::Borrow);
+        assert_eq!(campaign(&app).funding(), before.funding() + LOAN);
+        let mut app = reopened(&path);
+        let owing = campaign(&app);
+        assert_eq!(owing.loan().map(|l| l.owed), Some(REPAYMENT));
+
+        // An older save could not have borrowed.
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 56.into();
+        let v56 = dir.path().join("v56.json");
+        std::fs::write(&v56, old.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), v56).is_err());
+
+        while campaign(&app).funding() < REPAYMENT {
+            click(&mut app, Action::Wait);
+        }
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Lender);
+        click(&mut app, Action::Repay);
+        let paid = campaign(&app);
+        assert_eq!(paid.loan(), None);
+        assert_eq!(campaign(&reopened(&path)), paid);
+    }
+
+    /// A campaign that has just won an Investigation in which the Tallymen took somebody.
+    fn lender_proven() -> Campaign {
+        use sim::soldiers::{Lineup, Service};
+        let mut c = Campaign::prototype().0;
+        for _ in 0..200 {
+            let open = c.districts().iter().map(|d| d.id);
+            let cases: Vec<_> = open.filter(|&d| c.incident(d).is_some()).collect();
+            for district in cases {
+                let mut trial = c.clone();
+                let Ok(plan) = trial.launch(district) else {
+                    continue;
+                };
+                if plan.crew != Some(sim::crews::Crew::Tallymen)
+                    || plan.task != sim::objectives::Task::Investigation
+                {
+                    continue;
+                }
+                let start = trial.start_operation(plan);
+                let mut report = sim::results::mission_report(&start, plan.context);
+                report.outcome = Some(sim::battle::Outcome::SquadWon);
+                report.civilians_taken = 1;
+                report.field = None;
+                report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                    .map(|agent| Service::returned(agent, 0, false))
+                    .collect();
+                trial.debrief(&report).unwrap();
+                return trial;
+            }
+            c.wait().unwrap();
+        }
+        panic!("no Investigation against the Tallymen in 200 days");
+    }
+
+    #[test]
+    fn the_proof_against_the_lender_is_decided_once_with_every_price_shown() {
+        use sim::city::LenderVerdict;
+        let mut app = city_app();
+        let c = lender_proven();
+        assert!(c.lender_proven());
+        app.world_mut().resource_mut::<CityLayer>().campaign = c.clone();
+        app.update();
+        click(&mut app, Action::Office);
+        assert!(hud_text(&mut app).contains(&"Evenhand · proof on file".into()));
+        click(&mut app, Action::Lender);
+        let text = hud_text(&mut app).join("\n");
+        for part in ["PROVEN", "Publish it", "Keep it to ourselves", "+30 funds"] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        click(&mut app, Action::Expose(LenderVerdict::Publish));
+        let after = app.world().resource::<CityLayer>().campaign.clone();
+        assert_eq!(after.lender_verdict(), Some(LenderVerdict::Publish));
+        let mut buttons = app.world_mut().query::<&Action>();
+        let mut left = buttons.iter(app.world());
+        assert!(!left.any(|a| matches!(a, Action::Expose(_))));
     }
 
     fn patches(app: &mut App, crew: sim::crews::Crew) -> usize {

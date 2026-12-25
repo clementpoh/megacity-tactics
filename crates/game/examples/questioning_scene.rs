@@ -1,6 +1,6 @@
 //! Renders questioning a captive, a statement, the counts in a dossier, and knocking out a
-//! civilian, to check them by eye (ADR 0027):
-//!   cargo run -p megacity-tactics --example questioning_scene -- <output-dir> [city|battle] [width height scale]
+//! civilian (ADR 0027), and business with the lender (ADR 0053), to check them by eye:
+//!   cargo run -p megacity-tactics --example questioning_scene -- <output-dir> [city|lender|battle] [width height scale]
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -23,6 +23,10 @@ use sim::turn::UnitId;
 
 #[derive(Resource)]
 struct Out(String);
+
+/// Whether to visit the lender instead of the cells.
+#[derive(Resource)]
+struct Lender(bool);
 
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
@@ -92,10 +96,62 @@ fn told(mut c: Campaign) -> Campaign {
     c
 }
 
+/// A campaign that has spent nearly everything.
+fn short() -> Campaign {
+    let (mut c, _) = Campaign::prototype();
+    while c.can_borrow().is_err() {
+        let ready = Room::ALL
+            .into_iter()
+            .find(|&r| c.clone().restore(r).is_ok());
+        match ready {
+            Some(room) => c.restore(room).expect("a free crew"),
+            None => {
+                c.wait().expect("a quiet day");
+            }
+        }
+    }
+    c
+}
+
+/// The same campaign with a loan, after an Investigation in which the Tallymen took someone.
+fn proven() -> Campaign {
+    let mut c = short();
+    c.borrow().expect("a loan");
+    for _ in 0..200 {
+        let ids: Vec<_> = c.districts().iter().map(|d| d.id).collect();
+        for district in ids {
+            let mut trial = c.clone();
+            let Ok(plan) = trial.launch(district) else {
+                continue;
+            };
+            if plan.crew != Some(sim::crews::Crew::Tallymen)
+                || plan.task != sim::objectives::Task::Investigation
+            {
+                continue;
+            }
+            let mut report = mission_report(&trial.start_operation(plan), plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.civilians_taken = 1;
+            report.field = None;
+            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                .map(|agent| Service::returned(agent, 0, false))
+                .collect();
+            trial.debrief(&report).expect("a finished case");
+            return trial;
+        }
+        c.wait().expect("a quiet day");
+        if c.loan().is_none() && c.can_borrow().is_ok() {
+            c.borrow().expect("a loan");
+        }
+    }
+    panic!("no such case");
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
-    let city = args.next().is_none_or(|mode| mode == "city");
+    let mode = args.next().unwrap_or_else(|| "city".into());
+    let city = mode != "battle";
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -117,7 +173,8 @@ fn main() {
         state: if city { prototype_state() } else { scene() },
         enemy_delay: std::time::Duration::from_millis(100),
     })
-    .insert_resource(Out(out));
+    .insert_resource(Out(out))
+    .insert_resource(Lender(mode == "lender"));
     app.insert_resource(megacity_tactics::results::prototype_faction_names());
     if city {
         let save =
@@ -156,6 +213,7 @@ fn drive_city(
     mut frame: Local<u32>,
     mut commands: Commands,
     out: Res<Out>,
+    lender: Res<Lender>,
     mut city: ResMut<CityLayer>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
@@ -166,7 +224,24 @@ fn drive_city(
     use Step::*;
     const START: u32 = 60;
     const STEP: u32 = 16;
-    let steps = [
+    let visits = [
+        Load(short),
+        Key(KeyCode::KeyB),
+        Shot("1-offer"),
+        Press("Evenhand · borrow 60"),
+        Shot("2-terms"),
+        Press("Borrow 60, repay 75"),
+        Shot("3-owing"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::Escape),
+        Load(proven),
+        Key(KeyCode::KeyB),
+        Press("Evenhand · proof on file"),
+        Shot("4-proof"),
+        Press("Publish it"),
+        Shot("5-published"),
+    ];
+    let cells = [
         Load(holding),
         Key(KeyCode::KeyB),
         Press("Captives · 3 held"),
@@ -193,6 +268,7 @@ fn drive_city(
     let Some(since) = frame.checked_sub(START) else {
         return;
     };
+    let steps = if lender.0 { &visits[..] } else { &cells[..] };
     let Some(step) = steps.get((since / STEP) as usize) else {
         exit.write(AppExit::Success);
         return;

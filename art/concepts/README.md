@@ -89,9 +89,16 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 2. Build simple 3D volumes in Bevy, starting with the Hub on its existing terrace. Use the [overview camera](../../crates/game/src/city/view.rs) and check the approach to the district. Look for buildings hiding one another, then turn the labels back on and check the incident cards.
 3. Refine the approved shapes with the city's existing materials, planting and lighting. Add movement where it tells the player what the place does, such as water crossing an aqueduct. Check again at city scale.
 
+## Gangs and private forces
+
+The [five hired groups](armed-groups/README.md) and the Tallymen's lender have prompts and no paintings yet. Start with the line-up.
+
 ## Other studies
 
-1. [Faction heads](faction-heads.txt) for Mara Vale, Augustin Calder and Lio Ferrant. Crop each portrait and check it at thumbnail size.
+1. Faction heads, three to a sheet. Crop each portrait and check it at thumbnail size. The first sheet was generated once and never reviewed, so look at that before making the others. Pass the picked sheet to the next one as an appearance reference.
+   - [Sheet 1](faction-heads.txt): Mara Vale, Augustin Calder and Lio Ferrant.
+   - [Sheet 2](faction-heads-2.txt): Ines Halloran, Dorian Kessane and Sabine Oduya.
+   - [Sheet 3](faction-heads-3.txt): Priya Castellane, the Lamplighter and Honora Pell.
 2. [Agency headquarters](headquarters.txt) with [Strata v4](strata-v4-agy.jpg) as the founding-city reference.
 3. [Murmurations](murmurations.txt) with Pump Street v1 as the garden-city reference.
 4. [Vatborn](vatborn.txt), then [Bulwark](bulwark.txt) with the selected Vatborn and Squad v1 as appearance references.

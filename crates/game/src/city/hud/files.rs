@@ -6,6 +6,7 @@ mod captives;
 mod catalogue;
 mod foray;
 mod laboratory;
+pub(in crate::city) mod lender;
 mod loadout;
 mod personnel;
 pub(in crate::city) mod raid;
@@ -298,6 +299,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             names.name(recipient)
         ),
         LiveFindingFiled(finding) => live_finding(finding).into(),
+        LoanRepaid { .. } | LoanMissed { .. } | LenderTrace(_) | LenderProven | LenderSecretOut => {
+            lender::letter(event).unwrap_or_default()
+        }
         SampleRecovered { study, .. } => format!(
             "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
             research::sample(study)
@@ -1293,6 +1297,9 @@ impl Layout {
                     );
                     self.button(p, Action::CaseBoard, "Case board");
                     self.button(p, Action::Staff, "Staff and outposts");
+                    if let Some(offer) = lender::offer(c) {
+                        self.button(p, Action::Lender, offer);
+                    }
                     self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
@@ -1337,6 +1344,11 @@ impl Layout {
             Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
             Some(PapersSeized { .. }) => (desk("Evidence office"), "SEIZED"),
             Some(CaptiveTalked { .. }) => (desk("Containment"), "STATEMENT"),
+            Some(LoanRepaid { .. }) => (("Evenhand Household Credit".into(), None), "PAID"),
+            Some(LoanMissed { .. }) => (("Evenhand Household Credit".into(), None), "OVERDUE"),
+            Some(LenderTrace(_)) => (desk("Evidence office"), "RECEIVED"),
+            Some(LenderProven) => (desk("Evidence office"), "PROVEN"),
+            Some(LenderSecretOut) => (house(PANORAMA), "PRESS"),
             Some(LiveFindingFiled(_)) => (desk("Laboratory"), "FILED"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
             Some(MissionDebriefed {

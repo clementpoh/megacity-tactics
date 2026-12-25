@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
 
-**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours, the Tallymen and the Sumpers fight their own way. The other two behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours, the Tallymen and the Sumpers fight their own way, and [the lender](#a-respectable-front-evenhand-household-credit) does business. The other two behaviours and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
 
 The factions of Daymark do not send their own people to raid each other. They hire someone. These are the people they hire.
 
@@ -118,7 +118,9 @@ Captives already in the cells of an older save, and missions already under way, 
 
 ## A respectable front: Evenhand Household Credit
 
-**Agreed 2026-12-24:** on paper the Tallymen are a licensed lender with an office and polite staff, and the collectors are the same company after hours. The Bureau can deal with the lender openly until evidence ties it to the gang, then expose it or use it as leverage. The name, the loan, the evidence and the prices below are proposed.
+**Agreed 2026-12-24:** on paper the Tallymen are a licensed lender with an office and polite staff, and the collectors are the same company after hours. The Bureau can deal with the lender openly until evidence ties it to the gang, then expose it or use it as leverage.
+
+**Playable.** The name, the loan, the evidence and the prices below are Claude's picks, for Clement to react to.
 
 > **Evenhand Household Credit**
 >
@@ -128,23 +130,36 @@ Captives already in the cells of an older save, and missions already under way, 
 
 Most of Evenhand is exactly what it looks like. Clerks who have never met a Tallyman lend water and power credit to families the bank turns away. Overdue accounts are passed to "field reconciliation", and nobody at the counter asks what that is. The Founders' Reserve funds the lender and calls it community outreach.
 
-**You can use it before you know.** When money is short, Evenhand offers the Bureau a loan: funds now, a larger sum back by a stated day. The offer shows both numbers. If you miss the day, the Tallymen call in the debt at your next case, and an outstanding loan is something they can tell Panorama about.
+**You can use it before you know.** When the Bureau has less than 60 funds, the ledger at headquarters offers a loan:
+
+- **60 funds now, 75 back in 10 days.** One loan at a time. The page shows both numbers, the day and the price of missing it before you accept.
+- **It is collected on the day** if the Bureau has the money. You can pay it off sooner.
+- **If you are short that day,** 15 is added and you get 5 more days. Panorama asks about your credit, so the Senate's standing falls by 2. "Field reconciliation" also calls: whoever next hires gunmen against you gets the Tallymen. The page uses Evenhand's own words for that until you have the proof.
+- **Missing it again costs the same again.**
 
 **The link takes evidence.** Three things point at it, and any two are enough:
 
-1. A Tallyman's statement, which names a branch as well as a client.
-2. A ledger recovered from an Investigation, with the same account numbers as Evenhand's.
-3. A family who reported someone missing the week their loan fell due.
+| Evidence | How you get it |
+| --- | --- |
+| A Tallyman's statement, which names a branch as well as a client | [Question](campaign.md#captives) a captured Tallyman |
+| A ledger with the same account numbers as Evenhand's | Win an Investigation against the Tallymen, or [raid](campaign.md#raids) the Founders' Reserve for papers |
+| A family whose loan fell due the week someone was taken | Let the Tallymen get away with somebody |
 
-Then it is a choice with no clean answer. Publishing exposes it, and the other two are kinds of leverage:
+Using up the statement does not lose the evidence. The third is the one nobody wants to earn.
+
+Then it is a choice with no clean answer. It is final, and you can leave it for later:
 
 | Choice | What you gain | What it costs |
 | --- | --- | --- |
-| **Publish it** | The gang loses its money and appears less often. Panorama and Caisson approve | The Reserve does not. Families lose the only lender who would see them |
-| **Take it to the Reserve** | Funds and standing. The Reserve quietly closes the collections desk | The gang finds another client, and the Reserve knows what you know |
-| **Keep it** | Your own loan is forgiven, and the Tallymen leave one case alone | If it comes out later, the Bureau hid it |
+| **Publish it** | Panorama and Caisson standing +4. The Tallymen turn up half as often as any other group | Reserve standing −6. Your loan is called in at once. Evenhand closes, so nobody lends to you again, or to the families it served |
+| **Take it to the Reserve** | 30 funds and +4 standing. The collections desk closes, so missing a day no longer brings anyone. Evenhand still lends | The Tallymen lose their usual client and work for anyone, even against the Reserve |
+| **Keep it** | Your loan is forgiven, and the Tallymen take no work against you for 14 days | Evenhand stops lending. The next exposé finds out that you knew: Panorama and Caisson standing −4, and Evenhand closes |
 
-**It also hides something worse.** People who owe money sometimes disappear, so a missing person in a poor ward has an ordinary explanation. Some of them were taken by the Tallymen and can be brought home. Others became [Windows](enemies.md), and the unpaid loan is why nobody looked.
+The families who lose their lender are only in the text. Nothing in the city counts them yet.
+
+**A loan helps a Bureau in trouble, and is rarely paid back on time.** A script that takes every offer lost 231 of 2,344 decided missions (9.9%), against 283 of 2,344 (12.1%) without loans. It took 106 loans in 96 campaigns and missed a day 271 times, because most of those campaigns were already in debt ([results](playtests/campaign-results.md#evenhand-loans-on-2026-12-25)).
+
+**It also hides something worse (proposed).** People who owe money sometimes disappear, so a missing person in a poor ward has an ordinary explanation. Some of them were taken by the Tallymen and can be brought home. Others became [Windows](enemies.md), and the unpaid loan is why nobody looked.
 
 The other four groups do not need a front yet. One that is worked out in full should be more fun than five that are only signs on a door.
 
@@ -171,11 +186,12 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 
 1. **Names and secrecy (built).** Show the group and hide the client, with the captive changes. This changes no difficulty.
 2. **Quiet Hours, Tallymen and Sumpers (built).** They play most differently from one another. Measure each alone.
-3. **Evenhand,** once the Tallymen are in the field.
+3. **Evenhand (built).**
 4. **Ferrymen and their market, then the Old Garrison.**
 
 ## Open
 
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
-- Whether an Evenhand loan is a tempting choice or only a trap. The player must see the price before accepting.
+- Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.
+- Whether the paintings agreed on 2026-12-25 change the clothes. The [prompts](../../art/concepts/armed-groups/README.md) are written.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.
