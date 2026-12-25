@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 65;
+pub const VERSION: u8 = 69;
+/// First version in which Reflex grows in the field (ADR 0029).
+const REFLEXES: u8 = 69;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
 const RESTRICTED: u8 = 65;
 /// First version with the items that each faction sells only to its friends (ADR 0058).
@@ -160,6 +162,9 @@ struct Attempt {
     /// Track personal and shared deeds from the expanded catalogue since v63.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     talents: bool,
+    /// Whether quick reactions counted towards Reflex. Since v69.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reflexes: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -202,6 +207,7 @@ impl Attempt {
             goods: plan.goods,
             breach: plan.breach,
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
+            reflexes: plan.lineup.is_some_and(|l| l.tracks_reflexes()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -246,10 +252,11 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.reflexes && (version < REFLEXES || !self.talents))
             || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
-            return Err(invalid("inconsistent knack rules"));
+            return Err(invalid("inconsistent growth rules"));
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
@@ -352,8 +359,12 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.talents {
+        let plan = if self.reflexes {
             plan
+        } else if self.talents {
+            city.campaign
+                .recall_reflexes()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else if self.streetcraft {
             city.campaign
                 .recall_talents()
@@ -389,6 +400,7 @@ impl Attempt {
             || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
+            || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker

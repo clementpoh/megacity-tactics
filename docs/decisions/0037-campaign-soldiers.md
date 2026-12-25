@@ -23,7 +23,7 @@ The campaign keeps missing people in service order within each incident, oldest 
 
 Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
 
-Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP and initiative unchanged. Starting Reflex now adds to initiative under ADR 0048.
+Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP unchanged. Reflex adds to initiative, from a starting bonus (ADR 0048) and from [Guard hits and enemy melee misses](0029-soldier-progression.md#reflex-2026-12-25) since 2026-12-25.
 
 ## Phase 4A. Mode proficiency
 
@@ -140,6 +140,8 @@ Journal v56 and recording v47 do the same for the eight streetcraft knacks, unde
 
 Journal v63 records whether a dispatch tracks the new catalogue. Recording v51 stores 28 additional counts per agent and five flags per possible pair of seats. Include the new orders, pending deeds and temporary effects in deterministic replay. Preserve earlier attempts on reload and restart, including their original hashes.
 
+Journal v69 records whether a dispatch counts towards Reflex. Recording v56 stores each agent's credit towards the next point. Earlier attempts keep the Reflex their agents started with.
+
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 
-Compatible pre-roster attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives and non-lethal actions are built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md). Reflex training and professional courses remain separate proposals.
+Compatible pre-roster attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives and non-lethal actions are built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md). Professional courses remain a separate proposal.

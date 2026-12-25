@@ -3181,6 +3181,7 @@ mod tests {
                 fields.remove("salvage");
                 fields.remove("spread");
                 fields.remove("talents");
+                fields.remove("reflexes");
                 fields.remove("streetcraft");
                 fields.remove("goods");
                 fields.remove("breach");

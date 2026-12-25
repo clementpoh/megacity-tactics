@@ -30,7 +30,10 @@ pub const RECOVERY_DAYS: u64 = 2;
 /// Funds for one agent's muscle grafts, and days off duty afterwards (research H6).
 pub const GRAFT_COST: i32 = 15;
 pub const GRAFT_DAYS: u64 = 3;
-pub const REFLEX_CAP: u8 = 6;
+pub const REFLEX_CAP: u8 = 3;
+/// Guard hits on enemies and enemy melee misses that make one point of Reflex.
+pub const REFLEXES_PER_POINT: u8 = 3;
+pub const REFLEX_PER_MISSION: u8 = 1;
 pub const AIM_CAP: u8 = 30;
 pub const PROFICIENCY_CAP: u8 = 10;
 pub const PROFICIENCY_PER_MISSION: u8 = 2;
@@ -176,6 +179,8 @@ pub struct Soldier {
     pub knacks: Knacks,
     /// A qualifying hit toward the next point carries across debriefs.
     pub credit: u8,
+    /// The same towards the next point of Reflex.
+    pub reflex_credit: u8,
     /// Has muscle grafts (research H6). For good.
     pub grafted: bool,
 }
@@ -189,31 +194,60 @@ impl Soldier {
             proficiency: Proficiency::default(),
             knacks: Knacks::default(),
             credit: 0,
+            reflex_credit: 0,
             grafted: false,
         }
     }
     /// With `drilled`, a hit counts double until Aim reaches half its cap, and so does a
     /// mission survived for Toughness (ADR 0029). The mission limits still hold.
     fn veteran(mut self, hits: u8, drilled: bool) -> Self {
-        let mut credit = self.credit;
-        let mut gained = 0;
-        for _ in 0..hits {
-            let green = drilled && self.aim + gained < AIM_CAP / 2;
-            credit += if green { GREEN_MULTIPLIER } else { 1 };
-            gained += credit / AIM_HITS_PER_POINT;
-            credit %= AIM_HITS_PER_POINT;
-            if gained >= AIM_PER_MISSION || self.aim + gained >= AIM_CAP {
-                gained = gained.min(AIM_PER_MISSION).min(AIM_CAP - self.aim);
-                credit = 0;
-                break;
-            }
-        }
-        self.aim += gained;
-        self.credit = if self.aim == AIM_CAP { 0 } else { credit };
+        (self.aim, self.credit) = AIM_COURSE.train(self.aim, self.credit, hits, drilled);
         let green = drilled && self.toughness < TOUGHNESS_CAP / 2;
         let survived = if green { GREEN_MULTIPLIER } else { 1 };
         self.toughness = (self.toughness + survived).min(TOUGHNESS_CAP);
         self
+    }
+    fn quickened(mut self, reflexes: u8, drilled: bool) -> Self {
+        (self.reflex, self.reflex_credit) =
+            REFLEX_COURSE.train(self.reflex, self.reflex_credit, reflexes, drilled);
+        self
+    }
+}
+
+/// How deeds in the field become points of one stat.
+struct Course {
+    deeds_per_point: u8,
+    per_mission: u8,
+    cap: u8,
+}
+const AIM_COURSE: Course = Course {
+    deeds_per_point: AIM_HITS_PER_POINT,
+    per_mission: AIM_PER_MISSION,
+    cap: AIM_CAP,
+};
+const REFLEX_COURSE: Course = Course {
+    deeds_per_point: REFLEXES_PER_POINT,
+    per_mission: REFLEX_PER_MISSION,
+    cap: REFLEX_CAP,
+};
+impl Course {
+    /// The stat and its credit after one mission. Reaching a limit discards the credit.
+    fn train(&self, stat: u8, mut credit: u8, deeds: u8, drilled: bool) -> (u8, u8) {
+        let limit = self.per_mission.min(self.cap.saturating_sub(stat));
+        let mut gained = 0;
+        for _ in 0..deeds {
+            if gained >= limit {
+                break;
+            }
+            let green = drilled && 2 * (stat + gained) < self.cap;
+            credit += if green { GREEN_MULTIPLIER } else { 1 };
+            gained += credit / self.deeds_per_point;
+            credit %= self.deeds_per_point;
+        }
+        if gained >= limit {
+            credit = 0;
+        }
+        (stat + gained.min(limit), credit)
     }
 }
 
@@ -228,6 +262,7 @@ enum Growth {
     Fieldcraft,
     Streetcraft,
     Talents,
+    Reflexes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,6 +327,7 @@ impl Lineup {
                     .max(s.proficiency.guard)
                     > PROFICIENCY_CAP
                 || s.credit >= AIM_HITS_PER_POINT
+                || s.reflex_credit >= REFLEXES_PER_POINT
                 || slots[..i].iter().flatten().any(|other| other.id == s.id)
             {
                 return None;
@@ -300,7 +336,7 @@ impl Lineup {
         Some(Self {
             slots,
             pairs: [0; 15],
-            growth: Growth::Talents,
+            growth: Growth::Reflexes,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -393,7 +429,20 @@ impl Lineup {
     pub fn tracks_talents(self) -> bool {
         self.growth >= Growth::Talents
     }
+    /// Whether Guard hits and enemy melee misses count towards Reflex.
+    pub fn tracks_reflexes(self) -> bool {
+        self.growth >= Growth::Reflexes
+    }
+    /// Attempts from before Reflex grew in the field.
+    pub fn pre_reflexes(mut self) -> Option<Self> {
+        if self.members().any(|s| s.reflex_credit != 0) {
+            return None;
+        }
+        self.growth = self.growth.min(Growth::Talents);
+        Some(self)
+    }
     pub fn pre_talents(mut self) -> Option<Self> {
+        self = self.pre_reflexes()?;
         if self.practised(&Knack::TALENTS) || self.pairs != [0; 15] {
             return None;
         }
@@ -755,17 +804,16 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
             };
             match returning {
                 Some(u) => {
-                    let mut service = Service::trained(
-                        before,
-                        u.hits(),
-                        u.was_downed(),
-                        u.practice(),
-                        lineup.briefing().has(Project::Training),
-                    );
+                    let drilled = lineup.briefing().has(Project::Training);
+                    let mut service =
+                        Service::trained(before, u.hits(), u.was_downed(), u.practice(), drilled);
                     if lineup.tracks_talents() {
                         service.joint = Some(b.pair_report(id));
                     }
                     if let Some(after) = &mut service.after {
+                        if lineup.tracks_reflexes() {
+                            *after = after.quickened(u.reflexes(), drilled);
+                        }
                         after.knacks = u.pending_knacks();
                         for k in b.closing_deeds() {
                             after.knacks.record(k);
