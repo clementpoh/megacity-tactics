@@ -91,7 +91,9 @@ impl Before {
         };
         for old in &self.civilians {
             let id = old.id();
-            if old.carrier().is_some() {
+            // Whoever breaks free of a gang has a line of their own.
+            let ours = |id| self.actor(id).is_some_and(|u| u.side() == Side::Squad);
+            if old.carrier().is_some_and(ours) {
                 if b.crowd().evacuated().iter().any(|c| c.id() == id) {
                     log.push(format!("C{} · evacuated", id.0));
                     continue;
@@ -221,6 +223,9 @@ impl Pending {
                 | Event::Knelt { .. }
                 | Event::Rose { .. }
                 | Event::WalkedOut { .. }
+                | Event::TookHold { .. }
+                | Event::Freed { .. }
+                | Event::TakenAway { .. }
                 | Event::WaterLive { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
@@ -409,6 +414,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         }
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
+        Event::TookHold { at, .. } | Event::Freed { at } => visible.contains(at),
         Event::Hit {
             attacker, target, ..
         }
@@ -425,6 +431,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Knelt { unit }
         | Event::Rose { unit }
         | Event::WalkedOut { unit }
+        | Event::TakenAway { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
     }

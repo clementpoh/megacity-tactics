@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
 
-**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours fight their own way. The other four behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours and the Tallymen fight their own way. The other three behaviours, the lender and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
 
 The factions of Daymark do not send their own people to raid each other. They hire someone. These are the people they hire.
 
@@ -38,15 +38,31 @@ The factions of Daymark do not send their own people to raid each other. They hi
 
 ## In the field
 
-Only Quiet Hours have their own behaviour so far. The other four fight the same way as each other, and their details here are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
+Only Quiet Hours and the Tallymen have their own behaviour so far. The other three fight the same way as each other, and their details here are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
 
-- **Tallymen: stop the one who is leaving.** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians.
+- **Tallymen: stop the one who is leaving (built).** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians. [How it works](#tallymen).
 - **Sumpers: watch the floor.** One of them breaks a water main or a valve, and the ordinary [flooding rules](tactical.md) do the rest. Silt welcome the water, and a cut cable makes it deadly to everyone, the Sumpers included.
 - **Ferrymen: they are not here for you.** They want one marked crate. They shoot only when someone is in the way, and leave once they have it. The player can let them go, take the crate first or follow it home.
 - **Quiet Hours: make it expensive (built).** They hold their ground, never chase, and keep a shot for Guard. When half of them are down they walk out, and the way is open. A stun baton counts as well as a bullet. [How it works](#quiet-hours).
 - **Old Garrison: do not trust the wall.** One of them places a [breaching charge](equipment.md#what-you-can-play). It goes off at the start of their next turn, so the squad has a moment to move. They first appear on day 14, and bring one charge.
 
 **Still one gun on a patrol.** A second gunman in a trial raised late defeats from 6% to 34% ([results](playtests/campaign-results.md#better-equipped-patrols-on-2026-12-24)). A new behaviour is a difficulty increase too, so measure each one alone before adding the next.
+
+### Tallymen
+
+**Playable.** Clement agreed on 2026-12-24 that they drag a civilian towards an exit. Everything else here is Claude's pick.
+
+- **One collector, one person.** The first member of the patrol without a gun does the collecting. If they go down, another without a gun takes over. Once somebody has been taken off the map, the rest just fight.
+- **They know who they came for.** The collector heads for the nearest suitable person, in sight or not, up to 24 AP of walking away. An agent standing next to them comes first.
+- **Who they take.** Members of the public. They leave alone the press, the site's staff, the person you came to rescue, visiting crews and anyone armed. They also never take an unturned [Window](enemies.md), for [a reason none of them can explain](#what-each-group-has-noticed). Being passed over is a quiet clue.
+- **Taking hold costs 1 AP** and works from any tile beside the person. After that the collector moves at half speed and cannot attack. They take the easiest exit, giving the squad a wide berth.
+- **Drop them and the person runs.** Killing the collector, knocking them out or knocking them off their feet is enough. The person breaks free and flees.
+- **Your shots are safe, your blasts are not.** A shot at the collector never hits the person they hold, just as it never hits a casualty being carried. An explosion hits both.
+- **Missing, not dead.** Once they leave, the report says "Missing 1" and the host's standing falls by 1, the same as for a death. There is no injury to cover up. Anyone still held when the mission ends is missing too. Finding them again is not built.
+- **You get a warning.** The mission panel says "1 being taken away" even when nobody can see it, because people shout. It does not say where. The log, the callouts and the hover text need someone watching.
+- **A raid is different.** On [an office raid](headquarters-raid.md) they came for something else, so nobody is taken.
+
+**They are easier to beat and harder to beat cleanly.** With Tallymen on every patrol, the scripted squad lost 237 of 2,334 decided missions (10.2%), against 397 of 2,331 (17.0%) for the usual behaviour, because one of the patrol is busy. They took hold of someone in 1,211 of those missions (52%) and got away with it in 1,025 (44%). The script never tries to stop them, so a player should lose fewer people ([results](playtests/campaign-results.md#tallymen-on-2026-12-25)).
 
 ### Quiet Hours
 
@@ -139,7 +155,7 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 ## Order of building
 
 1. **Names and secrecy (built).** Show the group and hide the client, with the captive changes. This changes no difficulty.
-2. **Quiet Hours (built), then Tallymen and Sumpers.** They play most differently from one another. Measure each alone.
+2. **Quiet Hours and Tallymen (built), then Sumpers.** They play most differently from one another. Measure each alone.
 3. **Evenhand,** once the Tallymen are in the field.
 4. **Ferrymen and their market, then the Old Garrison.**
 

@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks and Quiet Hours' behaviour built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours and the Tallymen built
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -61,8 +61,16 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **Leaving is not a death.** The guard who leaves is no longer on the patrol, so the squad can secure the field or win a combat case. It adds nothing to the harm the press counts.
 - **No new save version.** Enemy orders are already recorded, so an old recording replays the orders it was played with. A guard's place and who has left are worked out from those orders and are not in the state hash.
 
+## Tallymen built (2026-12-25)
+
+- **One of them takes hold of a civilian and walks to an exit. Bring the collector down and the person is free. Whoever leaves the map with them is missing, not dead.** That is the behaviour in the agreed list, made exact. The full rules are in [Tallymen](../design/armed-groups.md#tallymen).
+- **They go looking for someone** (Claude's pick). In a first version the collector had to see a person first, and it happened in only 115 of 2,340 scripted missions (5%). Now it is 1,211 of 2,334 (52%).
+- **A missing person costs the host's standing as much as a death,** 1 for each, and nothing else. Clement has not confirmed the price.
+- **The collector is an enemy carrying a civilian,** under the rules agents already use for casualties: the same command, the same double movement cost and full hands. The person is awake, but cannot act until they are let go.
+- **No new save version.** Enemy orders are already recorded. The list of people taken enters the state hash only when somebody is on it, so older recordings hash as before.
+
 ## Consequences
 
 - Five behaviours is a judgement, not a measured limit. Better equipped patrols already raised defeats, so each behaviour needs its own trial.
-- Sumpers need the collateral tally to know who broke a part. Tallymen need enemies that can move a civilian.
+- Sumpers need the collateral tally to know who broke a part.
 - "A private security firm" leaves the shortlist of minor organizations.

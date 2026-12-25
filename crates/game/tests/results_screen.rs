@@ -36,6 +36,7 @@ fn report(damage: u32) -> MissionReport {
         injury_cost: 0,
         civilians_hurt: 0,
         civilians_dead: 0,
+        civilians_taken: 0,
         standing: standing_change(mission, None, damage),
         scrutiny: 0,
         heat_added: 0,

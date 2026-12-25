@@ -171,6 +171,7 @@ Click a visible bleeding civilian within melee reach or choose **Stabilise** in 
 | Injury | 1 | 10 | 0 |
 | Deliberate injury from a shove or a baton | 2 | 20 | 0 |
 | Death | 3 | 40 | −1 |
+| Taken away by [the Tallymen](armed-groups.md#tallymen) | 0 | 0 | −1 |
 
 Death replaces any earlier injury charge. Press double scrutiny and suppression. The final band multiplies the bill. Previous sightings still count, and harm survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
 

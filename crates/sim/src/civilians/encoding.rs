@@ -38,6 +38,13 @@ impl Crowd {
         for c in self.present() {
             write_civilian(h, c, legacy);
         }
+        if !self.taken.is_empty() {
+            h.write_u64(0x54414b454e);
+            h.write_u64(self.taken.len() as u64);
+            for c in &self.taken {
+                write_civilian(h, c, legacy);
+            }
+        }
         h.write_u64(self.evacuated().len() as u64);
         for c in self.evacuated() {
             write_civilian(h, c, legacy);
