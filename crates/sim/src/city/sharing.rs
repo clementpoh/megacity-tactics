@@ -261,7 +261,6 @@ impl Campaign {
             first
                 && !item.is_for_friends()
                 && maker == Some(faction)
-                && item.stock().is_some()
                 && self.supply(item) != Supply::Unlimited
         });
         spare.min_by_key(|&item| (item.is_open_range(), makers::price(item)))

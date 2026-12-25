@@ -150,7 +150,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 
 **Six slots per soldier**
 
-Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete. On 2026-12-17 he added a backpack slot for equipment.
+Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete. On 2026-12-17 he added a backpack slot for equipment. On 2026-12-25 he agreed to a [helmet slot](helmets.md), which is still a draft.
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
