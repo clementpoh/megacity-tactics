@@ -308,6 +308,8 @@ At 06:42 three patients leave their beds and walk towards the sealed service ent
 - **Decide custody.** The Bureau keeps care by default. Step on the gold desk to commit to Amarant care. The hospital gives +2 standing for taking charge of one or more evacuated patients. Access to its records takes one extra day.
 - **Leave by green or secure the field.** Only patients who actually evacuated can be screened. The nurse counts towards the contract alone. A failed contract still preserves individual rescues. Check **The Returnees** at HQ for the record and [screening](research.md#diagnostic-screening).
 
+**At HQ.** Check the findings in The Returnees. If the linked patient got out, [suppression therapy](research.md#suppression-therapy) can help them give an account. At 06:42 they stay in bed and ask for breakfast. The link remains active.
+
 **Standalone playtest.** Choose **The Early Ward** under Developer Playtests or run `cargo run -- --section early-ward`. Das is present. The standalone run ends at debrief. Check whether players understand the gold desk commits them to a transfer before they step on it.
 
 ## Playtest the chapter

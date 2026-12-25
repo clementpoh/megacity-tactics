@@ -24,6 +24,25 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **Proposals.** The nave already has tall columns and rows of pews, so it can wait.
 
+## Lift approaches, 25 December 2026
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/inlays 1280 720 inlays`. The capture order below includes the front and service wing of each site. Each wing gives three views, so 8 × 2 × 3 = 48 frames. Check the deployment camera first. The marks are flush with the paving and carry no gameplay meaning.
+
+| Capture pair | Area | What to look for |
+| --- | --- | --- |
+| 00–01 | Observatory | Gold orbit and a pale satellite on midnight blue |
+| 02–03 | Security | White checkpoint stripes with brass bars |
+| 04–05 | Studio | A white waveform across turquoise |
+| 06–07 | Transmission | Aerial marks on dark slate |
+| 08–09 | Access | Twin ivory ribs on blue grey |
+| 10–11 | Assembly halls | Brass blanks on green enamel and a brushed steel floor |
+| 12–13 | Excavation | Ivory survey ticks on a dark lane across rust-coloured concrete |
+| 14–15 | Plaza | Terracotta flowers on ivory |
+
+The overlay hides the middle of the lane. The waveform and orbit still read in the exposed tiles. The two Caisson approaches needed more than the central mark. The first pass paired riveted red panels in the halls with brass tracks on pale stone at the dig. The table above reflects the later Caisson study. The Access and Plaza stalls still look alike in reverse. This was a visual inspection, with no player recognition scores.
+
+**Caisson follow-up.** Compare [21 and 23](../fittings.md#caisson-depths-visual-study) with the movement preview on. The brass discs and survey ticks run past the preview in both wings. At the lift, look for the green press or the red seal between striped posts. Page Up reveals the tall presses or the bands of rock. The wedding rings and delivery arrow need the close camera.
+
 ## Field notes
 
 | Area | At deployment | What the wider views add |

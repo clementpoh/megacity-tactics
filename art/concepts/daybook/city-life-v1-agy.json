@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-25T12:14:28+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/daybook/city-life.txt",
+  "prompt_sha256": "083e3bbced45ddbb64324bfff5256bbabf3ad43bddf10fab13a26996bb2698ef",
+  "prompt": "Use: Six separate square pictures for an illustrated civic guide in a tactical game.\nRequest: Paint SIX individual illustrations in an exact three-column two-row grid. Each panel is square, its own complete composition with its subject centred. No borders or gaps. Image 1 shows the architecture of the reservoir. Image 2 shows the costumes of the Bureau agents. Image 3 gives the civic street palette and painting style.\nTop left: a monumental stepped white reservoir palace with twin long water cascades and tall classical aqueduct arches. Top middle: a Bureau agent sheltering low beside a broken chest-high limestone balustrade, head just visible, seen from above. Top right: a high diagonal view of three Bureau agents hurrying up the broad steps of a tiled concourse. Ivory helmet silhouettes stand out against teal.\nBottom left: a hovering civic screen dominates the crowd, broadcasting a close view of the sealed brass double doors of the Bureau. Bottom middle: a navy uniformed investigator and a striped blue and white cordon across a sunny civic street, papers in hand, stopping a queue. Bottom right: a public tram turning around a fountain in a planted plaza.\nFinish: clean gouache, daylight, confident simplified shapes. Each square readable at 200 pixels.\nExclude: words, letters, numbers, captions, logos, panel outlines, gutters, borders and watermarks.\nOutput: 3:2 landscape. Two rows, three square paintings each.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/hq-gardens-v2-agy.jpg",
+      "role": "reservoir",
+      "sha256": "ba4de2a114ea17a3cd5013761c11b0e4ae47df06a83e5e159e824f38375eb95d",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "uniforms",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/concepts/pump-street/morning-v1-agy.jpg",
+      "role": "city",
+      "sha256": "56a0fa930a3b7dddd2a8b8d7485de765312d5a6bf4b88b3cf8176b07912133e0",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/daybook/city-life-v1-agy.jpg",
+    "sha256": "e8a3ead0af63b3e4757dd2867bab4fc010e3a4725a87f7bbb80dd709a5e159ce",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "3d90f87a-d355-4ec7-842c-e79bd688f1f8",
+    "denied_actions": null,
+    "reply": "/Users/cpoh/.gemini/antigravity-cli/brain/3d90f87a-d355-4ec7-842c-e79bd688f1f8/civic_guide_six_panel_grid_1798200945771.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/3d90f87a-d355-4ec7-842c-e79bd688f1f8/civic_guide_six_panel_grid_1798200945771.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

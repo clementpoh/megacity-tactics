@@ -131,7 +131,7 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Halls => (
             "The line is stamping blanks during the tea break.",
             "Press · A wedding date is set into the die.",
-            Some(Press),
+            Some(WeddingPress),
         ),
         Tunnels => (
             "The night shift clocked out twice.",
@@ -141,7 +141,7 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Excavation => (
             "The crew unearthed a crate with this morning’s seal.",
             "Freight label · The delivery address is another hundred floors down.",
-            Some(Pallet),
+            Some(FreightCrate),
         ),
         Plaza => (
             "The fountain crowd left their tables all at once.",

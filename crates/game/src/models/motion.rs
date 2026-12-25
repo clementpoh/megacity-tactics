@@ -1,6 +1,8 @@
 //! Presentation-only playback of grid steps. Logical positions still come from the battle.
 
+pub(crate) mod hands;
 mod idle;
+pub(crate) mod passenger;
 pub(crate) use idle::Bystander;
 mod stance;
 pub(crate) use stance::{Stance, rig};
@@ -53,6 +55,7 @@ pub(crate) enum ShotEnd {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShotCue {
+    pub(crate) sidearm: bool,
     pub(crate) wait_for: Option<UnitId>,
     pub(crate) from: GridPos,
     pub(crate) to: GridPos,
@@ -78,6 +81,7 @@ const VENT_SECONDS: f32 = 0.68;
 
 #[derive(Default)]
 pub(crate) struct CombatCue {
+    pub(crate) gesture: Option<hands::Gesture>,
     pub(crate) creature: Option<CreatureAction>,
     pub(crate) swing: Option<UnitId>,
     /// Victim and HP immediately before this impact.
@@ -100,6 +104,9 @@ impl CombatCue {
     }
 
     fn duration(&self) -> f32 {
+        if let Some(g) = self.gesture {
+            return g.seconds();
+        }
         let strike = if matches!(self.creature, Some(CreatureAction::Vent(_))) {
             VENT_SECONDS
         } else if self.shot.is_some() {
@@ -167,6 +174,7 @@ impl CombatPlayback {
         // A swing waits for the unit to finish its displayed walk into reach.
         if self.pending.front().is_some_and(|cue| {
             !matches!(cue.creature, Some(CreatureAction::Vent(id)) if walking(id))
+                && !cue.gesture.is_some_and(|g| walking(g.unit))
                 && !cue.swing.is_some_and(&walking)
                 && !cue.shot.and_then(|s| s.wait_for).is_some_and(walking)
         }) {
@@ -650,6 +658,11 @@ pub(crate) fn play_locomotion(
             );
             stance.settle(&mut transforms);
             stance.raise(&mut transforms, sidearm.map_or(0., sidearm_raise));
+            if let Some((marker, ..)) = unit
+                && let Some((kind, time)) = combat.pose(marker.0)
+            {
+                stance.follow_through(&mut transforms, kind, time, standing_weight);
+            }
         }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
@@ -931,10 +944,12 @@ mod tests {
 
     fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
         CombatCue {
+            gesture: None,
             creature: None,
             swing: Some(shooter),
             recoil: Some((target, 10)),
             shot: Some(ShotCue {
+                sidearm: false,
                 wait_for: None,
                 from: at(1, 1),
                 to: at(4, 1),
@@ -1005,6 +1020,7 @@ mod tests {
     #[test]
     fn a_melee_cue_still_plays_the_swing() {
         let playback = playing(CombatCue {
+            gesture: None,
             creature: None,
             swing: Some(UnitId(1)),
             recoil: Some((UnitId(2), 10)),

@@ -61,6 +61,9 @@ impl Campaign {
                 }
                 Clue::VatbornTissue => complete(self.vatborn_research),
                 Clue::Screening => complete(self.screening),
+                Clue::WardAccount => {
+                    complete(self.screening).filter(|_| self.suppression == Suppression::Stable)
+                }
                 Clue::RecordsStack => (1..=self.headquarters.depth())
                     .any(|d| {
                         self.headquarters.level(d) == Some(crate::headquarters::Level::RecordsStack)
@@ -226,6 +229,48 @@ impl Campaign {
 mod tests {
     use super::*;
     use crate::{results::mission_report, soldiers::Service};
+
+    #[test]
+    fn the_ward_interview_can_answer_a_question_only_after_funded_care() {
+        use crate::battle::early_ward::{Disposition, Report, Returnee, Ward};
+        let (mut c, _) = Campaign::prototype();
+        c.opening = Some(OpeningFile {
+            encounter: None,
+            below: None,
+            search: Default::default(),
+            disclosure: Disclosure::Suppress,
+            ward: Some(Report {
+                ward: Ward {
+                    returnee: Returnee::Porter,
+                    checked: true,
+                    transfer: false,
+                },
+                patients: [Disposition::Evacuated; 3],
+                nurse: Disposition::LeftBehind,
+            }),
+        });
+        c.screening = Research::Complete(Building::Amarant.district());
+        for thread in Board::Source.threads() {
+            c.casework.answered.insert(thread, Clue::Record(thread));
+        }
+        let link = Link {
+            clue: Clue::WardAccount,
+            thread: Thread::Sound,
+        };
+        c.funding = THERAPY_COST - 1;
+        let before = c.clone();
+        assert_eq!(c.suppress_link(), Err(CityError::InsufficientFunds));
+        assert_eq!(c, before);
+        c.funding = THERAPY_COST;
+        c.suppress_link().unwrap();
+        assert_eq!(c.funding(), 0);
+        assert_eq!(c.test_link(link), Err(CityError::NoLink));
+        c.wait().unwrap();
+        assert_eq!(c.answer(Thread::Sound), None);
+        c.test_link(link).unwrap();
+        c.wait().unwrap();
+        assert_eq!(c.answer(Thread::Sound), Some(Clue::WardAccount));
+    }
 
     #[test]
     fn filing_never_rewards_the_board_finished_that_night() {

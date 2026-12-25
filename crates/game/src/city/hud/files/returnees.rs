@@ -2,7 +2,10 @@
 use super::*;
 use sim::{
     battle::shift::Roll,
-    city::{Research, Returnees, STUDY_COST, STUDY_DAYS},
+    city::{
+        PatientCare, Research, Returnees, STUDY_COST, STUDY_DAYS, Suppression, THERAPY_COST,
+        THERAPY_DAYS,
+    },
 };
 
 pub(super) fn observation(account: Returnees) -> &'static str {
@@ -40,14 +43,14 @@ pub(super) fn baseline(account: Returnees) -> &'static str {
 }
 
 pub(super) fn findings(c: &Campaign) -> Vec<String> {
-    use sim::{battle::early_ward::PATIENTS, city::Diagnosis};
+    use sim::battle::early_ward::PATIENTS;
     PATIENTS
         .into_iter()
         .filter_map(|id| {
-            let note = match c.diagnosis(id)? {
-                Diagnosis::Trauma => "Trauma · Offer ordinary care.",
-                Diagnosis::Exposure => "Exposure · Monitor. No active link detected.",
-                Diagnosis::ActiveLink => "Active link · Keep in isolation. Treatment pending.",
+            let note = match c.patient_care(id)? {
+                PatientCare::Ordinary => "Trauma · Receiving ordinary care.",
+                PatientCare::Monitoring => "Exposure · Under observation. No active link detected.",
+                PatientCare::Isolation(_) => "Active link · In isolation.",
             };
             Some(format!("C{} · {note}", id.0))
         })
@@ -55,13 +58,62 @@ pub(super) fn findings(c: &Campaign) -> Vec<String> {
 }
 
 impl Layout {
+    fn therapy(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        let Some(id) = c.linked_patient() else { return };
+        let Some(PatientCare::Isolation(course)) = c.patient_care(id) else {
+            return;
+        };
+        match course {
+            Suppression::Awaiting => {
+                p.spawn(self.label(
+                    "Temporary relief. Isolation continues. A stable patient can give an account.",
+                    15.,
+                    INK,
+                    false,
+                ));
+                let order = format!(
+                    "Suppression therapy · C{}  /  {THERAPY_COST} funds  /  {THERAPY_DAYS}d",
+                    id.0
+                );
+                match c.can_suppress_link() {
+                    Ok(()) => self.button(p, Action::SuppressLink, order),
+                    Err(e) => {
+                        p.spawn(self.label(format!("{order} · {}", explain(e)), 15., SEAL, true));
+                    }
+                }
+            }
+            Suppression::Underway { ready_day } => {
+                p.spawn(self.label(
+                    format!("C{} · Suppression underway · Review day {ready_day}", id.0),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+            }
+            Suppression::Stable => {
+                p.spawn(self.label(
+                    format!("C{} · Stable under suppression. Isolation continues.", id.0),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+                p.spawn(self.label(
+                    board::evidence(sim::boards::Clue::WardAccount).1,
+                    15.,
+                    INK,
+                    false,
+                ));
+            }
+        }
+    }
+
     fn screening(
         &self,
         p: &mut ChildSpawnerCommands,
         c: &Campaign,
         r: sim::battle::early_ward::Report,
     ) {
-        use crate::battle_view::early_ward::{outcome, record};
+        use crate::battle_view::early_ward::{door_log, outcome, record};
         rule(p);
         p.spawn(self.label(
             format!("THE EARLY WARD   /   C20 {}", r.ward.returnee.name()),
@@ -70,7 +122,13 @@ impl Layout {
             true,
         ));
         p.spawn(self.label(outcome(r), 15., INK, false));
-        p.spawn(self.label(record(r), 15., INK, false));
+        if matches!(c.screening(), Research::Complete(_)) {
+            let custodian = if r.ward.transfer { "Amarant" } else { "Bureau" };
+            let log = door_log(r);
+            p.spawn(self.label(format!("{log} · {custodian} care"), 15., INK, false));
+        } else {
+            p.spawn(self.label(record(r), 15., INK, false));
+        }
         match c.screening() {
             Research::Missing => {}
             Research::Recovered(_) if !matches!(c.assessment(), Research::Complete(_)) => {
@@ -126,6 +184,7 @@ impl Layout {
                 for line in findings(c) {
                     p.spawn(self.label(line, 15., SEAL, true));
                 }
+                self.therapy(p, c);
             }
         }
     }
@@ -136,7 +195,9 @@ impl Layout {
         c: &Campaign,
         account: Returnees,
     ) {
-        self.sheet(commands, |p| {
+        // Leave room for the care order and Back on short windows.
+        let reviewed = matches!(c.screening(), Research::Complete(_));
+        self.wide_sheet(commands, if reviewed { 740. } else { 630. }, |p| {
             p.spawn(self.label("BUREAU CASE FILE    /    B42    ·    06:42", 14., GREEN, true));
             p.spawn(self.label("The Returnees", 25., INK, true));
             rule(p);
@@ -152,8 +213,10 @@ impl Layout {
                     p.spawn(self.label(crate::battle_view::shift::record(r.shift), 15., INK, false));
                 }
             }
-            rule(p);
-            p.spawn(self.label("EXPOSURE ASSESSMENT", 14., GREEN, true));
+            if !reviewed {
+                rule(p);
+                p.spawn(self.label("EXPOSURE ASSESSMENT", 14., GREEN, true));
+            }
             match c.assessment() {
                 Research::Recovered(source) => {
                     p.spawn(self.label("Compare a second morning with the first. This establishes a baseline. The cause remains unknown.", 16., INK, false));

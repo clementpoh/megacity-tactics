@@ -906,7 +906,16 @@ fn city_keys(
                 return;
             }
             if selection.office == OfficePage::Returnees {
-                if (click == Some(Action::ScreenPatients) || keys.just_pressed(CONFIRM))
+                if (click == Some(Action::SuppressLink) || keys.just_pressed(CONFIRM))
+                    && city.campaign.can_suppress_link().is_ok()
+                {
+                    city.refusal = city.campaign.suppress_link().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.suppress_link();
+                    }
+                } else if (click == Some(Action::ScreenPatients) || keys.just_pressed(CONFIRM))
                     && matches!(city.campaign.assessment(), sim::city::Research::Complete(_))
                     && matches!(city.campaign.screening(), sim::city::Research::Recovered(_))
                 {
@@ -1561,6 +1570,10 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::ReturneesObserved => {
             "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
         }
+        CityEvent::PatientStabilised(id) => format!(
+            "The Early Ward · C{} stable in isolation. Interview filed on the case board.",
+            id.0
+        ),
         CityEvent::ScreeningFiled => {
             "The Early Ward · Patient findings filed in The Returnees at HQ.".into()
         }
@@ -1897,6 +1910,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::LandlordRefuses => "its owner thinks too little of us",
         CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
+        CityError::NoLinkedPatient => "no patient awaiting suppression",
         CityError::NoSample => "no unstudied sample available",
         CityError::NoRoom => "no room on this agent's belt",
         CityError::OutOfStock => "none left in the stores",
@@ -4444,7 +4458,12 @@ mod tests {
             let city = app.world().resource::<CityLayer>();
             city.bookmarks.new_gear(&city.campaign, vest)
         };
+        let news = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.bookmarks.opening(&city.campaign) == hud::Topic::Item(vest)
+        };
         let mut app = load();
+        assert!(news(&app), "the Daybook opens at its new page");
         sheet(&mut app);
         assert!(is_new(&app), "listed, but nobody has looked at it");
         // From the vest they wear, down a row and back to the new one.
@@ -4460,6 +4479,7 @@ mod tests {
         assert_eq!(app.world().resource::<Selection>().rack.card, Some(vest));
         click(&mut app, Action::Equip(vest));
         assert!(!is_new(&app));
+        assert!(!news(&app), "one look counts for both");
         assert_eq!(
             campaign(&app).supply(vest),
             Supply::Limited { free: 2, owned: 3 }

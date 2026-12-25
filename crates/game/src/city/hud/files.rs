@@ -281,6 +281,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ReturneesObserved => c.returnees().map_or_else(String::new, |account|
             format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
         ScreeningFiled => returnees::findings(c).join("  "),
+        PatientStabilised(id) => format!(
+            "At 06:42 C{} stayed in bed and asked for breakfast. The link persists. We will maintain therapy in isolation. We filed this account on the case board.\n{}",
+            id.0, board::evidence(sim::boards::Clue::WardAccount).1
+        ),
         BaselineFiled => c.returnees().map_or_else(String::new, |account|
             format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
@@ -1469,6 +1473,7 @@ impl Layout {
             Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
             // The Returnees belong to no office.
             Some(ReturneesObserved) => (("The Returnees · 06:42".into(), None), "RECEIVED"),
+            Some(PatientStabilised(_)) => (desk("The Early Ward · Suppression"), "STABLE"),
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),

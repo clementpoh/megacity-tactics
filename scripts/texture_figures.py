@@ -247,7 +247,21 @@ def iris(u, v, g):
     return value-0.13*ring, value, value+0.12*ring, 0.46
 
 
+def ceramic(u, v, g):
+    # Fine speckle under the glaze of the clinic case.
+    value = 0.98 + 0.045*g - 0.09*v
+    return value, value, value+0.02, 0.51+0.11*g
+
+
+def ribbed(u, v, g):
+    rib = sin(48*tau*u)
+    value = 0.86+0.10*rib+0.04*g
+    return value, value, value, 0.74-0.14*rib
+
+
 FINISHES = {
+    ceramic: ("clinic case", "clinic jade"),
+    ribbed: ("receiver housing",),
     enamel: ("cream armor", "armor enamel", "patrol enamel", "recon enamel", "patrol stripe", "kit enamel",
              "salvaged shoulder plating", "worn ceramic respirator"),
     visor: ("pale face shield", "smoked visor", "lens"),

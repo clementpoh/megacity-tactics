@@ -47,6 +47,7 @@ pub(super) fn sync(
     mut commands: Commands,
     sim: Res<BattleSim>,
     memory: Res<FogMemory>,
+    playback: Res<CombatPlayback>,
     view: Option<Res<View>>,
     cut: Option<Res<crate::cutaway::Cutaway>>,
     figures: Query<(&UnitMarker, &Transform), Without<Crate>>,
@@ -68,24 +69,39 @@ pub(super) fn sync(
         return;
     };
     let storey = sim.storey();
-    let floor = storey.centre(at).with_y(storey.floor(at.z));
     let holder = battle
         .and_then(Battle::goods)
         .and_then(|g| match g.place() {
             Place::Carried(id) => figures.iter().find(|(marker, _)| marker.0 == id),
             _ => None,
         });
-    let wanted = match holder {
-        // Follow the figure while it walks.
-        Some((_, figure)) => Transform {
-            translation: figure.translation + figure.rotation * HELD,
-            rotation: figure.rotation,
-            scale: Vec3::ONE,
-        },
-        None if held => Transform::from_translation(storey.centre(at) + HELD),
-        None => Transform::from_translation(floor + Vec3::Y * (SIZE.y / 2. + 0.03))
-            .with_rotation(Quat::from_rotation_y(0.35)),
+    let resting = |p: GridPos| {
+        storey
+            .centre(p)
+            .with_y(storey.floor(p.z) + SIZE.y / 2. + 0.03)
     };
+    let carried = |figure: &Transform| figure.translation + figure.rotation * HELD;
+    let mut wanted = match holder {
+        Some((marker, figure)) => {
+            let mut pos = carried(figure);
+            if let Some((g, t)) = playback
+                .gesture(marker.0)
+                .filter(|(g, _)| g.task == hands::Task::Lift)
+            {
+                pos = resting(g.at).lerp(pos, hands::lift(t));
+            }
+            Transform::from_translation(pos).with_rotation(figure.rotation)
+        }
+        None if held => Transform::from_translation(storey.centre(at) + HELD),
+        None => Transform::from_translation(resting(at)).with_rotation(Quat::from_rotation_y(0.35)),
+    };
+    if !held
+        && let Some((id, blend)) = playback.lowering(hands::Load::Goods)
+        && let Some((_, figure)) = figures.iter().find(|(m, _)| m.0 == id)
+    {
+        wanted.translation = carried(figure).lerp(wanted.translation, blend);
+        wanted.rotation = figure.rotation.slerp(wanted.rotation, blend);
+    }
     if let Some((_, mut transform)) = current.iter_mut().next() {
         transform.set_if_neq(wanted);
         return;

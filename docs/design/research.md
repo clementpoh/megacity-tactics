@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Case boards](#case-boards) · [Sharing a finding](#sharing-a-finding) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Sixteen projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
+**Playable today** · [Sixteen projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [suppression therapy](#suppression-therapy), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the revelation boards' place in the story.
 
@@ -66,7 +66,7 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 **Where evidence comes from**
 
 - **Win an Investigation** to recover a document, or **a Rescue** to hear somebody's account. Each one bears on a question that nothing on file can answer yet, starting with the current board.
-- **Finished studies** count: Window autopsy, Silt sample, Plate graft, the heat organ, Vatborn tissue and the Early Ward screening.
+- **Finished studies** count: Window autopsy, Silt sample, Plate graft, the heat organ, Vatborn tissue and the Early Ward screening. A stabilised patient can also give an [interview](#suppression-therapy).
 - **Watching a live Stoker** ([live specimens](#live-specimens)) answers a question about the power draw in act 2.
 - **The records stack** below headquarters answers a question in act 2, once dug.
 - **The post** brings a document the current board lacks every 30th day, so a board can always be finished.
@@ -124,7 +124,15 @@ A wait or ordinary mission debrief delivers a baseline by mail. The staff compar
 
 **Playable for civilians.** With a baseline on file and at least one patient evacuated from [The Early Ward](opening-chapter.md#the-early-ward), use **B → 1 → Screen patients**. The one order covers every evacuated patient. It costs 10 funds and adds 1 lab exposure and 5 spread in Terrace ward, capped at 100. Allow one day plus one if the door log is missing and one if Amarant has custody. The preview gives the actual duration and spread change.
 
-A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about the changed worker or anyone left inside.
+A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma receives ordinary care. Staff monitor exposure and isolate anyone with an active link. These arrangements begin automatically. The lab makes no finding about the changed worker or anyone left inside.
+
+## Suppression therapy
+
+**Playable for civilians.** When a screened patient has an active link, open **B → 1 → Suppression therapy**. The order names the patient. It costs 10 funds once and takes one city day. The Bureau or Amarant continues caring for the same patient. Either can administer therapy even if the laboratory closes. There is no further spread or lab exposure.
+
+The next morning the patient can describe what they heard. Read the interview in correspondence or on the [case board](#case-boards). It offers another way to answer a question in Act Two. Other evidence remains available if the linked patient never made it out.
+
+The patient stays stable while receiving care in isolation. Staff maintain suppression automatically. The link persists. [Reclamation](recovery.md#reclamation) and screening the squad are future work.
 
 ## Vatborn tissue
 
@@ -144,7 +152,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 18 are playable: U3, U8 and the sixteen under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 18 are playable: U3, U8 and the sixteen under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening) and [suppression therapy](#suppression-therapy) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |

@@ -277,7 +277,9 @@ fn trial(
                     delta -= i64::from(wages + rent);
                 }
                 CityEvent::LicencePaid { amount, .. } => delta += i64::from(amount),
-                CityEvent::GrantPaid { amount } => delta += i64::from(amount),
+                CityEvent::GoodsSold(amount) | CityEvent::GrantPaid { amount } => {
+                    delta += i64::from(amount)
+                }
                 CityEvent::Expose { funding_cut, .. } => delta -= i64::from(funding_cut),
                 CityEvent::IncidentIgnored { .. } => ignored += 1,
                 _ => {}
@@ -359,6 +361,17 @@ fn trial(
     Ok(c)
 }
 
+fn header(integrated: bool) -> String {
+    let extra = if integrated {
+        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened,ward,door,transferred,patients,stabilised"
+    } else {
+        ""
+    };
+    format!(
+        "seed,policy,custody,day,site,result,filing,funds,secrecy,pax,panorama,senate,amarant,caisson,friendly,hostile,taps,b42,returnees,assessment,u3,u8,warned,contact,volunteer,ignored,roster,missing,spread,rooms,trust,inspector,offers,breach,okoro,das{extra}"
+    )
+}
+
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let usage = "first_act [seed count] [days] [first seed] [--city]";
@@ -379,17 +392,10 @@ fn main() -> Result<(), String> {
         None => false,
         _ => return Err(usage.into()),
     };
-    let extra = if integrated {
-        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened"
-    } else {
-        ""
-    };
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
-    println!(
-        "seed,policy,custody,day,site,result,filing,funds,secrecy,pax,panorama,senate,amarant,caisson,friendly,hostile,taps,b42,returnees,assessment,u3,u8,warned,contact,volunteer,ignored,roster,missing,spread,rooms,trust,inspector,offers,breach,okoro,das{extra}"
-    );
+    println!("{}", header(integrated));
     for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
         for (policy, custody) in Route::ALL
             .into_iter()
@@ -421,6 +427,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ward_team_checks_the_door_and_evacuates_without_a_forced_close() -> Result<(), String> {
+        // This seed also sells a Ferrymen crate before reaching the ward.
+        let header = header(true);
+        let column = |key| header.split(',').position(|name| name == key);
+        let ward = column("ward").ok_or("missing ward column")?;
+        let outcome = column("result").ok_or("missing result column")?;
+        let mut result = None;
+        let c = trial(1, 20, Policy::Allies, SpecimenChoice::Retain, true, |row| {
+            let mut fields = row.split(',');
+            if result.is_none() && fields.clone().nth(ward) == Some("1") {
+                result = fields.nth(outcome).map(str::to_owned);
+            }
+        })?;
+        let r = c
+            .opening_file()
+            .and_then(|f| f.ward)
+            .ok_or("missing ward report")?;
+        assert!(r.ward.checked && !r.ward.transfer);
+        assert_eq!(r.recovered(), 3);
+        assert_eq!(result.as_deref(), Some("win"));
+        Ok(())
+    }
+
+    #[test]
     fn city_mode_runs_management_after_filing_and_keeps_daily_rows() -> Result<(), String> {
         let mut rows = Vec::new();
         let c = trial(
@@ -434,7 +464,7 @@ mod tests {
         assert_eq!(c.day(), 3);
         assert_eq!(rows.len(), 3);
         for (day, row) in rows.iter().enumerate() {
-            assert_eq!(row.split(',').count(), 52);
+            assert_eq!(row.split(',').count(), header(true).split(',').count());
             assert!(row.starts_with(&format!("1,Pax,Retain,{day},")));
         }
         assert_eq!(

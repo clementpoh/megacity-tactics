@@ -32,6 +32,7 @@ struct Pose {
 pub struct UnitFall {
     pub(crate) squad: bool,
     pub(crate) kind: UnitKind,
+    pub(crate) passenger: Option<super::motion::passenger::Drape>,
     phase: Phase,
     pose: Pose,
     defeat_start: Option<Pose>,
@@ -51,6 +52,7 @@ impl UnitFall {
     }
 
     pub(crate) fn advance(&mut self, delta: f32, knocked_down: bool, new_fall: bool) {
+        self.passenger = None;
         if (knocked_down || new_fall) && matches!(self.phase, Phase::Standing | Phase::Rising(_)) {
             // Keep a unit that falls again during recovery partway to the ground.
             self.phase = Phase::Falling(self.pose.brace * FALL_SECONDS);
@@ -69,11 +71,7 @@ impl UnitFall {
             Phase::Standing => (0., 0., 0.),
             Phase::Falling(elapsed) => {
                 let progress = elapsed / FALL_SECONDS;
-                (
-                    smooth((progress - 0.13) / 0.87),
-                    smooth(progress * 1.65),
-                    0.,
-                )
+                (settle(progress), smooth(progress * 1.65), 0.)
             }
             Phase::Prone(_) => (1., 1., 0.),
             Phase::Rising(elapsed) => {
@@ -97,6 +95,7 @@ impl UnitFall {
     }
 
     pub(crate) fn collapse(&mut self, elapsed: f32) {
+        self.passenger = None;
         let start = *self.defeat_start.get_or_insert(self.pose);
         let progress = smooth(elapsed / COLLAPSE_SECONDS);
         // The creature rigs collapse at their own joints, keeping
@@ -110,7 +109,13 @@ impl UnitFall {
         }
         let end_roll = if start.roll > 0.2 { 1.48 } else { -1.48 };
         self.pose = Pose {
-            roll: start.roll + (end_roll - start.roll) * progress,
+            roll: start.roll
+                + (end_roll - start.roll)
+                    * if self.kind == UnitKind::Standard {
+                        settle(elapsed / COLLAPSE_SECONDS)
+                    } else {
+                        progress
+                    },
             pitch: start.pitch * (1. - progress) - 0.14 * progress,
             drop: start.drop + (0.275 - start.drop) * progress,
             brace: start.brace * (1. - progress),
@@ -123,6 +128,9 @@ impl UnitFall {
     }
 
     pub(crate) fn heading(&self, rotation: Quat) -> f32 {
+        if let Some(drape) = self.passenger {
+            return drape.heading;
+        }
         let upright = if self.kind == UnitKind::Silt {
             rotation
         } else {
@@ -181,4 +189,20 @@ impl UnitFall {
 pub(crate) fn smooth(progress: f32) -> f32 {
     let t = progress.clamp(0., 1.);
     t * t * (3. - 2. * t)
+}
+
+// Knees soften first, then the shoulder takes the weight and settles once.
+fn settle(t: f32) -> f32 {
+    let landing = smooth((t - 0.12) / 0.73);
+    landing + 0.044 * landing * (1. - smooth((t - 0.85) / 0.15))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_shoulder_lands_before_the_body_settles() {
+        assert_eq!(super::settle(0.), 0.);
+        assert!(super::settle(0.85) > 1.);
+        assert_eq!(super::settle(1.), 1.);
+    }
 }
