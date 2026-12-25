@@ -39,9 +39,18 @@ impl Ap {
 
     /// Start a turn: add `TURN_AP` on top of what carried over, capped at `AP_CAP`.
     pub fn begin_turn(self) -> Self {
+        self.gain(u16::from(TURN_AP) * UNITS_PER_AP)
+    }
+
+    /// Add `more` points, up to the cap.
+    pub fn gain(self, more: u16) -> Self {
         let cap = u16::from(AP_CAP) * UNITS_PER_AP;
-        let grant = u16::from(TURN_AP) * UNITS_PER_AP;
-        Self(self.0.saturating_add(grant).min(cap))
+        Self(self.0.saturating_add(more).min(cap))
+    }
+
+    /// Lose up to `points`, without a refusal.
+    pub fn lose(self, points: u16) -> Self {
+        Self(self.0.saturating_sub(points))
     }
 
     /// Spend `cost` points. Returns `None` and leaves the pool unchanged when there are

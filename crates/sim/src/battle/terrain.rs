@@ -307,6 +307,30 @@ impl Battle {
         self.trip(e, id);
     }
 
+    /// A close shotgun blast drives its target straight back. Armour stops the shot, not this.
+    pub(super) fn drive_back(
+        &mut self,
+        g: &mut TileGrid,
+        e: &mut ActionEffects,
+        shooter: GridPos,
+        id: UnitId,
+        tiles: u16,
+    ) {
+        for _ in 0..tiles {
+            let Some(from) = self.unit(id).map(Unit::pos) else {
+                return;
+            };
+            let Some(to) = beyond(shooter, from).filter(|p| g.in_bounds(*p)) else {
+                return;
+            };
+            if self.push_distance(from, tiles) == 0
+                || !matches!(self.force(g, e, from, to), Step::Clear)
+            {
+                return;
+            }
+        }
+    }
+
     fn force(
         &mut self,
         g: &mut TileGrid,
@@ -513,7 +537,7 @@ impl Battle {
         if g.rail_hp(deck, to) == 0 {
             return Err(BattleError::Unavailable);
         }
-        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::melee_damage);
+        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::part_damage);
         e.part_damage(deck, Some(from), g.strike_rail(deck, to, damage));
         e.events.push(Event::Rail { at: deck });
         self.set_ap(id, ap);

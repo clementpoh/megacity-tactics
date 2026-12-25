@@ -21,29 +21,40 @@ ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 0, 0.94),  # Carbine
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
     ("cells-v1-local.png", 2, 1, 0, 0.94),  # CellCarbine
+    ("range-v1-local.png", 3, 3, 0, 0.94),  # Shotgun
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
     ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
+    ("range-v1-local.png", 3, 3, 1, 0.96),  # Hammer
+    ("range-v1-local.png", 3, 3, 2, 0.88),  # Loudhailer
     ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
     ("armour-v1-agy.jpg", 3, 2, 1, 0.96),  # Vest
     ("armour-v1-agy.jpg", 3, 2, 2, 1.0),  # Plate
     ("armour-v1-agy.jpg", 3, 2, 3, 0.96),  # Composite
     ("armour-v1-agy.jpg", 3, 2, 4, 1.0),  # SealedSuit
     ("armour-v1-agy.jpg", 3, 2, 5, 1.0),  # BulwarkPlate
+    ("range-v1-local.png", 3, 3, 3, 1.0),  # WatchersCoat
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # EmptyBelt, drawn as an outline
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
     ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
     ("cells-v1-local.png", 2, 1, 1, 0.8),  # FieldStim
+    ("range-v1-local.png", 3, 3, 4, 0.8),  # FoamCanister
+    ("range-v1-local.png", 3, 3, 5, 0.8),  # FlashCanister
+    ("range-v1-local.png", 3, 3, 6, 0.88),  # DecoySpeaker
+    ("range-v1-local.png", 3, 3, 7, 0.84),  # SpareCell
+    ("range-v1-local.png", 3, 3, 8, 0.86),  # Tonic
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
 ]
 
 
-# A row for each main weapon, a figure for each armour. The cell carbine has no row of its own yet.
+# A row for each main weapon, a figure for each armour. The cell carbine and the shotgun have
+# no row of their own yet.
 FIGURES = ["figures-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
 ARMOURS = 6
+SEALED_SUIT = 4  # The Watcher's coat has no figure yet, so it is this one dyed.
 BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
 
 
@@ -74,6 +85,17 @@ def sleeved(image):
     skin |= grown & (red - green > 14) & (green > blue)
     light = pixels[..., :3].mean(-1, keepdims=True) / 190
     pixels[..., :3] = np.where(skin[..., None], light * np.array([58.0, 70.0, 94.0]), pixels[..., :3])
+    return Image.fromarray(np.clip(pixels, 0, 255).astype("uint8"), "RGBA")
+
+
+def dyed(image):
+    """The yellow suit as a dark green coat."""
+    pixels = np.asarray(image).astype(float)
+    red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+    # The ivory gun and knee pads are far less yellow than the suit.
+    cloth = (red - blue > 62) & (green > blue + 40)
+    light = pixels[..., :3].mean(-1, keepdims=True) / 190
+    pixels[..., :3] = np.where(cloth[..., None], light * np.array([72.0, 92.0, 82.0]), pixels[..., :3])
     return Image.fromarray(np.clip(pixels, 0, 255).astype("uint8"), "RGBA")
 
 
@@ -153,8 +175,11 @@ def figures(names, size, path):
             alone.putalpha(ImageChops.multiply(image.getchannel("A"), near))
             alone = alone.crop(box)
             cut.append((sleeved(alone) if armour in BARE_ARMS else alone, middle - box[0]))
+        suit, middle = cut[SEALED_SUIT - ARMOURS]
+        cut.append((dyed(suit), middle))
+    across = ARMOURS + 1
     step = tuple(v + 2 * GUTTER for v in size)
-    out = Image.new("RGBA", (ARMOURS * step[0], len(names) * step[1]))
+    out = Image.new("RGBA", (across * step[0], len(names) * step[1]))
     for i, (image, middle) in enumerate(cut):
         scale = size[1] / image.height
         fitted = (round(image.width * scale), size[1])
@@ -164,7 +189,7 @@ def figures(names, size, path):
             shift = min(max(shift, 0), size[0] - fitted[0])
         if shift < 0:
             raise SystemExit(f"figure {i} is {fitted[0]} wide, more than its cell")
-        x, y = (i % ARMOURS) * step[0], (i // ARMOURS) * step[1]
+        x, y = (i % across) * step[0], (i // across) * step[1]
         out.paste(resized(image, fitted), (x + GUTTER + shift, y + GUTTER))
     out.save(path, optimize=True)
     print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
@@ -173,7 +198,7 @@ def figures(names, size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (13, 17):
+    for empty in (17, 26):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

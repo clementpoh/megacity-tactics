@@ -83,6 +83,31 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::Vented { unit } => format!("{} vents steam", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
         Event::Threw { unit, .. } => format!("{} threw a steam canister", tag(units, *unit)),
+        Event::Tossed { unit, item, .. } => format!(
+            "{} threw a {}",
+            tag(units, *unit),
+            crate::symbols::belt_name(*item).to_lowercase()
+        ),
+        Event::Dazzled { unit } => format!(
+            "{} is dazzled · −{} AP next turn",
+            tag(units, *unit),
+            sim::battle::FLASH_AP
+        ),
+        Event::Hailed { unit, people: 1 } => {
+            format!("{} sent a civilian to an exit", tag(units, *unit))
+        }
+        Event::Hailed { unit, people } => {
+            format!("{} sent {people} civilians to an exit", tag(units, *unit))
+        }
+        Event::Reloaded { unit } => format!("{} put in a spare cell", tag(units, *unit)),
+        Event::Dosed { unit } => format!(
+            "{} took a tonic · +{} AP",
+            tag(units, *unit),
+            sim::battle::DOSE_AP
+        ),
+        Event::WoreOff { unit, hp } => {
+            format!("{}: the tonic wears off · −{hp} HP", tag(units, *unit))
+        }
         Event::PlacedCharge { unit, .. } => {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }

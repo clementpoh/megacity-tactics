@@ -52,10 +52,19 @@ pub fn turned(c: &Civilian) -> Unit {
 
 /// Whether any conscious Window sees the cell `p`, so every enemy knows what stands there.
 pub fn window_sees(grid: &TileGrid, battle: &Battle, p: GridPos) -> bool {
+    window_within(grid, battle, p, crate::fog::SIGHT_RADIUS)
+}
+
+/// Whether any conscious Window has noticed `unit`. A Watcher's coat hides it from afar.
+pub(crate) fn window_notices(grid: &TileGrid, battle: &Battle, unit: &Unit) -> bool {
+    window_within(grid, battle, unit.pos(), unit.notice_radius())
+}
+
+fn window_within(grid: &TileGrid, battle: &Battle, p: GridPos, radius: u16) -> bool {
     battle
         .unit_ids()
         .into_iter()
         .filter_map(|id| battle.unit(id))
         .filter(|u| u.kind() == UnitKind::Window && u.down().is_none())
-        .any(|u| sees(grid, u.pos(), p))
+        .any(|u| crate::ranged::distance(u.pos(), p) <= radius && sees(grid, u.pos(), p))
 }

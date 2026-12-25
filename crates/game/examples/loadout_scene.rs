@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|market|battle|belt|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|range|market|battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
@@ -93,11 +93,37 @@ fn hurt() -> SimState {
     SimState::mission(prototype_map(), 3, Battle::with_civilians(units, crew), 0)
 }
 
+/// An agent with a shotgun, a loudhailer and two canisters, a target close by, and people.
+fn gadgets() -> SimState {
+    let kit = Loadout {
+        main: MainWeapon::Shotgun,
+        secondary: Secondary::Loudhailer,
+        armour: Armour::WatchersCoat,
+        belt: [Belt::FlashCanister, Belt::Tonic],
+        backpack: Backpack::None,
+    };
+    let units = vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(8, 13), 10, 20, Facing::East)
+            .with_loadout(kit),
+        Unit::with_facing(UnitId(2), Side::Squad, at(8, 14), 10, 15, Facing::East),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(10, 13), 12, 5, Facing::West)
+            .with_weapon(sim::ranged::PISTOL),
+        Unit::with_facing(UnitId(12), Side::Enemy, at(14, 14), 8, 4, Facing::West),
+    ];
+    let person = |id, x, y| {
+        let public = sim::civilians::Affiliation::Public;
+        Civilian::new(CivilianId(id), at(x, y), public)
+    };
+    let people = vec![person(1, 11, 14), person(2, 7, 12)];
+    let battle = Battle::with_civilians(units, people);
+    SimState::mission(prototype_map(), 3, battle, 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
-    let city = matches!(mode.as_str(), "city" | "packs" | "market");
+    let city = matches!(mode.as_str(), "city" | "packs" | "range" | "market");
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -117,7 +143,8 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" | "market" => prototype_state(),
+            "city" | "packs" | "range" | "market" => prototype_state(),
+            "gadgets" => gadgets(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
@@ -136,6 +163,8 @@ fn main() {
             app.add_systems(PreUpdate, drive_market.after(bevy::input::InputSystems));
         } else if mode == "packs" {
             app.add_systems(PreUpdate, drive_packs.after(bevy::input::InputSystems));
+        } else if mode == "range" {
+            app.add_systems(PreUpdate, drive_range.after(bevy::input::InputSystems));
         } else {
             app.add_systems(PreUpdate, drive_city.after(bevy::input::InputSystems));
         }
@@ -143,6 +172,8 @@ fn main() {
         app.add_systems(PreUpdate, drive_heal.after(bevy::input::InputSystems));
     } else if mode == "drop" {
         app.add_systems(PreUpdate, drive_drop.after(bevy::input::InputSystems));
+    } else if mode == "gadgets" {
+        app.add_systems(PreUpdate, drive_gadgets.after(bevy::input::InputSystems));
     } else if mode == "belt" {
         app.add_systems(PreUpdate, drive_belt.after(bevy::input::InputSystems));
     } else {
@@ -402,6 +433,116 @@ fn drive_belt(
     window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
     mouse.reset_all();
     if *frame == 65 || *frame == 60 + 16 * 6 + 5 {
+        mouse.press(MouseButton::Right);
+    }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The items that every faction sells: their cards in each slot, bought and worn.
+fn drive_range(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, None),
+        (Enter, None),
+        (ArrowDown, Some("1-shotgun")),
+        (KeyP, None),
+        (Enter, None),
+        (Escape, None),
+        (ArrowDown, None),
+        (Enter, None),
+        (ArrowDown, Some("2-hammer")),
+        (ArrowRight, Some("3-loudhailer")),
+        (Escape, None),
+        (ArrowDown, None),
+        (Enter, None),
+        (ArrowDown, None),
+        (KeyP, Some("4-coat")),
+        (Enter, None),
+        (Escape, None),
+        (ArrowDown, None),
+        (Enter, None),
+        (ArrowDown, None),
+        (ArrowRight, Some("5-belt")),
+        (ArrowDown, None),
+        (ArrowRight, Some("6-belt-end")),
+        (Escape, Some("7-worn")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The menus and forecasts for the items that an agent uses in the field.
+#[allow(clippy::too_many_arguments)]
+fn drive_gadgets(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut sim: ResMut<BattleSim>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    let order = match *frame {
+        50 => None,
+        // Halfway through the steps below.
+        142 => Some(Command::Toss {
+            unit: UnitId(1),
+            at: at(11, 13),
+            item: Belt::FlashCanister,
+        }),
+        143 => Some(Command::Dose { unit: UnitId(1) }),
+        _ => None,
+    };
+    if let Some(order) = order {
+        sim.send(order);
+    }
+    let steps = [
+        (F24, None),
+        (F24, Some("1-own-menu")),
+        (ArrowUp, Some("2-tonic")),
+        (ArrowUp, Some("3-loudhailer")),
+        (Escape, None),
+        (F24, None),
+        (F24, Some("4-used")),
+        (F24, Some("5-after")),
+        (Tab, Some("6-shotgun")),
+    ];
+    let point = sim.storey().centre(at(8, 13));
+    window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
+    mouse.reset_all();
+    if *frame == 65 {
         mouse.press(MouseButton::Right);
     }
     if play(

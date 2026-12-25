@@ -5,19 +5,20 @@ pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
     battle::{
-        ATTACK_AP, ATTACK_DAMAGE, HEAL_AP, HEAL_HP, JAM_RADIUS, PLACE_AP, STIM_AP, STIM_HP,
-        SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
+        ATTACK_AP, ATTACK_DAMAGE, DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, HAIL_AP, HAIL_RADIUS,
+        HEAL_AP, HEAL_HP, JAM_RADIUS, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, SUBDUE_AP,
+        SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
     },
     city::{CityError, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{
-        Armour, BULK_STEP, Backpack, Belt, Item, Loadout, PACK_USES, Pouch, Secondary, Slot,
-        UNARMED_DAMAGE,
+        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Item, Loadout, PACK_USES,
+        Pouch, Secondary, Slot, UNARMED_DAMAGE,
     },
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
-    ranged::{CELL_SHOTS, Weapon},
+    ranged::{CELL_SHOTS, CLOSE_RANGE, Weapon},
 };
 
 fn gun(w: Weapon) -> String {
@@ -46,6 +47,16 @@ fn effect(c: &Campaign, item: Item) -> String {
                 w.damage, w.ap, w.accuracy
             )
         }
+        Item::Main(main) if main.weapon().scatter => {
+            let w = main.weapon();
+            format!(
+                "{} damage and a push within {CLOSE_RANGE} tiles, {} beyond · {} AP · {}%",
+                w.damage,
+                w.damage_at(w.max_range),
+                w.ap,
+                w.accuracy
+            )
+        }
         Item::Main(main) => gun(main.weapon()),
         Item::Secondary(Secondary::Knife) => {
             format!("{ATTACK_DAMAGE} damage in melee · {ATTACK_AP} AP · No gunfire")
@@ -56,6 +67,12 @@ fn effect(c: &Campaign, item: Item) -> String {
                  Unarmed strike: {UNARMED_DAMAGE} damage, {ATTACK_AP} AP · Neither kills"
             )
         }
+        Item::Secondary(Secondary::Hammer) => format!(
+            "{HAMMER_DAMAGE} damage to walls and props, {ATTACK_DAMAGE} to people · {ATTACK_AP} AP · No gunfire"
+        ),
+        Item::Secondary(Secondary::Loudhailer) => format!(
+            "Sends civilians within {HAIL_RADIUS} tiles to an exit · {HAIL_AP} AP · Enemies hear it"
+        ),
         Item::Secondary(sidearm) => sidearm.sidearm().map(gun).unwrap_or_default(),
         Item::Armour(Armour::None) => "Nothing to stop a hit".into(),
         Item::Armour(Armour::Vest) => {
@@ -77,7 +94,26 @@ fn effect(c: &Campaign, item: Item) -> String {
             "Stops the first {} damage · Resists shoves · No extra AP per step",
             Armour::BulwarkPlate.points()
         ),
+        Item::Armour(Armour::WatchersCoat) => format!(
+            "Stops the first {} damage · Horrors notice you {COAT_HIDES} tiles later",
+            Armour::WatchersCoat.points()
+        ),
         Item::Belt(_, Belt::None) => "Nothing in this slot".into(),
+        Item::Belt(_, Belt::FoamCanister) => {
+            format!("Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Puts out fire")
+        }
+        Item::Belt(_, Belt::FlashCanister) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Whoever sees it loses {FLASH_AP} AP and their Guard"
+        ),
+        Item::Belt(_, Belt::DecoySpeaker) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Draws enemies within {DECOY_RADIUS} tiles"
+        ),
+        Item::Belt(_, Belt::SpareCell) => {
+            format!("Refills a cell carbine · {RELOAD_AP} AP · {CELL_SHOTS} shots")
+        }
+        Item::Belt(_, Belt::Tonic) => {
+            format!("+{DOSE_AP} AP this turn · Costs {DOSE_HP} HP when it ends")
+        }
         Item::Belt(_, Belt::SteamCanister) => format!(
             "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Steam blocks sight for {STEAM_ROUNDS} rounds"
         ),
@@ -101,6 +137,14 @@ fn effect(c: &Campaign, item: Item) -> String {
 /// What an item does, line by line. Items in one slot have the same lines, so two of them
 /// can be compared.
 fn facts(item: Item) -> Vec<(&'static str, String)> {
+    let reach = |w: Weapon| {
+        let far = w.damage_at(w.max_range);
+        if far == w.damage {
+            w.damage.to_string()
+        } else {
+            format!("{} close, {far} far", w.damage)
+        }
+    };
     let shot = |w: Weapon| {
         let heard = if w.suppressed {
             MUFFLED_RADIUS
@@ -108,7 +152,7 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             GUNFIRE_RADIUS
         };
         vec![
-            ("Damage", w.damage.to_string()),
+            ("Damage", reach(w)),
             ("AP", w.ap.to_string()),
             ("Accuracy", format!("{}%", w.accuracy)),
             ("Best range", format!("{} tiles", w.optimal_range)),
@@ -135,6 +179,11 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                 "unchanged"
             };
             lines.push(("Water at the target", water.into()));
+            let push = match main.weapon().push_at(1) {
+                0 => "none".to_owned(),
+                tiles => format!("{tiles} tile within {CLOSE_RANGE}"),
+            };
+            lines.push(("Push", push));
             lines
         }
         Item::Secondary(Secondary::Knife) => {
@@ -151,6 +200,17 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             let damage = format!("Subdue {SUBDUE_DAMAGE}, strike {UNARMED_DAMAGE}");
             melee(damage, ap, "never")
         }
+        Item::Secondary(Secondary::Hammer) => melee(
+            format!("{ATTACK_DAMAGE}, or {HAMMER_DAMAGE} to walls and props"),
+            ATTACK_AP.to_string(),
+            "yes",
+        ),
+        // An ordinary attack with a loudhailer in hand is an unarmed strike.
+        Item::Secondary(Secondary::Loudhailer) => melee(
+            format!("strike {UNARMED_DAMAGE}"),
+            format!("Call out {HAIL_AP}, strike {ATTACK_AP}"),
+            "never",
+        ),
         Item::Secondary(sidearm) => sidearm.sidearm().map(shot).unwrap_or_default(),
         Item::Armour(armour) => {
             let bulk = f32::from(armour.bulk()) / f32::from(sim::ap::UNITS_PER_AP);
@@ -163,6 +223,14 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                     "Live water",
                     pick(armour.is_sealed(), "safe", "knocks down"),
                 ),
+                (
+                    "Horrors notice you",
+                    if armour == Armour::WatchersCoat {
+                        format!("{COAT_HIDES} tiles later")
+                    } else {
+                        "as usual".into()
+                    },
+                ),
             ]
         }
         Item::Belt(_, belt) => {
@@ -171,10 +239,20 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                 Belt::SteamCanister => "open ground",
                 Belt::BreachingCharge => "a wall or prop",
                 Belt::FieldStim => "a downed agent",
+                Belt::FoamCanister => "a fire",
+                Belt::FlashCanister => "whoever sees it",
+                Belt::DecoySpeaker => "whoever hears it",
+                Belt::SpareCell => "a cell carbine",
+                Belt::Tonic => "yourself",
             };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
-                Belt::SteamCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
+                Belt::SteamCanister
+                | Belt::FoamCanister
+                | Belt::FlashCanister
+                | Belt::DecoySpeaker => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
+                Belt::SpareCell => (RELOAD_AP.to_string(), "your own".into()),
+                Belt::Tonic => ("0".into(), "yourself".into()),
                 Belt::BreachingCharge => (PLACE_AP.to_string(), "adjacent".into()),
                 Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
             };
@@ -556,8 +634,13 @@ impl Layout {
                 ..default()
             })
             .with_children(|p| {
-                for (item, supply) in cards(&city.campaign, rack.slot) {
-                    self.gear_card(p, city, worn, rack.card == Some(item), item, supply);
+                let cards = cards(&city.campaign, rack.slot);
+                // A third row only fits a low window without the words, which the lines
+                // below the cards give for the one that is lit.
+                let brief = cards.len() > 2 * COLUMNS && (self.small || self.size.y < 900.);
+                for (item, supply) in cards {
+                    let lit = rack.card == Some(item);
+                    self.gear_card(p, city, worn, (lit, brief), item, supply);
                 }
             });
             let old = worn.item(rack.slot);
@@ -595,10 +678,10 @@ impl Layout {
                     .filter(|_| !city.campaign.researched(Project::HeatCell))
                     .filter(|card| matches!(card, Item::Main(main) if main.weapon().electric))
                     .map(|_| {
-                        format!("{CELL_SHOTS} shots a mission. The cell cannot be recharged in the field.")
+                        format!("{CELL_SHOTS} shots a mission. A spare cell on the belt gives {CELL_SHOTS} more.")
                     }),
                 Slot::Secondary => Some(format!(
-                    "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills."
+                    "Without a knife or hammer, melee does {UNARMED_DAMAGE} damage and never kills."
                 )),
                 Slot::Armour => Some("Armour does not stop fire or falls.".to_owned()),
                 Slot::Belt(_) => Some(
@@ -643,13 +726,15 @@ impl Layout {
         p: &mut ChildSpawnerCommands,
         city: &CityLayer,
         worn: Loadout,
-        lit: bool,
+        (lit, brief): (bool, bool),
         item: Item,
         supply: Supply,
     ) {
         let equipped = worn.carries(item);
         let picture = match self.size.y {
+            _ if self.small && brief => 40.,
             _ if self.small => 56.,
+            _ if brief => 60.,
             y if y < 700. => 72.,
             _ => 100.,
         };
@@ -725,10 +810,12 @@ impl Layout {
                     p.spawn(self.label("NEW", 13., SEAL, true));
                 }
             });
-            p.spawn((
-                self.label(effect(&city.campaign, item), 13., INK, false),
-                TextLayout::justify(Justify::Center),
-            ));
+            if !brief {
+                p.spawn((
+                    self.label(effect(&city.campaign, item), 13., INK, false),
+                    TextLayout::justify(Justify::Center),
+                ));
+            }
             p.spawn(self.label(status, 13., color, true));
         });
     }
@@ -839,14 +926,15 @@ mod tests {
         assert_eq!(go(none, right), Some(vest));
         assert_eq!(go(plate, left), Some(vest));
         assert_eq!(go(none, left), None);
-        // Nothing is invented yet, so there is no second row.
-        assert_eq!(go(plate, right), None);
-        assert_eq!(go(none, down), None);
-        let last = Item::Secondary(Secondary::SuppressedPistol);
-        let first = Item::Secondary(Secondary::Knife);
-        assert_eq!(go(first, down), Some(last));
-        assert_eq!(go(last, up), Some(first));
-        let pistol = Item::Secondary(Secondary::Pistol);
-        assert_eq!(go(pistol, down), Some(last));
+        // Nothing is invented yet, so the coat is alone in the second row.
+        let coat = Item::Armour(Armour::WatchersCoat);
+        assert_eq!(go(plate, right), Some(coat));
+        assert_eq!(go(plate, down), Some(coat));
+        assert_eq!(go(coat, up), Some(none));
+        assert_eq!([go(coat, right), go(coat, down)], [None, None]);
+        let main = |weapon| Item::Main(weapon);
+        let [carbine, shotgun] = [MainWeapon::Carbine, MainWeapon::Shotgun].map(main);
+        assert_eq!(go(shotgun, right), None);
+        assert_eq!(go(carbine, down), Some(shotgun), "after three guns");
     }
 }

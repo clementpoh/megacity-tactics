@@ -368,7 +368,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 48);
+    assert_eq!(header["version"], 49);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -776,7 +776,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 48);
+    assert_eq!(old["version"], 49);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1002,6 +1002,96 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         std::fs::write(&file, broken.to_string()).unwrap();
         assert!(megacity_tactics::saves::install(&mut app(), file).is_err());
     }
+}
+
+/// The items that every faction sells came in version 59 (ADR 0058).
+#[test]
+fn open_range_gear_goes_from_the_shop_to_a_mission_and_back_from_the_save() {
+    use sim::equipment::{Belt, Loadout, MainWeapon};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("range.json");
+    let records = dir.path().join("records");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone())?;
+        game.update();
+        std::io::Result::Ok(game)
+    };
+    let agent = {
+        let game = load().unwrap();
+        city(&game).campaign.roster().members()[0].soldier.id
+    };
+    let fresh: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let write = |version: u8, orders: Vec<serde_json::Value>| {
+        let mut journal = fresh.clone();
+        journal["version"] = version.into();
+        journal["history"] = orders.into();
+        std::fs::write(&path, journal.to_string()).unwrap();
+    };
+    let buy = |item: &str| serde_json::json!({ "Purchase": item });
+    let equip = |item: &str| serde_json::json!({ "Equip": { "id": agent.0, "item": item } });
+
+    // The version before it could not have sold one.
+    write(57, vec![buy("shotgun")]);
+    assert!(load().is_err());
+    let items = ["shotgun", "belt-1-flash-canister"];
+    let orders = items.map(buy).into_iter().chain(items.map(equip));
+    write(59, orders.collect());
+    let mut game = load().unwrap();
+    let kit = Loadout {
+        main: MainWeapon::Shotgun,
+        belt: [Belt::FlashCanister, Belt::None],
+        ..Loadout::default()
+    };
+    let funds = city(&game).campaign.funding();
+    assert_eq!(funds, sim::city::START_FUNDING - 2 * sim::makers::PRICE);
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(records.clone());
+    let (key, _) = open_district(&game);
+    tap(&mut game, key);
+    let worn = |sim: &BattleSim| sim.battle().unwrap().unit(UnitId(1)).unwrap().loadout();
+    let mut sim = game.world_mut().resource_mut::<BattleSim>();
+    assert_eq!(worn(&sim), Some(kit));
+    while sim.battle().unwrap().active() != Some(UnitId(1)) {
+        sim.send(Command::EndTurn);
+    }
+    let (unit, at) = (
+        UnitId(1),
+        sim.battle().unwrap().unit(UnitId(1)).unwrap().pos(),
+    );
+    sim.send(Command::Toss {
+        unit,
+        at,
+        item: Belt::FlashCanister,
+    });
+    assert_eq!(
+        worn(&sim).unwrap().belt,
+        kit.belt,
+        "the kit is what they set out with"
+    );
+    assert!(
+        !sim.battle()
+            .unwrap()
+            .unit(unit)
+            .unwrap()
+            .holds(Belt::FlashCanister)
+    );
+    let hash = state_hash(sim.state());
+    game.update();
+    let recording = std::fs::read_dir(records).unwrap().next().unwrap();
+    let recording = recording.unwrap().path();
+    assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
+    let restored = load().unwrap();
+    let sim = restored.world().resource::<BattleSim>();
+    assert_eq!(state_hash(sim.state()), hash);
+
+    // Nor could a recording from before it.
+    let text = std::fs::read_to_string(&recording).unwrap();
+    let old = text.replacen(r#""version":49"#, r#""version":47"#, 1);
+    assert_ne!(old, text);
+    std::fs::write(&recording, old).unwrap();
+    assert!(replay_file(&recording).is_err());
 }
 
 /// Version 30 brought captives home and still issued every agent the same gear.

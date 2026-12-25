@@ -276,7 +276,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
             Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
             Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
             Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
-            _ if SOLD.contains(&item) => Ok(PRICE),
+            _ if SOLD.contains(&item) || item.is_open_range() => Ok(PRICE),
             _ => Err(CityError::NotForSale),
         };
         assert_eq!(c.can_buy(item), expected, "{item:?}");
@@ -331,7 +331,8 @@ fn a_maker_the_bureau_has_angered_refuses() {
 #[test]
 fn the_ferrymen_sell_scarce_guns_and_plate_to_anyone() {
     for item in Item::all() {
-        let wanted = [SOLD[0], SOLD[1], SOLD[2]].contains(&item);
+        let shotgun = Item::Main(MainWeapon::Shotgun);
+        let wanted = [SOLD[0], SOLD[1], SOLD[2], shotgun].contains(&item);
         let expected = if wanted {
             Ok(MARKET_PRICE)
         } else {

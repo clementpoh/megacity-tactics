@@ -194,7 +194,7 @@ Two items from this record's lists are built, because the [Stoker's and Vatborn'
 - **It never lights a fire,** unlike a cut conduit, so a dry shot is only a shot.
 - **The field stim is a belt item with the usual rules:** one use, and it comes back free. [ADR 0027](0027-unconscious-bleeding-out-and-captives.md#field-stims-2026-12-24) says what it does to a downed agent.
 
-Not built: recharging, reloading, spare cells and the Wellspring throttling them.
+Not built: recharging and the Wellspring throttling cells. Spare cells came with [ADR 0058](0058-more-gear-from-every-faction.md).
 
 ## Implementation note (2026-12-25): backpacks
 

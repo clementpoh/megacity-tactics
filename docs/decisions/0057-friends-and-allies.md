@@ -29,6 +29,8 @@ The details, drafted by Claude and agreed by Clement later that day:
 - **Standing stops at +20 and -20.**
 - The offers, favours, secrets, requests and prices in [Friends and allies](../design/alliances.md).
 
+**Amended the same day** by [ADR 0058](0058-more-gear-from-every-faction.md): the Wellspring and Panorama offers become items that anyone or a friend can buy.
+
 ## Options considered
 
 - **Allied at +12 automatically.** It is simpler, but most active campaigns would have several allies within a month without choosing any.

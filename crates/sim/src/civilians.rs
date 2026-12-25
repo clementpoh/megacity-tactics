@@ -987,6 +987,16 @@ impl Crowd {
     }
 }
 
+/// Whether `c` would do what a loudhailer at `at` tells them.
+fn in_earshot(c: &Civilian, at: GridPos, radius: u16) -> bool {
+    c.down().is_none()
+        && c.carrier.is_none()
+        && c.role != Role::Press
+        && c.movement != Movement::Evacuating
+        && c.pos.z == at.z
+        && distance(c.pos, at) <= radius
+}
+
 /// What the press heads for: every hazard cell and every unit.
 fn chaos(grid: &TileGrid, units: &[GridPos]) -> Vec<GridPos> {
     grid.iter()
@@ -1094,6 +1104,26 @@ impl Crowd {
             c.pos = to;
         }
     }
+    /// Everyone in earshot of a loudhailer at `at` calms down and makes for an exit. Returns
+    /// who changed course.
+    pub(crate) fn hail(&mut self, at: GridPos, radius: u16) -> Vec<CivilianId> {
+        let mut heard = Vec::new();
+        for c in &mut self.present {
+            if in_earshot(c, at, radius) {
+                c.movement = Movement::Evacuating;
+                c.fear = None;
+                c.spreading = false;
+                heard.push(c.id);
+            }
+        }
+        heard
+    }
+
+    /// Whether a loudhailer at `at` would send this person to an exit.
+    pub fn would_heed(&self, id: CivilianId, at: GridPos, radius: u16) -> bool {
+        self.get(id).is_some_and(|c| in_earshot(c, at, radius))
+    }
+
     pub(crate) fn announce(&mut self, at: GridPos) {
         for c in &mut self.present {
             if c.down().is_none()

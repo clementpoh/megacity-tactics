@@ -237,6 +237,33 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
+    /// A foam canister, flash canister or decoy speaker landed on `at` and went off.
+    Tossed {
+        unit: UnitId,
+        at: GridPos,
+        item: crate::equipment::Belt,
+    },
+    /// A flash canister left `unit` with less to do next turn.
+    Dazzled {
+        unit: UnitId,
+    },
+    /// A loudhailer sent `people` to an exit.
+    Hailed {
+        unit: UnitId,
+        people: usize,
+    },
+    Reloaded {
+        unit: UnitId,
+    },
+    /// An agent took a tonic.
+    Dosed {
+        unit: UnitId,
+    },
+    /// A tonic wore off, for `hp` hit points.
+    WoreOff {
+        unit: UnitId,
+        hp: u16,
+    },
     PlacedCharge {
         unit: UnitId,
         at: GridPos,

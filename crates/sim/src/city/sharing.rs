@@ -251,7 +251,8 @@ impl Campaign {
             .collect()
     }
 
-    /// The gear a faction makes and would part with: the cheapest kind the Bureau can run out of.
+    /// The gear a faction makes and would part with: the cheapest kind the Bureau can run out
+    /// of. It offers what it sells to anybody only if it makes nothing better.
     pub fn spare(&self, faction: FactionId) -> Option<Item> {
         let spare = Item::all().filter(|&item| {
             let first = !matches!(item, Item::Belt(Pouch::Second, _));
@@ -261,7 +262,7 @@ impl Campaign {
                 && item.stock().is_some()
                 && self.supply(item) != Supply::Unlimited
         });
-        spare.min_by_key(|&item| makers::price(item))
+        spare.min_by_key(|&item| (item.is_open_range(), makers::price(item)))
     }
 
     /// The chance in percent that `faction` sells a finding on. Friends keep a confidence
