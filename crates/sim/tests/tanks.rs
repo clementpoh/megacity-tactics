@@ -1,79 +1,17 @@
 //! Gas and water tanks, and the one blast rule every explosion follows (ADR 0026).
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::grid::{
-    DamageOutcome, Embedded, EmbeddedSystem, FIRE_PART_DAMAGE, FactionId, GAS_TANK_BLAST, GridPos,
-    MapPart, Material, PartKind, Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid, TileGridBuilder,
+    DamageOutcome, EmbeddedSystem, FIRE_PART_DAMAGE, GAS_TANK_BLAST, GridPos,
+    MapPart, PartKind, Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid,
 };
 use sim::replay::{Command as ReplayCommand, SimState, apply};
 use sim::scrutiny::{BURST, EXPLOSION_ROUND, INJURY};
 use sim::turn::UnitId;
-
-const STALL_OWNER: FactionId = FactionId(1);
-const UTILITY: FactionId = FactionId(3);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 20,
-        embedded: None,
-    }
-}
-
-fn wall(hp: u16, system: Option<EmbeddedSystem>) -> MapPart {
-    MapPart {
-        kind: PartKind::Wall,
-        material: Material::Concrete,
-        owner: Some(STALL_OWNER),
-        value: 20,
-        hp,
-        embedded: system.map(|system| Embedded {
-            system,
-            owner: Some(UTILITY),
-            value: 50,
-        }),
-    }
-}
-
-fn tank(system: EmbeddedSystem) -> MapPart {
-    MapPart {
-        kind: PartKind::Prop,
-        material: Material::Metal,
-        owner: Some(STALL_OWNER),
-        value: 30,
-        hp: TANK_HP,
-        embedded: Some(Embedded {
-            system,
-            owner: Some(UTILITY),
-            value: 100,
-        }),
-    }
-}
-
-/// A `w` x `d` concrete floor on `levels` levels, with `parts` placed over it.
-fn map(w: u16, d: u16, levels: u8, parts: &[(GridPos, MapPart)]) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, d, levels);
-    for z in 0..levels {
-        for y in 0..d {
-            for x in 0..w {
-                b.place(GridPos { x, y, z }, floor());
-            }
-        }
-    }
-    for (p, part) in parts {
-        b.place(*p, part.clone());
-    }
-    b.build()
-}
+use support::{STALL_OWNER, UTILITY, at, map, service_wall as wall, tank, thick_floor as floor};
 
 fn burning(g: &TileGrid, p: GridPos) -> bool {
     matches!(g.surface(p), Some(Surface::Fire { .. }))

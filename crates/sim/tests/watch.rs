@@ -1,24 +1,22 @@
 //! Phase three. All rolls and interrupts run through the recorded command path.
+mod support;
 use sim::{
     battle::{Battle, Command, Side, Unit},
     events::{Event, apply_with_events, apply_with_events_decided},
     fog::Facing,
-    grid::GridPos,
     prototype_map::prototype_map,
     ranged::{CARBINE, ShotMode, shot_details},
     replay::{Command as Order, Rng, SimState, replay, state_hash},
     scrutiny::GUNFIRE_ROUND,
     turn::UnitId,
 };
+use support::at;
 
 const A: UnitId = UnitId(1);
 const B: UnitId = UnitId(2);
 const E: UnitId = UnitId(9);
 const WATCH: Order = Order::Battle(Command::Watch { unit: A });
 const END: Order = Order::Battle(Command::EndTurn);
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 fn step(x: u16, y: u16) -> Order {
     Order::Battle(Command::Move {
         unit: E,

@@ -1,5 +1,6 @@
 //! Idle civilians and patrolling enemies (ADR 0014, provisional).
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::Movement;
 use sim::civilians::{Affiliation, Civilian, CivilianId};
@@ -7,17 +8,7 @@ use sim::grid::{
     Embedded, EmbeddedSystem, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder,
 };
 use sim::turn::UnitId;
-
-fn part(kind: PartKind) -> MapPart {
-    MapPart {
-        kind,
-        material: Material::Concrete,
-        owner: None,
-        value: 10,
-        hp: 5,
-        embedded: None,
-    }
-}
+use support::{at, finish_round, part};
 
 fn map(w: u16, d: u16, walls: &[GridPos]) -> TileGrid {
     let mut b = TileGridBuilder::new(w, d, 1);
@@ -32,19 +23,8 @@ fn map(w: u16, d: u16, walls: &[GridPos]) -> TileGrid {
     b.build()
 }
 
-const fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
 fn shopper(id: u16, home: GridPos) -> Civilian {
     Civilian::with_home(CivilianId(id), home, Affiliation::Public, home)
-}
-
-fn finish_round(b: &mut Battle, grid: &mut TileGrid) {
-    let round = b.round_number();
-    while b.round_number() == round {
-        assert_eq!(b.apply(grid, Command::EndTurn), Ok(vec![]));
-    }
 }
 
 #[test]

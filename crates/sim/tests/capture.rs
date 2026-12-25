@@ -4,6 +4,7 @@
 // The helpers below fail the test loudly, like the tests that call them.
 #![allow(clippy::unwrap_used)]
 
+mod support;
 use proptest::prelude::*;
 use sim::{
     battle::{
@@ -15,7 +16,7 @@ use sim::{
     events::{Event, apply_with_events_decided},
     fog::Facing,
     grid::{
-        Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
+        Embedded, EmbeddedSystem, FactionId, MapPart, Material, PartKind, TileGrid,
         TileGridBuilder,
     },
     replay::{self, Command::Battle as Order, SimState, StepError, state_hash},
@@ -25,6 +26,7 @@ use sim::{
     turn::UnitId,
     windows::{WINDOW_HP, window_sees},
 };
+use support::{at, give, unit_in as unit};
 
 const AGENT: UnitId = UnitId(1);
 const TARGET: UnitId = UnitId(2);
@@ -46,10 +48,6 @@ const CONTEXT: MissionContext = MissionContext {
     district_owner: FactionId(1),
     stance: Stance::Requested,
 };
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// Open floor with a gas tank beside the target, to put a blast over a body.
 fn floor() -> TileGrid {
@@ -94,14 +92,6 @@ fn scene(target: Unit) -> SimState {
 
 fn thug(hp: u16) -> Unit {
     Unit::with_facing(TARGET, Side::Enemy, at(2, 1), hp, 5, Facing::East)
-}
-
-fn give(s: &mut SimState, command: Command) -> Result<Vec<Event>, StepError> {
-    apply_with_events_decided(s, &Order(command), true)
-}
-
-fn unit(s: &SimState, id: UnitId) -> &Unit {
-    s.battle().unwrap().unit(id).unwrap()
 }
 
 /// End turns until it is the agent's again, returning everything that happened.
