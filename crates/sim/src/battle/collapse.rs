@@ -99,7 +99,8 @@ impl Battle {
             let Some(hole) = unit.cells().find(|&p| g.get(p).is_none()) else {
                 continue;
             };
-            let Some(mut land) = self.landing(g, hole, false, |q| is_standable(g, q)) else {
+            let Some(mut land) = self.landing(g, Some(id), hole, false, |q| is_standable(g, q))
+            else {
                 continue;
             };
             if large {
@@ -139,7 +140,7 @@ impl Battle {
             .map(Civilian::pos)
             .collect();
         for from in people {
-            if let Some(land) = self.landing(g, from, false, |q| is_standable(g, q)) {
+            if let Some(land) = self.landing(g, None, from, false, |q| is_standable(g, q)) {
                 self.relocate(g, e, from, land);
             }
         }

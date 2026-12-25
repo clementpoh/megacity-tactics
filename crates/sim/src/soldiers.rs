@@ -223,6 +223,7 @@ enum Growth {
     Knacks,
     Spotting,
     Specialists,
+    Fieldcraft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -291,7 +292,7 @@ impl Lineup {
         }
         Some(Self {
             slots,
-            growth: Growth::Specialists,
+            growth: Growth::Fieldcraft,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -354,16 +355,35 @@ impl Lineup {
     pub fn tracks_knacks(self) -> bool {
         matches!(
             self.growth,
-            Growth::Knacks | Growth::Spotting | Growth::Specialists
+            Growth::Knacks | Growth::Spotting | Growth::Specialists | Growth::Fieldcraft
         )
     }
     pub fn tracks_spotting(self) -> bool {
-        matches!(self.growth, Growth::Spotting | Growth::Specialists)
+        matches!(
+            self.growth,
+            Growth::Spotting | Growth::Specialists | Growth::Fieldcraft
+        )
     }
     pub fn tracks_specialists(self) -> bool {
-        self.growth == Growth::Specialists
+        matches!(self.growth, Growth::Specialists | Growth::Fieldcraft)
+    }
+    /// Whether deeds count towards `Knack::FIELDCRAFT`.
+    pub fn tracks_fieldcraft(self) -> bool {
+        self.growth == Growth::Fieldcraft
+    }
+    /// Attempts from before the second set of knacks. Those with older rules stay as they are.
+    pub fn pre_fieldcraft(mut self) -> Option<Self> {
+        let practised = |s: Soldier| Knack::FIELDCRAFT.iter().any(|&k| s.knacks.count(k) != 0);
+        if self.members().any(practised) {
+            return None;
+        }
+        if self.growth == Growth::Fieldcraft {
+            self.growth = Growth::Specialists;
+        }
+        Some(self)
     }
     pub fn pre_specialists(mut self) -> Option<Self> {
+        self = self.pre_fieldcraft()?;
         if self
             .members()
             .any(|s| s.knacks.count(Knack::Deadeye) != 0 || s.knacks.count(Knack::Anatomist) != 0)

@@ -1,0 +1,139 @@
+# Friends and allies
+
+[Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
+
+**Agreed, not built.** Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+
+## At a glance
+
+| | Neutral | Friendly (+6) | Allied (from +12, by agreement) |
+| --- | --- | --- | --- |
+| Gear, outpost rent and deposits | Full price | 20% off | 40% off |
+| Their technology | Buy single items | [A good offer](#what-each-faction-offers), such as a cheap licence to make their gear | The same offer, with licences free and yours for good |
+| Secret technology | No | They don't mention it | [One secret piece](#secret-technology) each |
+| News | None | A tip-off now and then | The same |
+| Favours | No | No | [One big favour](#what-each-faction-offers) at a time, and they ask for one back |
+| Their rivals | No effect | No effect | [Never friendlier than +5](#the-price) |
+
+What friends give today stays: they always invite you, forgive more damage and are less likely to sell on your research.
+
+## Friendly
+
+- **Discounts follow today's standing.** Drop below +6 and prices go back up. Prices round up.
+- **A licence is quick and cheap, but it can be taken away.** It costs half as much as working out the pattern yourself, needs no workshop and takes no days. It lapses if standing falls below 0. Your own research costs more and is yours for good.
+- **A tip-off arrives at most once a week,** from one friend. It names the ward and type of tomorrow's new case, or gives a second day's warning of a raid on the office.
+
+| Price | Full | Friendly | Allied |
+| --- | ---: | ---: | ---: |
+| Rifle, suppressed pistol, plate | 15 | 12 | 9 |
+| Cell carbine, breaching charge, field stim, backpack | 30 | 24 | 18 |
+| University annex, deposit and weekly rent | 40, 12 | 32, 10 | 24, 8 |
+| Caisson workshop, deposit and weekly rent | 30, 10 | 24, 8 | 18, 6 |
+| Amarant clinic, deposit and weekly rent | 30, 8 | 24, 7 | 18, 5 |
+| Licence for a gun or stim pattern | none | 20 | free |
+| Licence for the plate pattern | none | 25 | free |
+
+## Becoming allies
+
+1. **At +12 they ask you for something.** A letter names the [request](#what-they-ask-for), the deadline and which rivals will mind.
+2. **Do it and you are allies.** Turning down this first request costs nothing, and they ask again a week later.
+
+A good number alone is not enough because standing comes fast. One clean win is worth +10. In [80 scripted campaigns](#how-fast-standing-grows-today), squads that went out on cases reached +12 with somebody by about day 6.
+
+## The price
+
+- **Your ally's rivals keep their distance.** On the day you sign, any rival above +5 drops to +5, and it can't rise past that while the alliance lasts. You lose their discounts, licences stay unless standing falls below 0, and you can't ally with both sides of a feud.
+- **Favours are paid back.** Each favour you call in means one request from them within a week. You can't call in another until it is settled.
+- **Refusing costs 6 standing.** So does letting the deadline pass.
+- **An alliance can break.** It ends if standing falls below +6, or at once if you raid them. You can also leave, for 12 standing. Secret technology goes back to its owner. Licences stay.
+
+| Ally | Rivals who keep their distance |
+| --- | --- |
+| Pax Mutual | Senate, Panorama, Caisson Syndicate |
+| Caisson Syndicate | Pax Mutual, Founders' Reserve |
+| Founders' Reserve | Caisson Syndicate |
+| Senate | Pax Mutual |
+| Panorama | Pax Mutual |
+| Watershed Conservancy | Wellspring Authority |
+| Wellspring Authority | Watershed Conservancy |
+| House Amarant | Skyward |
+| Skyward | House Amarant |
+
+These are the rivalries already in [the faction web](factions.md#the-faction-web). They allow five allies at most: the Senate, Panorama, and one from each of the other three feuds that leave Pax out. With Pax the most is four.
+
+**Standing stops at +20 and −20.** Today it has no limit. Scripted squads pass +40 with one faction by about day 16 to 20, and then a loss of 6 means nothing.
+
+## What each faction offers
+
+| Faction | Good offer to friends | Favour for allies | Secret technology |
+| --- | --- | --- | --- |
+| Senate | **University help.** Our own projects finish a day sooner, down to one day | **Lift an inquiry.** A closed ward reopens today | Master seal |
+| Pax Mutual | **Licences** for the suppressed pistol and cell carbine | **Send officers.** Two armed officers join one mission and hold an exit | Crowd stunner |
+| Wellspring Authority | **Better cells.** Cell carbines carry 6 shots, not 4 | **Call a gas leak.** One building is empty of bystanders before you arrive | Daylight lamp |
+| Watershed Conservancy | **Its sealed suit** goes on sale, at the friendly price of 12 | **Shut off the water.** No flooding or Silt in one ward for a week | Mains key |
+| Caisson Syndicate | **Licence** for plate | **Lend a crew.** The current room or dig is finished overnight | Keystone charge |
+| House Amarant | **Licence** for field stims | **Open the private ward.** All wounded agents are fit tomorrow | A Vatborn on loan |
+| Panorama | **Drone footage.** For 10 funds, see a site's layout before you go in, but not the people | **Bury a story.** One report's witnesses cost no money and no secrecy | Stand-in projector |
+| Skyward | **Watchers' notes.** Creature studies cost half and add no lab exposure | **Name the hidden.** Every Window at one site is marked before you go in | The litany |
+| Founders' Reserve | **Licence** for the marksman rifle, through Greaves Ordnance | **Settle a bill.** It pays every damage claim from one mission | Garrison rifle |
+
+A gas leak never empties the people a mission is about, such as the patient in a rescue.
+
+## Secret technology
+
+Nobody else in Daymark knows these exist. Each does something no other gear does, so none is just a bigger number.
+
+| Secret | What it does | The catch |
+| --- | --- | --- |
+| **Master seal** (Senate) | A founding-era pass. Locks or unlocks any door or shutter the carrier can see | Exits can't be locked while civilians are inside |
+| **Crowd stunner** (Pax) | Knocks down everyone within 2 tiles, with no injuries | It takes your own squad down too, and does nothing to horrors |
+| **Daylight lamp** (Wellspring) | Thrown. For 3 rounds the squad sees everyone within 3 tiles of it, walls or not | Adds 3 spread to the ward. Wellspring won't say why |
+| **Mains key** (Watershed) | From any pipe, floods the room or drains it. Watershed doesn't bill you for the water | Everything else the water ruins is still on your bill |
+| **Keystone charge** (Caisson) | Drops the floor above or below a pillar, with no blast to the sides | Whoever stands on it falls, and whoever is under it is hit |
+| **A Vatborn on loan** (Amarant) | A Vatborn fights beside the squad for one mission | Anyone who sees it is a horror witness. Losing it costs 6 standing |
+| **Stand-in projector** (Panorama) | Projects a copy of an agent. Enemies who see it treat it as real for one round | Horrors are not fooled |
+| **The litany** (Skyward) | A recording. For one round, horrors within 6 tiles ignore the squad unless attacked | Adds 5 spread to the ward |
+| **Garrison rifle** (Reserve) | Shoots through one wall at an enemy a teammate can see. Two shots a mission | Loud, and a miss can hit whoever is behind |
+
+- **One of each, for 60 funds, with no discount.** That is what the most advanced research costs. Apart from the Vatborn, each is a belt item or a main weapon and works once a mission unless the table says otherwise.
+- **It is on loan.** You can't copy, trade or license it. If you lose one, a replacement costs 60 again and the owner takes 4 standing.
+- **Some of these give secrets away.** The Vatborn shows who grows them, and the lamp hints at where the daylight comes from. An ally tells you things an investigation would otherwise have to prove.
+
+## What they ask for
+
+The letter shows the reward, the deadline and what refusing costs. Nobody asks you to harm civilians.
+
+| Request | Who asks | What it costs you |
+| --- | --- | --- |
+| Take our case first | Any ally | Another case may expire |
+| Leave our rival's case alone | Pax, Reserve, Wellspring, Watershed | 3 standing with the rival, and 5 spread |
+| File the report our way | Senate, Panorama, Pax | The filing you would have chosen |
+| Give us a finding for nothing | Amarant, Caisson, Reserve, Wellspring | The sale price, and it may be sold on |
+| Hand over a captive horror | Amarant, Skyward | The study, and spread in their home ward |
+
+## How fast standing grows today
+
+Measured on main at b999850 with the [scripted squads](playtests/campaign-balance.md), 16 seeds and 25 days for each of five policies. A script is not a player: it answers a case almost every day.
+
+| Squad policy | Friendly factions on day 26 | At +12 or more on day 26 | First faction at +12 |
+| --- | ---: | ---: | ---: |
+| Aggressive | 7 | 5.5 | day 6 |
+| Discreet | 5.5 | 3.5 | day 6 |
+| Political | 6 | 4.5 | day 5 to 6 |
+| Transparent | 7 | 5 | day 6 |
+
+Figures are medians, counting the nine major factions.
+
+The policy that answers no cases never made a friend.
+
+## What this touches
+
+- **Endings.** The [ending that blinds the city](narrative/story.md#endings) wants both Pax and the Senate on side, and they are rivals. That ending would need both to be friendly and neither to be allied.
+- **Older ideas.** [How relationships work](factions.md#how-relationships-work) says helping a faction pleases its allies and annoys its rivals every time. This design only does that at an alliance, so ordinary jobs stay simple.
+- **Pax officers.** Today's [outside teams](factions.md#independent-field-teams) guide civilians and don't fight for the Bureau. The favour needs new behaviour.
+
+## Order of building
+
+1. Discounts, licences, friendly offers and the +20 limit.
+2. Alliances, requests, favours and rivals.
+3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game: the crowd stunner, mains key and keystone charge.
