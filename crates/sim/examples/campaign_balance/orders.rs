@@ -136,6 +136,18 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     {
         return command;
     }
+    // Only a full treatment is worth the AP. Without a pack no order is legal.
+    if let Some(command) = b
+        .units()
+        .filter(|u| u.full_hp() >= u.hp() + sim::battle::HEAL_HP)
+        .map(|u| Command::Heal {
+            unit,
+            target: u.id(),
+        })
+        .find(|&c| legal(c))
+    {
+        return command;
+    }
     // A located colleague is a public marker, just like a downed squadmate.
     // Send the nearest free agent. Others can keep clearing the exits.
     let pickup = b

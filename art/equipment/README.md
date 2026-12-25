@@ -11,6 +11,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [Guns](guns-v1-agy.jpg) | Carbine, marksman rifle, pistol, suppressed pistol. The carbine follows [its model in the game](../catalogue/carbine.jpg) |
 | [Kit](kit-v1-agy.jpg) | Knife, stun baton, and the steam canister and breaching charge for the belt. Its four guns were replaced, because they looked like real ones |
 | [Cell carbine and field stim](cells-v1-local.png) | Stand-ins. The carbine painting with a cell in place of its magazine, and an injector drawn to match. Not painted |
+| [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
 | [Figures](figures-v1-agy.jpg) · [with the rifle](figures-rifle-v1-agy.jpg) | The agent in each armour, holding each main weapon. The script paints the bare arms as sleeves, because one figure stands for every agent |
 

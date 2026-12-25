@@ -4,12 +4,30 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Medical packs on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../equipment.md#what-you-can-play)
+
+Two agents wore the medical packs the Bureau starts with. Seeds 1–100 ran for 25 days with the current pacing, for the four policies that take cases: 100 × 4 = 400 campaigns each. The changes are per campaign against `team` on the same seeds, and the ± is one standard error of the paired differences.
+
+| 400 campaigns | `team` | `packs` | Change |
+| --- | ---: | ---: | ---: |
+| Wins | 21.09 | 21.06 | -0.04 ± 0.09 |
+| Defeats | 3.22 | 3.27 | +0.05 ± 0.08 |
+| Deaths | 2.20 | 2.17 | -0.03 ± 0.03 |
+| Wounded returns | 0.41 | 0.38 | -0.04 ± 0.02 |
+| Funds at the end | -296.82 | -296.69 | +0.12 ± 3.69 |
+
+**Two packs do not make the campaign easier for this script.** None of the changes is larger than twice its error.
+
+**What the script cannot show.** It treats whoever is already next to a medic, and never walks to a patient or pulls back to be treated. A person will get more from a pack than this, so watch for it in play. Jammers were not tried: the script does not manage the press.
 
 ## Raids on 2026-12-25
 
