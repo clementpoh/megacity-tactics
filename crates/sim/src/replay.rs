@@ -167,6 +167,16 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_exit_queues(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_queues();
+        }
+        self
+    }
     /// Restore a dispatch from before agents and civilians shared the fire rule and
     /// evacuation orders worked diagonally (ADR 0028). Only a starting state can select
     /// old rules.

@@ -242,6 +242,7 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
             layout.remove("uses_cover");
             layout.remove("counts_unrest");
             layout.remove("collapses");
+            layout.remove("queues_at_exits");
             layout.remove("even_rescue");
             layout.insert("prone_landings".into(), true.into());
             layout.insert("haymakers".into(), true.into());
@@ -251,6 +252,7 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
                 .without_cover_seeking()
                 .without_unrest()
                 .without_collapse()
+                .without_exit_queues()
                 .without_even_rescue();
             header["start_hash"] = state_hash(&start).into();
         }

@@ -20,6 +20,9 @@ impl Crowd {
         if self.unrest {
             h.write_u64(0x554e52455354);
         }
+        if self.queues {
+            h.write_u64(0x5155455545);
+        }
         if !self.deliberate.is_empty() {
             h.write_u64(0x53484f5645);
             h.write_u64(self.deliberate.len() as u64);

@@ -264,8 +264,14 @@ fn without_collapse_restores_the_old_maps_exactly() {
         replay::state_hash,
     };
     let mut h = crate::replay::Fnv1a::new();
-    let mut add =
-        |state: SimState| h.write_u64(state_hash(&state.without_even_rescue().without_collapse()));
+    let mut add = |state: SimState| {
+        h.write_u64(state_hash(
+            &state
+                .without_exit_queues()
+                .without_even_rescue()
+                .without_collapse(),
+        ))
+    };
     for site in sections() {
         let owner = site.building().owner(crate::grid::FactionId(1));
         add(site.operation(owner, 0, 4, Task::Investigation, None));

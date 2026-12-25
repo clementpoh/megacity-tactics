@@ -430,9 +430,12 @@ fn trial(
             let start = attempt.start_operation(plan);
             let start = match variant {
                 Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams => {
-                    start.without_cover_seeking().without_unrest()
+                    start
+                        .without_cover_seeking()
+                        .without_unrest()
+                        .without_exit_queues()
                 }
-                Variant::PreUnrest => start.without_unrest(),
+                Variant::PreUnrest => start.without_unrest().without_exit_queues(),
                 Variant::Team
                 | Variant::FirstOut
                 | Variant::SkipFourth
@@ -877,7 +880,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (6, 3, 6)
+            (7, 3, 7)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;
