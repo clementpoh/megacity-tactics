@@ -9,7 +9,7 @@
   "inputs": [
     {
       "image": 1,
-      "path": "art/equipment/carbine-model.jpg",
+      "path": "art/catalogue/carbine.jpg",
       "role": "shape of the carbine in the game",
       "sha256": "cc6260e75dbed5c1cacae3af20cb438503014feb8ed0fe24b7a17a2b38b73b0a",
       "width": 1000,

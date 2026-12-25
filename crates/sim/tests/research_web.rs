@@ -13,8 +13,7 @@ use sim::{
     city::*,
     civilians::{Affiliation, Civilian, CivilianId, Nature},
     equipment::{
-        Armour, BULWARK_POINTS, Backpack, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch,
-        Secondary,
+        Armour, BULWARK_POINTS, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch, Secondary,
     },
     events::{Event, apply_with_events_decided},
     fog::Facing,
@@ -24,7 +23,10 @@ use sim::{
     },
     headquarters::Room,
     heat::DistrictId,
-    makers::{self, CELL_PRICE, CHARGE_PRICE, MARKET_PRICE, Maker, PACK_PRICE, PRICE, STIM_PRICE},
+    makers::{
+        self, CHARGE_PRICE, MARKET_PRICE, Maker, PRICE, RESTRICTED, RESTRICTED_DAY,
+        RESTRICTED_PRICE,
+    },
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
     replay::{Command as Step, SimState, apply, replay, state_hash},
@@ -33,6 +35,7 @@ use sim::{
     silt::silt,
     sites::{CAISSON, PAX, RESERVE},
     soldiers::{Service, SoldierId},
+    staff::WEEK,
     turn::UnitId,
 };
 use std::collections::BTreeMap;
@@ -78,6 +81,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
         civilians_dead: 0,
         civilians_taken: 0,
         goods: false,
+        chalk: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -268,18 +272,16 @@ fn a_bought_item_joins_the_stores() {
 }
 
 #[test]
-fn only_scarce_items_with_an_outside_maker_are_sold() {
+fn makers_sell_scarce_items_until_a_pattern_ends_the_shortage() {
     let mut c = start();
     for item in Item::all() {
-        let expected = match item {
-            Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
-            Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
-            Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
-            Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
-            _ if SOLD.contains(&item) || item.is_open_range() => Ok(PRICE),
-            _ => Err(CityError::NotForSale),
-        };
-        assert_eq!(c.can_buy(item), expected, "{item:?}");
+        // `golden_wares` pins the prices themselves.
+        let price = makers::price(item).filter(|_| !item.is_for_friends());
+        assert_eq!(
+            c.can_buy(item),
+            price.ok_or(CityError::NotForSale),
+            "{item:?}"
+        );
     }
     restore(&mut c, Room::Workshop);
     finish(&mut c, Project::GunPattern);
@@ -368,6 +370,70 @@ fn the_ferrymen_sell_scarce_guns_and_plate_to_anyone() {
     let d = open(&mut c);
     c.launch(d).unwrap();
     assert_eq!(c.smuggle(SOLD[0]), Err(CityError::MissionUnderway));
+}
+
+#[test]
+fn the_ferrymen_have_one_restricted_item_a_week_after_two_weeks() {
+    let mut c = start();
+    while c.day() < RESTRICTED_DAY {
+        assert_eq!(c.restricted_goods(), None);
+        for item in RESTRICTED {
+            assert_eq!(c.can_smuggle(item), Err(CityError::NotForSale));
+        }
+        c.wait().unwrap();
+    }
+    save_up(&mut c, RESTRICTED_PRICE);
+    let mut seen = vec![];
+    for _ in RESTRICTED {
+        let item = c.restricted_goods().unwrap();
+        assert!(!seen.contains(&item), "a different one each week");
+        seen.push(item);
+        // Every other restricted item has to wait.
+        for other in RESTRICTED {
+            assert_eq!(c.smuggled_price(other).is_some(), other == item);
+        }
+        // Nobody has bought it, so it is there until the week is over.
+        while c.restricted_goods() == Some(item) {
+            c.wait().unwrap();
+        }
+        assert_eq!((c.day() - RESTRICTED_DAY) % WEEK, 0);
+    }
+    assert_eq!(seen[0], c.restricted_goods().unwrap(), "and round again");
+}
+
+#[test]
+fn a_restricted_item_is_sold_once() {
+    let mut c = start();
+    while c.day() < RESTRICTED_DAY || c.funding() < 2 * RESTRICTED_PRICE {
+        c.wait().unwrap();
+    }
+    while c.restricted_goods() != Some(Item::Armour(Armour::SealedSuit)) {
+        c.wait().unwrap();
+    }
+    let suit = Item::Armour(Armour::SealedSuit);
+    let funds = c.funding();
+    assert_eq!(c.can_buy(suit), Err(CityError::NotForSale), "no friend");
+    c.smuggle(suit).unwrap();
+    assert_eq!(c.funding(), funds - RESTRICTED_PRICE);
+    assert_eq!(c.supply(suit), Supply::Limited { free: 1, owned: 1 });
+    c.equip(SoldierId(1), suit).unwrap();
+    assert_eq!(c.restricted_goods(), None);
+    assert_eq!(c.smuggle(suit), Err(CityError::NotForSale));
+    // Ordinary guns are still there.
+    assert_eq!(c.can_smuggle(SOLD[0]), Ok(MARKET_PRICE));
+    let day = c.day();
+    while c.restricted_goods().is_none() {
+        c.wait().unwrap();
+    }
+    assert!(c.day() - day <= WEEK);
+    // What a faction keeps for its friends turns up as well.
+    for item in Item::all().filter(|item| item.is_for_friends()) {
+        assert!(RESTRICTED.contains(&item.stored()), "{item:?}");
+    }
+    // Creature technology and the Bureau's own inventions are never among them.
+    for item in RESTRICTED {
+        assert!(makers::price(item).is_some() || item == suit, "{item:?}");
+    }
 }
 
 #[test]

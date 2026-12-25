@@ -17,7 +17,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has seven drawers: creatures, the field manual, weapons, armour and kit, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has eight drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -48,19 +48,20 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 ## Equipment
 
-**Built 2026-12-25.** Every item has a page, 26 in all: 10 weapons in one drawer, and 16 pieces of armour and kit in the other.
+**Built 2026-12-25.** Every item has a page, 35 in all, in three drawers: 13 weapons, 9 pieces of armour and packs, and 13 things for the belt.
 
-- **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle.
-- **The page says what the equipment screen says:** the same numbers, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
+- **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle. The carbine is the exception: it has its own painting. Squares for nine more items [are painted](../../../art/equipment/README.md#daybook-pages) but not used, because the rest have none.
+- **The page says what the equipment screen says:** the same numbers, less the lines where it is no different from ordinary issue, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
 - **An item that waits for research has no page** and is not hinted at. When it arrives it is marked as new, here and on its equipment card, and looking at either one clears both marks. If the Bureau loses its only captured suit before it can make one, the page goes with the card.
+- **Items sold only to friends have a page from day one,** as they do a card, and it says so.
 - **Empty slots have no page.**
 
 ## Pictures
 
-Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) use their equipment picture. A test fails if one is missing, shared or unused.
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) other than the carbine use their equipment picture. A test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
-- The seven hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. [Pictures still to paint](../../../art/catalogue/README.md) lists them, and a test keeps that list complete.
+- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. A test tracks any future screenshot stand-ins.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears

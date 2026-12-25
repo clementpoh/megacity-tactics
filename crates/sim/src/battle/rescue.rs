@@ -28,6 +28,9 @@ impl Battle {
     ) -> Option<u16> {
         let mut cost = step_cost(grid, from, to)?;
         if let Some(actor) = self.unit(unit) {
+            if self.bars(actor, to) {
+                return None;
+            }
             let rubble = grid.get(to).is_some_and(|p| p.kind == PartKind::Rubble);
             // All footfalls are already quiet. Catfoot also crosses rubble
             // at an ordinary pace and slips through doors without stopping.

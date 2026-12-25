@@ -3,8 +3,11 @@
 //! player still owns every keyed transform and offsets never accumulate.
 use bevy::prelude::*;
 
-use super::{CRUISE_SPEED, WalkMotion};
-use sim::turn::UnitId;
+use super::{
+    CRUISE_SPEED, WalkMotion,
+    hands::{Gesture, Reach, Task},
+};
+use sim::soldiers::SoldierId;
 
 /// Measurements in the rig's local axes. The equipment and its colors are
 /// independent of the person wearing it.
@@ -20,8 +23,11 @@ struct AgentProfile {
 }
 
 impl AgentProfile {
-    fn for_agent(id: UnitId) -> Self {
-        match id.0 {
+    fn for_agent(id: SoldierId) -> Self {
+        // The founders have their own six profiles. Recruits vary within a
+        // profile by service file, even if a later dispatch reshuffles seats.
+        let index = id.founder().map_or(id.0.saturating_sub(1), |i| i as u64);
+        let mut profile = match index % 6 + 1 {
             2 => Self {
                 height: 0.964,
                 breadth: 0.94,
@@ -49,6 +55,24 @@ impl AgentProfile {
                 glance: -0.24,
                 drive: 0.13,
             },
+            5 => Self {
+                height: 0.945,
+                breadth: 1.045,
+                tempo: 0.91,
+                sway: 0.062,
+                pitch: 0.082,
+                glance: -0.17,
+                drive: 0.13,
+            },
+            6 => Self {
+                height: 1.038,
+                breadth: 0.91,
+                tempo: 1.07,
+                sway: -0.038,
+                pitch: 0.056,
+                glance: 0.18,
+                drive: 0.078,
+            },
             _ => Self {
                 height: 1.,
                 breadth: 1.,
@@ -58,7 +82,12 @@ impl AgentProfile {
                 glance: 0.07,
                 drive: 0.11,
             },
-        }
+        };
+        let variation = ((index / 6) % 8) as f32 / 7.;
+        profile.height += 0.024 * variation;
+        profile.breadth -= 0.036 * variation;
+        profile.tempo += 0.07 * variation;
+        profile
     }
 }
 
@@ -68,6 +97,7 @@ pub(crate) struct Pivot;
 #[derive(Component)]
 pub(crate) struct Stance {
     profile: AgentProfile,
+    pub(super) reach: Option<Reach>,
     injury: f32,
     pub(super) aiming: f32,
     braced: f32,
@@ -140,7 +170,7 @@ impl Stance {
     pub(crate) fn bind(
         commands: &mut Commands,
         actor: Entity,
-        agent: Option<UnitId>,
+        agent: Option<SoldierId>,
         children: &Query<&Children>,
         names: &Query<&Name>,
     ) {
@@ -199,6 +229,7 @@ impl Stance {
         }
         commands.entity(actor).insert(Self {
             profile,
+            reach: None,
             injury: 0.,
             aiming: 0.,
             braced: 0.,
@@ -226,6 +257,16 @@ impl Stance {
     /// Go down on one knee, or get up again. Takes about a third of a second.
     pub(crate) fn kneel(&mut self, down: bool, dt: f32) {
         self.kneeling += (f32::from(down) - self.kneeling) * (1. - (-10. * dt).exp());
+    }
+
+    pub(super) fn shoulder_offset(&self) -> f32 {
+        0.7 * (self.profile.height - 1.) - KNEEL_SINK * self.kneeling
+    }
+
+    pub(crate) fn work(&mut self, gesture: Option<(Gesture, f32)>, hold: Option<Task>) {
+        self.reach = gesture
+            .map(|(g, t)| Reach::new(g.task, t, g.adjacent))
+            .or_else(|| hold.map(|task| Reach::new(task, 1., false)));
     }
 
     pub(crate) fn set_health(&mut self, hp: u16, start: u16) {
@@ -280,9 +321,18 @@ impl Stance {
     pub(super) fn settle(&self, transforms: &mut Query<&mut Transform, With<Pivot>>) {
         let [_, _, left, right, _] = self.pivots;
         let [hips, left_knee, right_knee] = self.kneel;
-        let k = self.kneeling;
+        let k = self.kneeling.max(self.reach.map_or(0., Reach::crouch));
+        // Step toward a standing patient. The rear leg pivots back under
+        // the weight shift while the lead boot lifts over the paving.
+        let step = self.reach.map_or(0., Reach::step) * (1. - k);
+        let stride = 0.74 * step;
+        let advance = self.reach.map_or(0., Reach::advance);
         if let Ok(mut hips) = transforms.get_mut(hips) {
-            *hips = Transform::from_xyz(-KNEEL_BACK * k, -KNEEL_SINK * k, 0.);
+            *hips = Transform::from_xyz(
+                0.36 * stride.sin() - KNEEL_BACK * k + 0.48 * advance,
+                0.36 * (stride.cos() - 1.) - KNEEL_SINK * k,
+                0.,
+            );
         }
         for (hip, knee, thigh, shin, at) in [
             (
@@ -300,12 +350,18 @@ impl Stance {
                 Vec3::new(-0.002, -0.203, 0.),
             ),
         ] {
+            let leading = hip == left;
             if let Ok([mut hip, mut knee]) = transforms.get_many_mut([hip, knee]) {
+                // The lead boot swings first and the rear knee follows.
+                let foot = (2. * advance - if leading { 0. } else { 1. }).clamp(0., 1.);
+                let phase = if leading { foot + step } else { foot };
+                let swing = 0.72 * (foot - advance) + if leading { stride } else { -stride };
                 *hip = *hip
                     * around(
                         Vec3::new(-0.008, 0.01, 0.),
-                        Quat::from_rotation_z(thigh * k),
+                        Quat::from_rotation_z(thigh * k + swing),
                     );
+                hip.translation.y += 0.035 * (phase * std::f32::consts::PI).sin();
                 *knee = around(at, Quat::from_rotation_z(shin * k));
             }
         }
@@ -365,7 +421,9 @@ impl Stance {
         // Settle the shoulders into a compact guard. Keep boots planted
         // and the head looking along the player's chosen facing.
         let tucked = self.braced * idle;
-        let lean = lean + 0.30 * tucked + 0.27 * guard + 0.12 * limp - 0.09 * heave;
+        let lean =
+            lean + self.reach.map_or(0., Reach::lean) + 0.30 * tucked + 0.27 * guard + 0.12 * limp
+                - 0.09 * heave;
         let roll = sway * shift + 0.065 * turn - 0.14 * guard - 0.16 * limp;
 
         *body = around(
@@ -387,7 +445,7 @@ impl Stance {
         );
 
         // Draw an empty hand in against the ribs when catching breath.
-        let brace = if hand_free {
+        let brace = if hand_free && self.reach.is_none() {
             idle * (1.5 * self.injury).min(1.)
         } else {
             0.

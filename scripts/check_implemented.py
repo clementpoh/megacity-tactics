@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks docs/design/implemented.md against the test sources.
+"""Checks the rules and art ledgers against the test sources.
 
 Every row marked "Built" or "Partly" must name a test that exists as a #[test] function
 in crates/. A row marked "Not built" must name no test. The check cannot tell whether a
@@ -38,10 +38,10 @@ def test_names() -> set[str]:
     return names
 
 
-def rows() -> list[list[str]]:
+def rows(table=TABLE, prefix="0") -> list[list[str]]:
     out = []
-    for line in TABLE.read_text().splitlines():
-        if not line.startswith("| 0"):
+    for line in table.read_text().splitlines():
+        if not line.startswith("| " + prefix):
             continue
         out.append([c.strip() for c in line.strip().strip("|").split("|")])
     return out
@@ -77,7 +77,10 @@ def main() -> int:
     for adr in adr_ids():
         if adr not in tracked and adr not in WAIVED:
             errors.append(f"ADR {adr} has no rows in implemented.md (add rows, or waive it with a reason)")
-    for cells in rows():
+    art = rows(TABLE.with_name("art-coverage.md"), "art.")
+    if not art:
+        errors.append("art-coverage.md has no art rows")
+    for cells in rows() + art:
         if len(cells) != 6:
             errors.append(f"row has {len(cells)} cells, expected 6: {cells[0]}")
             continue
@@ -99,11 +102,11 @@ def main() -> int:
     for adr in sorted(indexed_adrs() - proposed_adrs()):
         errors.append(f"open-questions.md lists ADR {adr}, which is no longer proposed; remove it")
     if errors:
-        print("implemented.md / open-questions.md are out of step with the records:")
+        print("Design ledgers and decision index are out of step with the records:")
         for e in errors:
             print("  " + e)
         return 1
-    print(f"implemented.md: {len(rows())} rows checked against {len(known)} tests")
+    print(f"{len(rows())} rules and {len(art)} art rows checked against {len(known)} tests")
     return 0
 
 

@@ -1,8 +1,8 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
 //! of armour, two belt items and one backpack.
-use crate::projects::Project;
 use crate::ranged::{
-    CARBINE, CELL_CARBINE, MARKSMAN_RIFLE, PISTOL, SHOTGUN, SUPPRESSED_PISTOL, Weapon,
+    CARBINE, CELL_CARBINE, HEAVY_GUN, MARKSMAN_RIFLE, PISTOL, SEDATIVE_PISTOL, SHOTGUN,
+    SUPPRESSED_PISTOL, Weapon,
 };
 
 /// Melee damage without a knife. Non-lethal (ADR 0027).
@@ -18,10 +18,13 @@ pub const BULWARK_POINTS: u16 = 6;
 pub const COAT_POINTS: u16 = 2;
 /// How much closer a horror has to be before it notices a Watcher's coat, in tiles.
 pub const COAT_HIDES: u16 = 2;
-/// Extra quarter-points per step in plate, before rubble doubles it.
+/// Extra quarter-points per step in plate or with a heavy gun, before rubble doubles them.
+/// Two bulky items add up.
 pub const BULK_STEP: u16 = 1;
 /// Treatments in a field medical pack, for each mission.
 pub const PACK_USES: u8 = 2;
+/// Points of aim that shooting round a riot shield costs.
+pub const SHIELD_AIM: u8 = 20;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MainWeapon {
@@ -30,6 +33,7 @@ pub enum MainWeapon {
     MarksmanRifle,
     CellCarbine,
     Shotgun,
+    HeavyGun,
 }
 
 /// A sidearm or a melee weapon, never both.
@@ -44,6 +48,9 @@ pub enum Secondary {
     Hammer,
     /// Sends everyone in earshot to an exit (`battle/gadgets.rs`).
     Loudhailer,
+    /// Full cover from the front that moves with its bearer (`Unit::shielded_from`).
+    RiotShield,
+    SedativePistol,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,11 +66,12 @@ pub enum Armour {
 }
 
 impl MainWeapon {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Carbine,
         Self::MarksmanRifle,
         Self::CellCarbine,
         Self::Shotgun,
+        Self::HeavyGun,
     ];
 
     pub fn weapon(self) -> Weapon {
@@ -72,25 +80,39 @@ impl MainWeapon {
             Self::MarksmanRifle => MARKSMAN_RIFLE,
             Self::CellCarbine => CELL_CARBINE,
             Self::Shotgun => SHOTGUN,
+            Self::HeavyGun => HEAVY_GUN,
         }
+    }
+
+    /// Too big to leave room in the second belt slot.
+    pub fn fills_belt(self) -> bool {
+        self.weapon().heavy
+    }
+
+    /// Extra quarter-points for each step.
+    pub fn bulk(self) -> u16 {
+        if self.weapon().heavy { BULK_STEP } else { 0 }
     }
 }
 
 impl Secondary {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Knife,
         Self::Baton,
         Self::Pistol,
         Self::SuppressedPistol,
         Self::Hammer,
         Self::Loudhailer,
+        Self::RiotShield,
+        Self::SedativePistol,
     ];
 
     pub fn sidearm(self) -> Option<Weapon> {
         match self {
-            Self::Knife | Self::Baton | Self::Hammer | Self::Loudhailer => None,
+            Self::Knife | Self::Baton | Self::Hammer | Self::Loudhailer | Self::RiotShield => None,
             Self::Pistol => Some(PISTOL),
             Self::SuppressedPistol => Some(SUPPRESSED_PISTOL),
+            Self::SedativePistol => Some(SEDATIVE_PISTOL),
         }
     }
 }
@@ -147,10 +169,15 @@ pub enum Belt {
     DecoySpeaker,
     SpareCell,
     Tonic,
+    GagOrder,
+    GasCanister,
+    WaterCanister,
+    ShapedCharge,
+    WardingChalk,
 }
 
 impl Belt {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 14] = [
         Self::None,
         Self::SteamCanister,
         Self::BreachingCharge,
@@ -160,7 +187,17 @@ impl Belt {
         Self::DecoySpeaker,
         Self::SpareCell,
         Self::Tonic,
+        Self::GagOrder,
+        Self::GasCanister,
+        Self::WaterCanister,
+        Self::ShapedCharge,
+        Self::WardingChalk,
     ];
+
+    /// Gone once it is used. The rest come back filled between missions.
+    pub fn is_spent(self) -> bool {
+        self == Self::GagOrder
+    }
 }
 
 /// One piece of equipment worn on the back. `battle/pack.rs` holds what each one does.
@@ -170,15 +207,23 @@ pub enum Backpack {
     None,
     MedicalPack,
     Jammer,
+    SpotterDrone,
 }
 
 impl Backpack {
-    pub const ALL: [Self; 3] = [Self::None, Self::MedicalPack, Self::Jammer];
+    pub const ALL: [Self; 4] = [
+        Self::None,
+        Self::MedicalPack,
+        Self::Jammer,
+        Self::SpotterDrone,
+    ];
 
-    /// Times it can be used in one mission. Zero for a pack that works by itself.
+    /// Times it can be used in one mission. A drone flies as often as its owner likes, and has
+    /// one until it is shot down. Zero for a pack that never runs out.
     pub fn uses(self) -> u8 {
         match self {
             Self::MedicalPack => PACK_USES,
+            Self::SpotterDrone => 1,
             Self::None | Self::Jammer => 0,
         }
     }
@@ -306,12 +351,15 @@ impl Item {
             Self::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
             Self::Main(MainWeapon::CellCarbine) => "cell-carbine",
             Self::Main(MainWeapon::Shotgun) => "shotgun",
+            Self::Main(MainWeapon::HeavyGun) => "heavy-gun",
             Self::Secondary(Secondary::Knife) => "knife",
             Self::Secondary(Secondary::Baton) => "baton",
             Self::Secondary(Secondary::Pistol) => "pistol",
             Self::Secondary(Secondary::SuppressedPistol) => "suppressed-pistol",
             Self::Secondary(Secondary::Hammer) => "hammer",
             Self::Secondary(Secondary::Loudhailer) => "loudhailer",
+            Self::Secondary(Secondary::RiotShield) => "riot-shield",
+            Self::Secondary(Secondary::SedativePistol) => "sedative-pistol",
             Self::Armour(Armour::None) => "no-armour",
             Self::Armour(Armour::Vest) => "vest",
             Self::Armour(Armour::Plate) => "plate",
@@ -328,6 +376,11 @@ impl Item {
             Self::Belt(Pouch::First, Belt::DecoySpeaker) => "belt-1-decoy-speaker",
             Self::Belt(Pouch::First, Belt::SpareCell) => "belt-1-spare-cell",
             Self::Belt(Pouch::First, Belt::Tonic) => "belt-1-tonic",
+            Self::Belt(Pouch::First, Belt::GagOrder) => "belt-1-gag-order",
+            Self::Belt(Pouch::First, Belt::GasCanister) => "belt-1-gas-canister",
+            Self::Belt(Pouch::First, Belt::WaterCanister) => "belt-1-water-canister",
+            Self::Belt(Pouch::First, Belt::ShapedCharge) => "belt-1-shaped-charge",
+            Self::Belt(Pouch::First, Belt::WardingChalk) => "belt-1-warding-chalk",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
@@ -337,88 +390,20 @@ impl Item {
             Self::Belt(Pouch::Second, Belt::DecoySpeaker) => "belt-2-decoy-speaker",
             Self::Belt(Pouch::Second, Belt::SpareCell) => "belt-2-spare-cell",
             Self::Belt(Pouch::Second, Belt::Tonic) => "belt-2-tonic",
+            Self::Belt(Pouch::Second, Belt::GagOrder) => "belt-2-gag-order",
+            Self::Belt(Pouch::Second, Belt::GasCanister) => "belt-2-gas-canister",
+            Self::Belt(Pouch::Second, Belt::WaterCanister) => "belt-2-water-canister",
+            Self::Belt(Pouch::Second, Belt::ShapedCharge) => "belt-2-shaped-charge",
+            Self::Belt(Pouch::Second, Belt::WardingChalk) => "belt-2-warding-chalk",
             Self::Backpack(Backpack::None) => "no-backpack",
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",
+            Self::Backpack(Backpack::SpotterDrone) => "spotter-drone",
         }
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
         Self::all().find(|item| item.key() == key)
-    }
-
-    /// The one item that each faction sells to anybody, and that the Bureau starts without
-    /// (ADR 0058, `docs/design/gear-range.md`).
-    pub fn is_open_range(self) -> bool {
-        matches!(
-            self,
-            Self::Main(MainWeapon::Shotgun)
-                | Self::Secondary(Secondary::Hammer | Secondary::Loudhailer)
-                | Self::Armour(Armour::WatchersCoat)
-                | Self::Belt(
-                    _,
-                    Belt::FoamCanister
-                        | Belt::FlashCanister
-                        | Belt::DecoySpeaker
-                        | Belt::SpareCell
-                        | Belt::Tonic
-                )
-        )
-    }
-
-    /// The project that has to be finished before the item exists.
-    pub fn invention(self) -> Option<Project> {
-        match self {
-            Self::Armour(Armour::Composite) => Some(Project::Composites),
-            Self::Armour(Armour::SealedSuit) => Some(Project::SealedSuit),
-            Self::Armour(Armour::BulwarkPlate) => Some(Project::BulwarkPlate),
-            _ => None,
-        }
-    }
-
-    /// The project that lets the Bureau make as many as it needs.
-    pub fn pattern(self) -> Option<Project> {
-        match self {
-            Self::Main(MainWeapon::MarksmanRifle) => Some(Project::GunPattern),
-            Self::Secondary(Secondary::SuppressedPistol) => Some(Project::QuietRounds),
-            Self::Armour(Armour::Plate) => Some(Project::PlatePattern),
-            Self::Main(MainWeapon::CellCarbine) => Some(Project::CellCarbine),
-            Self::Belt(_, Belt::FieldStim) => Some(Project::FieldStims),
-            _ => None,
-        }
-    }
-
-    /// How many the Bureau owns before research or buying adds more (`Campaign::supply`), or
-    /// `None` for ordinary issue that never runs short. Steam canisters are also counted:
-    /// the campaign keeps one for each agent.
-    pub fn stock(self) -> Option<usize> {
-        match self {
-            // Sold to the Bureau, but it starts with none.
-            Self::Main(MainWeapon::CellCarbine | MainWeapon::Shotgun)
-            | Self::Secondary(Secondary::Hammer | Secondary::Loudhailer)
-            | Self::Armour(Armour::WatchersCoat)
-            | Self::Belt(
-                _,
-                Belt::FieldStim
-                | Belt::FoamCanister
-                | Belt::FlashCanister
-                | Belt::DecoySpeaker
-                | Belt::SpareCell
-                | Belt::Tonic,
-            ) => Some(0),
-            Self::Main(MainWeapon::MarksmanRifle)
-            | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
-            Self::Armour(Armour::Plate) => Some(1),
-            Self::Armour(Armour::Composite) => Some(3),
-            Self::Armour(Armour::SealedSuit | Armour::BulwarkPlate)
-            | Self::Belt(_, Belt::BreachingCharge)
-            | Self::Backpack(Backpack::MedicalPack | Backpack::Jammer) => Some(2),
-            Self::Main(MainWeapon::Carbine)
-            | Self::Secondary(Secondary::Knife | Secondary::Baton | Secondary::Pistol)
-            | Self::Armour(Armour::None | Armour::Vest)
-            | Self::Belt(_, Belt::None | Belt::SteamCanister)
-            | Self::Backpack(Backpack::None) => None,
-        }
     }
 }
 
@@ -487,10 +472,31 @@ impl Loadout {
         }
     }
 
-    /// The same loadout with `item` in its slot.
+    /// Whether `item` has a slot to go in. A heavy gun leaves no room in the second belt slot,
+    /// and nobody carries two gag orders.
+    pub fn has_room(self, item: Item) -> bool {
+        let Item::Belt(pouch, kind) = item else {
+            return true;
+        };
+        let other = self.belt[(pouch == Pouch::First) as usize];
+        let filled = self.main.fills_belt() && pouch == Pouch::Second && kind != Belt::None;
+        let second_order = kind == Belt::GagOrder && other == kind;
+        !(filled || second_order)
+    }
+
+    /// The same loadout with `item` in its slot, if there is room for it. A heavy gun takes the
+    /// place of the second belt item.
     pub fn with(mut self, item: Item) -> Self {
+        if !self.has_room(item) {
+            return self;
+        }
         match item {
-            Item::Main(i) => self.main = i,
+            Item::Main(i) => {
+                self.main = i;
+                if i.fills_belt() {
+                    self.belt[Pouch::Second as usize] = Belt::None;
+                }
+            }
             Item::Secondary(i) => self.secondary = i,
             Item::Armour(i) => self.armour = i,
             Item::Belt(pouch, i) => self.belt[pouch as usize] = i,

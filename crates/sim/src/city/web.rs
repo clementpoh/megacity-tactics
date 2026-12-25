@@ -7,6 +7,7 @@ use crate::makers;
 use crate::projects::{Briefing, CaseStudy, GRAFT_STANDING, Project, SIGNALS_DAYS, Track};
 use crate::prototype_map::BIOTECH_HOUSE;
 use crate::soldiers::{GRAFT_COST, SoldierId};
+use crate::staff::WEEK;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -21,6 +22,8 @@ pub(super) struct Web {
     /// What missions and trades added to the stores, less what missions lost. Only items
     /// with a fixed stock are counted.
     moved: BTreeMap<Item, i32>,
+    /// The last week in which the Ferrymen's restricted item was bought.
+    smuggled: Option<u64>,
 }
 
 impl Web {
@@ -380,11 +383,16 @@ impl Campaign {
     }
 
     fn quote(&self, item: Item) -> Result<(makers::Maker, i32), CityError> {
+        self.on_sale(item, self.price(item))
+    }
+
+    /// A seller's `terms` for one more `item`, if the Bureau can order today and could run
+    /// short of it. `None` is a seller who has none.
+    fn on_sale<T>(&self, item: Item, terms: Option<T>) -> Result<T, CityError> {
         self.office_available()?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
-        self.price(item).ok_or(CityError::NotForSale)
+        terms
+            .filter(|_| self.supply(item) != Supply::Unlimited)
+            .ok_or(CityError::NotForSale)
     }
 
     fn afford(&self, price: i32) -> Result<i32, CityError> {
@@ -403,19 +411,45 @@ impl Campaign {
         Ok(())
     }
 
+    /// Weeks since the Ferrymen first had restricted goods. `None` before that.
+    fn smuggling_week(&self) -> Option<u64> {
+        let days = self.day().checked_sub(makers::RESTRICTED_DAY)?;
+        Some(days / WEEK)
+    }
+
+    /// The one restricted item that the Ferrymen have this week, as the stores count it.
+    /// `None` once it is sold. Each campaign starts at its own place in the list.
+    pub fn restricted_goods(&self) -> Option<Item> {
+        let week = self.smuggling_week()?;
+        let count = makers::RESTRICTED.len() as u64;
+        let place = (self.city_seed % count + week) % count;
+        makers::RESTRICTED
+            .get(usize::try_from(place).ok()?)
+            .copied()
+            .filter(|_| self.web.smuggled != Some(week))
+    }
+
+    /// What the Ferrymen ask for one more `item` today, or `None` if they have none.
+    pub fn smuggled_price(&self, item: Item) -> Option<i32> {
+        if self.supply(item) == Supply::Unlimited {
+            return None;
+        }
+        let restricted = self.restricted_goods() == Some(item.stored());
+        makers::market_price(item).or(restricted.then_some(makers::RESTRICTED_PRICE))
+    }
+
     /// Whether the Ferrymen can supply one more `item` today, and what it costs. They ask
     /// nothing about standing, and give nobody a friend's price.
     pub fn can_smuggle(&self, item: Item) -> Result<i32, CityError> {
-        self.office_available()?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
-        self.afford(makers::market_price(item).ok_or(CityError::NotForSale)?)
+        self.afford(self.on_sale(item, self.smuggled_price(item))?)
     }
 
     /// Buy one more from the Ferrymen, the way round a maker who refuses (ADR 0053).
     pub fn smuggle(&mut self, item: Item) -> Result<(), CityError> {
         let price = self.can_smuggle(item)?;
+        if makers::market_price(item).is_none() {
+            self.web.smuggled = self.smuggling_week();
+        }
         self.deliver(item, price);
         Ok(())
     }
@@ -455,15 +489,16 @@ impl Campaign {
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.
     pub fn equip(&mut self, id: SoldierId, item: Item) -> Result<(), CityError> {
         self.office_available()?;
-        let carried = self
-            .roster
-            .members()
-            .iter()
-            .any(|m| m.soldier.id == id && m.loadout.carries(item));
+        let mut members = self.roster.members().iter();
+        let worn = members.find(|m| m.soldier.id == id).map(|m| m.loadout);
+        let carried = worn.is_some_and(|l| l.carries(item));
         match self.supply(item) {
             Supply::Locked(_) => return Err(CityError::NotInvented),
             Supply::Limited { free: 0, .. } if !carried => return Err(CityError::OutOfStock),
             Supply::Limited { .. } | Supply::Unlimited => {}
+        }
+        if worn.is_some_and(|l| !l.has_room(item)) {
+            return Err(CityError::NoRoom);
         }
         if self.roster.equip(id, item) {
             Ok(())

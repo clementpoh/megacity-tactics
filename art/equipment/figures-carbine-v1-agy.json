@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-25T12:23:27+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/figures-carbine.txt",
+  "prompt_sha256": "294774570605bcc0c504140cfe2d335ce55429b463960f370107c1eada7e33e5",
+  "prompt": "Use: a corrected version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.\n\nRequest: repaint Image 1 with exactly two changes.\n1. The gun. All six figures hold the same gun, the short carbine in Image 2, in the same two gloved hands, across the body at waist height, pointing down to the lower right. It has a thick ivory box shell, a fat short dark barrel, a small low sight and a blue-grey stock. It has no telescope. It is identical in all six.\n2. The arms. No skin shows anywhere. Every figure wears full-length dark navy sleeves under the garment, down to dark gloves. The yellow jacket keeps its own long yellow sleeves.\n\nKeep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets with the visor down, torso garments, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. Leave a clear strip of magenta between neighbours.\n\nExclude: bare skin, letters, numbers, logos, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/figures-v1-agy.jpg",
+      "role": "squad sheet",
+      "sha256": "63c41ec60e0472f7ea57610c82e604bb6526d292956c999a8a846fce60c7c0e2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/carbine-crop-v1-local.png",
+      "role": "fictional equipment artwork",
+      "sha256": "69a6994db6b3c0b01ea2d647e8533ff921f989b4eff04c33d8ed7be856a0b249",
+      "width": 640,
+      "height": 316,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/figures-carbine-v1-agy.jpg",
+    "sha256": "7c3806ae94a150aca7cc71dcebb933c4584f94ebf80ac3f24a81ab16b5b2e63b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "f4727585-0f3d-4fef-9cf2-e563454d4134",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/f4727585-0f3d-4fef-9cf2-e563454d4134/figures_carbine_corrected_1798201455701.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/f4727585-0f3d-4fef-9cf2-e563454d4134/figures_carbine_corrected_1798201455701.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

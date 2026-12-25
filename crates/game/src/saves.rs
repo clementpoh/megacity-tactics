@@ -22,7 +22,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 63;
+pub const VERSION: u8 = 65;
+/// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
+const RESTRICTED: u8 = 65;
+/// First version with the items that each faction sells only to its friends (ADR 0058).
+const FRIENDS_RANGE: u8 = 64;
 /// First version with expanded knacks and pair histories (ADR 0037).
 const TALENTS: u8 = 63;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
@@ -82,6 +86,18 @@ const SHARING: u8 = 44;
 const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
+
+/// The first version whose journals can name `item`. Add a line here with each new range.
+fn introduced(item: sim::equipment::Item) -> u8 {
+    use sim::equipment::Item;
+    match item {
+        _ if item.is_open_range() => OPEN_RANGE,
+        _ if item.is_for_friends() => FRIENDS_RANGE,
+        Item::Backpack(_) => BACKPACKS,
+        Item::Belt(..) => BELTS,
+        Item::Main(_) | Item::Secondary(_) | Item::Armour(_) => LOADOUTS,
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -881,16 +897,7 @@ impl Journal {
                 }
                 Decision::Equip { id, item } => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|item| {
-                            use sim::equipment::Item;
-                            self.version
-                                >= match item {
-                                    item if item.is_open_range() => OPEN_RANGE,
-                                    Item::Backpack(_) => BACKPACKS,
-                                    Item::Belt(..) => BELTS,
-                                    _ => LOADOUTS,
-                                }
-                        })
+                        .filter(|&item| self.version >= introduced(item))
                         .ok_or_else(|| invalid("unknown equipment"))?;
                     city.campaign
                         .equip(sim::soldiers::SoldierId(*id), item)
@@ -900,7 +907,7 @@ impl Journal {
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
                         sim::equipment::Item::from_key(item)
-                            .filter(|item| self.version >= BELTS && !item.is_open_range())
+                            .filter(|&item| self.version >= BELTS && introduced(item) == BELTS)
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -911,14 +918,7 @@ impl Journal {
                 }
                 Decision::Purchase(item) => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|item| {
-                            self.version
-                                >= match item {
-                                    item if item.is_open_range() => OPEN_RANGE,
-                                    sim::equipment::Item::Backpack(_) => BACKPACKS,
-                                    _ => MAKERS,
-                                }
-                        })
+                        .filter(|&item| self.version >= introduced(item).max(MAKERS))
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .buy(item)
@@ -927,7 +927,13 @@ impl Journal {
                 }
                 Decision::Smuggle(item) => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|_| self.version >= MARKET)
+                        .filter(|&item| {
+                            self.version
+                                >= match sim::makers::market_price(item) {
+                                    Some(_) => MARKET,
+                                    None => RESTRICTED,
+                                }
+                        })
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .smuggle(item)

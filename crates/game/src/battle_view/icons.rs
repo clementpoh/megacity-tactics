@@ -97,6 +97,9 @@ sheet! {
     Overview,
     Reload,
     Tonic,
+    GagOrder,
+    FlyDrone,
+    ChalkDoor,
 }
 
 impl Icon {

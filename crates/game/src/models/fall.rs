@@ -32,6 +32,7 @@ struct Pose {
 pub struct UnitFall {
     pub(crate) squad: bool,
     pub(crate) kind: UnitKind,
+    pub(crate) passenger: Option<super::motion::passenger::Drape>,
     phase: Phase,
     pose: Pose,
     defeat_start: Option<Pose>,
@@ -51,6 +52,7 @@ impl UnitFall {
     }
 
     pub(crate) fn advance(&mut self, delta: f32, knocked_down: bool, new_fall: bool) {
+        self.passenger = None;
         if (knocked_down || new_fall) && matches!(self.phase, Phase::Standing | Phase::Rising(_)) {
             // Keep a unit that falls again during recovery partway to the ground.
             self.phase = Phase::Falling(self.pose.brace * FALL_SECONDS);
@@ -97,6 +99,7 @@ impl UnitFall {
     }
 
     pub(crate) fn collapse(&mut self, elapsed: f32) {
+        self.passenger = None;
         let start = *self.defeat_start.get_or_insert(self.pose);
         let progress = smooth(elapsed / COLLAPSE_SECONDS);
         // The creature rigs collapse at their own joints, keeping
@@ -123,6 +126,9 @@ impl UnitFall {
     }
 
     pub(crate) fn heading(&self, rotation: Quat) -> f32 {
+        if let Some(drape) = self.passenger {
+            return drape.heading;
+        }
         let upright = if self.kind == UnitKind::Silt {
             rotation
         } else {

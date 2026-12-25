@@ -134,8 +134,10 @@ squad_kits() {
         gear "helmet-$style" "$slate"
         gear "pack-$style" "$slate"
     done
+    gear pack-clinic "$slate"
+    gear pack-relay "$slate"
     # The wearer's insignia stays on the uniform when equipment changes.
-    for number in 01 02 03 04; do
+    for number in 01 02 03 04 05 06; do
         {
             printf 'units("m")\nserial="%s"\n' "$number"
             cat art/sculta/gear/number.sculta

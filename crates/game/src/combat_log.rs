@@ -108,6 +108,36 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::WoreOff { unit, hp } => {
             format!("{}: the tonic wears off · −{hp} HP", tag(units, *unit))
         }
+        Event::Gagged { unit, .. } => {
+            format!("{} served a gag order on a witness", tag(units, *unit))
+        }
+        Event::Darted {
+            attacker,
+            target,
+            asleep,
+        } => format!(
+            "{} hit {} with a dart{}",
+            tag(units, *attacker),
+            tag(units, *target),
+            if *asleep { "" } else { " · no effect" }
+        ),
+        Event::Flew { unit, .. } => format!("{} sent up a drone", tag(units, *unit)),
+        Event::ShotDrone {
+            attacker,
+            owner,
+            down,
+            ..
+        } => format!(
+            "{} {} {}’s drone",
+            tag(units, *attacker),
+            if *down { "shot down" } else { "missed" },
+            tag(units, *owner)
+        ),
+        Event::Chalked { unit, .. } => format!(
+            "{} warded a doorway · {} rounds",
+            tag(units, *unit),
+            sim::battle::CHALK_ROUNDS
+        ),
         Event::PlacedCharge { unit, .. } => {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }

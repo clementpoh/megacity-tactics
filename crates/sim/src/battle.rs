@@ -10,7 +10,8 @@ mod belt;
 mod pack;
 pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
 pub use gadgets::{
-    DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, FOAM_CANISTER_RADIUS, HAIL_AP, HAIL_RADIUS, RELOAD_AP,
+    DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, FOAM_CANISTER_RADIUS, GAG_AP, GAS_CANISTER_RADIUS,
+    HAIL_AP, HAIL_RADIUS, RELOAD_AP, WATER_CANISTER_RADIUS,
 };
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
@@ -21,7 +22,11 @@ mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
+mod chalk;
+mod drone;
 pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
+pub use chalk::{CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD};
+pub use drone::{DRONE_RANGE, FLY_AP};
 mod casualties;
 #[cfg(test)]
 mod creature_tests;
@@ -73,6 +78,7 @@ pub use terrain::{
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
+use crate::equipment::Belt;
 use crate::events::Event;
 use crate::grid::{
     Blast, Damage, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid,
@@ -762,7 +768,7 @@ pub enum Command {
         unit: UnitId,
         civilian: CivilianId,
     },
-    /// Throw a foam canister, flash canister or decoy speaker from the belt (ADR 0058).
+    /// Throw a canister or decoy speaker from the belt (ADR 0058).
     Toss {
         unit: UnitId,
         at: GridPos,
@@ -779,6 +785,31 @@ pub enum Command {
     /// Take a tonic from the belt (ADR 0058).
     Dose {
         unit: UnitId,
+    },
+    /// Serve a gag order on an adjacent witness (ADR 0058).
+    Gag {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    /// Fix a shaped charge from the belt to an adjacent wall or prop (ADR 0058).
+    PlaceShaped {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Fly the spotter drone to `to` and look around from there (ADR 0058).
+    Fly {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// An enemy's standard shot at the drone that `owner` has up (ADR 0058).
+    ShootDrone {
+        unit: UnitId,
+        owner: UnitId,
+    },
+    /// Mark a doorway that no horror may cross (ADR 0058).
+    Chalk {
+        unit: UnitId,
+        at: GridPos,
     },
 }
 
@@ -933,6 +964,9 @@ pub struct Battle {
     /// Enemies with no beat do not patrol.
     beats: Vec<Patrol>,
     charges: Vec<belt::Charge>,
+    chalk: chalk::Chalk,
+    /// Where each agent's spotter drone hovers.
+    drones: std::collections::BTreeMap<UnitId, GridPos>,
     salvage: Option<salvage::Salvage>,
     /// The dead, where they fell. Not hashed: they no longer take part.
     fallen: Vec<Unit>,
@@ -1020,6 +1054,8 @@ impl Battle {
             round_number: 1,
             beats: Vec::new(),
             charges: Vec::new(),
+            chalk: Default::default(),
+            drones: Default::default(),
             salvage: None,
             fallen: Vec::new(),
         };
@@ -1487,6 +1523,10 @@ impl Battle {
             Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
                 Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
             }
+            Command::ShootDrone { unit, owner } => {
+                let at = *self.drones.get(&owner)?;
+                Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
+            }
             Command::Attack { unit, target } | Command::Subdue { unit, target } => {
                 let victim = self.unit(target)?;
                 let (from, at) = self.unit(unit)?.contact(grid, victim)?;
@@ -1675,6 +1715,7 @@ impl Battle {
         let finished = initial.filter(|_| command == Command::EndTurn);
         self.advance_raid(grid, finished, &mut effects);
         self.free_the_held(grid, &mut effects);
+        self.land_drones();
         self.settle_goods(grid, initial, ferrymen, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
@@ -1792,10 +1833,30 @@ impl Battle {
                 let mode = command
                     .unit_shot()
                     .map_or(ShotMode::Standard, |(_, _, mode)| mode);
+                // Nothing to add to someone already tied up.
+                if victim.down == Some(crate::soldiers::Down::Restrained)
+                    && self
+                        .unit(unit)
+                        .and_then(|u| u.gun(mode))
+                        .is_some_and(|g| g.sedative)
+                {
+                    return Err(BattleError::Unavailable);
+                }
                 self.resolve_shot(grid, effects, unit, &victim, roll, Some(mode))
             }
             Command::Throw { unit, at } => self.throw(grid, effects, unit, at),
-            Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
+            Command::PlaceCharge { unit, at } => {
+                self.place(grid, effects, unit, at, Belt::BreachingCharge)
+            }
+            Command::PlaceShaped { unit, at } => {
+                self.place(grid, effects, unit, at, Belt::ShapedCharge)
+            }
+            Command::Gag { unit, civilian } => self.gag(grid, effects, unit, civilian),
+            Command::Fly { unit, to } => self.fly(grid, effects, unit, to),
+            Command::ShootDrone { unit, owner } => {
+                self.shoot_drone(grid, effects, unit, owner, roll)
+            }
+            Command::Chalk { unit, at } => self.mark_doorway(grid, effects, unit, at),
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
             Command::Heal { unit, target } => self.heal(grid, effects, unit, target),
@@ -2487,6 +2548,13 @@ impl Battle {
                 target,
             });
         }
+        let gun = self.unit(id).and_then(|u| u.gun(mode.unwrap_or_default()));
+        if gun.is_some_and(|g| g.sedative) {
+            if roll == AttackRoll::Hit {
+                self.dart(effects, id, victim);
+            }
+            return Ok(());
+        }
         use crate::ranged::Stray;
         if self.carries_current(id, mode) {
             let struck = self.earths(roll, victim);
@@ -2798,6 +2866,7 @@ impl Battle {
                     continue;
                 }
                 self.expire_marks(id);
+                self.drones.remove(&id);
                 if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                     unit.quickdraw_used = false;
                 }
@@ -2903,6 +2972,7 @@ impl Battle {
         };
         let before = burning(grid);
         effects.record(self.round_number, None, grid.tick_surfaces());
+        self.chalk.fade();
         self.pulse(grid, &mut effects.events);
         if before || burning(grid) {
             effects.burning_rounds += 1;

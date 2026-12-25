@@ -29,18 +29,20 @@ enum Drawer {
     Creatures,
     Field,
     Weapons,
-    Kit,
+    Armour,
+    Belt,
     Bureau,
     Factions,
     City,
 }
 
 impl Drawer {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Creatures,
         Self::Field,
         Self::Weapons,
-        Self::Kit,
+        Self::Armour,
+        Self::Belt,
         Self::Bureau,
         Self::Factions,
         Self::City,
@@ -51,7 +53,8 @@ impl Drawer {
             Self::Creatures => "Creatures",
             Self::Field => "Field manual",
             Self::Weapons => "Weapons",
-            Self::Kit => "Armour and kit",
+            Self::Armour => "Armour and packs",
+            Self::Belt => "Belt",
             Self::Bureau => "The Bureau",
             Self::Factions => "Factions",
             Self::City => "The city",
@@ -181,7 +184,8 @@ impl Topic {
         }
     }
 
-    /// The item on the page, which lends it the picture from the equipment screen.
+    /// The item on the page, which lends it the picture from the equipment screen if it has
+    /// no painting of its own.
     fn item(self) -> Option<Item> {
         match self {
             Self::Card(Card::Carbine) => Some(Item::Main(MainWeapon::Carbine)),
@@ -194,7 +198,7 @@ impl Topic {
     fn picture(self) -> Option<&'static str> {
         match self {
             Self::Article(article) => Some(article.picture()),
-            Self::Card(card) => picture(card),
+            Self::Card(card) => Some(picture(card)),
             Self::Item(_) => None,
         }
     }
@@ -202,10 +206,10 @@ impl Topic {
     /// The page's name in the save. It must never change. An item shares its mark with its
     /// card on the equipment screen, so it is new in both places or in neither.
     fn key(self) -> String {
-        match (self, self.picture()) {
-            (Self::Item(item), _) => gear_page(item),
-            (_, Some(picture)) => picture.into(),
-            (_, None) => "carbine".into(),
+        match self {
+            Self::Article(article) => article.picture().into(),
+            Self::Card(card) => picture(card).into(),
+            Self::Item(item) => gear_page(item),
         }
     }
 
@@ -274,9 +278,9 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
     }
 }
 
-fn picture(card: Card) -> Option<&'static str> {
-    Some(match card {
-        Card::Carbine => return None,
+fn picture(card: Card) -> &'static str {
+    match card {
+        Card::Carbine => "carbine",
         Card::Silt => "silt",
         Card::Window => "window",
         Card::Stoker => "stoker",
@@ -289,7 +293,7 @@ fn picture(card: Card) -> Option<&'static str> {
         Card::Oil => "oil",
         Card::Foam => "foam",
         Card::Gas => "gas",
-    })
+    }
 }
 
 fn accounts(card: Card) -> Option<[Account; 2]> {
@@ -671,16 +675,17 @@ impl Layout {
                     justify_content: JustifyContent::Center,
                     ..default()
                 };
-                if let Some(item) = topic.item() {
+                if let Some(picture) = topic.picture() {
+                    if let Some(server) = &self.pictures {
+                        p.spawn((
+                            ImageNode::new(server.load(format!("catalogue/{picture}.png"))),
+                            square,
+                            BorderColor::all(RULE),
+                        ));
+                    }
+                } else if let Some(item) = topic.item() {
                     p.spawn((square, BorderColor::all(RULE), BackgroundColor(CARD)))
                         .with_child(self.symbols.gear(item, side * 0.85));
-                } else if let Some((server, picture)) = self.pictures.as_ref().zip(topic.picture())
-                {
-                    p.spawn((
-                        ImageNode::new(server.load(format!("catalogue/{picture}.png"))),
-                        square,
-                        BorderColor::all(RULE),
-                    ));
                 }
             });
         });

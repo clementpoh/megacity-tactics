@@ -1,0 +1,42 @@
+---
+source: crates/sim/tests/wares.rs
+expression: "rows.collect::<Vec<_>>().join(\"\\n\")"
+---
+carbine                   Greaves      stock -  price -   range -        pattern -            invention -
+marksman-rifle            Greaves      stock 2  price 15  range -        pattern GunPattern   invention -
+cell-carbine              Pax          stock 0  price 30  range -        pattern CellCarbine  invention -
+shotgun                   Greaves      stock 0  price 15  range open     pattern -            invention -
+heavy-gun                 Greaves      stock 0  price 30  range friends  pattern -            invention -
+knife                     Caisson      stock -  price -   range -        pattern -            invention -
+baton                     Pax          stock -  price -   range -        pattern -            invention -
+pistol                    Greaves      stock -  price -   range -        pattern -            invention -
+suppressed-pistol         Pax          stock 2  price 15  range -        pattern QuietRounds  invention -
+hammer                    Caisson      stock 0  price 15  range open     pattern -            invention -
+loudhailer                Senate       stock 0  price 15  range open     pattern -            invention -
+riot-shield               Pax          stock 0  price 30  range friends  pattern -            invention -
+sedative-pistol           Amarant      stock 0  price 30  range friends  pattern -            invention -
+no-armour                 -            stock -  price -   range -        pattern -            invention -
+vest                      Greaves      stock -  price -   range -        pattern -            invention -
+plate                     Caisson      stock 1  price 15  range -        pattern PlatePattern invention -
+composite                 Bureau       stock 3  price -   range -        pattern -            invention Composites
+sealed-suit               Bureau       stock 2  price -   range -        pattern -            invention SealedSuit
+bulwark-plate             Bureau       stock 2  price -   range -        pattern -            invention BulwarkPlate
+watchers-coat             Skyward      stock 0  price 15  range open     pattern -            invention -
+belt-1-empty              -            stock -  price -   range -        pattern -            invention -
+belt-1-steam-canister     Bureau       stock -  price -   range -        pattern -            invention -
+belt-1-breaching-charge   Caisson      stock 2  price 30  range -        pattern -            invention -
+belt-1-field-stim         Amarant      stock 0  price 30  range -        pattern FieldStims   invention -
+belt-1-foam-canister      Conservancy  stock 0  price 15  range open     pattern -            invention -
+belt-1-flash-canister     Pax          stock 0  price 15  range open     pattern -            invention -
+belt-1-decoy-speaker      Panorama     stock 0  price 15  range open     pattern -            invention -
+belt-1-spare-cell         Wellspring   stock 0  price 15  range open     pattern -            invention -
+belt-1-tonic              Amarant      stock 0  price 15  range open     pattern -            invention -
+belt-1-gag-order          Senate       stock 0  price 30  range friends  pattern -            invention -
+belt-1-gas-canister       Wellspring   stock 0  price 30  range friends  pattern -            invention -
+belt-1-water-canister     Conservancy  stock 0  price 30  range friends  pattern -            invention -
+belt-1-shaped-charge      Caisson      stock 0  price 30  range friends  pattern -            invention -
+belt-1-warding-chalk      Skyward      stock 0  price 30  range friends  pattern -            invention -
+no-backpack               -            stock -  price -   range -        pattern -            invention -
+medical-pack              Amarant      stock 2  price 30  range -        pattern -            invention -
+jammer                    Panorama     stock 2  price 30  range -        pattern -            invention -
+spotter-drone             Panorama     stock 0  price 30  range friends  pattern -            invention -

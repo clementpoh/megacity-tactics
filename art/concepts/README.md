@@ -2,7 +2,7 @@
 
 The [creature studies](creatures/README.md) select Vatborn C, Bulwark B and Stoker B. Compare the Bulwark and Stoker paintings with their [models in the tactical camera](creatures/models-v1-local.jpg). The other studies remain available for possible variants.
 
-Concept images made to settle shapes, colours and mood before they are modelled in Sculta or built in the game. They are for decisions, not for shipping, with one exception: `scripts/crop_catalogue.py` cuts the [Catalogue’s pictures](../../docs/design/interface/catalogue.md#pictures) from the picked ones. Pages that still need a painting are [listed here](../catalogue/README.md).
+Concept images made to settle shapes, colours and mood before they are modelled in Sculta or built in the game. They are for decisions, not for shipping, with one exception: `scripts/crop_catalogue.py` cuts the [Catalogue’s pictures](../../docs/design/interface/catalogue.md#pictures) from the picked ones. See the [picked Daybook sheets](../catalogue/README.md#picked-paintings) and [Act One creature studies](creatures/README.md#act-one-studies).
 
 ## Making one
 
@@ -38,6 +38,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Squad](squad-sheet.txt) | [v1](squad-sheet-v1-agy.jpg) | Armour, helmet shapes and dark high collars. v2 repeated the lower row's scale and angle. Check readability with the game camera. |
 | [Window](window-single-eye.txt) | [Portraits](window-single-eye-v1-local.png) · [Lineup](window-single-eye-lineup-v1-local.png) | Witness, Aperture and Hollow. Keep the [original commuter](window-turn-v1-agy.jpg) and reserve the [many-eyed sculpt](../sculta/figures/window-advanced.sculta) for later. |
 | [Silt](silt.txt) | [v1](silt-v1-agy.jpg) | Body shape, side profile and amber slit pupils. Check the S-bend in motion in the game. |
+| [Founders’ Reserve](reserve/README.md) | [Banking hall](reserve/banking-v1-agy.jpg) · [Tomorrow’s post](reserve/offices-v1-agy.jpg) · [The empty deposit](reserve/vault-v1-agy.jpg) | Brass fans, green lamp shades and numbered steel drawers distinguish three stages of a transaction. |
 | [Wellspring](wellspring/README.md) | [Control hall](wellspring/control-v1-agy.jpg) · [Duty meter](wellspring/meter-v1-agy.jpg) · [Substation](wellspring/substation-v1-agy.jpg) | Repeat the desk meter along the gallery wall. Carry the copper from the sealed reel into the underground paving. |
 | [North Intake](waterworks/README.md) | [Reservoir](waterworks/reservoir-v1-agy.jpg) · [Gauge](waterworks/reading-v1-agy.jpg) · [Treatment works](waterworks/treatment-v1-agy.jpg) | Water levels under the arches, a scratched dial and four matching samples. |
 | [Orchard Row factory](factory/README.md) | [Assembly line](factory/line-v1-agy.jpg) · [Parcel](factory/parcel-v1-agy.jpg) · [Loading bay](factory/bay-v1-agy.jpg) | Blue enamel, orange frames and the parcel addressed to its packer. |

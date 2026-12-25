@@ -1,6 +1,6 @@
 //! The Daybook's pages about equipment. A page shows the picture, the maker and the numbers
 //! that the equipment screen shows. Only the sentence is written here.
-use super::super::loadout::{cell_shots, effect, facts};
+use super::super::loadout::{cell_shots, effect, numbers};
 use super::*;
 use sim::{
     city::Supply,
@@ -25,7 +25,8 @@ pub(super) fn listed(c: &Campaign) -> impl Iterator<Item = Item> {
 pub(super) fn drawer(item: Item) -> Drawer {
     match item {
         Item::Main(_) | Item::Secondary(_) => Drawer::Weapons,
-        Item::Armour(_) | Item::Belt(..) | Item::Backpack(_) => Drawer::Kit,
+        Item::Armour(_) | Item::Backpack(_) => Drawer::Armour,
+        Item::Belt(..) => Drawer::Belt,
     }
 }
 
@@ -42,6 +43,9 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Main(MainWeapon::Shotgun) => {
             "Made for one room at a time. Close up, it moves people."
         }
+        Item::Main(MainWeapon::HeavyGun) => {
+            "It gets through whatever they are hiding behind. Keep someone close to whoever carries it."
+        }
         Item::Secondary(Secondary::Knife) => {
             "Quiet, cheap and issued to everyone. You have to be standing next to them."
         }
@@ -57,6 +61,12 @@ pub(super) fn description(item: Item) -> &'static str {
         }
         Item::Secondary(Secondary::Loudhailer) => {
             "Senate issue, for crowd safety. People walk to an exit when they are told firmly. Everyone else hears it too."
+        }
+        Item::Secondary(Secondary::RiotShield) => {
+            "Pax stands behind these on parade days. It only covers the way you are facing."
+        }
+        Item::Secondary(Secondary::SedativePistol) => {
+            "House Amarant developed it for difficult patients. Restrain them before they wake."
         }
         Item::Armour(Armour::None) | Item::Belt(_, Belt::None) | Item::Backpack(Backpack::None) => {
             ""
@@ -99,8 +109,26 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Belt(_, Belt::Tonic) => {
             "House Amarant calls it a restorative. The bill comes when the turn ends."
         }
+        Item::Belt(_, Belt::GagOrder) => {
+            "One signature, one witness. The Senate does not issue the same one twice."
+        }
+        Item::Belt(_, Belt::GasCanister) => {
+            "People walk away from the smell. Any flame will find it, so be somewhere else."
+        }
+        Item::Belt(_, Belt::WaterCanister) => {
+            "A puddle where you want one. Check what else likes water first."
+        }
+        Item::Belt(_, Belt::ShapedCharge) => {
+            "Everything goes into the wall. Whoever is beside it keeps their eyebrows."
+        }
+        Item::Belt(_, Belt::WardingChalk) => {
+            "Skyward will not say why it works. People can walk straight over it."
+        }
         Item::Backpack(Backpack::MedicalPack) => {
             "For anyone hurt and still standing. The injury stays in the report."
+        }
+        Item::Backpack(Backpack::SpotterDrone) => {
+            "It sees round the corner so that nobody has to. Guards shoot at it."
         }
         Item::Backpack(Backpack::Jammer) => {
             "Panorama sells the cameras, and also this. The crew films again once you walk away."
@@ -111,23 +139,38 @@ pub(super) fn description(item: Item) -> &'static str {
 /// What it does, then who makes it and how many the Bureau has.
 pub(super) fn lines(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
     let mut lines = match item {
-        Item::Main(main) if main.weapon().electric => {
-            let mut lines = facts(item);
-            lines.push(("Its cell", cell_shots(c)));
+        Item::Main(main) => {
+            let mut lines = unusual(item, Item::Main(MainWeapon::Carbine), 6);
+            if main.weapon().electric {
+                lines.push(("Its cell", cell_shots(c)));
+            }
             lines
         }
-        Item::Main(_)
-        | Item::Armour(_)
-        | Item::Secondary(Secondary::Knife | Secondary::Pistol | Secondary::SuppressedPistol) => {
-            facts(item)
+        Item::Armour(_) => unusual(item, Item::Armour(Armour::Vest), 1),
+        Item::Secondary(Secondary::Knife | Secondary::Pistol | Secondary::SuppressedPistol) => {
+            numbers(item)
         }
         // These do a job of their own, which a table of damage and range leaves out.
         Item::Secondary(_) | Item::Belt(..) | Item::Backpack(_) => {
             vec![("In use", effect(c, item))]
         }
     };
+    if item.is_for_friends() {
+        lines.push(("Sold to", "Friends of the maker only".into()));
+    }
     lines.extend(stock(c, item));
     lines
+}
+
+/// The first `always` numbers, then only those that differ from ordinary issue. There is no
+/// second item on the page to compare the rest with.
+fn unusual(item: Item, issue: Item, always: usize) -> Vec<(&'static str, String)> {
+    let ordinary = numbers(issue);
+    let lines = numbers(item).into_iter().enumerate();
+    lines
+        .filter(|(i, line)| *i < always || !ordinary.contains(line))
+        .map(|(_, line)| line)
+        .collect()
 }
 
 /// The maker, and what is left to issue today.
@@ -169,6 +212,10 @@ mod tests {
         assert!(plate.contains(&("In stores", "1 of 1".into())));
         let coat = lines(&c, Item::Armour(Armour::WatchersCoat));
         assert!(coat.contains(&("In stores", "None yet".into())));
+        assert!(plate.contains(&("Shoves", "resisted".into())));
+        assert!(!plate.iter().any(|(label, _)| *label == "Live water"));
+        let shield = lines(&c, Item::Secondary(Secondary::RiotShield));
+        assert!(shield.iter().any(|(label, _)| *label == "Sold to"));
         assert!(plate.contains(&("Made by", "Caisson Syndicate".into())));
     }
 
