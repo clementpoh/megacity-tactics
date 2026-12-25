@@ -129,6 +129,16 @@ impl SimState {
             b.set_persistent_exits(enabled);
         }
     }
+    /// Restore a dispatch from before people committed to one exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_persistent_exits(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_exits();
+        }
+        self
+    }
     /// Restore a dispatch from before people used cover on their own. Only a starting
     /// state can select old rules.
     pub fn without_cover_seeking(mut self) -> Self {
@@ -146,6 +156,35 @@ impl SimState {
             && let Some(b) = &mut self.battle
         {
             b.forget_unrest();
+        }
+        self
+    }
+    /// Restore a map from before furniture and glass broke easily and floors could fall
+    /// (ADR 0055). Only a starting state can select old rules.
+    pub fn without_collapse(mut self) -> Self {
+        if self.tick == 0 {
+            self.grid.forget_collapse();
+        }
+        self
+    }
+    /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_exit_queues(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_queues();
+        }
+        self
+    }
+    /// Restore a dispatch from before agents and civilians shared the fire rule and
+    /// evacuation orders worked diagonally (ADR 0028). Only a starting state can select
+    /// old rules.
+    pub fn without_even_rescue(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.even_rescue = false;
         }
         self
     }
@@ -217,8 +256,15 @@ impl SimState {
     }
 
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
+        self.deploy_as(lineup, false);
+    }
+    /// `spread` stands the squad in pairs by turn order instead of the map's packed block.
+    pub(crate) fn deploy_as(&mut self, lineup: crate::soldiers::Lineup, spread: bool) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup);
+            if spread {
+                b.spread_squad(&self.grid);
+            }
             // City missions install their roster after the map's anonymous battle.
             b.scout(&self.grid, None);
         }

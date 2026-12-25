@@ -29,13 +29,15 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 42;
+/// The first version whose squad starts in pairs by turn order.
+const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
 const CHANGED: u8 = 37;
 /// The first recording whose patrols can use what the Bureau shared (ADR 0016).
 const GIFTS: u8 = 39;
 /// The raid on the office joined the standalone cases.
-const OFFICE_RAID: u8 = 40;
+const OFFICE_RAID: u8 = 42;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose patrols have a name.
@@ -195,6 +197,15 @@ pub(crate) struct Layout {
     /// People run out through a hazard, and a fleeing crowd draws scrutiny (ADR 0028).
     #[serde(default)]
     counts_unrest: bool,
+    /// Furniture and glass break easily, and raised floors fall (ADR 0055). Since version 41.
+    #[serde(default)]
+    collapses: bool,
+    /// People wait behind others leaving by the same exit (ADR 0025).
+    #[serde(default)]
+    queues_at_exits: bool,
+    /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
+    #[serde(default)]
+    even_rescue: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -250,6 +261,12 @@ impl Layout {
         let state = state
             .with_impact_rules(self.impact_rules())
             .with_amphibious_silt(self.amphibious_silt);
+        // Orchard Row used the first exit rule until its crowd joined the later missions.
+        let state = if self.persistent_exits {
+            state
+        } else {
+            state.without_persistent_exits()
+        };
         let state = if self.uses_cover {
             state
         } else {
@@ -259,6 +276,21 @@ impl Layout {
             state
         } else {
             state.without_unrest()
+        };
+        let state = if self.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
+        let state = if self.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
+        let state = if self.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
         };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
@@ -318,6 +350,9 @@ impl Layout {
             persistent_exits: start.persistent_exits(),
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
+            collapses: grid.collapses(),
+            queues_at_exits: start.battle().is_some_and(|b| b.queues_at_exits()),
+            even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -460,6 +495,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         issue: None,
         crew: None,
         salvage: false,
+        spread: false,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -598,6 +634,9 @@ struct Header {
     /// Whether the dead drop their gear (ADR 0024). Since v35.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
+    /// Whether the squad starts in pairs by turn order (ADR 0037). Since v40.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    spread: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -975,6 +1014,7 @@ impl Recorder {
             crew: None,
             raid: None,
             salvage: false,
+            spread: false,
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -1012,6 +1052,7 @@ impl Recorder {
             crew: mission.crew.map(|c| c.key().into()),
             raid: mission.raid.map(Into::into),
             salvage: mission.salvage,
+            spread: mission.spread,
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -1146,6 +1187,12 @@ pub(crate) struct TrialStart {
     pub uses_cover: bool,
     /// People run out through a hazard, and who fled draws scrutiny (ADR 0028).
     pub counts_unrest: bool,
+    /// Raised floors fall, and furniture and glass break easily (ADR 0055).
+    pub collapses: bool,
+    /// People wait behind others leaving by the same exit (ADR 0025).
+    pub queues_at_exits: bool,
+    /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
+    pub even_rescue: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -1157,6 +1204,9 @@ impl TrialStart {
             commands: vec![],
             uses_cover: true,
             counts_unrest: true,
+            collapses: true,
+            queues_at_exits: true,
+            even_rescue: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -1185,6 +1235,9 @@ pub(crate) fn trial_commands(
         commands,
         uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
         counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
+        collapses: state.grid().collapses(),
+        queues_at_exits: state.battle().is_some_and(|b| b.queues_at_exits()),
+        even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -1207,6 +1260,7 @@ fn read_recording(
         crew,
         raid,
         salvage,
+        spread,
         east_ward,
         trial,
         reserved,
@@ -1360,6 +1414,7 @@ fn read_recording(
                 || !sim::factions::TEAMS.contains(&FactionId(i.employer))
         })
         || (salvage && (version < SALVAGE || squad.is_none()))
+        || (spread && (version < SPREAD || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1394,6 +1449,7 @@ fn read_recording(
             || crew.is_some()
             || raid.is_some()
             || salvage
+            || spread
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1412,6 +1468,7 @@ fn read_recording(
             .with_legacy_injuries()
             .with_impact_rules(ImpactRules::Original)
             .with_amphibious_silt(false)
+            .without_collapse()
     } else {
         let location = site
             .as_deref()
@@ -1598,6 +1655,7 @@ fn read_recording(
             issue: issue.map(Into::into),
             crew,
             salvage,
+            spread,
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -1632,6 +1690,7 @@ fn read_recording(
                         .with_legacy_injuries()
                         .with_impact_rules(ImpactRules::Original)
                         .with_amphibious_silt(false)
+                        .without_collapse()
                 },
                 |l| l.start(plan),
             )
@@ -1778,10 +1837,17 @@ mod targeting_recordings {
         let (header, log) = text.split_once('\n').unwrap();
         let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
         assert_eq!(header["salvage"], true);
+        assert_eq!(header["spread"], true);
         header["version"] = 34.into();
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
+        header.as_object_mut().unwrap().remove("spread");
+        let packed = MissionPlan {
+            spread: false,
+            ..plan
+        };
+        header["start_hash"] = state_hash(&city.start_operation(packed)).into();
         header.as_object_mut().unwrap().remove("crew");
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert_eq!(gear(&replay_file(&path).unwrap()), None);
@@ -1938,6 +2004,83 @@ mod targeting_recordings {
         assert!(!battle.counts_unrest());
         // The rules from the day before still apply to it.
         assert!(battle.uses_cover());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
+    fn attempts_from_before_collapse_keep_their_sturdy_map() {
+        use sim::grid::{Material, PartKind};
+        for plan in areas() {
+            let start = plan.start();
+            let current = Layout::capture(plan.city_seed, &start);
+            assert_eq!(state_hash(&current.start(plan)), state_hash(&start));
+            let mut json = serde_json::to_value(&current).unwrap();
+            json.as_object_mut().unwrap().remove("collapses");
+            let old: Layout = serde_json::from_value(json).unwrap();
+            let restored = old.start(plan);
+            assert!(!restored.grid().collapses());
+            assert!(restored.grid().iter().all(|(_, part)| {
+                part.is_none_or(|p| {
+                    p.kind != PartKind::Wall || p.material != Material::Glass || p.hp == 20
+                })
+            }));
+            assert!(old == Layout::capture(plan.city_seed, &restored));
+            assert_ne!(state_hash(&restored), state_hash(&start));
+        }
+    }
+    #[test]
+    fn attempts_from_before_exit_queues_keep_their_crowd_rules() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().queues_at_exits());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("queues_at_exits");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.queues_at_exits());
+        // The rules from the day before still apply to it.
+        assert!(battle.counts_unrest());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
+    fn orchard_attempts_from_before_the_shared_crowd_rules_keep_theirs() {
+        for study in [Study::Orchard, Study::OrchardSearch, Study::Founders] {
+            let start = study.start();
+            let battle = start.battle().unwrap();
+            assert!(start.persistent_exits() && battle.uses_cover() && battle.counts_unrest());
+            let mut json = serde_json::to_value(Layout::capture(0, &start)).unwrap();
+            for key in [
+                "persistent_exits",
+                "uses_cover",
+                "counts_unrest",
+                "queues_at_exits",
+            ] {
+                json.as_object_mut().unwrap().remove(key);
+            }
+            let old: Layout = serde_json::from_value(json).unwrap();
+            let restored = study.replay(&old, Party::Four);
+            let battle = restored.battle().unwrap();
+            assert!(!restored.persistent_exits());
+            assert!(!battle.uses_cover() && !battle.counts_unrest());
+            assert!(!battle.queues_at_exits());
+            assert!(old == Layout::capture(0, &restored));
+        }
+    }
+    #[test]
+    fn attempts_from_before_even_rescue_keep_their_fire_and_reach_rules() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().even_rescue());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("even_rescue");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.even_rescue());
+        // The rules from the day before still apply to it.
+        assert!(battle.counts_unrest());
         assert!(old == Layout::capture(plan.city_seed, &restored));
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }

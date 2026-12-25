@@ -332,6 +332,9 @@ impl Battle {
             h.write_u64(u64::from(p.is_forward()));
         }
         self.crowd.encode(h, legacy);
+        if self.even_rescue && !legacy {
+            h.write_u64(0x524553435545);
+        }
         self.encode_charges(h);
         self.encode_salvage(h);
     }

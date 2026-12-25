@@ -41,7 +41,9 @@ fn golden_armed_prototype_battle_hash() {
         2026,
         sim::prototype_map::prototype_battle(),
         0,
-    );
+    )
+    // Recorded before ADR 0055. Old recordings must keep reaching these hashes.
+    .without_collapse();
     // The version 9 rules have their own fingerprint, even before the first injury.
     assert_eq!(
         sim::replay::state_hash(&state.clone().with_legacy_injuries()),

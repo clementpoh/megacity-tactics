@@ -50,13 +50,13 @@ A room counts as wrecked when a third of its fittings are destroyed. Raiders sma
 
 `cargo run --release -p sim --example raid_trial -- 300` plays the standalone raid with simple scripts that shoot at whoever they see. They never aim, kneel or guard, so a player should do better. Every raid has four new agents with vests and three staff at their desks. "House kit" is what a Caisson patrol carries on day 8, and "full kit" is what it carries from day 14.
 
-| Raiders | Defenders (300 raids, 2026-12-24) | Office held | Cells broken into | Agents down in a raid | Staff killed in a raid |
+| Raiders | Defenders (300 raids, 2026-12-25) | Office held | Cells broken into | Agents down in a raid | Staff killed in a raid |
 | --- | --- | ---: | ---: | ---: | ---: |
-| House kit | Stay at their posts | 233 / 300 = 78% | 22% | 1.2 | 0.03 |
+| House kit | Stay at their posts | 237 / 300 = 79% | 21% | 1.2 | 0.03 |
 | House kit | Run to whatever the raiders want | 243 / 300 = 81% | 2% | 1.1 | 0.01 |
 | House kit | Do nothing | 0% | 100% | 2.3 | 0.02 |
 | Full kit | Stay at their posts | 224 / 300 = 75% | 26% | 1.1 | 0.73 |
-| Full kit | Run to whatever the raiders want | 225 / 300 = 75% | 3% | 1.3 | 0.00 |
+| Full kit | Run to whatever the raiders want | 224 / 300 = 75% | 3% | 1.3 | 0.00 |
 | Full kit | Do nothing | 0% | 100% | 2.2 | 0.41 |
 
 An earlier figure of 80 to 89% was measured against raiders who carried only one pistol between them. With a real patrol's kit five of them were too many for four new agents, so there are now four.

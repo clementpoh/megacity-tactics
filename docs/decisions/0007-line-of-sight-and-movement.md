@@ -45,5 +45,5 @@ Prototype rules, chosen to get witnesses and movement working, not tuned. Number
 Accepted by Clement on 2026-12-12, with these rulings on the open points:
 
 - **Stairs stay one column** (a ladder-like vertical link) for the prototype. Staircases that span cells can come later.
-- **Splitting a cell into a floor slot and a content slot is the decided direction**, built when collapse starts. Until then a wall or prop destroyed on an upper level leaves a hole, as described above.
+- **Splitting a cell into a floor slot and a content slot is the decided direction**, built when collapse starts. Until then a wall or prop destroyed on an upper level leaves a hole, as described above. Collapse was built on 2026-12-24 without the split ([ADR 0055](0055-collapse-and-easy-breaking.md)): a wall or prop on an upper level includes its slab and leaves rubble.
 - **The battle charges rubble double**: 2 AP for a straight step onto rubble and 3 AP for a diagonal one (ADR 0011). Built 2026-12-12: `path::step_cost` multiplies the step by `RUBBLE_FACTOR` = 2 (it used to add 1 AP, so a diagonal onto rubble was 2.5 AP), and `battle::step_cost` delegates to it, so the battle, the reach display and pathfinding share one cost rule. Tests: `the_battle_charges_rubble_double` and `a_diagonal_step_onto_rubble_costs_double_a_diagonal`.

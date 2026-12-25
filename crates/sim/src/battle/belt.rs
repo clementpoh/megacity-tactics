@@ -105,7 +105,8 @@ impl Battle {
         Ok(())
     }
 
-    /// Fix a breaching charge to an adjacent wall or prop.
+    /// Fix a breaching charge to an adjacent wall or prop, or to a raised floor beside or
+    /// under the agent.
     pub(super) fn place(
         &mut self,
         grid: &TileGrid,
@@ -119,10 +120,10 @@ impl Battle {
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
-        if !in_melee_reach(grid, from, at) {
+        if at != from && !in_melee_reach(grid, from, at) {
             return Err(BattleError::OutOfRange);
         }
-        if grid.get(at).is_none_or(|part| !part.blocks()) {
+        if !grid.breaks_through(at) && grid.get(at).is_none_or(|part| !part.blocks()) {
             return Err(BattleError::NotTargetable);
         }
         self.use_up(id, item, left);

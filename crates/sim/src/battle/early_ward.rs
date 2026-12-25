@@ -165,6 +165,8 @@ pub(crate) fn hospital(returnee: Returnee, seed: u64, heat: u32) -> SimState {
     for exit in [at(0, 4), at(0, 9), at(8, 0)] {
         map.exit(exit);
     }
+    // Beds and chairs, apart from the medicine cabinet and the desk.
+    map.soften(|p| !matches!((p.x, p.y), (10, _) | (12, 1)));
     let grid = map.build();
     let mut units = squad_units(2, 4, [Facing::East; 4]);
     units.push(crate::silt::silt(UnitId(13), at(14, 10), 3));

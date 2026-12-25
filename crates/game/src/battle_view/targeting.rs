@@ -4,6 +4,7 @@ use crate::view::Storey;
 use sim::ap::UNITS_PER_AP;
 use sim::battle::Unit;
 use sim::civilians::{Noise, noise_distance};
+use sim::events::Event;
 use sim::los::Obstruction;
 use sim::ranged::{self, AimError, Cover, ShotMode};
 use sim::soldiers::Knack;
@@ -615,35 +616,94 @@ pub(super) fn charge_area(grid: &TileGrid, memory: &FogMemory, at: GridPos) -> V
 pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command) -> usize {
     let Some(battle) = sim.battle() else { return 0 };
     let actor = |id| battle.unit(id);
-    let mut scratch = sim
-        .state()
-        .grid()
-        .observed_terrain(memory.visible.iter().copied());
-    let changes = match command {
-        Command::PlaceCharge { at, .. } => scratch.explode(at, sim::grid::CHARGE_BLAST),
+    let (at, blow) = match command {
+        Command::PlaceCharge { at, .. } => (at, Blow::Charge),
         Command::TerrainShot { unit, at } => {
             let Some(weapon) = actor(unit).and_then(Unit::weapon) else {
                 return 0;
             };
-            scratch.damage_chain(at, weapon.damage)
+            (at, Blow::Hit(weapon.damage))
         }
         Command::AttackPart { unit, at } => {
             let Some(actor) = actor(unit) else { return 0 };
-            scratch.damage_chain(at, actor.melee_damage())
+            (at, Blow::Hit(actor.melee_damage()))
         }
         _ => return 0,
     };
-    let hit: BTreeSet<_> = changes.blasts.into_iter().flat_map(|b| b.area).collect();
+    let grid = sim.state().grid();
+    let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
+    let changes = blow.land(&mut scratch, at);
+    let mut hit: BTreeSet<_> = changes.blasts.into_iter().flat_map(|b| b.area).collect();
+    // Anyone on a floor that gives way, or under it, is hit too (ADR 0055).
+    let (gone, events) = collapse(sim, memory, at, blow);
+    hit.extend(gone);
+    hit.extend(events.iter().filter_map(debris_at));
     let people = battle.crowd().present().iter().map(|c| c.pos());
     people
         .filter(|p| memory.visible.contains(p) && hit.contains(p))
         .count()
 }
 
+/// How a part is struck, for a forecast.
+#[derive(Clone, Copy)]
+enum Blow {
+    Hit(u16),
+    Charge,
+}
+
+impl Blow {
+    fn land(self, grid: &mut TileGrid, at: GridPos) -> sim::grid::Damage {
+        match self {
+            Self::Hit(damage) => grid.damage_chain(at, damage),
+            Self::Charge => grid.explode(at, sim::grid::CHARGE_BLAST),
+        }
+    }
+}
+
+/// What a blow would bring down. Floors out of sight count while they are as the squad last
+/// saw them. Any other unseen floor is taken to stand and to hold its neighbours up.
+/// Returns the tiles that go and what follows, as far as the squad knows what is below.
+fn collapse(
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    blow: Blow,
+) -> (BTreeSet<GridPos>, Vec<Event>) {
+    let (Some(battle), grid) = (sim.battle(), sim.state().grid()) else {
+        return default();
+    };
+    let same = |p: &GridPos| {
+        memory.visible.contains(p)
+            || (memory.knows(*p) && memory.remembered_hp(*p) == grid.get(*p).map(|part| part.hp))
+    };
+    let known = grid.iter().map(|(p, _)| p).filter(same);
+    let mut scratch = grid.observed_terrain(known);
+    let changes = blow.land(&mut scratch, at);
+    let mut gone: BTreeSet<_> = changes.fallen.iter().map(|f| f.at).collect();
+    gone.extend(scratch.loose());
+    if gone.is_empty() {
+        return default();
+    }
+    let events = battle.blast_motion(&scratch, &changes);
+    gone.extend(events.iter().filter_map(|event| match event {
+        Event::Collapsed { at, .. } => Some(*at),
+        _ => None,
+    }));
+    (gone, events)
+}
+
+/// Where a piece of floor comes down.
+fn debris_at(event: &Event) -> Option<GridPos> {
+    match event {
+        Event::Collapsed { to, .. } => Some(*to),
+        _ => None,
+    }
+}
+
 /// What the panel asks before an order goes ahead with civilians in its blast.
 pub(super) fn ask(people: usize) -> String {
     let who = if people == 1 { "civilian" } else { "civilians" };
-    format!("\n{people} {who} in the blast · choose again to go ahead")
+    format!("\n{people} {who} in danger · choose again to go ahead")
 }
 
 fn in_area(overlay: &Overlay, sim: &BattleSim, text: &mut String) {
@@ -655,6 +715,11 @@ fn in_area(overlay: &Overlay, sim: &BattleSim, text: &mut String) {
     if allies + people > 0 {
         text.push_str(&format!("\nIn area · civilians {people} · squad {allies}"));
     }
+}
+
+/// Whether `event` is someone going down with one of the `gone` floors.
+fn falls_from(event: &Event, gone: &BTreeSet<GridPos>) -> bool {
+    matches!(event, Event::Displaced { from, .. } if gone.contains(from))
 }
 
 /// Resolve on a disposable grid to project visible chain reactions and
@@ -671,11 +736,18 @@ pub(super) fn consequences(
     use sim::grid::{DamageOutcome, EmbeddedSystem::*};
     let grid = sim.state().grid();
     let Some(part) = grid.get(at) else { return };
-    if part.hp > damage || part.kind == PartKind::Rubble {
+    // Only an explosion aims at a floor, and one can blow away what is already rubble.
+    let floor = grid.breaks_through(at);
+    if part.hp > damage || (part.kind == PartKind::Rubble && !floor) {
         return;
     }
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
-    let changes = scratch.damage_chain(at, damage);
+    let blow = if floor {
+        Blow::Charge
+    } else {
+        Blow::Hit(damage)
+    };
+    let changes = blow.land(&mut scratch, at);
     let scrutiny = sim.state().impact_scrutiny(&changes, shot);
     let mut loss = changes
         .isolated
@@ -683,7 +755,8 @@ pub(super) fn consequences(
         .filter(|e| e.owner.is_some())
         .fold(0u32, |n, e| n.saturating_add(e.value));
     let mut releases = Vec::new();
-    for (cell, outcome) in changes.outcomes {
+    for (cell, outcome) in &changes.outcomes {
+        let (cell, outcome) = (*cell, outcome.clone());
         if !memory.visible.contains(&cell) {
             continue;
         }
@@ -737,18 +810,45 @@ pub(super) fn consequences(
             releases.join(" + ")
         ));
     }
-    if !changes.blasts.is_empty()
-        && let Some(battle) = sim.battle()
-    {
-        let motion = battle.blast_motion(&scratch, &changes.blasts);
-        for &event in &motion {
-            match event {
-                sim::events::Event::Displaced { from, to, damage }
+    let (gone, fallen) = collapse(sim, memory, at, blow);
+    if !gone.is_empty() {
+        let below = fallen.iter().filter_map(debris_at);
+        let cells = gone.iter().copied().chain(below);
+        overlay
+            .risks
+            .extend(cells.filter(|p| memory.visible.contains(p)));
+        let s = if gone.len() == 1 { "" } else { "s" };
+        text.push_str(&format!("\nCollapses · {} tile{s}", gone.len()));
+        if let Some(battle) = sim.battle() {
+            let people = battle.crowd().present().iter().map(|c| c.pos());
+            let standing = battle.units().map(Unit::pos).chain(people);
+            let on = standing
+                .filter(|p| gone.contains(p) && memory.visible.contains(p))
+                .count();
+            if on > 0 {
+                text.push_str(&format!(" · {on} standing there"));
+            }
+        }
+    }
+    if let Some(battle) = sim.battle() {
+        let motion = if changes.blasts.is_empty() {
+            Vec::new()
+        } else {
+            battle.blast_motion(&scratch, &changes)
+        };
+        let thrown = motion.iter().filter(|e| !falls_from(e, &gone));
+        let dropped = fallen.iter().filter(|e| falls_from(e, &gone));
+        for (event, verb, all) in thrown
+            .map(|e| (e, "Knockback", &motion))
+            .chain(dropped.map(|e| (e, "Falls", &fallen)))
+        {
+            match *event {
+                Event::Displaced { from, to, damage }
                     if memory.visible.contains(&from) && memory.visible.contains(&to) =>
                 {
                     overlay.risks.insert(to);
                     text.push_str(&format!(
-                        "\nKnockback → {}, {} · level {}",
+                        "\n{verb} → {}, {} · level {}",
                         to.x,
                         to.y,
                         to.z + 1
@@ -757,10 +857,10 @@ pub(super) fn consequences(
                         text.push_str(&format!(" · fall {damage}"))
                     }
                     if let Some(unit) = battle.units().find(|u| u.pos() == from) {
-                        text.push_str(&landing_note(&motion, unit.id()));
+                        text.push_str(&landing_note(all, unit.id()));
                     }
                 }
-                sim::events::Event::Slam { at, damage } if memory.visible.contains(&at) => {
+                Event::Slam { at, damage } if memory.visible.contains(&at) => {
                     text.push_str(&format!("\nCollision · {damage} damage"))
                 }
                 _ => {}

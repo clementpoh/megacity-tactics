@@ -15,6 +15,8 @@ use sim::{
 
 #[path = "../../sim/examples/support/route.rs"]
 mod route;
+#[path = "../../sim/examples/support/shot.rs"]
+mod shot;
 mod support;
 
 fn investigation(dir: &tempfile::TempDir) -> App {
@@ -311,7 +313,10 @@ fn dispatch(app: &mut App) {
         let orders = if b.unit(unit).unwrap().side() == Side::Enemy {
             sim::enemy_ai::plan_turn(grid, b)
         } else {
-            vec![route::order(grid, b, unit)]
+            // Shooting back brings all four home from the opening. Later calls keep the plain route.
+            let opening = b.objective().search().is_some();
+            let shot = opening.then(|| shot::shot(grid, b, unit)).flatten();
+            vec![shot.unwrap_or_else(|| route::order(grid, b, unit))]
         };
         for order in orders {
             if sim.battle().unwrap().outcome().is_some() {
@@ -479,6 +484,7 @@ fn play_the_chapter(lost: bool) {
         campaign(&app).mission().unwrap().district,
         Building::Caisson.district()
     );
+    repack(&app, &path);
     let mut app = game(&dir, true);
     assert!(
         app.world()
@@ -535,6 +541,22 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
     old
 }
 
+/// Take the mission that just started back to the packed block of journals through v45, so
+/// that what is played from here can stand in for an older journal.
+fn repack(app: &App, path: &std::path::Path) {
+    let mut packed = campaign(app).clone();
+    let plan = packed.recall_spread().unwrap();
+    let start = state_hash(&packed.start_operation(plan));
+    let mut journal: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let attempt = journal["active"].as_object_mut().unwrap();
+    assert!(attempt["commands"].as_array().unwrap().is_empty());
+    attempt.remove("spread").unwrap();
+    attempt.insert("start_hash".into(), start.into());
+    attempt.insert("hash".into(), start.into());
+    std::fs::write(path, journal.to_string()).unwrap();
+}
+
 /// Before journal 35 every patrol had the same pistol.
 fn without_issue(journal: &mut serde_json::Value) {
     for entry in journal["history"].as_array_mut().unwrap() {
@@ -546,6 +568,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("issued");
             attempt.remove("named");
             attempt.remove("salvage");
+            attempt.remove("spread");
         }
     }
 }
@@ -609,6 +632,8 @@ fn two_taps_after_okoro(dir: &tempfile::TempDir, mut app: App) {
         campaign(&app).mission().unwrap().two_taps,
         Some(Lead::Okoro)
     );
+    repack(&app, &dir.path().join("campaign.json"));
+    let mut app = game(dir, true);
     app.update();
     assert_eq!(count(&mut app, "gold lift bay"), 1);
     // The lead agent can trace, copy and intercept without sacrificing the rescue.
@@ -785,6 +810,8 @@ fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
     let brief = campaign(&app).mission().unwrap().third_shift.unwrap();
     assert_eq!(brief.worker(), Worker::InCustody);
     assert!(brief.ledger() && brief.traced());
+    repack(&app, &dir.path().join("campaign.json"));
+    let mut app = game(dir, true);
     app.update();
     // Fork the live operation and leave Das behind. Only Okoro can testify.
     let mut solo = campaign(&app).clone();
@@ -975,7 +1002,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 46);
+    assert_eq!(invalid["version"], 48);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();

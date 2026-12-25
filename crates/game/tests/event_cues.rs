@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 43;
+const VARIANTS: usize = 44;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -75,6 +75,7 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::RaiderLeft { .. } => (40, "RaiderLeft"),
         Event::Revived { .. } => (41, "Revived"),
         Event::WaterLive { .. } => (42, "WaterLive"),
+        Event::Collapsed { .. } => (43, "Collapsed"),
     }
 }
 
@@ -130,6 +131,11 @@ fn samples() -> Vec<Event> {
             from: at(1, 1),
             to: at(1, 2),
             damage: 0,
+        },
+        Event::Collapsed {
+            at: GridPos { x: 1, y: 2, z: 1 },
+            to: at(1, 2),
+            kind: PartKind::Floor,
         },
         Event::Slam {
             at: at(1, 2),
@@ -293,6 +299,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
     };
     match event {
         Event::Displaced { from, to, .. } => !view.contains(from) || !view.contains(to),
+        Event::Collapsed { at, to, .. } => !view.contains(at) && !view.contains(to),
         Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
             !view.contains(at)
         }

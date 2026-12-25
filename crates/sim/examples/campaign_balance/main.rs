@@ -109,6 +109,8 @@ enum Variant {
     PreUnrest,
     PreLoadouts,
     PreIssue,
+    PreSpread,
+    PreCollapse,
     Research,
     /// `Research`, with professionals hired and rooms leased.
     Bureau,
@@ -145,6 +147,16 @@ impl Variant {
     /// Rules from before employers equipped their patrols. Nobody dropped gear then either.
     fn pre_issue(self) -> bool {
         self.pre_loadouts() || self == Self::PreIssue
+    }
+
+    /// Rules from before the squad started in pairs by turn order.
+    fn pre_spread(self) -> bool {
+        self.pre_issue() || self == Self::PreSpread
+    }
+
+    /// Rules from before raised floors fell and furniture and glass broke easily.
+    fn pre_collapse(self) -> bool {
+        self.pre_spread() || self == Self::PreCollapse
     }
 }
 
@@ -479,29 +491,42 @@ fn trial(
             } else {
                 plan
             };
+            let plan = if variant.pre_spread() {
+                attempt.recall_spread().map_err(|e| format!("{e:?}"))?
+            } else {
+                plan
+            };
+            let start = attempt.start_operation(plan);
+            let start = match variant {
+                Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams => {
+                    start
+                        .without_cover_seeking()
+                        .without_unrest()
+                        .without_exit_queues()
+                }
+                Variant::PreUnrest => start.without_unrest().without_exit_queues(),
+                Variant::Team
+                | Variant::FirstOut
+                | Variant::SkipFourth
+                | Variant::Research
+                | Variant::Bureau
+                | Variant::Captives
+                | Variant::Raids
+                | Variant::Sharing
+                | Variant::Licensing
+                | Variant::PreIssue
+                | Variant::PreSpread
+                | Variant::PreCollapse
+                | Variant::PreLoadouts => start,
+            };
+            let start = if variant.pre_collapse() {
+                start.without_collapse()
+            } else {
+                start
+            };
             if let Some((mut report, _)) = orders::run(
                 plan,
-                match variant {
-                    Variant::PreGuns
-                    | Variant::PreEscape
-                    | Variant::PreCover
-                    | Variant::PreTeams => attempt
-                        .start_operation(plan)
-                        .without_cover_seeking()
-                        .without_unrest(),
-                    Variant::PreUnrest => attempt.start_operation(plan).without_unrest(),
-                    Variant::Team
-                    | Variant::FirstOut
-                    | Variant::SkipFourth
-                    | Variant::Research
-                    | Variant::Bureau
-                    | Variant::Captives
-                    | Variant::Raids
-                    | Variant::Sharing
-                    | Variant::Licensing
-                    | Variant::PreIssue
-                    | Variant::PreLoadouts => attempt.start_operation(plan),
-                },
+                start,
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
                     first_out: variant == Variant::FirstOut,
@@ -622,7 +647,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research|sharing|licensing|bureau|captives|raids] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -654,6 +679,8 @@ fn main() -> Result<(), String> {
         "pre-unrest" => Variant::PreUnrest,
         "pre-loadouts" => Variant::PreLoadouts,
         "pre-issue" => Variant::PreIssue,
+        "pre-spread" => Variant::PreSpread,
+        "pre-collapse" => Variant::PreCollapse,
         "research" => Variant::Research,
         "bureau" => Variant::Bureau,
         "captives" => Variant::Captives,
@@ -937,7 +964,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (6, 3, 6)
+            (7, 3, 7)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;

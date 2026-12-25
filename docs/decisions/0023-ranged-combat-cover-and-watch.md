@@ -1,6 +1,6 @@
 # 0023: Ranged combat, cover and watch (provisional)
 
-- Status: proposed for remaining features, implemented through section 6 and for prototype weapons. Enemy decisions to guard and deliberate civilian targeting remain proposals.
+- Status: proposed for remaining features, implemented through section 6 and for prototype weapons. Drilled patrols go on Guard ([ADR 0022](0022-enemy-gear-and-procurement.md), 2026-12-24). Deliberate civilian targeting remains proposed.
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -73,7 +73,7 @@ Shift-click a visible wall, prop or control in the active agent’s arc and rang
 - A watch shot resolves after the triggering step and before the enemy's next one, and misses go somewhere as above. If the enemy survives, it continues its turn.
 - Resolve multiple watchers by descending initiative, breaking ties by ascending unit ID. Recheck the mover and the map between reactions. A watcher that loses the opportunity keeps its shot.
 - Facing matters here: the player aims a watch by turning the unit first, and an enemy that comes from behind is not seen.
-- Enemies with guns can watch too, once their AI does it. Creatures do not shoot.
+- Enemies with guns can watch too. Drilled patrols do since 2026-12-24. Creatures do not shoot.
 
 The AP is spent up front because of carryover. If an unused watch gave its AP back, watching would be strictly better than ending a turn, and every unit would end every turn on watch. Paying up front keeps a real choice between saving AP for a big turn and guarding now.
 

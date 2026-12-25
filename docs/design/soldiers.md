@@ -16,7 +16,7 @@ A downed agent holds their cell but cannot see or complete objectives. They blee
 
 Extraction and field recovery bring agents home even on a failed contract. On contested ground a living colleague left behind becomes missing. The roster lists their last district. On the next dispatch there, **O** cycles to the oldest open case as well as the objective. Carry the patient out or recover the field. Leaving them again keeps the case open. A confirmed death closes it permanently.
 
-A recovered colleague keeps their service ID and pre-mission skills. They return in original joining order even when replacements have filled the hiring limit. They earn no practice for the rescue mission. Everyone who went down and came home needs two days of recovery. An agent wounded on day 1 misses days 2 and 3 and returns at full HP on day 4. Death permanently removes the agent.
+A recovered colleague keeps their service ID and pre-mission skills. They return in original joining order even when replacements have filled the hiring limit. They earn no practice for the rescue mission. Everyone who went down and came home needs two days of recovery. The [clinic outpost](campaign.md#staff-and-outposts) takes a day off for everyone, and each medic takes a day off for one agent. An agent wounded on day 1 misses days 2 and 3 and returns at full HP on day 4. Death permanently removes the agent.
 
 **Field team.** The debrief shows portraits in deployment order with each agent’s outcome, recovery time and actual gains after caps. Gold Knack icons mark new awards. A fraction beside an icon shows progress towards the next threshold. A helper’s row names the colleague they stabilised or the person they guided to safety. A missing colleague from an earlier case has a separate search result.
 
@@ -46,6 +46,8 @@ With the same carbine in half cover, a recruit with zero Aim has a Standard chan
 | Exceptional operation | Up to 12 | Plan for two squads of up to six on one map, with separate entry points and responsibilities. |
 
 An operation can proceed below capacity. The Bureau still needs to employ the people it sends. [Hiring and funded posts](recruitment.md#growing-the-bureau) determine how large a roster the player can sustain. The [matched trial](playtests/campaign-results.md#four-five-or-six-agents) covered four through six only. The larger operations need their own maps and playtests.
+
+**Where they start.** The squad enters in pairs with a gap between everyone. Whoever acts first stands at the front and the slowest bring up the rear, so a point of Reflex can move someone forward. Nobody starts where an enemy is already looking. The Morning Shift keeps its own positions.
 
 ## Founders and missing agents
 

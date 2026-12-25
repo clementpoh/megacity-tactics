@@ -375,6 +375,8 @@ pub struct Crowd {
     pub(crate) hides: bool,
     // Older dispatches kept people inside a hazard and never counted who fled (ADR 0028).
     pub(crate) unrest: bool,
+    // Older dispatches gave up an exit when someone else leaving stood in the way.
+    pub(crate) queues: bool,
     /// On the map, sorted by id so every phase processes them in the same order.
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
@@ -440,6 +442,7 @@ impl Crowd {
             persistent_exits: false,
             hides: false,
             unrest: false,
+            queues: false,
             evacuated: Vec::new(),
             dead: Vec::new(),
             legacy_injuries: false,
@@ -823,6 +826,33 @@ impl Crowd {
         near(self.present[i].pos)
     }
 
+    /// The next step toward the exit this civilian chose, when only people leaving by the
+    /// same exit are in the way (ADR 0025). Each of them is nearer to it, so the line always
+    /// moves. Nobody queues inside a hazard.
+    fn queue_step(
+        &self,
+        grid: &TileGrid,
+        i: usize,
+        unit_at: &impl Fn(GridPos) -> bool,
+    ) -> Option<GridPos> {
+        let c = self.present.get(i)?;
+        let exit = c.destination?;
+        if !self.queues || is_hazard(grid, c.pos) {
+            return None;
+        }
+        let ahead = |o: &Civilian| {
+            o.destination == Some(exit)
+                && o.movement != Movement::Staying
+                && (self.legacy_injuries || o.can_act(grid))
+        };
+        let passable = |q: GridPos| {
+            !is_hazard(grid, q)
+                && !unit_at(q)
+                && self.present.iter().all(|o| o.pos != q || ahead(o))
+        };
+        route_to(grid, c.pos, &passable, &|q| q == exit).map(|(_, step)| step)
+    }
+
     fn run_fleeing_and_evacuation(
         &mut self,
         grid: &mut TileGrid,
@@ -861,9 +891,19 @@ impl Crowd {
                     fear.is_none_or(|f| noise_distance(f, q) >= noise_distance(f, pos))
                 };
                 let dangers = fear.map_or(hazards.clone(), |f| vec![f]);
-                let route = self.present[i]
+                let kept = self.present[i]
                     .destination
-                    .and_then(|exit| route_to(grid, pos, &open, &|q| q == exit))
+                    .and_then(|exit| route_to(grid, pos, &open, &|q| q == exit));
+                if kept.is_none()
+                    && let Some(step) = self.queue_step(grid, i, unit_at)
+                {
+                    if !open(step) {
+                        break;
+                    }
+                    self.walk(grid, i, step);
+                    continue;
+                }
+                let route = kept
                     .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q) && away(q)))
                     .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q)));
                 // With no way out, get behind something and stay there.
@@ -1052,5 +1092,61 @@ mod destination_tests {
             crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
         }
         assert_eq!(crowd.evacuated().first().map(Civilian::pos), Some(at(11)));
+    }
+    /// A corridor with an exit at each end and people leaving from the given cells.
+    fn corridor(queues: bool, people: &[(u16, u16, u16)]) -> (TileGrid, Crowd) {
+        let mut builder = TileGridBuilder::new(12, 1, 1);
+        for x in 0..12 {
+            builder.place(
+                at(x),
+                crate::prototype_map::part(PartKind::Floor, Material::Concrete, None, 0),
+            );
+        }
+        builder.exit(at(0)).exit(at(11));
+        let mut crowd = Crowd::new(
+            people
+                .iter()
+                .map(|(id, x, _)| Civilian::new(CivilianId(*id), at(*x), Affiliation::Public)),
+        );
+        crowd.persistent_exits = true;
+        crowd.queues = queues;
+        for (id, _, exit) in people {
+            assert_eq!(crowd.order_evacuation(CivilianId(*id)), Ok(()));
+            let c = crowd.present.iter_mut().find(|c| c.id.0 == *id).unwrap();
+            c.destination = Some(at(*exit));
+        }
+        (builder.build(), crowd)
+    }
+    /// Which exit each person left by, after enough phases for anyone to cross twice.
+    fn left_by(queues: bool, people: &[(u16, u16, u16)]) -> Vec<(u16, u16)> {
+        let (mut grid, mut crowd) = corridor(queues, people);
+        for _ in 0..20 {
+            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+        }
+        let mut left: Vec<_> = crowd.evacuated.iter().map(|c| (c.id.0, c.pos.x)).collect();
+        left.sort_unstable();
+        left
+    }
+    #[test]
+    fn someone_waits_behind_a_person_leaving_by_the_same_exit() {
+        // The one behind moves first, so the way is blocked when it looks.
+        let people = [(20, 3, 0), (21, 2, 0)];
+        assert_eq!(left_by(true, &people), [(20, 0), (21, 0)]);
+        assert_eq!(left_by(false, &people), [(20, 11), (21, 0)]);
+    }
+    #[test]
+    fn people_heading_for_opposite_exits_do_not_wait_for_each_other() {
+        let left = left_by(true, &[(20, 6, 0), (21, 5, 11)]);
+        assert_eq!(left.len(), 2, "both get out: {left:?}");
+    }
+    #[test]
+    fn nobody_waits_behind_someone_who_cannot_leave() {
+        // A unit in the way stops the whole line, so everyone turns to the other exit.
+        let (mut grid, mut crowd) = corridor(true, &[(20, 4, 0), (21, 3, 0)]);
+        for _ in 0..20 {
+            crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1));
+        }
+        assert_eq!(crowd.evacuated.len(), 2);
+        assert!(crowd.evacuated.iter().all(|c| c.pos == at(11)));
     }
 }

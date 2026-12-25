@@ -165,7 +165,8 @@ impl Battle {
         }
         self.raid = Some(raid);
         if let (Custody::Kept(shelf), Custody::Taken { at, .. }) = (before, raid.custody) {
-            break_in(grid, shelf, at, effects);
+            break_in(grid, shelf, at, self.round_number, effects);
+            self.resolve_hazards(grid, effects);
         }
         let changed = std::mem::discriminant(&before) != std::mem::discriminant(&raid.custody);
         if changed {
@@ -194,7 +195,13 @@ impl Battle {
 
 /// Getting a captive out means breaking the cells, so Containment has to be repaired even if
 /// the squad wins them back.
-fn break_in(grid: &mut TileGrid, shelf: GridPos, by: GridPos, effects: &mut ActionEffects) {
+fn break_in(
+    grid: &mut TileGrid,
+    shelf: GridPos,
+    by: GridPos,
+    round: u32,
+    effects: &mut ActionEffects,
+) {
     let cells: Vec<_> = grid
         .iter()
         .filter(|(p, part)| {
@@ -208,9 +215,7 @@ fn break_in(grid: &mut TileGrid, shelf: GridPos, by: GridPos, effects: &mut Acti
         .map(|(p, _)| p)
         .collect();
     for cell in cells {
-        for (at, outcome) in grid.damage_chain(cell, u16::MAX).outcomes {
-            effects.part_damage(at, Some(by), outcome);
-        }
+        effects.record(round, Some(by), grid.damage_chain(cell, u16::MAX));
     }
 }
 

@@ -161,6 +161,7 @@ pub fn house(restored: &[Room]) -> TileGrid {
     for p in STREET_ENDS {
         map.exit(p);
     }
+    map.soften(|p| Bay::of(p) == Some(Bay::Infirmary) && p.y < 10);
     map.build()
 }
 
