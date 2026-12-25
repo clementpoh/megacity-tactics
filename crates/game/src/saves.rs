@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 64;
+pub const VERSION: u8 = 65;
+/// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
+const RESTRICTED: u8 = 65;
 /// First version with the items that each faction sells only to its friends (ADR 0058).
 const FRIENDS_RANGE: u8 = 64;
 /// First version with expanded knacks and pair histories (ADR 0037).
@@ -933,7 +935,13 @@ impl Journal {
                 }
                 Decision::Smuggle(item) => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|_| self.version >= MARKET)
+                        .filter(|&item| {
+                            self.version
+                                >= match sim::makers::market_price(item) {
+                                    Some(_) => MARKET,
+                                    None => RESTRICTED,
+                                }
+                        })
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .smuggle(item)
