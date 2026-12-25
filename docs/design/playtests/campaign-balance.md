@@ -4,7 +4,9 @@
 
 The [field team retest](campaign-results.md#field-team-retest-on-2026-12-22) separates the effects of cover and independent responders. The [earlier trial](campaign-results.md#withdrawal-and-recovery-on-2026-12-22) follows the squad from dispatch through individual extraction and later recovery. Earlier trials stopped at the primary objective. These runs measure a scripted squad. [Human playtests](#what-to-playtest) can tell us whether the choices are clear.
 
-For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
+For matched missions and the budget after losing four agents, use the [replacement trials](replacements.md). For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
+
+For the proposed loss of the Bureau’s charter, see [two quarters of Senate votes](senate.md).
 
 ## Run the comparison
 

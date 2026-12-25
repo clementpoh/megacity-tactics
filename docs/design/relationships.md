@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Personnel](personnel.md) · [Training](recruitment.md#training-and-transfer)
 
-**In the campaign.** The [tunnel rescue experiment](personnel.md#a-call-from-the-tunnels) records who helped, shows the same event in both files and lets a colleague volunteer. Mentorship, experienced referrals and training doctrine are [proposals](personnel.md#personnel-roadmap).
+**In the campaign.** The [tunnel rescue experiment](personnel.md#a-call-from-the-tunnels) records who helped, shows the same event in both files and lets a colleague volunteer. [Training doctrine](soldiers.md#training-doctrine) is available through research. Mentorship and experienced referrals are [proposals](personnel.md#personnel-roadmap).
 
 ## What the player sees
 
@@ -52,4 +52,4 @@ The [heat organ study](research.md#heat-organ-study) already demonstrates what s
 
 Use the [campaign simulator](playtests/campaign-balance.md#what-the-agents-do) to measure delays and cost. It already replaces losses and seeks aid. Its aggregate results cannot tell us how a particular replacement team fared. Keep the same starting save for each comparison. Record whether a wipe occurred, include runs that never recover and report stalls separately. In a human playtest, ask which applicant earned a place over a veteran and why.
 
-Compare early gains with and without doctrine. If new hires can complete a case but the campaign cannot afford to field them, revisit hiring and aid first. If a full replacement team has no viable route, revisit the objective or required expertise. These trials have no measured results yet.
+Compare early gains with and without doctrine. If new hires can complete a case but the campaign cannot afford to field them, revisit hiring and aid first. If a full replacement team has no viable route, revisit the objective or required expertise. The [matched replacement trials](playtests/replacements.md) measure field experience, doctrine and the cost of rebuilding. Experienced referrals and instruction still await trials.

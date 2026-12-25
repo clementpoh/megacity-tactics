@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
+pub(super) use files::{board, bureau, live_finding, raid, research, senate, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Goal, Incident},
@@ -111,6 +111,7 @@ pub(super) enum OfficePage {
     Statements(usize),
     Memorial(usize),
     Inspectors,
+    Senate,
     Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -180,6 +181,7 @@ pub(super) enum Action {
     Deploy,
     Memorial,
     Inspectors,
+    Senate,
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
@@ -404,6 +406,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
+            Action::Senate => Some(self.keys.key(Bind::Two).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
@@ -548,7 +551,7 @@ impl Layout {
                 }
                 for (action, label) in [
                     (Action::Playtests, "Playtests"),
-                    (Action::Office, "HQ"),
+                    (Action::Office, if c.on_probation() { "HQ !" } else { "HQ" }),
                     (Action::Mail, "Mail"),
                     (Action::Landmarks, "Landmarks"),
                     (Action::Wait, "Wait a day"),
@@ -1620,6 +1623,10 @@ pub(super) fn show_city(
             && let Some(account) = city.campaign.returnees()
         {
             ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
+        if selection.office == OfficePage::Senate {
+            ui.senate(&mut commands, &city.campaign);
             return;
         }
         if selection.office == OfficePage::Inspectors {

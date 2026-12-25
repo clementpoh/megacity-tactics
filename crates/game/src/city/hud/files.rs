@@ -11,6 +11,7 @@ mod personnel;
 pub(in crate::city) mod raid;
 pub(in crate::city) mod research;
 mod returnees;
+pub(in crate::city) mod senate;
 pub(in crate::city) mod sharing;
 mod squad;
 use crate::battle_view::icons::Icon;
@@ -264,6 +265,8 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             cover_up_paid,
             heat_added
         ),
+        SenateForecast(r) => senate::letter(r, &format!("Forecast for the vote · {}", senate::outlook(r))),
+        SenateVote(v) => senate::letter(v.review, senate::result(v)),
         GrantPaid { amount } => format!(
             "The Senate has released your daily appropriation of {amount}. The credit is available immediately."
         ),
@@ -1055,7 +1058,8 @@ impl Layout {
         let hq = c.headquarters();
         self.roster(commands, c, page);
         let m = self.margin;
-        let short = self.size.y < 640.;
+        // The review adds a third row of actions on the ledger.
+        let short = self.size.y < 760.;
         commands
             .spawn((
                 CityPanel,
@@ -1104,7 +1108,11 @@ impl Layout {
                 .with_children(|p| {
                     p.spawn(self.label(
                         "Restoration ledger",
-                        if self.size.x < 1100. { 17. } else { 21. },
+                        if short || self.size.x < 1100. {
+                            17.
+                        } else {
+                            21.
+                        },
                         INK,
                         true,
                     ));
@@ -1115,7 +1123,7 @@ impl Layout {
                 });
                 p.spawn(self.label(
                     format!(
-                        "Day {} · Funding {} · +{} daily · Base fee {}",
+                        "Day {} · Funds {} · +{}/day · Base fee {}",
                         c.day(),
                         c.funding(),
                         sim::city::DAILY_GRANT,
@@ -1269,6 +1277,20 @@ impl Layout {
                 })
                 .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
+                    let review = c.senate_review();
+                    let caption = if c.on_probation() {
+                        "Probation"
+                    } else if review.adverse() {
+                        "Senate risk"
+                    } else {
+                        "Senate"
+                    };
+                    self.choice(
+                        p,
+                        Action::Senate,
+                        format!("{caption} · Day {}", review.vote_day),
+                        Some(Mark::Crest(Crest::Senate)),
+                    );
                     self.button(p, Action::CaseBoard, "Case board");
                     self.button(p, Action::Staff, "Staff and outposts");
                     self.catalogue_button(p, city);
@@ -1325,6 +1347,8 @@ impl Layout {
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),
+            Some(SenateForecast(_)) => (house(SENATE), "FORECAST"),
+            Some(SenateVote(_)) => (house(SENATE), "DECISION"),
             Some(GrantPaid { .. }) => (house(SENATE), "PAID"),
             Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
             // The Returnees belong to no office.
@@ -1447,6 +1471,9 @@ impl Layout {
                     ) = event
                     {
                         self.button(p, Action::File(location.building()), "Open file");
+                    }
+                    if matches!(event, Some(SenateForecast(_) | SenateVote(_))) {
+                        self.control(p, Action::Senate, "Senate review", None);
                     }
                     if matches!(event, Some(RaidersArrived(_))) && c.raid_today().is_some() {
                         self.button(p, Action::File(Building::Office), "Go to the door");

@@ -1,5 +1,5 @@
-//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, what a friendly faction offers, a raid on the office, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|friends|raid|battle] [width height scale]
+//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, Senate reviews, what a friendly faction offers, a raid on the office, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|raid|battle] [width height scale]
 
 #[path = "support/office.rs"]
 mod office;
@@ -258,6 +258,8 @@ enum Step {
     Skip,
     /// Jump to a campaign with people on the payroll and two leases.
     Hire,
+    /// The evening of a Senate forecast or vote.
+    Review(u64),
     /// Jump to a campaign with a friendly faction.
     Friends,
     /// Jump to a stage of a raid on the office.
@@ -355,6 +357,19 @@ fn drive_city(
         Press("Staff and outposts"),
         Shot("7-staff"),
     ];
+    let senate = [
+        Review(60),
+        Key(KeyCode::KeyB),
+        Shot("1-ledger"),
+        Key(KeyCode::Digit2),
+        Shot("2-forecast"),
+        Review(90),
+        Shot("3-probation"),
+        Review(180),
+        Shot("4-extension"),
+        Key(KeyCode::Escape),
+        Shot("5-ledger"),
+    ];
     let bureau = [
         Key(KeyCode::KeyB),
         Shot("1-ledger"),
@@ -382,6 +397,7 @@ fn drive_city(
     let steps: &[Step] = match mode.0.as_str() {
         "board" => &casework,
         "bureau" => &bureau,
+        "senate" => &senate,
         "friends" => &friends,
         "raid" => &raid,
         _ => &steps,
@@ -408,6 +424,12 @@ fn drive_city(
         (3, Press(_)) => mouse.release(MouseButton::Left),
         (0, Skip) => city.campaign = veteran(),
         (0, Hire) => city.campaign = employer(),
+        (0, Review(day)) => {
+            while city.campaign.day() <= *day {
+                let events = city.campaign.wait().expect("no mission");
+                city.report(events);
+            }
+        }
         (0, Raid(stage)) => {
             let (campaign, news) = office::raided(*stage, vec![Room::Workshop]);
             city.campaign = campaign;

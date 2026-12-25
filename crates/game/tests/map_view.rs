@@ -694,6 +694,40 @@ fn residence_key_stays_on_the_tray_and_leaves_with_the_shelf_in_both_wings() {
 }
 
 #[test]
+fn pump_junction_apron_follows_its_floor_and_keeps_the_roundel_and_exit() {
+    use megacity_tactics::{battle_view::BattleSim, playtest};
+    let plan = playtest::areas()
+        .find(|plan| plan.location.area() == sim::sites::Area::Market)
+        .unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let mut app = map_app(sim.start().grid().clone());
+    app.insert_resource(sim);
+    app.update();
+    let tiles = [(3, 0), (0, 7), (5, 3), (11, 3)].map(|(x, y)| GridPos { x, y, z: 0 });
+    let model = |app: &App, p| app.world().resource::<DrawnCells>().model(p);
+    for p in tiles {
+        assert_eq!(model(&app, p), Some("floor"));
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(p, PART_HP);
+    }
+    app.update();
+    for p in tiles {
+        assert_eq!(model(&app, p), Some("rubble"));
+    }
+    assert_eq!(
+        model(&app, GridPos { x: 3, y: 3, z: 0 }),
+        Some("paving-flower")
+    );
+    assert_eq!(
+        model(&app, GridPos { x: 12, y: 0, z: 0 }),
+        Some("paving-exit")
+    );
+}
+
+#[test]
 fn pump_street_scale_loses_and_recovers_both_moving_parts_with_the_counter() {
     use megacity_tactics::{
         CellPos,

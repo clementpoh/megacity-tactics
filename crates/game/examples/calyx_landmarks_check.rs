@@ -32,7 +32,7 @@
 //! Append `-line` to either detail mode for a short film.
 //! Use `factory-live` for both wings, `factory` for fixed views or `factory-line` for the film.
 //! Use `ward` for East Ward close views, `ward-live` for the rescue and `ward-rounds` for the film.
-//! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
+//! Use `market` and `market-front` for Pump Street, append `-live` for gameplay or use `market-scale` and `market-gate` for the films.
 //! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
@@ -138,7 +138,9 @@ fn main() {
         app.run();
         return;
     }
-    if let Some(mode @ ("market" | "market-front" | "market-scale")) = mode.as_deref() {
+    if let Some(mode @ ("market" | "market-front" | "market-scale" | "market-gate")) =
+        mode.as_deref()
+    {
         market::setup(&mut app, mode);
         app.run();
         return;
@@ -244,6 +246,7 @@ fn main() {
                 | "waterworks-live"
                 | "caisson-live"
                 | "market-live"
+                | "market-front-live"
                 | "residence-live"
                 | "senate-live"
                 | "amarant"
@@ -305,6 +308,10 @@ fn main() {
                 .collect()
         } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
+        } else if mode.as_deref() == Some("market-front-live") {
+            megacity_tactics::playtest::areas()
+                .filter(|p| p.location.area() == sim::sites::Area::Market)
+                .collect()
         } else if mode.as_deref() == Some("streets") {
             use sim::sites::Area::*;
             megacity_tactics::playtest::areas()
@@ -345,7 +352,9 @@ fn main() {
             plans,
             finishes,
             floors,
-            cutaways: readability || works || mode.as_deref() == Some("cutaways"),
+            cutaways: readability
+                || works
+                || matches!(mode.as_deref(), Some("cutaways" | "market-front-live")),
         });
         app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
             .add_systems(

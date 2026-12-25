@@ -56,3 +56,14 @@ Campaign journal v8 stores how many days follow the pre-overlap rules. When impo
 Campaign journal v7 identifies modern dispatches, preserves historical waits and distinguishes a paid hire from Senate aid. Compatible earlier decisions retain the previous 15 grant, no victory payment, 10 per witness and previous encounters. Old attempts finish under those rules. Subsequent dispatches use current rules. Tactical recording v8 stores starting secrecy and spread. The state hash includes both, each listener's location of interest, its observation round and whether a free turn is pending. No extra random draw is needed.
 
 Tune `SURGE_INTERVAL` (2 days), `VICTORY_PAYMENT` (20) and `ALARM_CUT` (10) in `city.rs`, prices in `scrutiny.rs`, thresholds and changes in `pressure.rs`, hearing in `civilians.rs` and memory in `battle/awareness.rs`. See the [scenario ledger](../design/implemented.md) and [repeatable comparison](../design/playtests/campaign-balance.md). Validate in play whether players can anticipate the press, identify an investigation and decide when a rescue is worth the obligation.
+
+## Quarterly Senate review and probation (2026-12-25)
+
+Implemented for playtesting. The [matched trials](../design/playtests/campaign-results.md#senate-votes-on-2026-12-25) showed that a vote based only on hostility and secrecy could let an idle Bureau continue indefinitely while closing one that kept winning. Use the service test with the complete-neglect check. All thresholds are provisional.
+
+- Each quarter lasts 90 settled days. Send a forecast after 60 days, then vote after the last day's accounts, expiries and district changes. The HQ forecast reads current conditions. The filed vote keeps its own figures.
+- Count public calls won, lost or expired during the quarter. A closure belongs to the quarter it settles in. Ignore open calls, the untimed opening investigation, office defence and Bureau raids. Waiting and raids still advance the calendar and can cause expiries. Count debt on each day ending below zero funds.
+- Fail if fewer than one in three closed cases were won, Senate standing is hostile (−6 or worse), and at least one of these holds at review time — secrecy at 40 or less, debt on more than half of elapsed days, or spread of at least 30 in more than half of districts. Zero closures meet the target. Also fail for complete neglect when there are expired calls, zero wins and outbreaks in most districts, regardless of standing.
+- An adverse vote starts probation or extends it for another quarter. A passing vote clears it. Begin the next quarter with fresh counts and the same city. The prototype leaves funding, staffing and dispatch rights intact. Permanent defeat and budget changes remain proposals.
+
+The journal reconstructs counts, correspondence and the last vote through ordinary campaign commands. Reviews need no new journal field, tactical command or random draw.

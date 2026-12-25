@@ -272,6 +272,7 @@ impl Floors {
             market::paving(&mut m, STONE.tint(stone), false);
             models.insert((Arcade, key), meshes.add(m.mesh()));
         }
+        models.insert((Arcade, 22), meshes.add(market::cross_lane()));
         for (key, colour) in [(20, IVORY), (21, STONE.tint(0xf6f1de))] {
             let mut m = Batch::enamel();
             ward::paving(&mut m, colour, false);
@@ -400,6 +401,12 @@ impl Floors {
         let n = site.entrance();
         let key = if p.z > 0 {
             4 + rails.unwrap_or_else(|| edges(p, |q| grid.get(q).is_some()))
+        } else if market::junction(site) && market::apron(p) {
+            if p.y == 3 && p.x > 0 {
+                22
+            } else {
+                20 + ((p.x + p.y) % 2) as u8
+            }
         } else if (p.x == n && p.y == 1 || p.x.is_multiple_of(8) && p.y % 5 == 3)
             && let Some(crest) = grid
                 .get(p)

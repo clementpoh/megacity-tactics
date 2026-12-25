@@ -16,7 +16,9 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **North Intake follow-up.** [Both wings of each site](../fittings.md#north-intake-visual-study) now have different counters. At deployment the round dial and four copper caps are visible even with movement previews covering much of the aisle. Turning towards the lift reveals the arches or the filter banks. The scratch and matching labels need the close camera.
 
-**Proposals.** The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
+**Pump Street follow-up.** The [front junction](../fittings.md#pump-street-visual-study) now shows striped canvas and crates on the edges of the deployment view. Orange slices in the paving lead away from the squad. Turn back to see the hanging balance. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
+
+**Proposals.** The nave already has tall columns and rows of pews, so it can wait.
 
 ## Field notes
 
