@@ -90,6 +90,18 @@ const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
+/// The first version whose journals can name `item`. Add a line here with each new range.
+fn introduced(item: sim::equipment::Item) -> u8 {
+    use sim::equipment::Item;
+    match item {
+        _ if item.is_open_range() => OPEN_RANGE,
+        _ if item.is_for_friends() => FRIENDS_RANGE,
+        Item::Backpack(_) => BACKPACKS,
+        Item::Belt(..) => BELTS,
+        Item::Main(_) | Item::Secondary(_) | Item::Armour(_) => LOADOUTS,
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Attempt {
     /// Whether the captives in its report reached headquarters.
@@ -981,17 +993,7 @@ impl Journal {
                 }
                 Decision::Equip { id, item } => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|item| {
-                            use sim::equipment::Item;
-                            self.version
-                                >= match item {
-                                    item if item.is_open_range() => OPEN_RANGE,
-                                    item if item.is_for_friends() => FRIENDS_RANGE,
-                                    Item::Backpack(_) => BACKPACKS,
-                                    Item::Belt(..) => BELTS,
-                                    _ => LOADOUTS,
-                                }
-                        })
+                        .filter(|&item| self.version >= introduced(item))
                         .ok_or_else(|| invalid("unknown equipment"))?;
                     city.campaign
                         .equip(sim::soldiers::SoldierId(*id), item)
@@ -1000,10 +1002,8 @@ impl Journal {
                 }
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
-                        sim::equipment::Item::from_key(item).filter(|item| {
-                            let later = item.is_open_range() || item.is_for_friends();
-                            self.version >= BELTS && !later
-                        })
+                        sim::equipment::Item::from_key(item)
+                            .filter(|&item| self.version >= BELTS && introduced(item) == BELTS)
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -1014,15 +1014,7 @@ impl Journal {
                 }
                 Decision::Purchase(item) => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|item| {
-                            self.version
-                                >= match item {
-                                    item if item.is_open_range() => OPEN_RANGE,
-                                    item if item.is_for_friends() => FRIENDS_RANGE,
-                                    sim::equipment::Item::Backpack(_) => BACKPACKS,
-                                    _ => MAKERS,
-                                }
-                        })
+                        .filter(|&item| self.version >= introduced(item).max(MAKERS))
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .buy(item)

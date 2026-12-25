@@ -37,4 +37,5 @@ pub mod soldiers;
 pub mod staff;
 pub mod turn;
 pub mod venues;
+mod wares;
 pub mod windows;
