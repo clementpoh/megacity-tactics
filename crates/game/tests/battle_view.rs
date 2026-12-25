@@ -1208,7 +1208,7 @@ fn agents_wear_the_helmet_they_carry_and_change_it_in_the_field() {
         },
         Command::EndTurn,
     ] {
-        sim::replay::apply(&mut start, &command.into()).unwrap();
+        sim::replay::apply(&mut start, &sim::replay::Command::Battle(command)).unwrap();
     }
     assert_eq!(start.battle().unwrap().active(), Some(UnitId(1)));
     let mut app = app_with_models(start);
