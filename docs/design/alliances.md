@@ -27,7 +27,7 @@ What friends give today stays: they always invite you, forgive more damage and a
 - **If a licence lapses, its gear leaves the stores** apart from what you bought or recovered. A letter says so.
 - **The limit works both ways.** Raiding a faction already at −20 costs no more standing.
 
-Two offers wait. The Wellspring's better cells change a weapon in the middle of a mission, and Panorama's footage changes what the squad knows on arrival. Until then those two give only the friendly price on anything they sell.
+The Wellspring and Panorama have no offer of their own yet. Theirs are [items for friends](gear-range.md), which are agreed but not built. Until then those two give only the friendly price on what they sell.
 
 ## Friendly
 
@@ -81,11 +81,11 @@ These are the rivalries already in [the faction web](factions.md#the-faction-web
 | --- | --- | --- | --- |
 | Senate | **University help.** Our own projects finish a day sooner, down to one day | **Lift an inquiry.** A closed ward reopens today | Master seal |
 | Pax Mutual | **Licences** for the suppressed pistol and cell carbine | **Send officers.** Two armed officers join one mission and hold an exit | Crowd stunner |
-| Wellspring Authority | **Better cells.** Cell carbines carry 6 shots, not 4 | **Call a gas leak.** One building is empty of bystanders before you arrive | Daylight lamp |
+| Wellspring Authority | **Gas canister** goes on sale (not built) | **Call a gas leak.** One building is empty of bystanders before you arrive | Daylight lamp |
 | Watershed Conservancy | **Its sealed suit** goes on sale, at the friendly price of 12 | **Shut off the water.** No flooding or Silt in one ward for a week | Mains key |
 | Caisson Syndicate | **Licence** for plate | **Lend a crew.** The current room or dig is finished overnight | Keystone charge |
 | House Amarant | **Licence** for field stims | **Open the private ward.** All wounded agents are fit tomorrow | A Vatborn on loan |
-| Panorama | **Drone footage.** For 10 funds, see a site's layout before you go in, but not the people | **Bury a story.** One report's witnesses cost no money and no secrecy | Stand-in projector |
+| Panorama | **Spotter drone** goes on sale (not built) | **Bury a story.** One report's witnesses cost no money and no secrecy | Stand-in projector |
 | Skyward | **Watchers' notes.** Creature studies cost half and add no lab exposure | **Name the hidden.** Every Window at one site is marked before you go in | The litany |
 | Founders' Reserve | **Licence** for the marksman rifle, through Greaves Ordnance | **Settle a bill.** It pays every damage claim from one mission | Garrison rifle |
 

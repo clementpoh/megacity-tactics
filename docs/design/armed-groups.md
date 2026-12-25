@@ -86,7 +86,7 @@ Every group except the Old Garrison has its own behaviour so far. The Old Garris
 - **One crate, a fair race.** It stands about as far from the squad as from the Ferryman who carries it, at least 8 AP from both. You are told which floor it is on. A site without a fair place has no crate, and then they fight like an ordinary patrol.
 - **One of them fetches it.** Somebody without a gun goes first, so the gunman can cover them. The rest hang back.
 - **They leave you alone.** A Ferryman ignores any agent more than 3 tiles away. Come closer and you are in the way, so they fight. The hover text says so.
-- **You can start it.** Attack or shove one of them, or pick up the crate, and they are ordinary enemies for the rest of the mission. If you take the crate, they come after whoever holds it.
+- **You can start it.** Attack, shove or flash one of them, or pick up the crate, and they are ordinary enemies for the rest of the mission. If you take the crate, they come after whoever holds it.
 - **Lifting it costs 1 AP** and needs both hands, for you as for them. Whoever has it moves at the ordinary pace and cannot use a weapon. Putting it down costs 1 AP. Anyone who goes down with it drops it there.
 - **Once it has gone, so have they.** When the crate leaves the map, with either side, the remaining Ferrymen walk out too.
 - **It is worth 15 funds,** the maker's price of one scarce gun. The Bureau gets that if an agent leaves with the crate, or if the squad holds the field with it still there.
@@ -181,10 +181,13 @@ The other four groups do not need a front yet. One that is worked out in full sh
 
 ## Between missions
 
-Proposed, and light on purpose.
+Light on purpose. The numbers and details are Claude's picks.
 
 - **No standing meter.** Nine factions already make 36 pairs, and a tenth full faction would make 45. A group has its grudge, its usual client and at most one deal with the Bureau.
-- **The Ferrymen sell to you.** They stock the [scarce guns and plate](equipment.md#makers-and-sellers) at 25 funds, against 15 from the maker, and never refuse. That is the way round a maker who has stopped selling. Anything the Bureau sells to them can come back in enemy hands ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)).
+- **The Ferrymen sell to you (built).** They stock the [scarce guns and plate](equipment.md#makers-and-sellers): the marksman rifle, the shotgun, the suppressed pistol and Caisson plate. Each costs 25 funds, against 15 from the maker. They never refuse, ask nothing about standing and give no friend's price. Nobody hears about it.
+    - The maker is always cheaper, so an item's card only mentions them once its maker refuses you. The same key buys from whoever is selling.
+    - They do not carry gear that needs its maker afterwards, such as a cell carbine, or anything for the belt or back.
+    - **Not built:** selling to them. Anything the Bureau sold could come back in enemy hands ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)).
 - **Damage follows the culprit (built for sabotage).** The Bureau does not pay for a main that the [Sumpers](#sumpers) break.
 - **A cover story.** The city already blames gangs for what it would rather not discuss. "It was the Sumpers" can explain a flooded floor that had something else in it.
 
@@ -203,7 +206,7 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 1. **Names and secrecy (built).** Show the group and hide the client, with the captive changes. This changes no difficulty.
 2. **Quiet Hours, Tallymen and Sumpers (built).** They play most differently from one another. Measure each alone.
 3. **Evenhand (built).**
-4. **Ferrymen (built),** then their market.
+4. **Ferrymen and their market (built).**
 5. **Old Garrison.** Four of the five groups are now easier than an ordinary patrol or level with it, so this one has room to be hard.
 
 ## Open

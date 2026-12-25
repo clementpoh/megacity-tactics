@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 60;
+const VARIANTS: usize = 66;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -92,6 +92,12 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::LiftedGoods { .. } => (57, "LiftedGoods"),
         Event::LeftGoods { .. } => (58, "LeftGoods"),
         Event::ShippedGoods { .. } => (59, "ShippedGoods"),
+        Event::Tossed { .. } => (60, "Tossed"),
+        Event::Dazzled { .. } => (61, "Dazzled"),
+        Event::Hailed { .. } => (62, "Hailed"),
+        Event::Reloaded { .. } => (63, "Reloaded"),
+        Event::Dosed { .. } => (64, "Dosed"),
+        Event::WoreOff { .. } => (65, "WoreOff"),
     }
 }
 
@@ -248,6 +254,16 @@ fn samples() -> Vec<Event> {
             unit: s,
             at: at(1, 0),
         },
+        Event::Tossed {
+            unit: s,
+            at: at(3, 3),
+            item: sim::equipment::Belt::DecoySpeaker,
+        },
+        Event::Dazzled { unit: e },
+        Event::Hailed { unit: s, people: 2 },
+        Event::Reloaded { unit: s },
+        Event::Dosed { unit: s },
+        Event::WoreOff { unit: s, hp: 2 },
         Event::WalkedOut { unit: e },
         Event::TookHold {
             unit: e,

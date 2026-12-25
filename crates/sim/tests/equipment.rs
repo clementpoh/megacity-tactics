@@ -122,7 +122,7 @@ fn an_unarmed_strike_knocks_out_where_a_knife_kills() {
         let mut s = SimState::mission(floor(&[]), 7, battle, 0);
         give(&mut s, STRIKE).unwrap();
         let down = |s: &SimState| s.battle().unwrap().unit(ENEMY).map(Unit::down);
-        if secondary == Secondary::Knife {
+        if matches!(secondary, Secondary::Knife | Secondary::Hammer) {
             assert_eq!(down(&s), None);
             continue;
         }

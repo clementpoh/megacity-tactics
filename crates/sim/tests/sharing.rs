@@ -111,12 +111,13 @@ fn only_a_maker_pays_in_gear_and_only_in_what_can_run_out() {
     assert_eq!(spare(&c, PAX), Some(pistol));
     let jammer = Item::Backpack(Backpack::Jammer);
     assert_eq!(spare(&c, PANORAMA), Some(jammer));
-    for nobody in [SENATE, POWER_UTILITY] {
-        assert_eq!(spare(&c, nobody), None);
-    }
+    // A faction with nothing better pays with what it sells to anybody.
+    let loudhailer = Item::Secondary(Secondary::Loudhailer);
+    assert_eq!(spare(&c, SENATE), Some(loudhailer));
+    let cell = Item::Belt(Pouch::First, Belt::SpareCell);
+    assert_eq!(spare(&c, POWER_UTILITY), Some(cell));
+    assert_eq!(spare(&c, FactionId(99)), None);
     finish(&mut c, Project::Signals);
-    let refused = c.can_share(SIGNALS, SENATE, Payment::Gear);
-    assert_eq!(refused, Err(CityError::NoTrade));
     // The Bureau can wear the Conservancy's suit before it can make one.
     assert_eq!(c.supply(sealed), Supply::Locked(Project::SealedSuit));
     c.share(SIGNALS, WATER_MONOPOLY, Payment::Gear).unwrap();
@@ -125,7 +126,8 @@ fn only_a_maker_pays_in_gear_and_only_in_what_can_run_out() {
     // With its own pattern the Bureau has no use for more.
     workshop(&mut c);
     finish(&mut c, Project::GunPattern);
-    assert_eq!(c.spare(RESERVE), None);
+    let shotgun = Item::Main(MainWeapon::Shotgun);
+    assert_eq!(c.spare(RESERVE), Some(shotgun));
 }
 
 #[test]

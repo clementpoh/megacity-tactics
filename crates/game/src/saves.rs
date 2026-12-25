@@ -22,7 +22,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 59;
+pub const VERSION: u8 = 61;
+/// First version in which the Ferrymen sell to the Bureau (ADR 0053).
+const MARKET: u8 = 60;
+/// First version with an item from every faction that anyone can buy (ADR 0058).
+const OPEN_RANGE: u8 = 59;
 /// First version in which the Ferrymen come for a crate (ADR 0053).
 const GOODS: u8 = 58;
 /// First version in which Evenhand lends to the Bureau (ADR 0053).
@@ -513,6 +517,8 @@ enum Decision {
     Buy(String),
     /// One more item for the stores, by its key.
     Purchase(String),
+    /// The same from the Ferrymen, by its key.
+    Smuggle(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
     /// A maker's pattern used on licence, by its project's number.
@@ -850,6 +856,7 @@ impl Journal {
                             use sim::equipment::Item;
                             self.version
                                 >= match item {
+                                    item if item.is_open_range() => OPEN_RANGE,
                                     Item::Backpack(_) => BACKPACKS,
                                     Item::Belt(..) => BELTS,
                                     _ => LOADOUTS,
@@ -863,7 +870,8 @@ impl Journal {
                 }
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
-                        sim::equipment::Item::from_key(item).filter(|_| self.version >= BELTS)
+                        sim::equipment::Item::from_key(item)
+                            .filter(|item| self.version >= BELTS && !item.is_open_range())
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -875,12 +883,25 @@ impl Journal {
                 Decision::Purchase(item) => {
                     let item = sim::equipment::Item::from_key(item)
                         .filter(|item| {
-                            let pack = matches!(item, sim::equipment::Item::Backpack(_));
-                            self.version >= if pack { BACKPACKS } else { MAKERS }
+                            self.version
+                                >= match item {
+                                    item if item.is_open_range() => OPEN_RANGE,
+                                    sim::equipment::Item::Backpack(_) => BACKPACKS,
+                                    _ => MAKERS,
+                                }
                         })
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .buy(item)
+                        .map_err(|_| invalid("invalid purchase"))?;
+                    continue;
+                }
+                Decision::Smuggle(item) => {
+                    let item = sim::equipment::Item::from_key(item)
+                        .filter(|_| self.version >= MARKET)
+                        .ok_or_else(|| invalid("unknown purchase"))?;
+                    city.campaign
+                        .smuggle(item)
                         .map_err(|_| invalid("invalid purchase"))?;
                     continue;
                 }
@@ -1100,6 +1121,10 @@ impl Slot {
     pub fn buy(&mut self, item: sim::equipment::Item) {
         let key = item.key().into();
         self.journal.history.push(Decision::Purchase(key));
+    }
+    pub fn smuggle(&mut self, item: sim::equipment::Item) {
+        let key = item.key().into();
+        self.journal.history.push(Decision::Smuggle(key));
     }
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();

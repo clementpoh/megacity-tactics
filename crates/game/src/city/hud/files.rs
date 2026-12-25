@@ -26,7 +26,7 @@ pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub use kits::Kit;
 pub(in crate::city) use kits::{Desk, give, type_name};
 pub(crate) use loadout::difference;
-pub(in crate::city) use loadout::{Rack, step};
+pub(in crate::city) use loadout::{Rack, from_ferrymen, step};
 pub(in crate::city) use research::Shelf;
 use sim::{battle::Outcome, sites::Area};
 

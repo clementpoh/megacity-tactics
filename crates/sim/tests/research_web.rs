@@ -24,7 +24,7 @@ use sim::{
     },
     headquarters::Room,
     heat::DistrictId,
-    makers::{self, CELL_PRICE, CHARGE_PRICE, Maker, PACK_PRICE, PRICE, STIM_PRICE},
+    makers::{self, CELL_PRICE, CHARGE_PRICE, MARKET_PRICE, Maker, PACK_PRICE, PRICE, STIM_PRICE},
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
     replay::{Command as Step, SimState, apply, replay, state_hash},
@@ -276,7 +276,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
             Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
             Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
             Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
-            _ if SOLD.contains(&item) => Ok(PRICE),
+            _ if SOLD.contains(&item) || item.is_open_range() => Ok(PRICE),
             _ => Err(CityError::NotForSale),
         };
         assert_eq!(c.can_buy(item), expected, "{item:?}");
@@ -326,6 +326,48 @@ fn a_maker_the_bureau_has_angered_refuses() {
             }
         }
     }
+}
+
+#[test]
+fn the_ferrymen_sell_scarce_guns_and_plate_to_anyone() {
+    for item in Item::all() {
+        let shotgun = Item::Main(MainWeapon::Shotgun);
+        let wanted = [SOLD[0], SOLD[1], SOLD[2], shotgun].contains(&item);
+        let expected = if wanted {
+            Ok(MARKET_PRICE)
+        } else {
+            Err(CityError::NotForSale)
+        };
+        assert_eq!(start().can_smuggle(item), expected, "{item:?}");
+    }
+    for level in [-STANDING_LIMIT, STANDING_LIMIT] {
+        let mut c = start();
+        let d = open(&mut c);
+        let plan = c.launch(d).unwrap();
+        let mut report = report(&plan, &[], &[]);
+        report.standing.faction = RESERVE;
+        report.standing.from_collateral = 3 * level;
+        c.debrief(&report).unwrap();
+        assert_eq!(c.standing(RESERVE), level);
+        save_up(&mut c, MARKET_PRICE);
+        let refused = c.can_buy(SOLD[0]) == Err(CityError::SupplierRefuses);
+        assert_eq!(refused, level < 0);
+        let (funds, before) = (c.funding(), c.standing(RESERVE));
+        let Supply::Limited { owned, .. } = c.supply(SOLD[0]) else {
+            panic!("the rifle is scarce");
+        };
+        c.smuggle(SOLD[0]).unwrap();
+        // The same price for a friend, and nobody hears about it.
+        assert_eq!(c.funding(), funds - MARKET_PRICE);
+        assert_eq!(c.standing(RESERVE), before);
+        assert!(
+            matches!(c.supply(SOLD[0]), Supply::Limited { owned: now, .. } if now == owned + 1)
+        );
+    }
+    let mut c = start();
+    let d = open(&mut c);
+    c.launch(d).unwrap();
+    assert_eq!(c.smuggle(SOLD[0]), Err(CityError::MissionUnderway));
 }
 
 #[test]

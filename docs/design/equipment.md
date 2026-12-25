@@ -15,30 +15,40 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | Main weapon | Carbine | 2 AP, 4 damage, 75% | Unlimited |
 | | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
 | | Cell carbine | The carbine's numbers, 4 shots a mission. A hit makes the water under its target live | None. 30 funding each |
+| | Shotgun | 2 AP, 80%, range 5. 6 damage and a push of one tile within 2 tiles, 3 damage beyond | None. 15 funding each |
 | Secondary | Knife | 4 damage in melee | Unlimited |
 | | Stun baton | Subdue: 2 AP, 3 damage. An ordinary attack is still an unarmed strike: 2 AP, 2 damage. Neither kills, and Subdue is the quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
 | | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
+| | Breaching hammer | 10 damage to walls, doors and props, 4 to people. No gunfire | None. 15 funding each |
+| | Loudhailer | 2 AP: civilians within 6 tiles walk to an exit. Enemies hear it too | None. 15 funding each |
 | Armour | None | | |
 | | Vest | Stops the first 3 damage | Unlimited |
 | | Composite vest | Stops the first 4 damage | 3, after [Lean composites](research.md#what-you-can-research) |
 | | Sealed suit | Stops the first 4 damage. Live water does not knock the wearer down | 2, after Sealed suit |
 | | Bulwark plate | Stops the first 6 damage. Resists shoves like plate, with no slower steps | 2, after Bulwark plate |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
+| | Watcher's coat | Stops the first 2 damage. Horrors notice the wearer 2 tiles later | None. 15 funding each |
 | Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
 | | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
 | | Field stim | Used on a downed agent beside you for 1 AP. They get up at once with 4 HP | None. 30 funding each |
+| | Foam canister | Thrown like steam. Puts out fire within 1 step, and people who are burning | None. 15 funding each |
+| | Flash canister | Thrown like steam. Whoever sees it loses their Guard and 2 AP from their next turn, your squad too | None. 15 funding each |
+| | Decoy speaker | Thrown like steam. Draws enemies who hear it within 8 tiles | None. 15 funding each |
+| | Spare cell | 1 AP: fills a cell carbine back to 4 shots | None. 15 funding each |
+| | Tonic | 2 AP more this turn, for 2 HP when it ends | None. 15 funding each |
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
-- **Everyone starts with a carbine, knife, vest and one steam canister.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
+- **Everyone starts with a carbine, knife, vest and one steam canister.** Without a knife or hammer, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
+- **The newest nine items** have their finer rules in [More gear to buy](gear-range.md#the-first-nine-in-play).
 - **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall or prop beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
 - **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
 - **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
 - **A cell carbine electrifies water.** Whatever the shot strikes, hit or stray, the connected water there goes live for the usual rounds. That knocks people down and kills Silt and Bulwarks. A dry target only takes the bullet. The forecast counts the tiles, civilians and agents in the pool before you fire.
-- **A cell holds 4 shots and cannot be recharged in the field.** Guard and shots at walls use them too. An empty one cannot fire or go on Guard. A gun taken from the floor has the shots its owner left. [Heat cell](research.md#what-you-can-research) ends the limit.
+- **A cell holds 4 shots,** and only a spare cell from the belt fills it again before headquarters. Guard and shots at walls use them too. An empty one cannot fire or go on Guard. A gun taken from the floor has the shots its owner left. [Heat cell](research.md#what-you-can-research) ends the limit.
 - **A field stim works on the bleeding and the unconscious,** squad members only. Stabilising costs 2 AP and leaves them out for three turns. The patient still needs days to recover after the mission, and treating someone who is bleeding counts as a save for a medic.
 - **A medical pack is for people who are still standing,** agents and civilians. It never heals past what they started with, nobody can use one on themselves, and it does not wake anyone: that is what first aid and stims are for. Right-click the patient to use it. It is never the default order.
 - **A treated civilian still counts as injured at the debrief.** Dressing a wound keeps them alive through the next one, and does not undo the news.
@@ -66,21 +76,26 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
-| Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle |
-| Pax Mutual | Pax stun baton | Pax suppressed pistol. A Pax cell carbine costs 30 |
-| Caisson Syndicate | Caisson knife | Caisson plate. A Caisson breaching charge costs 30 |
-| House Amarant | | An Amarant field stim or medical pack costs 30 |
-| Panorama | | A Panorama jammer costs 30 |
-| Watershed Conservancy | | Not for sale: the Conservancy sealed suit that patrols wear |
+| Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle, Greaves shotgun |
+| Pax Mutual | Pax stun baton | Pax suppressed pistol, Pax flash canister. A Pax cell carbine costs 30 |
+| Caisson Syndicate | Caisson knife | Caisson plate, Caisson breaching hammer. A Caisson breaching charge costs 30 |
+| House Amarant | | Amarant tonic. An Amarant field stim or medical pack costs 30 |
+| Panorama | | Panorama decoy speaker. A Panorama jammer costs 30 |
+| Watershed Conservancy | | Conservancy foam canister. Its sealed suit is for friends only |
+| Senate | | Senate loudhailer |
+| Wellspring Authority | | Wellspring spare cell |
+| Skyward | | Skyward watcher's coat |
 | The Bureau's own workshop | Bureau steam canister | Not for sale: composite vest, sealed suit and Bulwark plate, once researched |
 
 - **The maker is the seller.** Each item has one make, so there are no rival versions to compare.
 - **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
 - **Buying adds one to the stores at once,** between missions. It can be lost in the field like the rest, and buying is how you replace what a mission cost you.
 - **A friendly maker charges a fifth less.** At +6 standing the price is 12, not 15, and some makers sell a licence. See [Friends and allies](alliances.md).
-- **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
+- **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works, and the [Ferrymen](armed-groups.md#between-missions) sell the scarce guns and plate at 25 funds to anyone. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
+
+**Next:** [a second new item from each faction](gear-range.md), for friends only. Agreed, not built.
 
 ## The equipment screen
 
@@ -93,7 +108,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 | **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
 | **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline |
 | **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
-| **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise |
+| **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise. A slot with more than six cards leaves the description to this line when the window is lower than 900 pixels |
 
 **Rules for the screen** (proposed)
 

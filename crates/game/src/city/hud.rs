@@ -16,7 +16,7 @@ mod standing;
 pub use files::{Bookmarks, Kit};
 pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
+pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
 pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -195,6 +195,8 @@ pub(super) enum Action {
     Slots,
     Equip(sim::equipment::Item),
     Buy(sim::equipment::Item),
+    /// Buy it from the Ferrymen instead.
+    Smuggle(sim::equipment::Item),
     /// Open the saved kits.
     Kits,
     /// Give a saved kit to the agent on the sheet.

@@ -95,6 +95,8 @@ sheet! {
     ThrowCanister,
     PlaceCharge,
     Overview,
+    Reload,
+    Tonic,
 }
 
 impl Icon {

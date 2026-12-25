@@ -203,10 +203,21 @@ impl TileGrid {
     }
 
     pub(super) fn spray_foam(&mut self, at: GridPos) {
-        let (area, _) = self.blast_reach(at, FOAM_RADIUS);
-        for p in area {
+        self.release_foam(at, FOAM_RADIUS);
+    }
+
+    /// Cover the cells within `radius` steps of `at` with foam, stopped by walls. Returns them.
+    pub(crate) fn release_foam(&mut self, at: GridPos, radius: u16) -> Vec<GridPos> {
+        let area = self.foam_reach(at, radius);
+        for &p in &area {
             self.hit(p, Element::Foam);
         }
+        area
+    }
+
+    /// Where foam released at `at` would go.
+    pub fn foam_reach(&self, at: GridPos, radius: u16) -> Vec<GridPos> {
+        self.blast_reach(at, radius).0
     }
 
     /// Empty the sprinkler at `p` over the cells around it. False if it is already spent.

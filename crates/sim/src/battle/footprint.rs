@@ -34,10 +34,17 @@ impl Unit {
     }
 
     pub fn sees_unit(&self, grid: &TileGrid, other: &Unit) -> bool {
+        // A Watcher's coat works on horrors alone (ADR 0058).
+        let radius = if self.kind.is_horror() {
+            other.notice_radius()
+        } else {
+            crate::fog::SIGHT_RADIUS
+        };
         self.cells().any(|p| {
-            other
-                .cells()
-                .any(|q| crate::fog::sees_from_facing(grid, p, q, self.facing))
+            other.cells().any(|q| {
+                crate::ranged::distance(p, q) <= radius
+                    && crate::fog::sees_from_facing(grid, p, q, self.facing)
+            })
         })
     }
 

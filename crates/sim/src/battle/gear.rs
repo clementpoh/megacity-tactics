@@ -2,7 +2,8 @@
 //! or an agent from before loadouts: it has the basic melee attack, and an agent also has
 //! the baton. An enemy's gun and suit come from its employer (`patrol`).
 use super::*;
-use crate::equipment::{Armour, Loadout, Secondary, UNARMED_DAMAGE};
+use crate::equipment::{Armour, COAT_HIDES, HAMMER_DAMAGE, Loadout, Secondary, UNARMED_DAMAGE};
+use crate::fog::SIGHT_RADIUS;
 use crate::projects::{Briefing, Project};
 use crate::ranged::{CELL_SHOTS, Weapon};
 
@@ -52,10 +53,36 @@ impl Unit {
         }
     }
 
-    /// An agent without a knife strikes unarmed. It knocks out and never kills (ADR 0027).
+    /// An agent without a knife or a hammer strikes unarmed. It knocks out and never kills
+    /// (ADR 0027).
     pub fn unarmed(&self) -> bool {
         self.loadout
-            .is_some_and(|l| l.secondary != Secondary::Knife)
+            .is_some_and(|l| !matches!(l.secondary, Secondary::Knife | Secondary::Hammer))
+    }
+
+    pub fn has_blade(&self) -> bool {
+        self.loadout.is_none_or(|l| l.secondary == Secondary::Knife)
+    }
+
+    /// What one blow does to a wall, door or prop.
+    pub fn part_damage(&self) -> u16 {
+        if self
+            .loadout
+            .is_some_and(|l| l.secondary == Secondary::Hammer)
+        {
+            HAMMER_DAMAGE
+        } else {
+            self.melee_damage()
+        }
+    }
+
+    /// How close a horror has to be to notice this unit, in tiles (ADR 0058).
+    pub fn notice_radius(&self) -> u16 {
+        if self.suit() == Armour::WatchersCoat {
+            SIGHT_RADIUS - COAT_HIDES
+        } else {
+            SIGHT_RADIUS
+        }
     }
 
     pub fn melee_damage(&self) -> u16 {
