@@ -50,10 +50,19 @@ impl LiveFinding {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StatementId(pub u32);
 
+/// How the Bureau came by a statement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Captive,
+    /// Papers taken from the accused's own building (ADR 0056).
+    Papers,
+}
+
 /// Proof of what a faction did, to share, to sell back or to hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Statement {
     pub id: StatementId,
+    pub source: Source,
     /// Whether it proves that the accused grows horrors, rather than hires gunmen.
     pub horror: bool,
     pub accused: FactionId,
@@ -97,16 +106,51 @@ pub(super) struct Questions {
 
 impl Questions {
     fn take_statement(&mut self, held: Held, accused: FactionId, recipient: FactionId) {
-        let id = StatementId(self.next);
-        self.next = self.next.saturating_add(1);
+        let id = self.next_id();
         self.statements.push(Statement {
             id,
+            source: Source::Captive,
             horror: held.kind.is_horror(),
             accused,
             recipient,
             crew: held.crew,
             district: held.district,
         });
+    }
+
+    fn next_id(&mut self) -> StatementId {
+        let id = StatementId(self.next);
+        self.next = self.next.saturating_add(1);
+        id
+    }
+
+    pub(super) fn file_papers(
+        &mut self,
+        accused: FactionId,
+        recipient: FactionId,
+        district: DistrictId,
+    ) {
+        let id = self.next_id();
+        self.statements.push(Statement {
+            id,
+            source: Source::Papers,
+            horror: false,
+            accused,
+            recipient,
+            crew: None,
+            district,
+        });
+    }
+
+    #[cfg(test)]
+    pub(super) fn mark_last(&mut self, horror: bool) {
+        if let Some(last) = self.statements.last_mut() {
+            last.horror = horror;
+        }
+    }
+
+    pub(super) fn spend(&mut self, id: StatementId) {
+        self.statements.retain(|s| s.id != id);
     }
 
     pub(super) fn release(&mut self, id: CaptiveId) {
@@ -173,6 +217,8 @@ impl Campaign {
                 return Err(CityError::LabClosed);
             }
         } else if held.owner.is_none()
+            // A guard from a building we raided works for its owner, which is no secret.
+            || held.is_guard()
             || self.raid_told(held.day)
             || asked(&|c| !c.kind.is_horror() && c.day == held.day)
         {

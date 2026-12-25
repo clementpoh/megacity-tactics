@@ -4,7 +4,7 @@ use crate::results::kind_name;
 use sim::{
     city::{
         CityError, Fate, HELD_EXPOSURE, HELD_SPREAD, Held, LiveFinding, QUESTION_DAYS, Research,
-        STUDY_EXPOSURE, Statement, StatementUse,
+        STUDY_EXPOSURE, Source, Statement, StatementUse,
     },
     grid::FactionId,
     heat::DistrictId,
@@ -284,6 +284,11 @@ impl Layout {
                 format!(
                     "Our notes from watching one caught in {place}. {recipient} would like to see them."
                 ),
+            )
+        } else if statement.source == Source::Papers {
+            (
+                format!("{accused} hired gunmen"),
+                format!("Papers we took in {place} show payments for work against {recipient}."),
             )
         } else {
             (

@@ -148,6 +148,7 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
     );
     assert_eq!(c.standing(owner), 10 - 4);
     assert!(events.contains(&CityEvent::MissionDebriefed {
+        raid: None,
         location: plan.location,
         district: d,
         heat_added: 2,

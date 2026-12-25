@@ -107,6 +107,14 @@ impl Pressure {
     pub(crate) fn leak(&mut self, amount: u8) {
         self.secrecy = self.secrecy.saturating_sub(amount);
     }
+    /// What an account of the mission tells the city.
+    pub(crate) fn testify(&mut self, filing: Option<Disclosure>) {
+        self.leak(match filing {
+            Some(Disclosure::Publish) => PUBLISH_LOSS,
+            Some(Disclosure::Selective) => SELECTIVE_LOSS,
+            Some(Disclosure::Suppress) | None => 0,
+        });
+    }
     pub fn resolve(
         &mut self,
         fee: i32,
@@ -115,13 +123,8 @@ impl Pressure {
         outcome: Outcome,
         filing: Option<Disclosure>,
     ) -> i32 {
-        let loss = match filing {
-            Some(Disclosure::Publish) => PUBLISH_LOSS,
-            Some(Disclosure::Selective) => SELECTIVE_LOSS,
-            _ => 0,
-        };
         let hearings = self.secrecy <= HEARING_LEVEL;
-        self.secrecy = self.secrecy.saturating_sub(loss);
+        self.testify(filing);
         let spread = self.spread.entry(id).or_default();
         if outcome == Outcome::EnemyWon {
             *spread = spread.saturating_add(DEFEAT_SPREAD).min(MAX_LEVEL);

@@ -209,6 +209,11 @@ impl BattleSim {
         self.plan.map_or(PROTOTYPE_CONTEXT, |plan| plan.context)
     }
 
+    /// The raid being played, if nobody called the squad out.
+    pub(crate) fn raid(&self) -> Option<sim::results::Raid> {
+        self.context().stance.raid()
+    }
+
     pub(crate) fn dispatch(&self, plan: MissionPlan) -> Option<Dispatch<'_>> {
         (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
     }

@@ -31,6 +31,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0053 | [Gangs and private forces](../decisions/0053-armed-groups.md) | Evenhand's name, loan and evidence, the captive changes, grudges, clients and field rules | Names and hidden clients are playable. Confirm that a captive's return should wait for a statement, then try one group's behaviour at a time |
 | 0054 | [The changed worker](../decisions/0054-changed-worker.md) | The four-agent start, scene wording, the finale and whether treatment can restore the worker | Play the new first mission. Check that players notice the habits and can predict them, and that four agents feel like enough. |
 | 0055 | [Collapse and easy breaking](../decisions/0055-collapse-and-easy-breaking.md) | What bears a floor, hit points, falling debris and charges on floors | All playable. Drop a deck on someone and see whether the forecast made it clear. Decide whether the whole office deck in Market hall should hang on one landing. |
+| 0056 | [Raids the Bureau starts](../decisions/0056-raids-the-bureau-starts.md) | Prices, the week on alert, what strongrooms hold, using up proof and the guard rules | Gear and evidence raids are [playable](campaign.md#raids). Check whether a raid is ever worth its price, then decide on seizing a suspect. |
 
 ## Story and design questions
 

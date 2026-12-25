@@ -86,6 +86,9 @@ pub(super) fn describe(
             if u.side() == Side::Enemy {
                 facts.extend(enemy_gear(u));
                 // Who hired them is for a captive to say (ADR 0053).
+                if sim.raid().is_some() && !u.kind().is_horror() {
+                    facts.push("Guards this building".into());
+                }
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
                     aim.crew = Some(crew);

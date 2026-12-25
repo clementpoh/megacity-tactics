@@ -382,12 +382,19 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             match s.stance {
                 Stance::Requested => "requested the mission",
                 Stance::Uninvited => "uninvited",
+                Stance::Raid(raid) if raid.justified => "raided with cause",
+                Stance::Raid(_) => "raided without cause",
             },
             signed(s.total().saturating_add(transfer))
         ),
     ));
     lines.push(Detail::plain(format!(
-        "  Outcome: {}",
+        "  {}: {}",
+        if s.stance.raid().is_some() {
+            "The raid"
+        } else {
+            "Outcome"
+        },
         signed(s.from_outcome)
     )));
     lines.push(Detail::plain(format!(
@@ -550,7 +557,10 @@ pub fn show_results(
         {
             if let Some(b) = sim.battle() {
                 let task = b.objective().task();
-                lines[0] = format!("MISSION RESULTS  /  {}", task.name());
+                lines[0] = match sim.raid() {
+                    Some(raid) => format!("RAID RESULTS  /  {}", raid.goal.name()),
+                    None => format!("MISSION RESULTS  /  {}", task.name()),
+                };
                 contract = Some(Symbol::contract(task));
             }
             lines[1] = format!("{} / {}", location.title(), location.address());

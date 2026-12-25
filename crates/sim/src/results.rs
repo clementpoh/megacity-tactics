@@ -40,6 +40,31 @@ pub const REQUESTED_TOLERANCE: u32 = 50;
 /// Collateral value that costs one point of standing, when the agency came uninvited.
 pub const UNINVITED_TOLERANCE: u32 = 20;
 
+/// Standing lost with the owner of a building that the Bureau raided, however it went.
+pub const RAID_STANDING: i32 = -12;
+/// The same when the owner was hostile already, or the Bureau had proof against them.
+pub const JUSTIFIED_RAID_STANDING: i32 = -6;
+/// Heat that a raid adds to its district on top of what happened there.
+pub const RAID_HEAT: u32 = 4;
+
+/// The Bureau broke in on its own account (ADR 0056).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Raid {
+    pub goal: crate::city::Goal,
+    /// The owner was hostile already, or the Bureau had proof against them.
+    pub justified: bool,
+}
+
+impl Raid {
+    pub fn standing(self) -> i32 {
+        if self.justified {
+            JUSTIFIED_RAID_STANDING
+        } else {
+            RAID_STANDING
+        }
+    }
+}
+
 /// How the district's faction feels about the agency being there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stance {
@@ -47,13 +72,22 @@ pub enum Stance {
     Requested,
     /// The agency entered the faction's district uninvited.
     Uninvited,
+    /// There was no incident. The agency came to take something.
+    Raid(Raid),
 }
 
 impl Stance {
+    pub fn raid(self) -> Option<Raid> {
+        match self {
+            Stance::Raid(raid) => Some(raid),
+            Stance::Requested | Stance::Uninvited => None,
+        }
+    }
+
     pub fn tolerance(self) -> u32 {
         match self {
             Stance::Requested => REQUESTED_TOLERANCE,
-            Stance::Uninvited => UNINVITED_TOLERANCE,
+            Stance::Uninvited | Stance::Raid(_) => UNINVITED_TOLERANCE,
         }
     }
 }
@@ -351,7 +385,8 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             ..standing_change(mission, outcome, damage)
         },
         scrutiny,
-        heat_added: scrutiny::drawn(state),
+        heat_added: scrutiny::drawn(state)
+            .saturating_add(mission.stance.raid().map_or(0, |_| RAID_HEAT)),
         press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
         injury_cost,
@@ -371,6 +406,7 @@ pub fn standing_change(
     damage: u32,
 ) -> StandingChange {
     let from_outcome = match outcome {
+        Some(_) if let Some(raid) = mission.stance.raid() => raid.standing(),
         Some(Outcome::SquadWon) => VICTORY_STANDING,
         Some(Outcome::EnemyWon) => DEFEAT_STANDING,
         None => 0,

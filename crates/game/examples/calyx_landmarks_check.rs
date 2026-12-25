@@ -2,6 +2,7 @@
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
+//! Use `raid` for a building file that offers raids, the squad review and the first turn.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `vigil` to inspect headquarters before, during and after restoration.
 //! Use `vigil-dig` for the levels dug below headquarters and the caretaker's office.
@@ -212,6 +213,12 @@ fn main() {
             PreUpdate,
             personnel
                 .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("raid") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            raid.after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
     } else if mode.as_deref() == Some("profile") {
@@ -968,6 +975,33 @@ fn morning_shift(
             capture(&mut commands, &camera, &out, 11);
         }
         770 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
+}
+
+// The file after the open case has no case of its own.
+fn raid(
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    city: Res<CityLayer>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        45 => keys.press(KeyCode::KeyI),
+        47 => keys.press(KeyCode::ArrowRight),
+        53 => keys.press(KeyCode::Digit1),
+        60 => keys.press(KeyCode::Enter),
+        51 | 58 | 150 => capture(&mut commands, &camera, &out, *frame),
+        165 => {
+            let plan = city.campaign.mission().expect("raid");
+            assert!(plan.context.stance.raid().is_some());
             exit.write(AppExit::Success);
         }
         _ => {}

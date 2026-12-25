@@ -4,11 +4,29 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
+- **2026-12-25** · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Raids on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#raids)
+
+Each campaign ran for 25 days with the current pacing, for the four policies that take cases. `raid-weekly` raids for gear on days 7, 14 and 21. `raid-gear` and `raid-papers` raid whenever they can and answer a case only when they cannot. Seeds 1–24 give 24 × 4 = 96 campaigns, and seeds 1–12 give 48. The changes are against `team` on the same seeds, and the ± is one standard error of the paired difference.
+
+| | Campaigns | Raids won | Change in funds | Change in total standing | Change in defeats | Cases ignored | Hostile factions at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No raids (`team`) | 96 | none | none | none | none | 10.8 | 2.1 |
+| One a week (`raid-weekly`) | 96 | 2.1 of 2.9 | -100 ± 23 | -58 ± 9 | +0.6 ± 0.4 | 13.7 | 2.6 |
+| Gear every day (`raid-gear`) | 48 | 16.9 of 23.3 | -455 ± 48 | -411 ± 15 | +2.0 ± 0.7 | 35.4 | 9.2 |
+| Papers every day (`raid-papers`) | 48 | 14.6 of 23.7 | -427 ± 54 | -426 ± 15 | +4.7 ± 0.8 | 35.2 | 8.7 |
+
+**Raids are not a free shop.** Two successful weekly raids bring home about 2 × 30 = 60 funds' worth of gear, and cost 100 funds and 58 standing over the campaign. Raiding every day turns nearly every faction hostile.
+
+**What the script cannot show.** It never wears or uses what it takes, so the gear's value in a fight is missing. It never spends the statements it finds either, although each could be sold or shown. A person who raids once for something they need may well come out ahead.
 
 ## Collapse and easy breaking on 2026-12-24
 
