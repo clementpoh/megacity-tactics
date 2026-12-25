@@ -15,6 +15,24 @@ pub enum Diagnosis {
     ActiveLink,
 }
 
+/// Care follows a confirmed finding. Suppression never changes the diagnosis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PatientCare {
+    Ordinary,
+    Monitoring,
+    Isolation(Suppression),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Suppression {
+    Awaiting,
+    Underway { ready_day: u64 },
+    Stable,
+}
+
+pub const THERAPY_COST: i32 = 10;
+pub const THERAPY_DAYS: u64 = 1;
+
 /// Further days after the B42 debrief has advanced the clock.
 pub const REPORT_DAYS: u64 = 3;
 pub const ROLL_REPORT_DAYS: u64 = 2;
@@ -203,6 +221,42 @@ impl Campaign {
         Some(cases[(i + (self.city_seed % 3) as usize) % cases.len()])
     }
 
+    pub fn patient_care(&self, patient: CivilianId) -> Option<PatientCare> {
+        Some(match self.diagnosis(patient)? {
+            Diagnosis::Trauma => PatientCare::Ordinary,
+            Diagnosis::Exposure => PatientCare::Monitoring,
+            Diagnosis::ActiveLink => PatientCare::Isolation(self.suppression),
+        })
+    }
+
+    // The three findings are a permutation, so at most one evacuee is linked.
+    pub fn linked_patient(&self) -> Option<CivilianId> {
+        PATIENTS
+            .into_iter()
+            .find(|&id| self.diagnosis(id) == Some(Diagnosis::ActiveLink))
+    }
+
+    pub fn can_suppress_link(&self) -> Result<(), CityError> {
+        self.office_available()?;
+        if self.suppression != Suppression::Awaiting || self.linked_patient().is_none() {
+            return Err(CityError::NoLinkedPatient);
+        }
+        if self.funding < THERAPY_COST {
+            return Err(CityError::InsufficientFunds);
+        }
+        Ok(())
+    }
+
+    /// The current custodian administers the course, independently of the lab.
+    pub fn suppress_link(&mut self) -> Result<(), CityError> {
+        self.can_suppress_link()?;
+        self.funding -= THERAPY_COST;
+        self.suppression = Suppression::Underway {
+            ready_day: self.day().saturating_add(THERAPY_DAYS),
+        };
+        Ok(())
+    }
+
     pub fn screen_patients(&mut self) -> Result<(), CityError> {
         let Some(report) = self.opening.and_then(|f| f.ward) else {
             return Err(CityError::NoSample);
@@ -262,6 +316,13 @@ impl Campaign {
 
     pub(super) fn advance_research(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
+        if let Suppression::Underway { ready_day } = self.suppression
+            && day >= ready_day
+            && let Some(id) = self.linked_patient()
+        {
+            self.suppression = Suppression::Stable;
+            events.push(CityEvent::PatientStabilised(id));
+        }
         if self.returnees_due.is_some_and(|due| day >= due) {
             self.returnees_due = None;
             self.next_ward = self.next_ward.max(day.saturating_add(1));

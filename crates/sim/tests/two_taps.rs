@@ -616,13 +616,8 @@ fn the_early_ward_repeats_until_filed_and_an_empty_transfer_earns_nothing() {
     }
 }
 
-#[test]
-fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
-    use sim::{
-        battle::early_ward::{DESK, ENTRANCE, NURSE, PATIENTS, TRANSFER_STANDING},
-        headquarters::Room,
-        prototype_map::BIOTECH_HOUSE,
-    };
+fn ward_with_lab() -> Campaign {
+    use sim::headquarters::Room;
     let mut c = porter_call();
     for room in [Room::Quarters, Room::Laboratory] {
         while c.funding() < room.price() {
@@ -637,6 +632,16 @@ fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
         c.wait().unwrap();
     }
     await_ward(&mut c);
+    c
+}
+
+#[test]
+fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
+    use sim::{
+        battle::early_ward::{DESK, ENTRANCE, NURSE, PATIENTS, TRANSFER_STANDING},
+        prototype_map::BIOTECH_HOUSE,
+    };
+    let c = ward_with_lab();
     for (check, transfer, days) in [
         (true, false, 1),
         (true, true, 2),
@@ -702,9 +707,114 @@ fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
             c.diagnosis(PATIENTS[0]),
             Some(sim::city::Diagnosis::Exposure)
         );
+        assert_eq!(
+            c.patient_care(PATIENTS[0]),
+            Some(sim::city::PatientCare::Monitoring)
+        );
+        assert_eq!(c.suppress_link(), Err(CityError::NoLinkedPatient));
         for id in [PATIENTS[1], PATIENTS[2], NURSE] {
             assert!(c.diagnosis(id).is_none());
+            assert!(c.patient_care(id).is_none());
         }
         assert!(!c.wait().unwrap().contains(&CityEvent::ScreeningFiled));
+    }
+}
+
+#[path = "../examples/support/route.rs"]
+mod route;
+
+#[test]
+fn either_custodian_can_stabilise_one_linked_patient_without_releasing_them() {
+    use sim::{
+        battle::early_ward::{DESK, NURSE, PATIENTS},
+        boards::{Clue, Thread},
+        city::{Diagnosis, PatientCare, Suppression, THERAPY_COST},
+    };
+    let district = Building::Amarant.district();
+    let base = ward_with_lab();
+    for transfer in [false, true] {
+        let mut c = base.clone();
+        let plan = c.launch(district).unwrap();
+        let mut s = c.start_operation(plan);
+        if transfer {
+            walk_to(&mut s, DESK);
+        }
+        for _ in 0..200 {
+            let b = s.battle().unwrap();
+            if b.outcome().is_some() {
+                break;
+            }
+            let order = if b.active() == Some(UNIT) {
+                route::order(s.grid(), b, UNIT)
+            } else {
+                Command::EndTurn
+            };
+            send(&mut s, order);
+        }
+        let report = mission_report(&s, plan.context);
+        let ward = report.field.as_ref().unwrap().early_ward.unwrap();
+        assert_eq!(ward.ward.transfer, transfer);
+        assert_eq!(ward.recovered(), 3);
+        c.debrief(&report).unwrap();
+        c.assess_exposure().unwrap();
+        c.wait().unwrap();
+        c.screen_patients().unwrap();
+        while matches!(c.screening(), Research::Studying { .. }) {
+            assert!(c.linked_patient().is_none());
+            assert_eq!(c.suppress_link(), Err(CityError::NoLinkedPatient));
+            c.wait().unwrap();
+        }
+        let id = PATIENTS[1];
+        assert_eq!(c.linked_patient(), Some(id));
+        assert_eq!(c.patient_care(NURSE), None);
+        assert_eq!(c.patient_care(PATIENTS[0]), Some(PatientCare::Monitoring));
+        assert_eq!(c.patient_care(PATIENTS[2]), Some(PatientCare::Ordinary));
+        assert_eq!(
+            c.patient_care(id),
+            Some(PatientCare::Isolation(Suppression::Awaiting))
+        );
+        let before = c.clone();
+        c.suppress_link().unwrap();
+        assert_eq!(c.funding(), before.funding() - THERAPY_COST);
+        assert_eq!(c.conditions(district), before.conditions(district));
+        assert_eq!(c.researcher_exposure(), before.researcher_exposure());
+        assert_eq!(c.captives(), before.captives());
+        assert_eq!(
+            c.patient_care(id),
+            Some(PatientCare::Isolation(Suppression::Underway {
+                ready_day: c.day() + 1
+            }))
+        );
+        let pending = c.clone();
+        assert_eq!(c.suppress_link(), Err(CityError::NoLinkedPatient));
+        assert_eq!(c, pending);
+        let clue = (Clue::WardAccount, district);
+        assert!(!c.evidence().contains(&clue));
+        assert!(
+            c.wait()
+                .unwrap()
+                .contains(&CityEvent::PatientStabilised(id))
+        );
+        assert!(c.evidence().contains(&clue));
+        assert_eq!(Clue::WardAccount.answers(), Some(Thread::Sound));
+        assert_eq!(
+            Clue::from_code(&Clue::WardAccount.code()),
+            Some(Clue::WardAccount)
+        );
+        assert!(
+            !c.wait()
+                .unwrap()
+                .contains(&CityEvent::PatientStabilised(id))
+        );
+        assert_eq!(c.diagnosis(id), Some(Diagnosis::ActiveLink));
+        assert_eq!(
+            c.patient_care(id),
+            Some(PatientCare::Isolation(Suppression::Stable))
+        );
+        assert_eq!(c.opening_file(), before.opening_file());
+        assert_eq!(c.changed(), before.changed());
+        let stable = c.clone();
+        assert_eq!(c.suppress_link(), Err(CityError::NoLinkedPatient));
+        assert_eq!(c, stable);
     }
 }

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-25T14:15:11+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/caisson-depths/halls.txt",
+  "prompt_sha256": "7a251851eafe142741e73cfaadf2a676699c6148e0f79badff0bb46612ec442a",
+  "prompt": "Use: Original architectural key painting for a hopeful mid-century retrofuture city.\nScene: Deep under the city of Daymark, a cathedral of industry. Look along the diagonal of a monumental concrete arcade. Giant bottle-green stamping presses with bronze plungers stand under lattice gantries. Amber globes hang from long drops. A ribbon of dark green enamel set with round brass blanks leads into the distance across a silvery floor. One tiny attendant with a tea tray for scale. Exaggerate the negative space between columns. The last lamps disappear in mineral haze.\nFinish: Luminous traditional gouache on warm ivory paper. Quiet broad shapes, delicate dry brush edges, deep mineral greens and pools of amber light. Beauty in public service with a hint of unease.\nExclude: legible words, letters, numbers, watermarks, captions, logos, neon, photorealism, interfaces, collage or borders.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "cb42a10512d73193c4a60d05f069e70e867a1d4d",
+    "branch": "codex/caisson-depths",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/caisson-depths/halls-v1-agy.jpg",
+    "sha256": "79963034bbb131c92f24f4ba3d122562f5e0dc20f2062e4c612652852c2b79e5",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "1bfe32ab-84dd-4806-8ac7-9e14d47ec7bf",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/1bfe32ab-84dd-4806-8ac7-9e14d47ec7bf/daymark_cathedral_of_industry_1798208155234.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/1bfe32ab-84dd-4806-8ac7-9e14d47ec7bf/daymark_cathedral_of_industry_1798208155234.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
