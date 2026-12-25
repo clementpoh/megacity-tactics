@@ -77,9 +77,7 @@ impl Campaign {
     }
 
     pub fn can_employ(&self, profession: Profession) -> Result<Employee, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let offer = self.staff_offer(profession).ok_or(CityError::NoApplicant)?;
         if self.bureau.staff.len() >= self.posts() {
             return Err(CityError::NoPost);
@@ -100,10 +98,7 @@ impl Campaign {
 
     /// End someone's employment. Pay they have earned is still due.
     pub fn let_go(&mut self, id: SoldierId) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        self.door_clear()?;
+        self.office_available()?;
         if self.dismiss(id) {
             Ok(())
         } else {
@@ -140,9 +135,7 @@ impl Campaign {
     }
 
     pub fn can_lease(&self, outpost: Outpost) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if self.leased(outpost) || self.bureau.leases.len() >= LEASE_LIMIT {
             return Err(CityError::NoLease);
         }
@@ -164,9 +157,7 @@ impl Campaign {
 
     /// Give a leased room back. Rent up to today is still due.
     pub fn end_lease(&mut self, outpost: Outpost) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.leased(outpost) {
             return Err(CityError::NoLease);
         }
@@ -386,5 +377,39 @@ mod tests {
             before.standing(CAISSON) + EXPOSED_OWNER_STANDING
         );
         assert_eq!(after.secrecy(), before.secrecy());
+    }
+
+    #[test]
+    fn clinic_treatment_cannot_cut_the_dispatched_fee_or_trigger_early_hearings() {
+        use crate::{battle::Outcome, results::mission_report, soldiers::Service};
+        for (start, fee) in [(41, 20), (21, 10)] {
+            let (mut c, _) = Campaign::prototype();
+            c.lease(Outpost::Clinic).unwrap();
+            c.pressure.leak(100 - start);
+            let d = c
+                .districts()
+                .iter()
+                .find(|d| c.incident(d.id).is_some())
+                .unwrap()
+                .id;
+            let plan = c.launch(d).unwrap();
+            let mut report = mission_report(&c.start_operation(plan), plan.context);
+            report.field = None;
+            report.outcome = Some(Outcome::SquadWon);
+            report.public_witnesses = 1;
+            report.soldiers = plan
+                .lineup
+                .unwrap()
+                .members()
+                .enumerate()
+                .map(|(i, s)| Service::returned(s, 0, i == 0))
+                .collect();
+            let news = c.debrief(&report).unwrap();
+            assert_eq!(c.secrecy(), start - 1);
+            assert!(
+                news.iter()
+                    .any(|e| matches!(e,CityEvent::MissionDebriefed{payment,..} if *payment==fee))
+            );
+        }
     }
 }

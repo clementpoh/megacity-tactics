@@ -16,7 +16,7 @@ Raids happen in a campaign, and the fight is also playable on its own. [ADR 0017
 
 ## The day they come
 
-The Hub shows **Raid today**, and everything else waits until the raiders are dealt with.
+The Hub shows **Raid today**. Finish orders on the warning day. Once the raiders arrive, defend the office or stand aside before hiring, building, studying, trading, dealing with Evenhand, handling captives or taking another case.
 
 - **Defend the office** with up to six agents who are fit for duty. They start at fixed posts, with the gear they are issued.
 - **Stand aside** and they take what they want. Nobody is hurt, nothing is broken and no time passes.
@@ -41,7 +41,7 @@ Choose **Raid on the office** under the title menu's playtests, or run `cargo ru
 | --- | --- |
 | They get what they came for | The captive is gone, or the papers are and the finding can no longer be traded. What you already learned stays known |
 | They break into the cells | Containment is wrecked, even if you win the captive back |
-| A room is wrecked | It closes until you pay half its price to repair it, which takes a day. Work in it waits and is not lost. Captives already in the cells stay there |
+| A room is wrecked | It closes until you pay half its price to repair it, which takes a day. Projects, laboratory studies and live observations pause even on their last day. They resume after the repair day. Captives already in the cells stay there |
 | A staff member is wounded | They are off work for three days on full pay |
 | A staff member dies | They are gone for good |
 

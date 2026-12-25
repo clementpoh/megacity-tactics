@@ -373,7 +373,9 @@ fn drive_city(
     let bureau = [
         Key(KeyCode::KeyB),
         Shot("1-ledger"),
-        Press("Staff and outposts"),
+        Press("Directory"),
+        Shot("1-directory"),
+        Press("Staff"),
         Shot("2-no-posts"),
         Hire,
         Shot("3-staff"),

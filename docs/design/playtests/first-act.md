@@ -21,10 +21,31 @@ The [driver](../../../crates/sim/examples/first_act/main.rs) takes a seed count,
 
 ## Reading the trace
 
-The summary uses medians for funds, secrecy and numbers of friendly and hostile factions. Debt, all four rooms restored, completed studies and assessments count campaigns. Warned counts dispatches to the packing bay with U3 already complete. U3 is Vatborn tissue and U8 is the heat organ. Withdrawals count deadline-triggered abandonments. Higher cash can reflect deferred work.
+The summary uses medians for funds, secrecy and numbers of friendly and hostile factions. Debt, all four rooms restored, completed studies and assessments count campaigns. Warned counts dispatches to the packing bay with U3 already complete. U3 is Vatborn tissue and U8 is the heat organ. Withdrawals count deadline-triggered closures. Higher cash can reflect deferred work.
 
 The daily trace preserves five named standings and counts all factions for the relationship thresholds. Spread sums the four districts. Trust counts cumulative qualifying help entries. Contact, inspector, offers, volunteer, breach and warned describe that dispatch. The inspector flag singles out Okoro. An offer means an eligible colleague volunteered. Volunteer means the colleague actually deployed. The case flags record that Two Taps or B42 was filed or The Returnees arrived. Okoro and Das separately record confirmed rescues.
 
 ## Human playtest
 
 Try a fresh New Campaign without the route script. After each debrief, name the relationship you most want to protect and predict the next consequence. Check whether an existing invitation stayed fixed. At the Isolation Wing decide whether to keep the body. On the next case involving grafts, check whether you can find the relevant information before deploying. At day 15 compare the case file, roster, lab, debts and unresolved calls. Record where the interface forced you to guess. This is a proposed human test.
+
+## Connected city trial
+
+Use a fresh campaign for each seed. The fourth argument selects the longer trial. Read the day 30 and day 60 rows of the same campaigns so each comparison starts from the same opening.
+
+```sh
+mkdir -p playtests
+cargo run --locked -p sim --example first_act -- 8 60 1 --city > playtests/connected.csv
+python3 scripts/summarize_connected.py playtests/connected.csv
+```
+
+The summary also accepts multiple CSV files with distinct seeds. It requires one opening and all 60 days per policy and rejects missing or repeated days. [Results and the short human test](campaign-results.md#connected-city-on-2026-12-25) describe the first comparison.
+
+- Run Pax, Senate and Allies on each seed. Each retains the specimen. The policies differ in how they file testimony. They share the same tactical and spending priorities.
+- [Morning orders](../../../crates/sim/examples/first_act/management.rs) first handle any raid at the door. Defend with ready agents, or stand aside if nobody can go. Question eligible captives when possible. Settle excess captives and those held five days, preferring ransom. Share statements unless in debt, when the Bureau asks for payment if possible.
+- Try one correct link when evidence allows. Offer each untraded finding to the willing faction with highest standing. Prefer a licence when possible with at least 40 funds, otherwise take cash. This measures how quickly evidence becomes available with perfect deductions.
+- Replace losses up to four agents, try to sign one scientist while keeping 40 for a replacement, then restore or repair Quarters, Laboratory, Workshop and Containment in that order. Order eligible studies and screening. Start affordable projects with 40 left, preferring Signals and Lean composites. If staffed, try to lease a clinic or workshop with the same reserve. Issue available equipment from stores.
+- Try a gear raid every 14th day, switching to evidence on days divisible by 28. Otherwise follow the usual case priorities. Attempt legal captures against visible enemies on ordinary deployments. Keep the authored walkthrough separate from the ordinary exploration policy. At the order limit, close a held site with Secure and otherwise withdraw. The historical CSV label `withdraw_loss` includes both kinds of deadline closure.
+- Boards, projects, staff, leases and screening describe the state at the end of the day. Trades, captures, questions ordered, statements used, equipment upgrades, raids launched, defences, raids conceded, evictions, wages and rent paid, and extra board standing describe activity that day. Cash reconciliation begins after morning orders. A zero count can mean a script never reached a system.
+
+For a quick human check, stop after the first loss, the next report with witnesses and the Two Taps lead. Ask what the player wants to do, which relationship matters and which interruptions they would remove. Record the version of the economy. The original three-choice test used the grant of 5.

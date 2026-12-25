@@ -1,6 +1,6 @@
 # Campaign trial results
 
-[Design guide](../README.md) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
+[Design guide](../README.md) · [Connected city](#connected-city-on-2026-12-25) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
@@ -161,6 +161,46 @@ Each campaign ran for 25 days with the current pacing, for the four policies tha
 **Raids are not a free shop.** Two successful weekly raids bring home about 2 × 30 = 60 funds' worth of gear, and cost 100 funds and 58 standing over the campaign. Raiding every day turns nearly every faction hostile.
 
 **What the script cannot show.** It never wears or uses what it takes, so the gear's value in a fight is missing. It never spends the statements it finds either, although each could be sold or shown. A person who raids once for something they need may well come out ahead.
+
+## Connected city on 2026-12-25
+
+**Merge retest with faction benefits.** The [same 24 campaigns](first-act.md#connected-city-trial) on top of `b0572c67` use the new friendly prices for eligible projects, studies and leases. Vary only the daily grant.
+
+| Grant | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Empty roster on day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | 21 | −200.5 | 22 | −710 | 13 |
+| 10 | 19 | −150.5 | 19 | −430 | 12 |
+
+At day 60, 20 of 24 matched campaigns held more cash with the higher grant. The median improved by 710 − 430 = 280. Both groups reached zero secrecy in all 24 campaigns. The higher grant still helps with cash, but empty rosters remain common. Across 1,440 end-of-day observations, the roster was empty 541 times with 10 and 532 times with 5.
+
+**Original comparison before faction benefits.** These runs used `92f54e66` plus the campaign changes.
+
+[Method and reproduction](first-act.md#connected-city-trial). Each line uses the same eight seeds and three filing policies, giving 8 × 3 = 24 campaigns. Read two checkpoints in each run. Change one number at a time. Debt means a negative balance at that checkpoint.
+
+| Change from baseline | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Ever hired staff by day 60 | All boards by day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline, grant 5 | 22 | −203 | 19 | −685.5 | 9 | 0 |
+| Scientist signs for 30 instead of 60 | 21 | −172 | 22 | −653.5 | 20 | 1 |
+| Start with 300 instead of 200 | 22 | −213 | 22 | −761.5 | 24 | 2 |
+| Base victory fee 30 instead of 20 | 20 | −176.5 | 19 | −700 | 11 | 1 |
+| Daily grant 8 | 19 | −169 | 16 | −486 | 10 | 0 |
+| **Daily grant 10, adopted** | **16** | **−164.5** | **16** | **−415** | **10** | **1** |
+
+The higher grant reduced early debt by 22 − 16 = 6 campaigns. Reducing the hire fee brought staff within reach but left more runs in debt by day 60. The higher victory fee raised the median number of completed projects from 1.5 to 3 by day 60 without reducing the number in debt. With a grant of 10, waiting alone pays for all four rooms in (320 − 200) / 10 + 1 = 13 days with Workshop first. The old route took 25 days. Cases still expire during the wait.
+
+| Filing with grant 10 | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Median hostile factions at day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pax | 7/8 | −337 | 8/8 | −916.5 | 5.5 |
+| Senate | 5/8 | −164.5 | 8/8 | −415 | 5.5 |
+| Allies | 4/8 | 1.5 | 0/8 | 32.5 | 7.5 |
+
+Allies picks among five routes and uses money to break ties. It often stayed solvent despite ending up with more enemies. By day 60 all 24 campaigns had zero secrecy under both grants.
+
+**Cash and survival diverged.** The grant of 10 improved balances for 21 of 24 matched campaigns at each checkpoint. Six moved out of debt at day 30 and three at day 60. None moved into debt relative to the baseline at either checkpoint. At day 60, however, 11 campaigns had an empty field roster, up from 8. Across 24 × 60 = 1,440 end-of-day observations the roster was empty 550 times, up from 542. The next morning can bring a recruit or Senate assistance. These counts measure losses before hiring. They cannot establish a permanent stall. Keep the increase for affordability and test recovery and secrecy separately.
+
+The 24 runs earned 72 / 2 = 36 board awards. They included 86 Bureau raids, 6 evictions and 2 statements used. Thirteen campaigns brought back captives. None ordered questioning, defended HQ, completed screening or received a volunteer offer. Those paths need targeted scenarios. This small trial cannot establish the best filing policy for a human player.
+
+**Human pacing check.** In a three-choice chat walkthrough using the original grant and seed 1, the player hired a fourth agent, named the witness to bring Pax to friendly, then sent three agents to follow the lift signal. They wanted hiring left at HQ. Keep direct dispatch available and put hiring in the Personnel section of the directory. This checks the sequence of decisions. Timing, screen readability and finding the missing worker still need hands-on play.
 
 ## Raids on the office on 2026-12-24
 

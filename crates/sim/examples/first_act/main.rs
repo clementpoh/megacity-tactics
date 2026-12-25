@@ -1,10 +1,14 @@
 //! New Campaign through the first fifteen days. Each CSV row is a settled day.
 //! Long missions continue to the extended deadline and then withdraw.
+mod management;
 #[path = "../campaign_balance/orders.rs"]
 mod orders;
 use sim::{
     battle::Outcome,
-    city::{Campaign, CityError, CityEvent, MissionPlan, Research, SpecimenChoice, invitation},
+    city::{
+        Campaign, CityError, CityEvent, MissionPlan, Research, STUDY_COST, SpecimenChoice,
+        invitation,
+    },
     disclosure::{Filing, Route},
     headquarters::{Room, RoomStatus},
     prototype_map::BIOTECH_HOUSE,
@@ -23,27 +27,42 @@ fn accepted<T>(result: Result<T, CityError>) -> Result<T, String> {
     result.map_err(|e| format!("campaign refused {e:?}"))
 }
 
-fn prepare(c: &mut Campaign) -> Result<(), String> {
+fn recruit(c: &mut Campaign) -> Result<(), String> {
     while c.roster().members().len() < STARTING_AGENTS
         && (c.aid_available() || c.funding() >= RECRUIT_COST)
         && c.roster().candidate(c.day()).is_some()
     {
         accepted(c.recruit())?;
     }
+    Ok(())
+}
+
+fn studies(c: &mut Campaign) -> Result<(), String> {
     if c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open {
-        for (sample, commission) in [
+        for (sample, price, commission) in [
             (
                 c.vatborn_research(),
+                c.study_cost(),
                 Campaign::study_vatborn as fn(&mut Campaign) -> Result<(), CityError>,
             ),
-            (c.assessment(), Campaign::assess_exposure),
-            (c.heat_research(), Campaign::study_heat_organ),
+            (c.assessment(), STUDY_COST, Campaign::assess_exposure),
+            (
+                c.heat_research(),
+                c.study_cost(),
+                Campaign::study_heat_organ,
+            ),
         ] {
-            if matches!(sample, Research::Recovered(_)) && c.funding() >= c.study_cost() {
+            if matches!(sample, Research::Recovered(_)) && c.funding() >= price {
                 accepted(commission(c))?;
             }
         }
     }
+    Ok(())
+}
+
+fn prepare(c: &mut Campaign) -> Result<(), String> {
+    recruit(c)?;
+    studies(c)?;
     if c.headquarters().project().is_none()
         && let Some(room) = [
             Room::Quarters,
@@ -67,7 +86,7 @@ fn dispatch(c: &mut Campaign) -> Result<Option<MissionPlan>, String> {
         .filter_map(|d| {
             let i = c.incident(d.id)?;
             Some((
-                i.two_taps.is_none() && i.third_shift.is_none(),
+                i.two_taps.is_none() && i.third_shift.is_none() && i.early_ward.is_none(),
                 i.graft.is_none(),
                 i.contact.is_none(),
                 i.days_left,
@@ -152,6 +171,7 @@ fn trial(
     days: u32,
     policy: Policy,
     custody: SpecimenChoice,
+    integrated: bool,
     mut emit: impl FnMut(String),
 ) -> Result<Campaign, String> {
     let mut c = Campaign::opening(seed);
@@ -160,12 +180,19 @@ fn trial(
         Policy::Allies => "Allies".into(),
     };
     for day in 0..=days {
+        let mut activity = management::Day::default();
         if day > 0 {
-            prepare(&mut c)?;
+            if integrated {
+                management::office(&mut c, &mut activity)?;
+            } else {
+                prepare(&mut c)?;
+            }
         }
         let mut next = c.clone();
         let mission = if day == 0 {
             Some(next.mission().ok_or("missing opening")?)
+        } else if integrated && let Some(plan) = management::raid(&mut next, &mut activity)? {
+            Some(plan)
         } else {
             dispatch(&mut next)?
         };
@@ -199,6 +226,7 @@ fn trial(
                     loud: false,
                     first_out: false,
                     continuous: true,
+                    capture: integrated && plan.raid.is_none(),
                 },
                 format_args!("{name} {custody:?} day={day}"),
             )?;
@@ -207,8 +235,16 @@ fn trial(
                     "stall seed={seed} policy={name} custody={custody:?} day={day} site={site}"
                 ));
             };
+            activity.captures = report.captives.len();
+            if let Some(outcome) = report.outcome {
+                activity.standing = c.board_standing(plan.task, plan.context.stance, outcome);
+            }
             let choice = plan.recovers_vatborn(&report).then_some(custody);
-            let filing = choose(&next, &report, choice, policy)?;
+            let filing = if plan.raid.is_some() {
+                Filing::Account(Disclosure::Suppress)
+            } else {
+                choose(&next, &report, choice, policy)?
+            };
             action = match filing {
                 Filing::Testimony(r) => format!("{r:?}"),
                 Filing::Account(a) => format!("Bill{a:?}"),
@@ -235,6 +271,12 @@ fn trial(
                 } => {
                     delta += i64::from(payment) - i64::from(cover_up_paid) - i64::from(compensation)
                 }
+                CityEvent::Evicted { .. } => activity.evictions += 1,
+                CityEvent::Payday { wages, rent, .. } => {
+                    activity.upkeep += wages + rent;
+                    delta -= i64::from(wages + rent);
+                }
+                CityEvent::LicencePaid { amount, .. } => delta += i64::from(amount),
                 CityEvent::GrantPaid { amount } => delta += i64::from(amount),
                 CityEvent::Expose { funding_cut, .. } => delta -= i64::from(funding_cut),
                 CityEvent::IncidentIgnored { .. } => ignored += 1,
@@ -305,8 +347,13 @@ fn trial(
             ),
         ];
         let values = metrics.map(|n| n.to_string()).join(",");
+        let extra = if integrated {
+            format!(",{}", activity.columns(&c))
+        } else {
+            String::new()
+        };
         emit(format!(
-            "{seed},{name},{custody:?},{day},{site},{result},{action},{values}"
+            "{seed},{name},{custody:?},{day},{site},{result},{action},{values}{extra}"
         ));
     }
     Ok(c)
@@ -314,7 +361,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "first_act [seed count] [days] [first seed]";
+    let usage = "first_act [seed count] [days] [first seed] [--city]";
     let count = args
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
@@ -327,11 +374,21 @@ fn main() -> Result<(), String> {
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
         .map_err(|_| usage)?;
+    let integrated = match args.next().as_deref() {
+        Some("--city") => true,
+        None => false,
+        _ => return Err(usage.into()),
+    };
+    let extra = if integrated {
+        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened"
+    } else {
+        ""
+    };
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
     println!(
-        "seed,policy,custody,day,site,result,filing,funds,secrecy,pax,panorama,senate,amarant,caisson,friendly,hostile,taps,b42,returnees,assessment,u3,u8,warned,contact,volunteer,ignored,roster,missing,spread,rooms,trust,inspector,offers,breach,okoro,das"
+        "seed,policy,custody,day,site,result,filing,funds,secrecy,pax,panorama,senate,amarant,caisson,friendly,hostile,taps,b42,returnees,assessment,u3,u8,warned,contact,volunteer,ignored,roster,missing,spread,rooms,trust,inspector,offers,breach,okoro,das{extra}"
     );
     for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
         for (policy, custody) in Route::ALL
@@ -341,7 +398,19 @@ fn main() -> Result<(), String> {
             .map(|p| (p, SpecimenChoice::Retain))
             .chain([(Policy::Allies, SpecimenChoice::Return)])
         {
-            trial(seed, days, policy, custody, |row| println!("{row}"))?;
+            if integrated
+                && (custody == SpecimenChoice::Return
+                    || !matches!(
+                        policy,
+                        Policy::Allies | Policy::Fixed(Route::Pax | Route::Senate)
+                    ))
+            {
+                continue;
+            }
+            trial(seed, days, policy, custody, integrated, |row| {
+                println!("{row}")
+            })
+            .map_err(|e| format!("seed {seed} {policy:?}: {e}"))?;
         }
     }
     Ok(())
@@ -352,9 +421,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn city_mode_runs_management_after_filing_and_keeps_daily_rows() -> Result<(), String> {
+        let mut rows = Vec::new();
+        let c = trial(
+            1,
+            2,
+            Policy::Fixed(Route::Pax),
+            SpecimenChoice::Retain,
+            true,
+            |row| rows.push(row),
+        )?;
+        assert_eq!(c.day(), 3);
+        assert_eq!(rows.len(), 3);
+        for (day, row) in rows.iter().enumerate() {
+            assert_eq!(row.split(',').count(), 52);
+            assert!(row.starts_with(&format!("1,Pax,Retain,{day},")));
+        }
+        assert_eq!(
+            c.headquarters().status(Room::Quarters, c.day()),
+            RoomStatus::Open
+        );
+        Ok(())
+    }
+
+    #[test]
     fn connected_opening_settles_before_the_first_city_day() -> Result<(), String> {
         let mut rows = Vec::new();
-        let city = trial(1, 1, Policy::Allies, SpecimenChoice::Retain, |row| {
+        let city = trial(1, 1, Policy::Allies, SpecimenChoice::Retain, false, |row| {
             rows.push(row)
         })?;
         assert_eq!(city.day(), 2);

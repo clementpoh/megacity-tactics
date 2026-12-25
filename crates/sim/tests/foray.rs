@@ -308,3 +308,36 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn an_inquiry_expires_even_a_four_day_case_once() {
+    use sim::{outposts::Outpost, projects::Project};
+    let mut c = Campaign::prototype().0;
+    c.lease(Outpost::Workshop).unwrap();
+    c.research(Project::Signals).unwrap();
+    let d = Outpost::Workshop.district();
+    for _ in 0..60 {
+        if c.incident(d).is_some_and(|case| case.days_left == 4) {
+            let site = Building::all()
+                .find(|&b| b.district() == d && c.can_raid(b, Goal::Gear).is_ok())
+                .unwrap();
+            let plan = c.raid(site, Goal::Gear, &SQUAD).unwrap();
+            let mut filed = report(&c, plan, Outcome::SquadWon);
+            filed.heat_added = sim::heat::INQUIRY_AT;
+            let news = c.debrief(&filed).unwrap();
+            assert!(c.closed_for(d).is_some());
+            assert_eq!(c.incident(d), None);
+            assert_eq!(
+                news.iter()
+                    .filter(
+                        |e| matches!(e,CityEvent::IncidentIgnored{district,..} if *district == d)
+                    )
+                    .count(),
+                1
+            );
+            return;
+        }
+        c.wait().unwrap();
+    }
+    panic!("no extended case");
+}

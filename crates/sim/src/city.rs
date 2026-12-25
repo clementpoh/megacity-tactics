@@ -102,7 +102,7 @@ pub fn invitation(standing: i32) -> Option<Stance> {
 /// Funding the agency starts with.
 pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
-pub const DAILY_GRANT: i32 = 5;
+pub const DAILY_GRANT: i32 = 10;
 pub const VICTORY_PAYMENT: i32 = 20;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
@@ -881,10 +881,17 @@ impl Campaign {
             .ok_or(CityError::RoomUnavailable)?;
         self.commission_works(Order::Build { depth, bay, room })
     }
-    fn crew_free(&self) -> Result<(), CityError> {
+    /// All ordinary HQ orders pause at the door. Dispatch and standing aside
+    /// have their own checks so the player can always resolve the raid.
+    fn office_available(&self) -> Result<(), CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()
+    }
+
+    fn crew_free(&self) -> Result<(), CityError> {
+        self.office_available()?;
         if self.headquarters.busy() {
             return Err(CityError::CrewBusy);
         }
@@ -944,9 +951,7 @@ impl Campaign {
     }
 
     fn hire(&mut self, offer: Option<Soldier>, introduce: bool) -> Result<Soldier, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let candidate = offer.ok_or(CityError::RosterFull)?;
         if self.aid_available() {
             self.pressure.aid_due = true;
@@ -1023,18 +1028,13 @@ impl Campaign {
 
     /// Let a day pass without a mission.
     pub fn wait(&mut self) -> Result<Vec<CityEvent>, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        self.door_clear()?;
+        self.office_available()?;
         self.cells_ready()?;
         Ok(self.pass_day(true))
     }
     /// Old journal entries keep their original grant and incident sequence.
     pub fn wait_legacy(&mut self) -> Result<Vec<CityEvent>, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         Ok(self.pass_day(false))
     }
 
@@ -1463,7 +1463,6 @@ impl Campaign {
             return Err(CityError::WrongSquad);
         }
         let mut events = Vec::new();
-        self.treat_wounded(&mut events);
         if let Some(gear) = report.gear.as_ref().filter(|_| plan.salvage) {
             self.restock(gear, &mut events);
         }
@@ -1474,6 +1473,7 @@ impl Campaign {
         if let Some(defence) = plan.raid {
             // Nobody outside owns the office or files a report on it, so there is no fee,
             // no cover-up and no standing to settle.
+            self.treat_wounded(&mut events);
             self.settle_raid(defence, report, &mut events);
             events.extend(self.end_day(MISSION_HOURS, true, None));
             self.take_in(plan, report, None, false, &[], &mut events);
@@ -1544,6 +1544,9 @@ impl Campaign {
         } else {
             0
         };
+        // The clinic's disclosure affects tomorrow's fee and hearings.
+        // Resolve the dispatch terms first, before any treatment leaks.
+        self.treat_wounded(&mut events);
         match raid {
             Some(raid) if outcome == crate::battle::Outcome::SquadWon => {
                 self.collect_haul(plan, raid, &mut events);
@@ -1562,6 +1565,7 @@ impl Campaign {
         let change = report.standing;
         let standing = change
             .total()
+            .saturating_add(self.board_standing(plan.task, plan.context.stance, outcome))
             .saturating_add(ward.map_or(0, |r| r.standing()))
             .saturating_add(custody.map_or(0, SpecimenChoice::standing));
         let delta = route
@@ -1622,6 +1626,11 @@ impl Campaign {
                 }
                 Fallout::Inquiry => {
                     self.closed.insert(plan.district, INQUIRY_DAYS);
+                    // A raid leaves the local case on the map. Close it via the
+                    // usual expiry path, even with Signals and a nearby lease.
+                    if let Some(case) = self.incidents.get_mut(&plan.district) {
+                        case.days_left = 0;
+                    }
                     events.push(CityEvent::InquiryOpened {
                         district: plan.district,
                         days: INQUIRY_DAYS,
@@ -1677,6 +1686,8 @@ impl Campaign {
             events.push(CityEvent::PatrolsEquipped(grade));
         }
         self.advance_research(&mut events);
+        // Postpone even work due this morning before checking for completion.
+        self.hold_up_work();
         self.advance_web(&mut events);
         self.advance_sharing(&mut events);
         self.advance_questions(&mut events);
@@ -1763,7 +1774,6 @@ impl Campaign {
         self.settle_accounts(&mut events);
         self.collect_loan(&mut events);
         self.advance_friends(&mut events);
-        self.hold_up_work();
         self.advance_raids(&mut events);
 
         let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;

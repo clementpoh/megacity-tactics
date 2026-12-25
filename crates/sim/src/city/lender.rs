@@ -135,9 +135,7 @@ impl Campaign {
     }
 
     pub fn can_borrow(&self) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.lender_open() || self.lender.loan.is_some() || self.funding >= SHORT_OF_FUNDS {
             return Err(CityError::NoLoan);
         }
@@ -156,9 +154,7 @@ impl Campaign {
 
     /// Pay the loan off before its day.
     pub fn repay(&mut self) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let loan = self.lender.loan.ok_or(CityError::NoLoan)?;
         if self.funding < loan.owed {
             return Err(CityError::InsufficientFunds);
@@ -171,9 +167,7 @@ impl Campaign {
 
     /// Use the proof. It happens at once and cannot be undone.
     pub fn settle_lender(&mut self, verdict: LenderVerdict) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.lender_proven() || self.lender.verdict.is_some() {
             return Err(CityError::NoVerdict);
         }

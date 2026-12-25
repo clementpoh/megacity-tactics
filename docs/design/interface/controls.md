@@ -42,6 +42,8 @@ The city map uses 1 to 4 to answer a district call (with squad review for person
 
 When a [day passes on the map](../campaign.md#watching-a-day-pass), any key or click skips to the morning. That press does nothing else.
 
+At headquarters, **Directory** opens the five groups of desks. Select **Applicant** under Personnel to review a hire. Esc from the directory returns to the ledger.
+
 The [field team report](../soldiers.md#in-the-campaign) scrolls with the wheel, **Page Up** and **Page Down**, or **,** and **.** using the floor bindings. The filing choices stay in place.
 
 At a campaign debrief with a bill, **1** or **Enter** suppresses, **2** selects disclosure and **3** publishes. If there is testimony, **2** first opens the [recipient previews](../campaign.md#who-gets-the-testimony). File with **1** for Pax, **2** for Panorama or **3** for the Senate. **Esc** or **Back** returns to the prices and keeps any pending custody choice. An injury-only bill needs no second selection. A zero bill has one **File report** button.

@@ -132,9 +132,7 @@ impl Campaign {
     /// Whether the Bureau can license `pattern` today, and for how much. The error is the
     /// first thing in the way.
     pub fn can_license(&self, pattern: Project) -> Result<i32, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let maker = Self::licensor(pattern).ok_or(CityError::NoProject)?;
         if self.can_make(pattern) || matches!(self.project(pattern), ProjectStatus::Working(_)) {
             return Err(CityError::NoProject);

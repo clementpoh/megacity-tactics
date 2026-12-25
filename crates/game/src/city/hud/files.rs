@@ -4,6 +4,7 @@ pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
+mod directory;
 mod foray;
 mod laboratory;
 pub(in crate::city) mod lender;
@@ -1098,11 +1099,16 @@ impl Layout {
                         if short { 22. } else { 28. },
                         WHITE,
                     );
+                    self.button(p, Action::Directory, "Directory");
                     if c.returnees().is_some() {
                         self.button(p, Action::Returnees, "The Returnees · 06:42");
                     } else {
-                        let motto = "VIGIL  /  So that the city may sleep.";
-                        p.spawn(self.label(motto, 14., SEAL, true));
+                        p.spawn(self.label(
+                            "VIGIL  /  So that the city may sleep.",
+                            14.,
+                            SEAL,
+                            true,
+                        ));
                     }
                 });
                 p.spawn(Node {

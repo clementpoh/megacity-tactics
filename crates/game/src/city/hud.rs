@@ -88,6 +88,7 @@ impl OfficePage {
 pub(super) enum OfficePage {
     #[default]
     Roster,
+    Directory,
     Returnees,
     Knacks,
     /// The second page of knacks.
@@ -192,6 +193,7 @@ pub(super) enum Action {
     Equip(sim::equipment::Item),
     Buy(sim::equipment::Item),
     Roster,
+    Directory,
     Rooms,
     Visit,
     Laboratory,
@@ -1504,6 +1506,13 @@ pub(super) fn show_city(
                         if !choosing {
                             let changes = standing::forecast(&names, &city.campaign, &after, report.standing.faction);
                             ui.tally(p, Symbol::Standing, changes, 13., WHITE, false);
+                            let bonus = report.outcome.map_or(0, |outcome| city.campaign.board_standing(plan.task,plan.context.stance,outcome));
+                            if bonus > 0 {
+                                p.spawn(ui.label(format!("Includes +{bonus} for requested {}",plan.task.name()),13.,MINT,false));
+                            }
+                            for note in events.iter().filter_map(|e| standing::consequence(&after, e)) {
+                                p.spawn(ui.label(note,13.,GOLD,false));
+                            }
                         }
                         for event in &events {
                             if let CityEvent::SupportSettled { support, saved } = *event {
@@ -1583,6 +1592,10 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if selection.office == OfficePage::Directory {
+            ui.directory(&mut commands, &city);
+            return;
+        }
         if let OfficePage::Rooms(index) = selection.office {
             ui.rooms(&mut commands, &city.campaign, index);
             return;

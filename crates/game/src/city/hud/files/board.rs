@@ -607,7 +607,8 @@ impl Layout {
         });
         p.spawn(self.label(
             format!(
-                "Field teams know what to look for. Each finished board makes Investigation and Containment wins clear {REVELATION_RELIEF} more spread, now {} in all.",
+                "From the next mission, requested {} wins earn +{} host standing. Investigation and Containment wins clear {REVELATION_RELIEF} more spread, now {} in all.",
+                board.contract().name(),sim::boards::BOARD_STANDING,
                 c.revelation_relief()
             ),
             14.,

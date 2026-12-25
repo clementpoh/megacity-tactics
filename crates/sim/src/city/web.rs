@@ -127,9 +127,7 @@ impl Campaign {
 
     /// Whether `project` can start today. The error is the first thing in the way.
     pub fn can_research(&self, project: Project) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if self.project(project) != ProjectStatus::Open {
             return Err(CityError::NoProject);
         }
@@ -382,9 +380,7 @@ impl Campaign {
     }
 
     fn quote(&self, item: Item) -> Result<(makers::Maker, i32), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if self.supply(item) == Supply::Unlimited {
             return Err(CityError::NotForSale);
         }
@@ -427,9 +423,7 @@ impl Campaign {
 
     /// Operate on one agent. They keep the grafts for good.
     pub fn graft(&mut self, id: SoldierId) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.researched(Project::MuscleGrafts) {
             return Err(CityError::NotInvented);
         }
@@ -443,9 +437,7 @@ impl Campaign {
 
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.
     pub fn equip(&mut self, id: SoldierId, item: Item) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let carried = self
             .roster
             .members()

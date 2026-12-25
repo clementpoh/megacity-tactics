@@ -489,7 +489,8 @@ fn simulate(
             m.loans += 1;
             m.traded += i64::from(sim::city::LOAN);
         }
-        while policy != Policy::Passive
+        while city.raid_today().is_none()
+            && policy != Policy::Passive
             && city.roster().members().len() < sim::soldiers::STARTING_AGENTS
             && (city.funding() >= sim::soldiers::RECRUIT_COST || city.aid_available())
         {
@@ -649,6 +650,7 @@ fn simulate(
                     loud: matches!(policy, Policy::Aggressive | Policy::LoudPublish),
                     first_out: variant == Variant::FirstOut,
                     continuous: false,
+                    capture: false,
                 },
                 format_args!("policy={policy:?} day={day} pacing={pacing:?} variant={variant:?}"),
             )? {
@@ -1118,7 +1120,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (7, 3, 7)
+            (7, 4, 7)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;

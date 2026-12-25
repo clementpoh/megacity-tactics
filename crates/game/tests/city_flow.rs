@@ -2075,7 +2075,7 @@ fn legacy_waits_survive_upgrading_and_new_days_use_the_new_grant() {
     tap(&mut game, KeyCode::Space);
     let mut restored = app();
     megacity_tactics::saves::install(&mut restored, path).unwrap();
-    assert_eq!(city(&restored).campaign.funding(), 235);
+    assert_eq!(city(&restored).campaign.funding(), 240);
     assert_eq!(city(&restored).campaign, city(&game).campaign);
 }
 

@@ -580,7 +580,8 @@ fn city_keys(
                 }
                 (
                     Screen::Office,
-                    OfficePage::Rooms(_)
+                    OfficePage::Directory
+                    | OfficePage::Rooms(_)
                     | OfficePage::Laboratory
                     | OfficePage::Research(_)
                     | OfficePage::Staff(_)
@@ -604,12 +605,18 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if click == Some(Action::Directory) {
+                selection.office = OfficePage::Directory;
+                city.refusal = None;
+                return;
+            }
             if matches!(
                 selection.office,
                 OfficePage::Roster
                     | OfficePage::Knacks
                     | OfficePage::Fieldwork
                     | OfficePage::Streetcraft
+                    | OfficePage::Directory
             ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
                 selection.office = OfficePage::Rooms(0);
@@ -823,6 +830,7 @@ fn city_keys(
                         | OfficePage::Fieldwork
                         | OfficePage::Streetcraft
                         | OfficePage::Laboratory
+                        | OfficePage::Directory
                 )
                 && city.campaign.returnees().is_some()
             {
@@ -1970,6 +1978,49 @@ mod tests {
         let world = app.world_mut();
         let mut text = world.query::<&Text>();
         text.iter(world).map(|t| t.0.clone()).collect()
+    }
+
+    #[test]
+    fn directory_opens_each_desk_without_issuing_orders() {
+        let app = city_app();
+        let city = app.world().resource::<CityLayer>();
+        let c = &city.campaign;
+        let applicant = c.roster().candidate(c.day()).unwrap().id;
+        for action in [
+            Action::Office,
+            Action::Mail,
+            Action::Roster,
+            Action::Staff,
+            Action::Personnel(applicant),
+            Action::Catalogue(city.bookmarks.opening(c)),
+            Action::ResearchDesk,
+            Action::Laboratory,
+            Action::CaseBoard,
+            Action::Outposts,
+            Action::Rooms,
+            Action::Back,
+        ] {
+            let mut app = city_app();
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(&mut app, Action::Office);
+            click(&mut app, Action::Directory);
+            let text = hud_text(&mut app);
+            for heading in [
+                "Operations",
+                "Personnel",
+                "Research",
+                "Intelligence",
+                "Facilities",
+            ] {
+                assert!(text.iter().any(|s| s == heading));
+            }
+            click(&mut app, action);
+            let selection = app.world().resource::<Selection>();
+            assert!(
+                selection.screen != Screen::Office || selection.office != OfficePage::Directory
+            );
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        }
     }
 
     #[test]

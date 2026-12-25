@@ -545,6 +545,13 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
 /// that what is played from here can stand in for an older journal.
 fn repack(app: &App, path: &std::path::Path) {
     let mut packed = campaign(app).clone();
+    // The Tomas fixture will be read as v24. Play the commands with that
+    // patrol and salvage policy from the start, before recording either hash.
+    if lost_tomas(app) {
+        packed.recall_issue().unwrap();
+        packed.recall_crew().unwrap();
+        packed.recall_salvage().unwrap();
+    }
     packed.recall_spread().unwrap();
     let plan = packed.recall_fieldcraft().unwrap();
     let start = state_hash(&packed.start_operation(plan));
@@ -554,6 +561,11 @@ fn repack(app: &App, path: &std::path::Path) {
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
     attempt.remove("streetcraft");
+    if lost_tomas(app) {
+        for field in ["issued", "named", "salvage"] {
+            attempt.remove(field);
+        }
+    }
     attempt.remove("fieldcraft");
     attempt.insert("start_hash".into(), start.into());
     attempt.insert("hash".into(), start.into());

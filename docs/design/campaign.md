@@ -55,7 +55,7 @@ The map only repeats what the ward panel says in numbers. It gives away nothing 
 
 | Measure | Scope | Why it matters |
 | --- | --- | --- |
-| Funding | Bureau | Starts at 200. A daily grant of 5, victory fees, hires, office work and report costs share the balance. |
+| Funding | Bureau | Starts at 200. A daily grant of 10, victory fees, hires, office work and report costs share the balance. |
 | Standing | Bureau with each faction | At +6 or higher a host requests help. It also [sells and leases for less](alliances.md). Standing stops at +20 and −20. At −6 or below entry is uninvited. Between them the seed decides. The invitation locks when the case opens. |
 | Scrutiny | Current mission | Starts with district heat. Public disruption can call the press and raises the price of suppression. [Civilian and press rules](tactical.md#witnesses-collateral-and-civilians) |
 | Heat | District | New mission scrutiny and disclosure add heat. Crossing 12 costs 60 funding. Crossing 18 closes the district for three days including the mission day. Heat falls by 1 each day after crossings. |
@@ -94,7 +94,9 @@ Secrecy **at dispatch** sets the victory fee. Above 40 it pays 20. At 40 or belo
 | Selective · 3 · Senate | A classified brief pays 10 immediately, even on defeat | Senate +2, Panorama −2 | Offset up to 30 of the next mission’s exposé cut |
 | Publish | Horror testimony goes on the public record | Host −3, Senate −1 | None |
 
-The host is the faction at the mission site. Add its response to the normal mission result. A referral to Pax on a Pax case gives +2 − 1 = +1. Custody shows the Amarant adjustment for the body alone. A final filing preview shows the host and every other faction whose balance changes, once each. It compares current standing with standing after settlement, including losses and any other calls expiring that day. Friendly, neutral and hostile labels mark threshold crossings. Existing invitations stay fixed. A Senate stipend is separate from the victory fee and any custody payment.
+A [completed board](research.md#case-boards) earns the Bureau +2 standing with a host that requested and received help. Win a Rescue after The Source, Containment after Wellspring or Investigation after Outside. Each applies from the next mission onward, even if the case was already on the map. Squad review shows the opportunity and the filing preview includes the bonus. Filing still has its own political cost.
+
+The host is the faction at the mission site. Add its response to the normal mission result. A referral to Pax on a Pax case gives +2 − 1 = +1. Custody shows the Amarant adjustment for the body alone. A final filing preview shows the host and every other faction whose balance changes, once each. It compares current standing with standing after settlement, including losses and any other calls expiring that day. Friendly, neutral and hostile labels mark threshold crossings. Existing invitations stay fixed. A concrete filing also previews clinic treatment, payday, late rent, an eviction and any work lost there, or a raid warning or arrival when applicable. Clinic notes affect future fees and hearings. They cannot lower the fee for the case just played. A Senate stipend is separate from the victory fee and any custody payment.
 
 The next settled mission spends the offer, even on defeat or when it saves nothing. Waiting, restarting and reviewing the forecast leave it intact. The new offer starts after the old one settles. Pax cannot remove existing district heat or the extra filing heat. Panorama never covers injuries. For a bill of 30 including 21 in injuries, Selective charges 15, with 11 reserved for injuries after rounding. Panorama can pay only 15 − 11 = 4. A Senate brief cannot protect its own filing.
 
@@ -127,6 +129,8 @@ Press **B** to see VIGIL. The restoration ledger and staff list flank the office
 | Ground | Dispatch | Briefing room | Caretaker's office |
 | Basement 1 | Quarters | Infirmary | Workshop |
 | Basement 2 | Laboratory | Evidence office | Containment |
+
+Open **Directory** on the ledger to check urgent cases, the next payroll and the current board. Use Operations for the map or mail, Personnel for hiring and records, Research for projects and evidence, Intelligence for case files, and Facilities for rooms and leases. Open **Applicant** to review the next field hire without paying. Hiring remains an optional HQ order. Dispatch needs no additional decision.
 
 Dispatch and all three centre rooms are open on day one. The briefing room counts districts with active incidents, the infirmary counts agents still recovering and the evidence office counts creature files in the [catalogue](interface/catalogue.md). These rooms have no fees or assigned staff.
 

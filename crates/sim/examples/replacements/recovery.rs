@@ -237,10 +237,21 @@ mod tests {
             assert!(city.researched(Project::Training));
             assert_eq!(city.roster().missing().is_empty(), setup == Setup::Staffed);
             assert_eq!(city.memorial().count() == 4, setup == Setup::Staffed);
-            assert!(city.aid_available());
+            // Three grants now leave enough for one paid hire. Starting
+            // another study first puts the same empty roster below the cutoff.
+            let mut short = city.clone();
+            accepted(short.research(Project::Signals))?;
+            assert!(short.funding() < RECRUIT_COST && short.aid_available());
+            let balance = short.funding();
+            accepted(short.recruit())?;
+            assert_eq!(short.funding(), balance);
+            assert!(short.aid_due() && !short.aid_available());
+
             let funds = city.funding();
+            assert!(funds >= RECRUIT_COST && !city.aid_available());
             accepted(city.recruit())?;
-            assert_eq!(city.funding(), funds);
+            assert_eq!(city.funding(), funds - RECRUIT_COST);
+            assert!(!city.aid_due());
             assert_eq!(city.roster().ready(city.day()).count(), 1);
             assert!(!city.aid_available());
         }

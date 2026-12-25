@@ -30,6 +30,7 @@ pub(super) fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
             Task::Rescue | Task::Evacuation => {
                 for c in b.crowd().present() {
                     if (task == Task::Rescue && c.id() != STAFF)
+                        || c.role() == sim::civilians::Role::Press
                         || c.movement() != Movement::Staying
                     {
                         continue;

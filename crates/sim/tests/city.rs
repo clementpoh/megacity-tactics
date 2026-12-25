@@ -491,7 +491,7 @@ fn reputation_changes_future_invitations_at_the_property_owner() {
 }
 
 #[test]
-fn restoring_the_office_on_grants_alone_takes_twenty_five_days() {
+fn restoring_the_office_on_grants_alone_takes_thirteen_days() {
     use sim::headquarters::{Room::*, RoomStatus};
     let (mut c, _) = Campaign::prototype();
     let day = c.day();
@@ -499,15 +499,15 @@ fn restoring_the_office_on_grants_alone_takes_twenty_five_days() {
         c.restore(room).expect("funded work");
         c.wait().expect("construction day");
     }
-    for _ in 0..20 {
+    for _ in 0..8 {
         c.wait().expect("saving up");
     }
     assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
-    c.wait().expect("twenty-fourth grant");
+    c.wait().expect("twelfth grant");
     c.restore(Containment).expect("last room");
     assert_eq!(c.funding(), 0);
     c.wait().expect("completion day");
-    assert_eq!(c.day() - day, 25);
+    assert_eq!(c.day() - day, 13);
     assert_eq!(
         c.headquarters().status(Containment, c.day()),
         RoomStatus::Open
@@ -1102,7 +1102,7 @@ mod testimony {
                 ..
             }
         )));
-        assert_eq!(c.funding(), START_FUNDING + 20 + 10 - 15 - 60 + 5);
+        assert_eq!(c.funding(), START_FUNDING + 20 + 10 - 15 - 60 + DAILY_GRANT);
         let mut next = witness(&mut c, EXPOSE_AT);
         let mut quiet = c.clone();
         let events = c.debrief_with(&next, Testimony(Suppress)).unwrap();

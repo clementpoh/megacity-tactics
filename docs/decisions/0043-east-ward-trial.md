@@ -34,7 +34,7 @@ The tunable values in `battle/ward.rs` are `REGISTER_AP` (1 AP per collection, r
 
 ## Filing and the morning edition
 
-Preview each available filing by settling a fresh, isolated day with the existing [mission accounting](0035-mission-consequences.md) and [campaign pressure](0038-campaign-pressure.md). The trial starts with 200 funds, 100 secrecy and no competing calls. Apply the receipt before advancing the day. Include the 5 grant, 20 on victory, compensation, filing cost, secrecy and any fallout before showing morning figures.
+Preview each available filing by settling a fresh, isolated day with the existing [mission accounting](0035-mission-consequences.md) and [campaign pressure](0038-campaign-pressure.md). The trial starts with 200 funds, 100 secrecy and no competing calls. Apply the receipt before advancing the day. Include the 10 grant, 20 on victory, compensation, filing cost, secrecy and any fallout before showing morning figures.
 
 | Filing | Cost against the full bill | Extra heat | Official account |
 | --- | --- | --- | --- |
