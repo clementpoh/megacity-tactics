@@ -203,8 +203,10 @@ Light on purpose. The numbers and details are Claude's picks.
 - **No standing meter.** Nine factions already make 36 pairs, and a tenth full faction would make 45. A group has its grudge, its usual client and at most one deal with the Bureau.
 - **The Ferrymen sell to you (built).** They stock the [scarce guns and plate](equipment.md#makers-and-sellers): the marksman rifle, the shotgun, the suppressed pistol and Caisson plate. Each costs 25 funds, against 15 from the maker. They never refuse, ask nothing about standing and give no friend's price. Nobody hears about it.
     - The maker is always cheaper, so an item's card only mentions them once its maker refuses you. The same key buys from whoever is selling.
-    - **Restricted technology is not on sale yet.** Clement asked on 2026-12-25 to restrict some technology, and to let the Ferrymen have it after two or three weeks in scarce numbers. *Proposed:* from day 15, one item a week that a faction makes and may refuse to sell, a different one each week, at 50 funds. That covers friends-only items, the cell carbine, and things for the belt or back.
-    - **Some things they can never get:** technology developed from creatures and the Bureau's own inventions, because nobody else makes them. *Proposed.*
+    - **One restricted item a week (built).** Clement asked on 2026-12-25 to restrict some technology, and to let the Ferrymen have it after two or three weeks in scarce numbers. From day 15 they have one restricted item each week at 50 funds. Once you buy it there is nothing more until the next week, and one you leave is gone when the week ends.
+    - **What it can be.** One of fifteen, all made by factions that can refuse to sell them: the sealed suit, the cell carbine, the breaching charge, the jammer, the field stim, the medical pack, and the nine items that [each faction keeps for its friends](gear-range.md). They come in a fixed order that starts at a different place in each campaign, so nobody sees them all in one.
+    - **How you find out.** The equipment screen says what they have this week and what it costs, unless its maker still sells it to you for less.
+    - **Some things they can never get:** technology developed from creatures and the Bureau's own inventions, because nobody else makes them.
     - **Not built:** selling to them. Anything the Bureau sold could come back in enemy hands ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)).
 - **Damage follows the culprit (built for sabotage).** The Bureau does not pay for a main that the [Sumpers](#sumpers) break.
 - **A cover story.** The city already blames gangs for what it would rather not discuss. "It was the Sumpers" can explain a flooded floor that had something else in it.
@@ -226,7 +228,7 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 3. **Evenhand (built).**
 4. **Ferrymen and their market (built).**
 5. **Old Garrison (built).**
-6. **Restricted goods from the Ferrymen.** Agreed, not built.
+6. **Restricted goods from the Ferrymen (built).**
 
 ## Open
 

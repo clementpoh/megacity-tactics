@@ -399,8 +399,12 @@ fn cards(c: &Campaign, slot: Slot) -> Vec<(Item, Supply)> {
     Item::all()
         .filter(|item| item.slot() == slot)
         .map(|item| (item, c.supply(item)))
-        // A friend may sell what the Bureau cannot make yet.
-        .filter(|&(item, supply)| !matches!(supply, Supply::Locked(_)) || c.price(item).is_some())
+        // A friend or a smuggler may sell what the Bureau cannot make yet.
+        .filter(|&(item, supply)| {
+            !matches!(supply, Supply::Locked(_))
+                || c.price(item).is_some()
+                || c.smuggled_price(item).is_some()
+        })
         .collect()
 }
 
@@ -485,16 +489,34 @@ fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
     Some((offer_line(c, maker, price, refused), refused.is_none()))
 }
 
-/// Whether the buying line for `item` goes to the Ferrymen today, because its maker refuses.
-/// They cost more, so they are not mentioned while the maker still sells.
+/// Whether the buying line for `item` goes to the Ferrymen today, because nobody else sells
+/// it to the Bureau. They cost more, so they are not mentioned while a maker still does.
 pub(in crate::city) fn from_ferrymen(c: &Campaign, item: Item) -> bool {
-    c.can_buy(item) == Err(CityError::SupplierRefuses) && sim::makers::market_price(item).is_some()
+    let refused = matches!(
+        c.can_buy(item),
+        Err(CityError::SupplierRefuses | CityError::NotForSale)
+    );
+    refused && c.smuggled_price(item).is_some()
+}
+
+/// What to say about their restricted item before anyone finds its card.
+fn tip(c: &Campaign) -> Option<String> {
+    let item = c
+        .restricted_goods()
+        .filter(|&item| from_ferrymen(c, item))?;
+    let price = c.smuggled_price(item)?;
+    let thing = branded(c, item);
+    Some(format!(
+        "The Ferrymen have one {thing} this week · {price} funds"
+    ))
 }
 
 /// Their line under the maker's refusal, and whether the Bureau can pay.
 fn market(c: &Campaign, item: Item) -> Option<(String, bool)> {
-    let price = sim::makers::market_price(item).filter(|_| from_ferrymen(c, item))?;
-    let line = format!("Buy from the Ferrymen · {price} funds · No questions");
+    let price = c.smuggled_price(item).filter(|_| from_ferrymen(c, item))?;
+    let scarce = c.restricted_goods() == Some(item.stored());
+    let note = if scarce { "Only one" } else { "No questions" };
+    let line = format!("Buy from the Ferrymen · {price} funds · {note}");
     Some(match c.can_smuggle(item) {
         Ok(_) => (line, true),
         Err(error) => (format!("{line} · {}", explain(error)), false),
@@ -871,6 +893,9 @@ impl Layout {
             if let Some(note) = note {
                 p.spawn(self.label(note, 14., INK, false));
             }
+            if let Some(tip) = tip(&city.campaign).filter(|_| rack.card.is_none()) {
+                p.spawn(self.label(tip, 14., GREEN, true));
+            }
             let Some(card) = rack.card else { return };
             let maker = offer(&city.campaign, card).map(|line| (line, Action::Buy(card)));
             let ferrymen = market(&city.campaign, card).map(|line| (line, Action::Smuggle(card)));
@@ -957,21 +982,27 @@ impl Layout {
                     );
                 });
             }
-            p.spawn(row(6.)).with_children(|p| {
-                // Rows of five leave no width for the maker, whose crest is in the corner.
-                let (text, size) = if tight {
-                    (name(item).to_owned(), 13.)
-                } else {
-                    (branded(&city.campaign, item), 15.)
+            // Rows of five leave no width for the maker, whose crest is in the corner.
+            let (text, size) = if tight {
+                (name(item).to_owned(), 13.)
+            } else {
+                (branded(&city.campaign, item), 15.)
+            };
+            p.spawn((
+                self.label(text, size, INK, true),
+                TextLayout::justify(Justify::Center),
+            ));
+            // In the corner opposite the crest, because the longest names fill the card.
+            if city.bookmarks.new_gear(&city.campaign, item) {
+                let corner = Node {
+                    position_type: PositionType::Absolute,
+                    top: px(6),
+                    right: px(8),
+                    ..default()
                 };
-                p.spawn((
-                    self.label(text, size, INK, true),
-                    TextLayout::justify(Justify::Center),
-                ));
-                if city.bookmarks.new_gear(&city.campaign, item) {
-                    p.spawn(self.label("NEW", 13., SEAL, true));
-                }
-            });
+                p.spawn(corner)
+                    .with_child(self.label("NEW", 13., SEAL, true));
+            }
             if !brief {
                 p.spawn((
                     self.label(effect(&city.campaign, item), 13., INK, false),
@@ -1075,6 +1106,38 @@ mod tests {
         // They have no ordinary carbines, and nothing from makers who still sell.
         assert_eq!(market(&c, Item::Main(MainWeapon::Carbine)), None);
         assert_eq!(market(&c, Item::Armour(Armour::Plate)), None);
+    }
+
+    #[test]
+    fn a_restricted_item_is_announced_and_offered_until_it_is_sold() {
+        let (mut c, _) = Campaign::prototype();
+        c.preserve_escape_from(10_000);
+        let suit = Item::Armour(Armour::SealedSuit);
+        let listed = |c: &Campaign| cards(c, Slot::Armour).iter().any(|(i, _)| *i == suit);
+        assert!(!listed(&c) && tip(&c).is_none());
+        while c.restricted_goods() != Some(suit) || c.funding() < sim::makers::RESTRICTED_PRICE {
+            // While a maker sells it for less, nobody mentions the Ferrymen.
+            if let Some(goods) = c.restricted_goods()
+                && !matches!(
+                    c.can_buy(goods),
+                    Err(CityError::SupplierRefuses | CityError::NotForSale)
+                )
+            {
+                assert_eq!((tip(&c), market(&c, goods)), (None, None));
+            }
+            c.wait().unwrap();
+        }
+        assert!(listed(&c));
+        assert_eq!(
+            tip(&c).unwrap(),
+            "The Ferrymen have one Conservancy sealed suit this week · 50 funds"
+        );
+        assert_eq!(offer(&c, suit), None);
+        let line = "Buy from the Ferrymen · 50 funds · Only one";
+        assert_eq!(market(&c, suit), Some((line.into(), true)));
+        c.smuggle(suit).unwrap();
+        assert!(listed(&c), "it is in the stores now");
+        assert_eq!((tip(&c), market(&c, suit)), (None, None));
     }
 
     #[test]
