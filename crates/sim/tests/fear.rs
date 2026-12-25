@@ -6,8 +6,7 @@ mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{
-    Awareness, CRASH_RADIUS, Civilian, CivilianId, LEVEL_NOISE, Movement, Nature,
-    PANIC_RADIUS,
+    Awareness, CRASH_RADIUS, Civilian, CivilianId, LEVEL_NOISE, Movement, Nature, PANIC_RADIUS,
 };
 use sim::grid::{
     Embedded, EmbeddedSystem, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder,

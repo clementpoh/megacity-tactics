@@ -5,8 +5,8 @@ use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::grid::{
-    DamageOutcome, EmbeddedSystem, FIRE_PART_DAMAGE, GAS_TANK_BLAST, GridPos,
-    MapPart, PartKind, Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid,
+    DamageOutcome, EmbeddedSystem, FIRE_PART_DAMAGE, GAS_TANK_BLAST, GridPos, MapPart, PartKind,
+    Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid,
 };
 use sim::replay::{Command as ReplayCommand, SimState, apply};
 use sim::scrutiny::{BURST, EXPLOSION_ROUND, INJURY};

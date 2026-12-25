@@ -16,8 +16,7 @@ use sim::{
     events::{Event, apply_with_events_decided},
     fog::Facing,
     grid::{
-        Embedded, EmbeddedSystem, FactionId, MapPart, Material, PartKind, TileGrid,
-        TileGridBuilder,
+        Embedded, EmbeddedSystem, FactionId, MapPart, Material, PartKind, TileGrid, TileGridBuilder,
     },
     replay::{self, Command::Battle as Order, SimState, StepError, state_hash},
     results::{MissionContext, Stance, mission_report},

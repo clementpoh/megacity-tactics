@@ -58,7 +58,6 @@ fn enemy(at: GridPos) -> Unit {
 fn scene(b: TileGridBuilder, a: GridPos, target: GridPos) -> SimState {
     SimState::mission(b.build(), 4, Battle::new(vec![actor(a), enemy(target)]), 0)
 }
-#[expect(clippy::unwrap_used, reason = "A missing actor fails the scenario")]
 fn use_at(at: GridPos) -> Command {
     Command::Interact { unit: A, at }
 }

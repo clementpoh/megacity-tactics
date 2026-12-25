@@ -6,9 +6,9 @@ use sim::battle::{Battle, BattleError, Command, Side, Unit};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::events::{Event, apply_with_events};
 use sim::grid::{
-    BlastProfile, Cloud, DamageOutcome, Device, EmbeddedSystem, FOAM_ROUNDS,
-    GAS_FLASH, GAS_LEAK_ROUNDS, GAS_TANK_BLAST, GridPos, MapPart, OIL_FIRE_ROUNDS,
-    OIL_FIREBALL, Surface, TileGrid, TileGridBuilder,
+    BlastProfile, Cloud, DamageOutcome, Device, EmbeddedSystem, FOAM_ROUNDS, GAS_FLASH,
+    GAS_LEAK_ROUNDS, GAS_TANK_BLAST, GridPos, MapPart, OIL_FIRE_ROUNDS, OIL_FIREBALL, Surface,
+    TileGrid, TileGridBuilder,
 };
 use sim::los::{Obstruction, trace, trace_shot};
 use sim::replay::{Command as ReplayCommand, SimState, apply};
