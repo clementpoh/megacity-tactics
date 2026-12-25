@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: the outline under "Agreed" accepted 2026-12-25, the rest proposed. Not built
+- Status: accepted 2026-12-25. Not built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -13,13 +13,13 @@ Standing also comes quickly and has no limit. In 80 scripted campaigns, squads t
 
 ## Decision
 
-Agreed by Clement on 2026-12-25:
+The outline, agreed by Clement on 2026-12-25:
 
 - **Friends reward the Bureau:** discounts, good offers on their technology and an occasional tip-off.
 - **Allied is a new level above friendly.** The discounts are greater, "super secret tech is available", and each faction has one favour that only it can give.
 - **An alliance has a price.** Rivals cool, allies ask for favours back and refusing costs standing, so nobody can befriend all nine.
 
-Proposed by Claude, and not confirmed:
+The details, drafted by Claude and agreed by Clement later that day:
 
 - **An alliance is an agreement, not a number.** At +12 the faction asks for one thing, and doing it seals the alliance.
 - **A rival of an ally stays at +5 or below.** This one rule makes rivals cool, stops the Bureau allying with both sides of a feud, and limits it to five allies.

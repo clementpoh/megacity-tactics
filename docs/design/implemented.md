@@ -291,14 +291,14 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0056.clock | Other cases keep counting down during a raid | Built | `city.rs` | `a_raid_leaves_the_case_in_its_district_open_and_the_clock_running` | 2026-12-25 |
 | 0056.guards | The owner's own guards defend it. Proposed: a captured guard names nobody and earns no thanks | Built | `city/foray.rs`, `city/captives.rs` `is_guard` | `every_building_can_be_raided_for_either_goal_and_only_its_own_guards_defend_it`, `a_guard_taken_in_a_raid_has_nobody_to_name_and_goes_home_without_thanks` | 2026-12-25 |
 | 0056.suspect | Raid a building to seize a named suspect | Not built | none | none | 2026-12-25 |
-| 0057.discounts | Proposed: friends sell and lease for less, and allies for less again | Not built | none | none | 2026-12-25 |
-| 0057.offers | Proposed: each friendly faction makes one good offer on its technology. A friend's licence lapses below 0 standing | Not built | none | none | 2026-12-25 |
-| 0057.tips | Proposed: a friend sends a tip-off at most once a week | Not built | none | none | 2026-12-25 |
-| 0057.alliance | Proposed: at +12 a faction asks for one thing, and doing it seals an alliance | Not built | none | none | 2026-12-25 |
-| 0057.rivals | Proposed: a rival of an ally stays at +5 standing or below | Not built | none | none | 2026-12-25 |
-| 0057.favours | Proposed: each ally gives one favour at a time, then asks for one back. Refusing costs standing | Not built | none | none | 2026-12-25 |
-| 0057.secrets | Proposed: each ally lends one secret piece of technology that cannot be copied or traded | Not built | none | none | 2026-12-25 |
-| 0057.limit | Proposed: standing stops at +20 and −20 | Not built | none | none | 2026-12-25 |
+| 0057.discounts | Friends sell and lease for less, and allies for less again | Not built | none | none | 2026-12-25 |
+| 0057.offers | Each friendly faction makes one good offer on its technology. A friend's licence lapses below 0 standing | Not built | none | none | 2026-12-25 |
+| 0057.tips | A friend sends a tip-off at most once a week | Not built | none | none | 2026-12-25 |
+| 0057.alliance | At +12 a faction asks for one thing, and doing it seals an alliance | Not built | none | none | 2026-12-25 |
+| 0057.rivals | A rival of an ally stays at +5 standing or below | Not built | none | none | 2026-12-25 |
+| 0057.favours | Each ally gives one favour at a time, then asks for one back. Refusing costs standing | Not built | none | none | 2026-12-25 |
+| 0057.secrets | Each ally lends one secret piece of technology that cannot be copied or traded | Not built | none | none | 2026-12-25 |
+| 0057.limit | Standing stops at +20 and −20 | Not built | none | none | 2026-12-25 |
 
 ## Turns and perception
 

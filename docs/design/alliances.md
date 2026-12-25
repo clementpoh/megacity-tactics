@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Proposal, not built.** Clement agreed the outline on 2026-12-25: friends give discounts and good offers on their technology, allies give more and share secret technology, and an alliance has a price. The details and every number below are Claude's first draft.
+**Agreed, not built.** Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -26,7 +26,7 @@ What friends give today stays: they always invite you, forgive more damage and a
 | Price | Full | Friendly | Allied |
 | --- | ---: | ---: | ---: |
 | Rifle, suppressed pistol, plate | 15 | 12 | 9 |
-| Cell carbine, breaching charge, field stim | 30 | 24 | 18 |
+| Cell carbine, breaching charge, field stim, backpack | 30 | 24 | 18 |
 | University annex, deposit and weekly rent | 40, 12 | 32, 10 | 24, 8 |
 | Caisson workshop, deposit and weekly rent | 30, 10 | 24, 8 | 18, 6 |
 | Amarant clinic, deposit and weekly rent | 30, 8 | 24, 7 | 18, 5 |
@@ -61,7 +61,7 @@ A good number alone is not enough because standing comes fast. One clean win is 
 
 These are the rivalries already in [the faction web](factions.md#the-faction-web). They allow five allies at most: the Senate, Panorama, and one from each of the other three feuds that leave Pax out. With Pax the most is four.
 
-**Standing would stop at +20 and −20.** Today it has no limit. Scripted squads pass +40 with one faction by about day 16 to 20, and then a loss of 6 means nothing.
+**Standing stops at +20 and −20.** Today it has no limit. Scripted squads pass +40 with one faction by about day 16 to 20, and then a loss of 6 means nothing.
 
 ## What each faction offers
 
@@ -129,7 +129,7 @@ The policy that answers no cases never made a friend.
 ## What this touches
 
 - **Endings.** The [ending that blinds the city](narrative/story.md#endings) wants both Pax and the Senate on side, and they are rivals. That ending would need both to be friendly and neither to be allied.
-- **Older ideas.** [How relationships work](factions.md#how-relationships-work) says helping a faction pleases its allies and annoys its rivals every time. This proposal only does that at an alliance, so ordinary jobs stay simple.
+- **Older ideas.** [How relationships work](factions.md#how-relationships-work) says helping a faction pleases its allies and annoys its rivals every time. This design only does that at an alliance, so ordinary jobs stay simple.
 - **Pax officers.** Today's [outside teams](factions.md#independent-field-teams) guide civilians and don't fight for the Bureau. The favour needs new behaviour.
 
 ## Order of building

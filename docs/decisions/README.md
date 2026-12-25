@@ -20,7 +20,7 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 [0053 Gangs and private forces](0053-armed-groups.md) names the hired groups the squad fights and hides who paid them.
 
-[0056 Raids the Bureau starts](0056-raids-the-bureau-starts.md) lets the squad raid any building for gear or evidence, at a price with its owner. [0057 Friends and allies](0057-friends-and-allies.md) proposes what friendly and allied factions give the Bureau, and what an alliance costs.
+[0056 Raids the Bureau starts](0056-raids-the-bureau-starts.md) lets the squad raid any building for gear or evidence, at a price with its owner. [0057 Friends and allies](0057-friends-and-allies.md) sets out what friendly and allied factions give the Bureau, and what an alliance costs.
 
 [Design](../design/armed-groups.md)
 

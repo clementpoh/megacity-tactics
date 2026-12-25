@@ -97,7 +97,7 @@ Relations are tracked between every pair of factions, not only with the agency, 
 
 **Gaps in the roster.** The Reserve’s proposed control of Senate debt would turn bankruptcy into a political problem. Transit still lacks a major faction. Proposed 2026-12-17: transit stays a minor organization (the Span Consortium), not a major faction, because every major faction adds a relationship with each of the others (9 majors make 36 pairs; 11 would make 55). Gas has no faction of its own: the Wellspring Authority runs gas with power, as ADR 0026's tanks already assume.
 
-**What friends give the Bureau.** [Friends and allies](alliances.md) proposes discounts, technology, favours and a price for each of the nine.
+**What friends give the Bureau.** [Friends and allies](alliances.md) sets out the discounts, technology, favours and a price for each of the nine.
 
 ### Agendas and leverage
 
