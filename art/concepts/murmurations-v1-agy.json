@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T12:08:02+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/murmurations.txt",
+  "prompt_sha256": "8efc6bc347e4d37816a94bbf933e2273fab647737340cdb5635abd8c45db5c9d",
+  "prompt": "Use: a creature sheet for a turned flock that moves across multiple levels of a tactical map.\nRequest: show one ordinary ornamental bird and its turned form side by side at the same scale, then show the turned flock crossing two planted terrace levels from high above at a tactical camera angle. Use Image 1 as the appearance reference for the pale civic architecture, plants and daylight.\nSubject: the ordinary bird belongs on a civic garden terrace. The turned bird keeps the same size, plumage colours and overall identity, with a sharper wing shape and an unsettling repeated head angle across the flock. Keep individual birds distinct near the edge of the flock and the whole flock legible as a single moving mass.\nFinish: clean painted concept art with clear wing silhouettes and even daylight.\nExclude: birds merging into one body, giant birds, gore, rot, glowing eyes, letters, numbers, logos, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/hq-gardens-v2-agy.jpg",
+      "role": "civic architecture and daylight reference",
+      "sha256": "ba4de2a114ea17a3cd5013761c11b0e4ae47df06a83e5e159e824f38375eb95d",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/murmurations-v1-agy.jpg",
+    "sha256": "47d25b078d59d4aa4ad99dca91d498d93a7734877c52eea3e0c3ddd1c7ce1150",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "d77281c5-9973-4f20-b998-e09e674bf2d2",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/d77281c5-9973-4f20-b998-e09e674bf2d2/turned_flock_creature_sheet_1798200531263.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/d77281c5-9973-4f20-b998-e09e674bf2d2/turned_flock_creature_sheet_1798200531263.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

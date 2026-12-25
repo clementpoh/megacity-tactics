@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-25T12:17:38+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/daybook-guns.txt",
+  "prompt_sha256": "cfd422b412aed299596f3b987f4efee3edc77954cd739454580d041971ee0b06",
+  "prompt": "Use: four square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.\n\nRequest: a sheet of exactly four paintings, one per cell of an even grid of two columns and two rows with no borders. Each painting shows one gun from Image 1, faithful to its shape and colours, as a still life.\n\nSubject:\n1. Top left: the short carbine from Image 1, lying on green baize on an issue counter beside a brass number token with a blank face.\n2. Top right: the long marksman rifle from Image 1, standing on its two-leg stand on a stone balcony ledge above a hazy garden city.\n3. Bottom left: the pistol from Image 1, lying on manila folders on an old desk.\n4. Bottom right: the pistol with the long dark cylinder from Image 1, lying on dark cloth in an open drawer in the evening.\n\nComposition: three-quarter view from slightly above, the whole gun visible, large and in the middle of its own square, with a simple uncluttered setting. The four paintings do not share a background.\n\nFinish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.\n\nLight and palette: warm soft daylight for the first three, low blue evening light for the fourth. Ivory, blue-grey, brass, manila paper and garden green.\n\nExclude: letters, numbers, logos, labels, people, hands, bullets, muzzle flash, extra weapons.\n\nOutput: one square image, 1:1.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "game equipment",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/pump-street/scale-v1-agy.jpg",
+      "role": "painting style",
+      "sha256": "80b76f07156ab3186b532d9885fed2e7b47a90270c4914131759f75797e9f210",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/daybook-guns-v1-agy.jpg",
+    "sha256": "3aba67cadd4f4cebb1387204727ce7a56a31b24908e61e549c12151c67c39194",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "5306255c-2eed-4a3e-9303-b601cb0bff9f",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/5306255c-2eed-4a3e-9303-b601cb0bff9f/guns_encyclopedia_sheet_1798201125847.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/5306255c-2eed-4a3e-9303-b601cb0bff9f/guns_encyclopedia_sheet_1798201125847.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

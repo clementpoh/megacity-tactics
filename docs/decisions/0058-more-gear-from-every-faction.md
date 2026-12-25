@@ -41,4 +41,4 @@ Details that Claude chose while building. Clement has not confirmed them:
 - An agent has more choices for the same two belt slots. The belt page shows up to nine cards, so low windows leave the description to the line below.
 - Campaigns saved before version 59 load as before, and can buy the new items once they go on.
 - Scripted campaigns never buy gear, so nothing here is measured for balance.
-- The pictures are stand-ins until they are [painted](../../art/equipment/README.md#still-to-paint).
+- The first nine item pictures are now [painted](../../art/equipment/README.md#the-equipment-screen).
