@@ -466,7 +466,11 @@ mod tests {
 
     #[test]
     fn normal_maps_have_a_valid_tangent_frame_across_the_city() {
-        for batch in [skyline::district(), skyline::rim(), skyline::canopy()] {
+        let wards = crate::city::wards::WARDS
+            .into_iter()
+            .flat_map(|w| [skyline::homes(w), skyline::towers(w)]);
+        let shared = [skyline::district(), skyline::rim(), skyline::canopy()];
+        for batch in shared.into_iter().chain(wards) {
             for (finish, surface) in batch.groups {
                 let count = surface.points.len();
                 assert!(count > 0);
