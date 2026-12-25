@@ -207,7 +207,8 @@ fn a_hostile_owner_costs_less_standing_and_no_proof() {
     assert_eq!(c.statements().len(), 1);
     let filed = report(&c, plan, Outcome::EnemyWon);
     c.debrief(&filed).unwrap();
-    assert_eq!(c.standing(host), before + JUSTIFIED_RAID_STANDING);
+    let after = (before + JUSTIFIED_RAID_STANDING).max(-STANDING_LIMIT);
+    assert_eq!(c.standing(host), after);
 }
 
 #[test]

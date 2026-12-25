@@ -77,6 +77,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 - **The maker is the seller.** Each item has one make, so there are no rival versions to compare.
 - **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
 - **Buying adds one to the stores at once,** between missions. It can be lost in the field like the rest, and buying is how you replace what a mission cost you.
+- **A friendly maker charges a fifth less.** At +6 standing the price is 12, not 15, and some makers sell a licence. See [Friends and allies](alliances.md).
 - **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
@@ -97,7 +98,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 **Rules for the screen** (proposed)
 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
-- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Research and recovered gear are playable. Licences are not built.
+- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. All three are playable.
 - **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. Gear lying on the floor in a battle uses it too. The Catalogue does not use it yet.
 - **The faction shows on the card.** Its crest marks who [makes and sells](#makers-and-sellers) the item, so the choice stays [political](#principles).
 - **The pictures are painted** in the style of the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), so an item looks the same on its card as on the agent. The [equipment paintings](../../art/equipment/README.md) hold the sources and how to add one. A test fails if an item has none. The secondary is not drawn on the figure.

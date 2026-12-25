@@ -33,8 +33,10 @@ mod bureau;
 pub use bureau::Bench;
 mod captives;
 mod foray;
+mod friends;
 pub use captives::*;
 pub use foray::*;
+pub use friends::*;
 mod casework;
 pub use casework::Link;
 mod opening;
@@ -400,6 +402,15 @@ pub enum CityEvent {
         depth: u8,
         room: Room,
     },
+    /// A faction became friendly, and now gives the Bureau better terms (ADR 0057).
+    FriendMade(FactionId),
+    /// A faction is no longer friendly. Full price from today.
+    FriendLost(FactionId),
+    /// A maker took back the licence for its pattern.
+    PatternWithdrawn {
+        pattern: Project,
+        maker: FactionId,
+    },
     /// A new incident needs the agency.
     IncidentOpened {
         location: Location,
@@ -681,6 +692,7 @@ pub struct Campaign {
     heat_research: HeatResearch,
     web: web::Web,
     bureau: bureau::Bureau,
+    friends: friends::Friends,
     audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
@@ -757,6 +769,7 @@ impl Campaign {
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
             bureau: bureau::Bureau::default(),
+            friends: friends::Friends::default(),
             audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
@@ -1700,6 +1713,7 @@ impl Campaign {
         }
 
         self.settle_accounts(&mut events);
+        self.advance_friends(&mut events);
         self.hold_up_work();
         self.advance_raids(&mut events);
 
@@ -1835,8 +1849,8 @@ impl Campaign {
     }
 
     fn add_standing(&mut self, faction: FactionId, change: i32) {
-        let s = self.standing.entry(faction).or_insert(0);
-        *s = s.saturating_add(change);
+        let standing = self.limited(self.standing(faction).saturating_add(change));
+        self.standing.insert(faction, standing);
     }
 }
 

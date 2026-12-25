@@ -676,7 +676,8 @@ fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
         c.debrief(&report).unwrap();
         assert_eq!(
             c.standing(BIOTECH_HOUSE),
-            before + report.standing.total() + if transfer { TRANSFER_STANDING } else { 0 }
+            (before + report.standing.total() + if transfer { TRANSFER_STANDING } else { 0 })
+                .max(-sim::city::STANDING_LIMIT)
         );
         assert_eq!(c.screening(), Research::Recovered(district));
         assert_eq!(c.screen_patients(), Err(CityError::NoSample));
