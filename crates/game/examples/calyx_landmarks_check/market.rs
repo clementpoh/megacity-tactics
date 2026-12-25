@@ -5,7 +5,7 @@ use megacity_tactics::{
 };
 
 pub(super) fn setup(app: &mut App, mode: &str) {
-    let plan = if mode == "market-front" {
+    let plan = if matches!(mode, "market-front" | "market-gate") {
         playtest::areas()
             .find(|p| p.location.area() == sim::sites::Area::Market)
             .unwrap()
@@ -20,7 +20,13 @@ pub(super) fn setup(app: &mut App, mode: &str) {
     app.insert_resource(MapGrid(sim.start().grid().clone()))
         .insert_resource(View(LevelView::new(plan.location.levels())))
         .insert_resource(sim);
-    if mode == "market-scale" {
+    if mode == "market-gate" {
+        app.world_mut()
+            .resource_mut::<megacity_tactics::camera::CameraTarget>()
+            .rig
+            .rotate(std::f32::consts::PI);
+        app.add_systems(PostUpdate, gate.before(TransformSystems::Propagate));
+    } else if mode == "market-scale" {
         app.add_systems(PostUpdate, reel.before(TransformSystems::Propagate));
     } else {
         app.add_systems(PostUpdate, frame.before(TransformSystems::Propagate));
@@ -32,6 +38,8 @@ fn shot(i: usize, front: bool) -> Transform {
     let (eye, aim) = match (front, i) {
         (true, 0) => (v(-5., 20., -1.), v(12., 0.6, 12.)),
         (true, 1) => (v(9.5, 6., 22.9), v(4., 0.5, 17.8)),
+        (true, 2) => (v(4.1, 1.61, 3.74), v(3., 1.51, -1.2)),
+        (true, 3) => (v(1.34, 1.15, 3.41), v(-0.79, 0.685, 5.36)),
         (true, _) => (v(2.85, 1.13, 17.84), v(2.5, 0.755, 16.5)),
         (_, 0) => (v(10.6, 1.24, 23.56), v(6.1, 1.41, 27.3)),
         (_, 1) => (v(21.95, 1.25, 7.1), v(27.5, 1.12, 5.9)),
@@ -49,6 +57,7 @@ fn frame(
     mut tick: Local<usize>,
     mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
     mut grid: ResMut<MapGrid>,
+    mut target: ResMut<megacity_tactics::camera::CameraTarget>,
     sim: Res<BattleSim>,
     drawn: Res<DrawnCells>,
     mut commands: Commands,
@@ -62,13 +71,16 @@ fn frame(
     };
     let site = sim.location().unwrap();
     let front = site.wing() == sim::sites::Wing::Front;
-    let count = if front { 4 } else { 8 };
+    let count = if front { 6 } else { 8 };
     let i = n / 20;
     if i >= count {
         if pending.is_empty() {
             exit.write(AppExit::Success);
         }
         return;
+    }
+    if front && n == 40 {
+        target.rig.rotate(std::f32::consts::PI);
     }
     *camera.0 = shot(i, front);
     if n == (count - 1) * 20 {
@@ -150,6 +162,46 @@ fn reel(
                 v(3.5, 0.884 - 0.104 * u, 2.566),
             )
         }
+    };
+    *camera.0 = Transform::from_translation(eye).looking_at(aim, Vec3::Y);
+    capture(&mut commands, camera.1, &out, n);
+}
+
+// Looking back towards the lift, then down the other arm of the arcade.
+fn gate(
+    mut tick: Local<usize>,
+    mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
+    mut commands: Commands,
+    out: Res<Output>,
+    pending: Query<(), With<Screenshot>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *tick += 1;
+    let Some(n) = tick.checked_sub(45) else {
+        return;
+    };
+    if n >= 240 {
+        if pending.is_empty() {
+            exit.write(AppExit::Success);
+        }
+        return;
+    }
+    let v = Vec3::new;
+    let t = (n % 80) as f32 / 79.;
+    let u = t * t * (3. - 2. * t);
+    let (eye, aim) = match n / 80 {
+        0 => (
+            v(7.4 - 2.3 * u, 5.4 - 2.4 * u, 7.1 - 0.64 * u),
+            v(2.25, 0.62 + 0.49 * u, 1.6 - u),
+        ),
+        1 => (
+            v(4.3 - 2.1 * u, 1.64 + 0.38 * u, 3.34 - 0.42 * u),
+            v(3., 1.64 + 0.41 * u, -1.2),
+        ),
+        _ => (
+            v(1.43 - 0.36 * u, 1.28 - 0.48 * u, 3.06 + 0.71 * u),
+            v(-0.84 + 0.47 * u, 0.82 - 0.5 * u, 5.44 - 0.47 * u),
+        ),
     };
     *camera.0 = Transform::from_translation(eye).looking_at(aim, Vec3::Y);
     capture(&mut commands, camera.1, &out, n);

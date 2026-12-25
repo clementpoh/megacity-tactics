@@ -2,8 +2,10 @@
 //! the original cells still own every counter, rack and moving part.
 use super::*;
 use std::f32::consts::{PI, TAU};
+mod entrance;
 mod scale;
 mod street;
+pub(super) use entrance::{apron, arch, booth, cross_lane, junction};
 pub use scale::ScalePart;
 pub(super) use scale::counter;
 pub(super) use street::{bay, sky};
@@ -339,6 +341,31 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn junction_cutaway_keeps_the_canvas_behind_the_goods_and_the_lift_clear() {
+        let mut sign = Batch::enamel();
+        arch(&mut sign, v(-9., 0., -12.));
+        assert!(
+            vertices(&sign.mesh())
+                .all(|p| p.is_finite() && p.z <= -12. && ((p.x + 9.).abs() > 1.45 || p.y > 1.55))
+        );
+        for j in [-2, 2, 3] {
+            let mut low = Batch::enamel();
+            let mut high = Batch::enamel();
+            booth(&mut low, &mut high, v(j as f32 * 3.45, 0., -12.), j);
+            let low = low.mesh();
+            for p in vertices(&low).chain(vertices(&high.mesh())) {
+                assert!(p.is_finite() && p.z <= -12., "{p:?}");
+                if j == -2 {
+                    assert!(p.x > -9. + 1.76, "booth across lift at {p:?}");
+                }
+            }
+            let shade: Vec<_> = vertices(&low).filter(|p| p.y > 1.1).collect();
+            assert!(!shade.is_empty());
+            assert!(shade.iter().all(|p| p.z < -13.5 && p.y < 1.91));
         }
     }
 
