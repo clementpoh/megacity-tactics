@@ -4316,7 +4316,12 @@ mod tests {
             let city = app.world().resource::<CityLayer>();
             city.bookmarks.new_gear(&city.campaign, vest)
         };
+        let news = |app: &App| {
+            let city = app.world().resource::<CityLayer>();
+            city.bookmarks.opening(&city.campaign) == hud::Topic::Item(vest)
+        };
         let mut app = load();
+        assert!(news(&app), "the Daybook opens at its new page");
         sheet(&mut app);
         assert!(is_new(&app), "listed, but nobody has looked at it");
         // From the vest they wear, down a row and back to the new one.
@@ -4332,6 +4337,7 @@ mod tests {
         assert_eq!(app.world().resource::<Selection>().rack.card, Some(vest));
         click(&mut app, Action::Equip(vest));
         assert!(!is_new(&app));
+        assert!(!news(&app), "one look counts for both");
         assert_eq!(
             campaign(&app).supply(vest),
             Supply::Limited { free: 2, owned: 3 }
