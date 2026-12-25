@@ -4,12 +4,68 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Replacement squads on 2026-12-25
+
+[Method, scripts and caveats](replacements.md) · [Personnel](../relationships.md#playtest-the-replacement-squad)
+
+**A new team can finish late cases. The harder problem is paying for four agents at once after a loss.** These trials used seeds 1–48 with the simulation from `93b2324`. They measure two scripted approaches in a high-pressure city. They do not estimate a human player’s chances of losing a squad.
+
+### Experience on the same case
+
+48 seeds × 2 cases × 2 scripts × 4 lineups = 768 deployments. Each row covers 48 attempts, on days 15–42. Each team starts with four agents. Objective counts completion even if nobody gets home. Dead and missing count people. The median final round includes defeats. The one deadline withdrawal, a quiet veteran investigation, counted as a win under the normal rules.
+
+| Script | Case | Team | Objective | Wins | Median round | Dead | Missing |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | Rescue | Veteran | 46 | 46 | 11 | 8 | 11 |
+| Quiet | Rescue | Mixed | 46 | 46 | 11 | 15 | 11 |
+| Quiet | Rescue | New | 47 | 45 | 11 | 16 | 15 |
+| Quiet | Investigation | Veteran | 48 | 47 | 19 | 34 | 21 |
+| Quiet | Investigation | Mixed | 48 | 44 | 19 | 48 | 22 |
+| Quiet | Investigation | New | 45 | 36 | 16 | 53 | 46 |
+| Loud | Rescue | Veteran | 47 | 47 | 11.5 | 1 | 4 |
+| Loud | Rescue | Mixed | 47 | 47 | 11.5 | 3 | 3 |
+| Loud | Rescue | New | 47 | 47 | 12 | 5 | 2 |
+| Loud | Investigation | Veteran | 48 | 48 | 14 | 1 | 2 |
+| Loud | Investigation | Mixed | 48 | 48 | 14 | 4 | 2 |
+| Loud | Investigation | New | 48 | 48 | 15 | 8 | 4 |
+
+On quiet investigations, veterans won 11 cases the new team lost. The reverse never happened. In 45 − 36 = 9 cases, the new team met the objective but lost all four agents to death or disappearance. The loud script closed the win gap. New hires still lost 8 + 4 = 12 people on those investigations compared with 1 + 2 = 3 for veterans. The results give no reason to require a veteran on a case.
+
+**Training doctrine helped survivors grow.** The fourth lineup repeated New without S6. Outcomes, round counts and losses matched in all 48 × 2 × 2 = 192 pairs. Quiet returnees gained 322 + 186 = 508 Toughness points across the runs with S6, against 161 + 93 = 254 without it. Neither quiet group gained Aim. Loud returnees gained 184 + 505 = 689 Aim against 91 + 261 = 352 and 370 + 360 = 730 Toughness against 185 + 180 = 365. These are first-debrief totals. The comparison ends before anyone deploys with those gains.
+
+### Fourteen days after the loss
+
+48 seeds × 6 office budgets or loss conditions × 2 scripts = 576 campaigns. Across 576 × 14 = 8,064 days there were 7,937 deployments, including 56 deadline closures. Every campaign deployed on the first morning and won at least once. Median time to first win was zero elapsed days in every group. In Keep, 38 of 48 quiet teams and 46 of 48 loud teams won on that first morning.
+
+Each row covers 48 campaigns. Four ready counts campaigns that fielded at least four ready agents on a decision morning. Days is the median delay among those that did. End counts four ready after the last settlement, before another hire. Someone can finish recovery overnight. Repeat aid counts campaigns using Senate aid more than once. Debt and median funds are measured at the end.
+
+| Script | Office | Start | Four ready | Days | End | Repeat aid | Debt | Median funds | Missed cases | Deadline closures |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet | Keep | 30 | 1 | 12 | 1 | 46 | 42 | −70 | 304 | 7 |
+| Quiet | Dismiss | 30 | 1 | 12 | 1 | 46 | 41 | −65 | 304 | 7 |
+| Quiet | No hire | 75 | 7 | 8 | 1 | 36 | 38 | −65 | 302 | 5 |
+| Quiet | Defer Workshop | 100 | 18 | 2 | 3 | 27 | 35 | −37.5 | 289 | 4 |
+| Quiet | Reserve | 195 | 48 | 0 | 15 | 14 | 13 | 20 | 290 | 0 |
+| Quiet | Missing | 30 | 2 | 7.5 | 2 | 44 | 39 | −62.5 | 323 | 5 |
+| Loud | Keep | 30 | 3 | 12 | 2 | 39 | 23 | 0 | 291 | 7 |
+| Loud | Dismiss | 30 | 4 | 12 | 3 | 39 | 22 | 5 | 291 | 7 |
+| Loud | No hire | 75 | 6 | 10.5 | 4 | 22 | 21 | 10 | 293 | 4 |
+| Loud | Defer Workshop | 100 | 20 | 2 | 17 | 15 | 19 | 12.5 | 296 | 4 |
+| Loud | Reserve | 195 | 48 | 0 | 42 | 0 | 4 | 85 | 282 | 2 |
+| Loud | Missing | 30 | 13 | 12 | 15 | 29 | 21 | 2.5 | 288 | 4 |
+
+**The first morning matters.** Keep starts with 200 + 3 × 5 − 50 for Quarters − 70 for the Workshop − 20 for S6 − 45 for the engineer = 30. Senate aid supplies one agent. Dismissing the engineer then saves just 240 ÷ 48 = 5 in wages per campaign over the fortnight. Skipping the initial signing fee leaves 75, enough for one paid hire. Deferring the Workshop leaves 100, enough for two paid hires. Under each script, 18 seeds reached four only with the deferral and one reached four only with Keep. Reserve can pay 4 × 40 = 160 immediately, but only 15 quiet teams and 42 loud teams still had four ready at the end.
+
+**Exposés were expensive under this filing policy.** Across the 48 quiet Keep runs, net case settlements brought in 5,010 and grants another 48 × 14 × 5 = 3,360. Exposés cost 12,780. The closing total reconciles to 48 × 30 + 5,010 + 3,360 − 12,780 − 18 × 40 for paid hires − 240 in wages = −3,930. The 304 missed cases separately cost 304 × 3 = 912 standing across hosts. The 256 aid hires cost 256 × 3 = 768 Senate standing. An outstanding aid obligation also takes the next victory fee. The script publishes whenever it faces a bill, so these costs depend on its filing choices.
+
+**Next comparison.** Replay Keep with the same seeds and alternative filing choices before changing recruit prices or aid. Measure how often a second paid recruit becomes affordable, repeat aid, four ready by day 14, secrecy and standing. Deferring the Workshop has an opportunity cost that this study cannot value because it commissions no further work. A human trial should check whether players can predict the staffing cost of the construction decision.
 
 ## Oil, gas leaks and sprinklers on 2026-12-25
 
