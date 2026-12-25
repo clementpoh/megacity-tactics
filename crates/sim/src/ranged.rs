@@ -40,9 +40,29 @@ pub struct Weapon {
     pub suppressed: bool,
     /// Runs on a cell, and makes the water its target stands in live (research C4).
     pub electric: bool,
+    /// Its shot spreads: hard up close, and weak beyond `CLOSE_RANGE` (ADR 0058).
+    pub scatter: bool,
 }
 
 impl Weapon {
+    /// Damage on a hit from `range` tiles away.
+    pub fn damage_at(self, range: u16) -> u16 {
+        if self.scatter && range > CLOSE_RANGE {
+            SPREAD_DAMAGE
+        } else {
+            self.damage
+        }
+    }
+
+    /// Tiles that a hit from `range` tiles away drives its target back.
+    pub fn push_at(self, range: u16) -> u16 {
+        if self.scatter && range <= CLOSE_RANGE {
+            SCATTER_PUSH
+        } else {
+            0
+        }
+    }
+
     pub fn noise(self) -> Noise {
         if self.suppressed {
             Noise::Muffled
@@ -69,6 +89,7 @@ pub const CARBINE: Weapon = Weapon {
     max_range: 8,
     suppressed: false,
     electric: false,
+    scatter: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -80,6 +101,7 @@ pub const PISTOL: Weapon = Weapon {
     max_range: 6,
     suppressed: false,
     electric: false,
+    scatter: false,
 };
 
 /// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
@@ -91,6 +113,7 @@ pub const MARKSMAN_RIFLE: Weapon = Weapon {
     max_range: 8,
     suppressed: false,
     electric: false,
+    scatter: false,
 };
 
 /// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
@@ -102,9 +125,28 @@ pub const SUPPRESSED_PISTOL: Weapon = Weapon {
     max_range: 5,
     suppressed: true,
     electric: false,
+    scatter: false,
 };
 
-/// Shots in a Pax cell carbine's cell. It cannot be recharged in the field.
+/// How close a shotgun has to be to do its full damage and push.
+pub const CLOSE_RANGE: u16 = 2;
+/// What a shotgun does from further away.
+pub const SPREAD_DAMAGE: u16 = 3;
+pub const SCATTER_PUSH: u16 = 1;
+
+/// For the next room and no further (ADR 0058).
+pub const SHOTGUN: Weapon = Weapon {
+    ap: 2,
+    damage: 6,
+    accuracy: 80,
+    optimal_range: 2,
+    max_range: 5,
+    suppressed: false,
+    electric: false,
+    scatter: true,
+};
+
+/// Shots in a Pax cell carbine's cell. A spare cell on the belt fills it again.
 pub const CELL_SHOTS: u8 = 4;
 
 /// Pax Mutual's energy weapon (ADR 0024): a carbine that carries current into water.
@@ -384,7 +426,7 @@ pub fn shot_details(
     }
     Some((
         ShotPreview {
-            damage: target.shot_damage(attacker, mode, weapon.damage),
+            damage: target.shot_damage(attacker, mode, weapon.damage_at(range)),
             chance: parts.chance(),
             ap_units: mode.cost_for(weapon, attacker),
             cover: at,

@@ -308,7 +308,7 @@ fn visible_enemies<'a>(
             && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
             && observer.is_some_and(|actor| {
-                actor.sees_unit(grid, u) || crate::windows::window_sees(grid, battle, u.pos())
+                actor.sees_unit(grid, u) || crate::windows::window_notices(grid, battle, u)
             })
     })
 }

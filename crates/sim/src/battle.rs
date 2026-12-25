@@ -9,6 +9,9 @@ mod awareness;
 mod belt;
 mod pack;
 pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
+pub use gadgets::{
+    DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, FOAM_CANISTER_RADIUS, HAIL_AP, HAIL_RADIUS, RELOAD_AP,
+};
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
 mod responders;
@@ -26,6 +29,7 @@ mod encoding;
 mod encounters;
 mod footprint;
 mod formation;
+mod gadgets;
 mod gear;
 mod insight;
 pub mod rescue;
@@ -184,6 +188,10 @@ pub enum Status {
     KnockedDown,
     Prone,
     Kneeling,
+    /// Saw a flash canister go off: less AP on the next turn (ADR 0058).
+    Dazzled,
+    /// Took a tonic, and pays for it when the turn ends (ADR 0058).
+    Tonic,
 }
 
 /// A status and how many of its turns are left.
@@ -664,6 +672,24 @@ pub enum Command {
     HealCivilian {
         unit: UnitId,
         civilian: CivilianId,
+    },
+    /// Throw a foam canister, flash canister or decoy speaker from the belt (ADR 0058).
+    Toss {
+        unit: UnitId,
+        at: GridPos,
+        item: crate::equipment::Belt,
+    },
+    /// Send everyone in earshot to an exit with a loudhailer (ADR 0058).
+    Hail {
+        unit: UnitId,
+    },
+    /// Put a spare cell in a cell carbine (ADR 0058).
+    Reload {
+        unit: UnitId,
+    },
+    /// Take a tonic from the belt (ADR 0058).
+    Dose {
+        unit: UnitId,
     },
 }
 
@@ -1619,6 +1645,10 @@ impl Battle {
             Command::HealCivilian { unit, civilian } => {
                 self.heal_civilian(grid, effects, unit, civilian)
             }
+            Command::Toss { unit, at, item } => self.toss(grid, effects, unit, at, item),
+            Command::Hail { unit } => self.hail(effects, unit),
+            Command::Reload { unit } => self.reload(effects, unit),
+            Command::Dose { unit } => self.dose(effects, unit),
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
@@ -1709,7 +1739,7 @@ impl Battle {
             Some(Status::KnockedDown) => {
                 let _ = self.knock_down(grid, effects, id);
             }
-            Some(Status::Prone | Status::Kneeling) | None => {}
+            Some(Status::Prone | Status::Kneeling | Status::Dazzled | Status::Tonic) | None => {}
         }
     }
 
@@ -1736,7 +1766,7 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
-        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::melee_damage);
+        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::part_damage);
         Ok(grid.damage_chain(at, damage))
     }
 
@@ -1896,21 +1926,26 @@ impl Battle {
         {
             agent.evacuation_orders.push(civilian);
         }
-        if !crate::factions::CREW.contains(&civilian)
-            || group.iter().any(|c| !crate::factions::CREW.contains(c))
-        {
-            if let Some(team) = &mut self.team {
-                let before = *team;
-                team.acknowledge_order();
-                if *team != before {
-                    effects.events.push(Event::Visitors(*team));
-                }
-            }
-            self.request_support(effects);
-        }
+        let told: Vec<_> = group.into_iter().chain([civilian]).collect();
+        self.orders_given(&told, effects);
         // The order faces the civilian (ADR 0019), once it is accepted.
         face_target(&mut self.units, id, unit.pos, target_pos);
         Ok(())
+    }
+
+    /// Visiting crews help once the Bureau has started moving the public out.
+    fn orders_given(&mut self, told: &[CivilianId], effects: &mut ActionEffects) {
+        if told.iter().all(|c| crate::factions::CREW.contains(c)) {
+            return;
+        }
+        if let Some(team) = &mut self.team {
+            let before = *team;
+            team.acknowledge_order();
+            if *team != before {
+                effects.events.push(Event::Visitors(*team));
+            }
+        }
+        self.request_support(effects);
     }
 
     /// What the map did to units and civilians during a command, after it. Runs after every
@@ -2131,7 +2166,7 @@ impl Battle {
         let impact = victim.impact_damage(from, attacker.melee_damage());
         if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
-            if victim.side == Side::Enemy && !attacker.unarmed() {
+            if victim.side == Side::Enemy && attacker.has_blade() {
                 self.practise(id, Knack::Knifework);
             }
         }
@@ -2224,7 +2259,14 @@ impl Battle {
             Self::discharge(grid, effects, &struck);
         }
         match roll {
-            AttackRoll::Hit => self.hit_unit(effects, id, victim, damage, Contact::Direct(mode)),
+            AttackRoll::Hit => {
+                let push = self
+                    .unit(id)
+                    .and_then(|u| u.gun(mode.unwrap_or_default()))
+                    .map_or(0, |gun| gun.push_at(crate::ranged::distance(from, at)));
+                self.hit_unit(effects, id, victim, damage, Contact::Direct(mode));
+                self.drive_back(grid, effects, from, target, push);
+            }
             AttackRoll::Miss { cover: Some(at) } => {
                 self.impact(grid, effects, from, at, damage, PartHit::Cover)
             }
@@ -2337,7 +2379,7 @@ impl Battle {
             seen: vec![from, to],
         });
         effects.gunfire = effects.gunfire.max(weapon.scrutiny());
-        Ok((from, weapon.damage))
+        Ok((from, weapon.damage_at(crate::ranged::distance(from, to))))
     }
 
     fn impact(
@@ -2480,6 +2522,7 @@ impl Battle {
         let Some(id) = self.round.finish_turn() else {
             return;
         };
+        self.wear_off(id, effects);
         if self.amphibious_silt
             && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
             && unit.kind == UnitKind::Silt
@@ -2530,7 +2573,8 @@ impl Battle {
                     Some(Status::KnockedDown) => {
                         let _ = self.record_knockdown(effects, id);
                     }
-                    Some(Status::Prone | Status::Kneeling) | None => {}
+                    Some(Status::Prone | Status::Kneeling | Status::Dazzled | Status::Tonic)
+                    | None => {}
                 }
                 self.tick_burn(id, effects);
                 if self.active() != Some(id) {
@@ -2546,7 +2590,9 @@ impl Battle {
                 continue;
             }
             if !resume {
-                self.set_ap(id, self.ap_of(id).begin_turn());
+                let fresh = self.ap_of(id).begin_turn();
+                let ap = self.dazzled(id, fresh);
+                self.set_ap(id, ap);
             }
             self.stand_if_ready(id, effects);
             if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {

@@ -172,6 +172,15 @@ impl Crowd {
         &self.dead
     }
 
+    /// Put out everyone on these cells.
+    pub(crate) fn douse(&mut self, cells: &[GridPos]) {
+        for c in &mut self.present {
+            if cells.contains(&c.pos) {
+                c.burning = 0;
+            }
+        }
+    }
+
     pub(crate) fn stabilise(&mut self, id: CivilianId) -> bool {
         let Some(c) = self
             .present
