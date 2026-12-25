@@ -111,6 +111,13 @@ pub(crate) fn squad_sees(grid: &TileGrid, battle: &Battle, cell: GridPos) -> boo
     })
 }
 
+/// Carrying someone takes both hands, except for a Bearer with a sidearm.
+pub(crate) fn free_to_shoot(battle: &Battle, agent: &sim::battle::Unit) -> bool {
+    !battle.carrying(agent.id())
+        || (agent.has_knack(sim::soldiers::Knack::Bearer)
+            && agent.gun(sim::ranged::ShotMode::Sidearm).is_some())
+}
+
 /// An armed agent can select a visible enemy. The sim decides whether that agent
 /// has the line of sight, range and AP to shoot from its own cell.
 pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
@@ -118,7 +125,7 @@ pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> 
     if me.side() != Side::Squad
         || me.weapon().is_none()
         || battle.outcome().is_some()
-        || battle.carrying(me.id())
+        || !free_to_shoot(battle, me)
     {
         return None;
     }

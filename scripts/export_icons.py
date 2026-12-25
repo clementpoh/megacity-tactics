@@ -33,6 +33,13 @@ SHEETS = [
     ("crews.svg", "ui/crews.png", False),
     ("commendations.svg", "ui/commendations.png", False),
     ("deadeye.svg", "knacks/deadeye.png", True),
+    ("breacher.svg", "knacks/breacher.png", True),
+    ("quiet-hands.svg", "knacks/quiet-hands.png", True),
+    ("knifework.svg", "knacks/knifework.png", True),
+    ("bouncer.svg", "knacks/bouncer.png", True),
+    ("steady.svg", "knacks/steady.png", True),
+    ("bearer.svg", "knacks/bearer.png", True),
+    ("breakfall.svg", "knacks/breakfall.png", True),
 ]
 
 

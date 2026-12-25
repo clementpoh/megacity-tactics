@@ -40,7 +40,14 @@ fn encode_knacks(
         let included = match k {
             Knack::Deadeye | Knack::Anatomist => lineup.tracks_specialists(),
             Knack::Spotter => lineup.tracks_spotting(),
-            _ => true,
+            Knack::Quickdraw | Knack::Sentinel | Knack::Medic | Knack::Usher => true,
+            Knack::Breacher
+            | Knack::QuietHands
+            | Knack::Knifework
+            | Knack::Bouncer
+            | Knack::Steady
+            | Knack::Bearer
+            | Knack::Breakfall => lineup.tracks_fieldcraft(),
         };
         if included {
             h.write_u64(u64::from(progress.count(k)));
@@ -256,7 +263,9 @@ impl Battle {
             trial.encode(h);
         }
         if let Some(lineup) = self.lineup() {
-            h.write_u64(if lineup.tracks_specialists() {
+            h.write_u64(if lineup.tracks_fieldcraft() {
+                0x524f5336
+            } else if lineup.tracks_specialists() {
                 0x524f5335
             } else if lineup.tracks_spotting() {
                 0x524f5334

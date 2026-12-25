@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- An agent kneeling to shoot. -->
+  <circle cx="8.4" cy="4.6" r="2.8" fill="white" stroke="none"/>
+  <path stroke-width="3.4" d="M7.6 10L7 14.8"/>
+  <path stroke-width="2.2" d="M8 10.2H21.6"/>
+  <path stroke-width="2.7" d="M7 15.4L13.6 15.6V21.4M7 15.4L6.4 21.2H2.6"/>
+</svg>

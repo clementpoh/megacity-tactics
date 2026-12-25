@@ -182,4 +182,4 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 ## Earned abilities
 
-[The seven playable knacks](../knacks.md#playable) modify existing actions automatically. Match the icon on the headquarters page to the action preview. Spotter marks new contacts for teammates and leaves a last observed position in fog. The mark alone cannot grant sight.
+[The fourteen playable knacks](../knacks.md#playable) modify existing actions automatically. Match the icon on the headquarters page to the action preview. Spotter marks new contacts for teammates and leaves a last observed position in fog. The mark alone cannot grant sight.

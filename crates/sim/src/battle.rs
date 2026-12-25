@@ -2117,8 +2117,15 @@ impl Battle {
         let impact = victim.impact_damage(from, attacker.melee_damage());
         if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
+            if victim.side == Side::Enemy && !attacker.unarmed() {
+                self.practise(id, Knack::Knifework);
+            }
         }
-        let damage = self.soak(target, impact, effects);
+        let damage = if attacker.finds_gaps() {
+            impact
+        } else {
+            self.soak(target, impact, effects)
+        };
         let remaining = victim.hp.saturating_sub(damage);
         effects.events.push(Event::Hit {
             attacker: id,
@@ -2399,6 +2406,13 @@ impl Battle {
                 }
             }
         }
+        if victim.side == Side::Enemy
+            && landed
+            && matches!(contact, Contact::Direct(_))
+            && self.unit(attacker).is_some_and(Unit::kneeling)
+        {
+            self.practise(attacker, Knack::Steady);
+        }
         if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
         }
@@ -2672,6 +2686,7 @@ impl Battle {
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
             effects.events.push(Event::KnockedDown { unit: id });
+            self.practise(id, Knack::Breakfall);
         }
         Ok(())
     }

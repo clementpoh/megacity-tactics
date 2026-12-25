@@ -430,6 +430,29 @@ fn earned_knacks_update_existing_action_previews_without_spending() {
 }
 
 #[test]
+fn a_steady_agent_sees_that_kneeling_is_free() {
+    use sim::soldiers::{Knack, Knacks, Lineup, Roster};
+    let mut plan = megacity_tactics::playtest::areas().next().unwrap();
+    let mut agent = Roster::default().members()[0].soldier;
+    for (count, hint) in [
+        (4, "Kneel · 1 AP · stand 0.5 AP"),
+        (5, "Kneel · 0 AP · stand 0 AP"),
+    ] {
+        agent.knacks =
+            Knacks::checked(Knack::ALL.map(|k| if k == Knack::Steady { count } else { 0 }))
+                .unwrap();
+        plan.lineup = Lineup::checked([Some(agent), None, None, None]);
+        let mut app = battle();
+        app.world_mut().resource_mut::<BattleSim>().launch(plan);
+        app.update();
+        hover_button(&mut app, "Kneel");
+        app.update();
+        assert!(shows(&mut app, hint), "{hint}");
+        assert!(app.world().resource::<BattleSim>().log().is_empty());
+    }
+}
+
+#[test]
 fn clicking_end_turn_sends_one_command_even_when_held() {
     let mut app = battle();
     hover_button(&mut app, "End turn");

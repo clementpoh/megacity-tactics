@@ -56,6 +56,20 @@ Two direct Aimed hits on exposed, functioning Stoker heat organs unlock **Anatom
 
 An Aimed organ hit qualifies for both milestones. Count Anatomist first because it requires a rarer encounter. With one open slot and both thresholds reached, the agent keeps Anatomist. As with the other knacks the agent must return and deploy again to use it.
 
+## A second set of knacks (2026-12-25)
+
+Clement, 2026-12-25: "i think we can have more than 7 knacks for sure". Add seven, each tied to something agents already do, so the roles come from equipment, terrain and capture as well as shooting. Breacher and Quiet hands come from the examples in [0029](0029-soldier-progression.md). Each one changes an existing order and adds no new button.
+
+- **Breacher** takes three breaching charges that go off. Their charges damage only the part they are on. Nobody beside it is hurt or pushed and nothing burns. What the part releases or holds up still follows, and the noise and scrutiny stay the same.
+- **Quiet hands** takes three restrained enemies. One baton blow then knocks out a single-tile enemy who sees nobody from the squad and has no lead ([0038](0038-campaign-pressure.md)), whatever their HP and armour.
+- **Knifework** takes six knife hits on enemies. The knife then skips armour points without wearing them down.
+- **Bouncer** takes four enemies shoved. A shove that lands then leaves the enemy prone. What resists a shove still resists it.
+- **Steady** takes five direct hits while kneeling, Guard included. Kneeling and standing then cost no AP ([0052](0052-kneeling.md)).
+- **Bearer** takes three people carried to an exit. The agent can then use a sidearm, knife or baton with someone over their shoulder. The main weapon and other orders that need both hands stay refused.
+- **Breakfall** takes going prone or down three times. The agent then lands as if from one storey fewer, which Clement proposed the same day. They stay up where a push or blast would leave them prone, and go prone where it would knock them down. Live water still knocks them down.
+
+The first three stay permanent. The same day Clement suggested and agreed to one more slot for a separately earned uncanny knack, something the horror taught, with no swapping between missions. That slot is not built, because none of these seven is uncanny. The [knack catalogue](../design/knacks.md#how-many-each-agent-keeps) lists the candidates. The thresholds are guesses until somebody plays with them. Headquarters shows combat and fieldwork knacks on separate pages. The Morning Shift counts only the first seven, because its squad and rules are fixed.
+
 ## Ordinary deployments (2026-12-21)
 
 Start the prototype with four agents and keep six funded places. Allow up to six on an ordinary case. Review opens automatically above four ready agents or for a personal rescue. Keep the original four positions. Place S5 and S6 one cell north of S1 and S2, facing into the site like S3 and S4, with base initiative 5 and 4. Those positions are the starting point for the spacing below. Service IDs follow the people when seats change. The [matched trial](../design/playtests/campaign-results.md#four-five-or-six-agents) found that extra turns can add work, so allow smaller teams. [ADR 0039](0039-founding-squad-and-recovery.md) covers the future opening and larger cases.
@@ -96,6 +110,8 @@ Campaign journal v8 records whether each attempt tracks knacks. Tactical recordi
 Journal v9 records whether a dispatch tracks spotting. Recording v10 appends an optional assist count after the original four counts. Hash the first observer, discovery round, credit and remembered cell. Older attempts keep their original growth model and encoding through restart.
 
 Journal v11 records whether the dispatch tracks specialists. Tactical recording v12 appends the pair of Deadeye and Anatomist counts after Spotter. Include both starting and pending counts in the new hash. Older attempts retain their previous growth rules and encoding, including campaign Stokers from journal v10.
+
+Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 
