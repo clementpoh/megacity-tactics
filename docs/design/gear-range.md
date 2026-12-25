@@ -2,13 +2,15 @@
 
 [Design guide](README.md) · [Equipment today](equipment.md#what-you-can-play) · [Friends and allies](alliances.md) · [Makers and sellers](equipment.md#makers-and-sellers)
 
-**Proposal, not agreed or built.** Clement asked for more gear on 2026-12-25, so that friendly prices and offers have something to work on. The items and numbers below are Claude's suggestions.
+**Agreed by Clement on 2026-12-25. The nine items that anyone can buy are playable, and the nine for friends are not built.** He asked for more gear so that friendly prices and offers have something to work on. The numbers are placeholders. [ADR 0058](../decisions/0058-more-gear-from-every-faction.md) lists the details that Claude chose while building.
 
 ## The problem
 
-- **There is little to buy.** Eight items are for sale: the marksman rifle, suppressed pistol, cell carbine, plate, breaching charge, field stim, medical pack and jammer.
-- **Four of the nine factions sell nothing on the open market:** the Senate, Wellspring, Watershed and Skyward. A discount with them means nothing.
-- **Friendship opens almost nothing new.** Only Watershed's sealed suit is for friends alone. In [scripted campaigns](playtests/campaign-results.md#friendly-prices-on-2026-12-25) friendly prices saved about 5 funds in 25 days, though the script buys no gear.
+This was the state before the new items.
+
+- **There was little to buy.** Eight items were for sale: the marksman rifle, suppressed pistol, cell carbine, plate, breaching charge, field stim, medical pack and jammer.
+- **Four of the nine factions sold nothing on the open market:** the Senate, Wellspring, Watershed and Skyward. A discount with them meant nothing.
+- **Friendship opened almost nothing new.** Only Watershed's sealed suit is for friends alone. In [scripted campaigns](playtests/campaign-results.md#friendly-prices-on-2026-12-25) friendly prices saved about 5 funds in 25 days, though the script buys no gear.
 
 ## The rule
 
@@ -24,7 +26,21 @@
 | **House Amarant** | **Tonic** (belt). 2 extra AP now, and 2 HP lost at the end of the turn | **Sedative pistol** (secondary). Quiet. Puts a living person or Vatborn to sleep, for taking captives from a distance |
 | **Panorama** | **Decoy speaker** (belt). Thrown. Enemies who hear it come to look | **Spotter drone** (backpack). Fly it up to 8 tiles and see from there until your next turn |
 | **Skyward** | **Watcher's coat** (armour). Stops 2 damage. Horrors notice the wearer 2 tiles later | **Warding chalk** (belt). Mark a doorway. No horror crosses it for 2 rounds, and spread rises by 1 |
-| **Founders' Reserve,** through Greaves Ordnance | **Scattergun** (main). 6 damage up to 2 tiles away, less beyond. A close hit pushes the target back a tile | **Heavy gun** (main). 12 damage and it breaks cover. [Already designed](equipment.md#choosing-a-gun): slow, loud and takes a belt slot |
+| **Founders' Reserve,** through Greaves Ordnance | **Shotgun** (main). 6 damage up to 2 tiles away, less beyond. A close hit pushes the target back a tile | **Heavy gun** (main). 12 damage and it breaks cover. [Already designed](equipment.md#choosing-a-gun): slow, loud and takes a belt slot |
+
+## The first nine in play
+
+Buy them on the [equipment screen](equipment.md#what-you-can-play). In a fight, right-click a tile to throw something, or right-click the agent for the loudhailer, spare cell and tonic. None is ever the default order, and each shows what it would do before you confirm.
+
+- **Shotgun.** 2 AP, 80%, best within 2 tiles and out of range past 5. A close hit does 6 damage and pushes the target straight back. Beyond that it does 3. Someone pushed into a wall is hurt, and someone pushed off an edge falls. Plate and heavy creatures stand firm.
+- **Breaching hammer.** It breaks parts faster than any other melee weapon. Against people it works like a knife.
+- **Loudhailer.** 2 AP, as often as you like. The press and the downed ignore it, and enemies within 6 tiles hear it.
+- **Flash canister.** Whoever throws it looks away. A dazzled unit shows a yellow tag until its next turn starts.
+- **Foam canister.** It also puts out people who are on fire.
+- **Decoy speaker.** Enemies within 8 tiles take it for gunfire and come to look. A guard with a post looks and stays. Civilians ignore it.
+- **Spare cell.** 1 AP, for a cell carbine that has fired.
+- **Tonic.** No AP to take. It needs room for both extra AP. The 2 HP come off when the turn ends, armour doesn't help, and it can put the agent down.
+- **Watcher's coat.** It works on horrors only, including Windows that still look like people.
 
 ## Prices
 
@@ -39,7 +55,7 @@
 
 ## What this changes in what we agreed
 
-- **Two unbuilt offers are replaced.** Wellspring's [6-shot cells](alliances.md#what-each-faction-offers) become the spare cell and gas canister, and Panorama's drone footage becomes the spotter drone. Both would then be ordinary items instead of special rules.
+- **Two unbuilt offers are replaced.** Wellspring's 6-shot cells become the spare cell and gas canister, and Panorama's drone footage becomes the spotter drone. Both are ordinary items instead of special rules.
 - **Some research turns into things you can also buy:** the shaped charge, sedative darts, spotter drone and foam ([C6, C9, C10, C12](research.md#conventional-13)). Researching one would still end the need to buy it.
 - **Secret technology stays ahead.** Nothing here stuns a crowd, drops a floor or sees through walls. Those are still [for allies](alliances.md#secret-technology).
 
@@ -52,10 +68,10 @@ A patrol could carry its employer's open item from day 14, such as a Pax flash c
 - **Gag orders could make cover-ups too easy.** One order for each agent at most, and each costs 24 to 30 funds.
 - **The decoy speaker could empty a guarded room.** Guards who hold an objective should look towards it, not leave.
 - **Riot shields could slow missions down.** The aim penalty and the lost secondary slot are there to stop that.
-- **The equipment screen needs 18 new pictures.** They can use stand-in art until they are painted.
+- **The equipment screen needs 18 new pictures.** The first nine use [stand-ins](../../art/equipment/README.md#still-to-paint) until they are painted.
 
 ## Order of building
 
-1. **The nine open items.** This gives every faction something to sell, and most of them reuse rules already in the game: foam, noise, shoves, panic and the cell carbine's shots.
+1. **The nine open items.** Built.
 2. **The nine for friends.**
 3. **Alliances, favours and secret technology,** as [already agreed](alliances.md#order-of-building).

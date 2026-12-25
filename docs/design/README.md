@@ -26,7 +26,7 @@ New to the project? Start with the [one-page introduction](introduction.md), whi
 | How do I start with the founders? | [The Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) | [Standalone Orchard Row](opening-chapter.md#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [Campaign recipients](campaign.md#who-gets-the-testimony) · [The Glasshouse files](playtests/disclosure.md) · [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
 | What do friends and allies give us? | [Friends and allies](alliances.md) (friendly part playable) | [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) |
-| What else could we buy? | [More gear to buy](gear-range.md) (proposal) | [Equipment](equipment.md#makers-and-sellers) |
+| What else could we buy? | [More gear to buy](gear-range.md) (first nine playable) | [Equipment](equipment.md#makers-and-sellers) |
 | What if they come to our office? | [Raids on the headquarters](headquarters-raid.md) | [Staff and outposts](campaign.md#staff-and-outposts) |
 | Who gets help first? | [Pax Mutual and tiered policing](policing.md) | [Glasshouse evacuation](policing.md#the-glasshouse-evacuation) · [Independent field teams](factions.md#independent-field-teams) |
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
