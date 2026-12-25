@@ -34,11 +34,14 @@
 //!     agent is beside it, and walks them to an exit (`collector`, ADR 0053).
 //! 11. A Sumper without a gun walks to the nearest water main and breaks it, unless an agent
 //!     is beside it (`wrecker`, ADR 0053).
-//! 12. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 12. A Ferryman fetches the crate and leaves with it. Until the squad attacks them or takes
+//!     it, the group ignores any agent who keeps their distance (`ferry`, ADR 0053).
+//! 13. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
 mod collector;
+mod ferry;
 mod guards;
 mod gunner;
 mod large;
@@ -125,6 +128,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
 
     while let Some(order) = collector::next_order(grid, &work, me_id)
         .or_else(|| wrecker::next_order(grid, &work, me_id))
+        .or_else(|| ferry::next_order(grid, &work, me_id))
     {
         if !take(&mut work, &mut plan, order) {
             if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
@@ -215,7 +219,8 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             break;
         }
         let seen = nearest_enemy(grid, &work, me_id, me_side).filter(|_| !hurrying);
-        let lead = work.lead(me_id).filter(|_| errand.is_none());
+        let calm = work.minds_its_business(me_id);
+        let lead = work.lead(me_id).filter(|_| errand.is_none() && !calm);
         if let Some(post) = work.guard_post(me_id)
             && !seen.is_some_and(|at| guards::within_reach(post, at))
         {
@@ -227,6 +232,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             break;
         }
         if seen.is_none()
+            && !calm
             && let Some(orders) = gunner::hold(&work, me_id)
         {
             for order in orders {
@@ -307,6 +313,7 @@ fn visible_enemies<'a>(
         u.side().hostile_to(me_side)
             && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
+            && !observer.is_some_and(|actor| ferry::ignores(battle, actor, u))
             && observer.is_some_and(|actor| {
                 actor.sees_unit(grid, u) || crate::windows::window_sees(grid, battle, u.pos())
             })

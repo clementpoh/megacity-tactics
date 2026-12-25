@@ -2,6 +2,8 @@
 //! Do not infer a civilian's identity or reaction from a forecast.
 use super::*;
 use sim::{
+    battle::goods::{ELBOW_ROOM, Place},
+    city::GOODS_FUNDS,
     civilians::{ADDRESS_RADIUS, Noise, noise_distance},
     grid::{Cloud, Device::*, Fixture, Surface},
 };
@@ -70,6 +72,11 @@ pub(super) fn describe(
     let mut facts = Vec::new();
     if let Some(b) = sim.battle() {
         facts.extend(dropped::summary(b, p));
+        if b.goods().is_some_and(|g| g.place() == Place::Floor(p)) {
+            facts.push(format!(
+                "The Ferrymen's crate · {GOODS_FUNDS} funds if you keep it"
+            ));
+        }
         if let Some(u) = b.occupant(p) {
             let who = unit_role(u.side());
             if let Side::Faction(f) = u.side()
@@ -92,6 +99,14 @@ pub(super) fn describe(
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
                     aim.crew = Some(crew);
+                    if b.has_goods(u.id()) {
+                        facts.push("Has the crate".into());
+                    } else if b.fetching(u.id()).is_some() {
+                        facts.push("Here for the crate".into());
+                    }
+                    if b.minds_its_business(u.id()) {
+                        facts.push(format!("Leaves you alone beyond {ELBOW_ROOM} tiles"));
+                    }
                     if b.wrecking(u.id())
                         && g.iter()
                             .any(|(at, _)| sim::battle::Battle::worth_breaking(g, at))

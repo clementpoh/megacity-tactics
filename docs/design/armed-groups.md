@@ -38,11 +38,11 @@ The factions of Daymark do not send their own people to raid each other. They hi
 
 ## In the field
 
-Quiet Hours, the Tallymen and the Sumpers have their own behaviour so far. The other two fight the same way as each other, and their details here are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
+Every group except the Old Garrison has its own behaviour so far. The Old Garrison fights like an ordinary patrol, and its details here are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
 
 - **Tallymen: stop the one who is leaving (built).** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians. [How it works](#tallymen).
 - **Sumpers: watch the floor (built).** One of them breaks a water main, and the ordinary [flooding rules](tactical.md) do the rest. Silt welcome the water, and a cut cable makes it deadly to everyone, the Sumpers included. [How it works](#sumpers).
-- **Ferrymen: they are not here for you.** They want one marked crate. They shoot only when someone is in the way, and leave once they have it. The player can let them go, take the crate first or follow it home.
+- **Ferrymen: they are not here for you (built).** They want one marked crate. They shoot only when someone is in the way, and leave once they have it. The player can let them go or take the crate first. Following it home is not built. [How it works](#ferrymen).
 - **Quiet Hours: make it expensive (built).** They hold their ground, never chase, and keep a shot for Guard. When half of them are down they walk out, and the way is open. A stun baton counts as well as a bullet. [How it works](#quiet-hours).
 - **Old Garrison: do not trust the wall.** One of them places a [breaching charge](equipment.md#what-you-can-play). It goes off at the start of their next turn, so the squad has a moment to move. They first appear on day 14, and bring one charge.
 
@@ -78,6 +78,22 @@ Quiet Hours, the Tallymen and the Sumpers have their own behaviour so far. The o
 - **A raid is different.** On [an office raid](headquarters-raid.md) they leave the pipes alone.
 
 **They are about as hard as an ordinary patrol.** With Sumpers on every patrol, the scripted squad lost 354 of 2,301 decided missions (15.4%), against 397 of 2,331 (17.0%) for the usual behaviour. That gap could be chance. They burst a main in 1,374 of those missions (60%), against a script that never tries to stop them ([results](playtests/campaign-results.md#sumpers-on-2026-12-25)).
+
+### Ferrymen
+
+**Playable.** Clement agreed on 2026-12-24 that they grab the goods and run. Everything else here is Claude's pick.
+
+- **One crate, a fair race.** It stands about as far from the squad as from the Ferryman who carries it, at least 8 AP from both. You are told which floor it is on. A site without a fair place has no crate, and then they fight like an ordinary patrol.
+- **One of them fetches it.** Somebody without a gun goes first, so the gunman can cover them. The rest hang back.
+- **They leave you alone.** A Ferryman ignores any agent more than 3 tiles away. Come closer and you are in the way, so they fight. The hover text says so.
+- **You can start it.** Attack or shove one of them, or pick up the crate, and they are ordinary enemies for the rest of the mission. If you take the crate, they come after whoever holds it.
+- **Lifting it costs 1 AP** and needs both hands, for you as for them. Whoever has it moves at the ordinary pace and cannot use a weapon. Putting it down costs 1 AP. Anyone who goes down with it drops it there.
+- **Once it has gone, so have they.** When the crate leaves the map, with either side, the remaining Ferrymen walk out too.
+- **It is worth 15 funds,** the maker's price of one scarce gun. The Bureau gets that if an agent leaves with the crate, or if the squad holds the field with it still there.
+- **Letting them go costs nothing.** No standing, no scrutiny and no lost objective.
+- **A raid is different.** On [an office raid](headquarters-raid.md) there is no crate.
+
+**They are by far the easiest group.** With Ferrymen on every patrol, the scripted squad lost 21 of 2,377 decided missions (0.9%), against 312 of 2,337 (13.4%) for the usual behaviour. The script never goes for the crate, and still ends up with it in 588 of those missions (25%), because it holds the field. A player who wants the 15 funds has to pick a fight, so should meet more trouble than the script does ([results](playtests/campaign-results.md#ferrymen-on-2026-12-25)).
 
 ### Quiet Hours
 
@@ -187,10 +203,12 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 1. **Names and secrecy (built).** Show the group and hide the client, with the captive changes. This changes no difficulty.
 2. **Quiet Hours, Tallymen and Sumpers (built).** They play most differently from one another. Measure each alone.
 3. **Evenhand (built).**
-4. **Ferrymen and their market, then the Old Garrison.**
+4. **Ferrymen (built),** then their market.
+5. **Old Garrison.** Four of the five groups are now easier than an ordinary patrol or level with it, so this one has room to be hard.
 
 ## Open
 
+- Whether Ferrymen who can be ignored are a welcome rest or a wasted mission. If they are too easy, put the crate nearer the objective, or have them react from further away.
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
 - Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.
 - Whether the paintings agreed on 2026-12-25 change the clothes. The [prompts](../../art/concepts/armed-groups/README.md) are written.

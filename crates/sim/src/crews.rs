@@ -113,6 +113,11 @@ impl Crew {
         self == Self::Sumpers
     }
 
+    /// Smugglers came to move one crate, not to fight.
+    pub fn fetches_goods(self) -> bool {
+        self == Self::Ferrymen
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
     pub fn hired(
         client: FactionId,

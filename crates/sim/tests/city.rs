@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use proptest::prelude::*;
 use sim::battle::Outcome;
 use sim::city::{
-    Campaign, CityError, CityEvent, DAILY_GRANT, EXPOSE_FUNDING_CUT, IGNORED_STANDING,
+    Campaign, CityError, CityEvent, DAILY_GRANT, EXPOSE_FUNDING_CUT, GOODS_FUNDS, IGNORED_STANDING,
     INCIDENT_DAYS, INQUIRY_DAYS, START_FUNDING, VICTORY_PAYMENT, prototype_districts,
 };
 use sim::heat::{DECAY_PER_DAY, DistrictId, EXPOSE_AT, INQUIRY_AT};
@@ -45,6 +45,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         civilians_hurt: 0,
         civilians_dead: 0,
         civilians_taken: 0,
+        goods: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -79,6 +80,27 @@ fn wait_for_incident(c: &mut Campaign, district: DistrictId) {
         c.wait().expect("no mission is under way");
     }
     panic!("no incident in {district:?} after 200 days");
+}
+
+#[test]
+fn a_crate_brought_home_is_sold() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = c.launch(open(&c)).unwrap();
+    let filed = |goods| {
+        let mut c = c.clone();
+        let report = MissionReport {
+            goods,
+            ..report(&plan, 0, 0)
+        };
+        let events = c.debrief(&report).unwrap();
+        let sold = events.contains(&CityEvent::GoodsSold(GOODS_FUNDS));
+        (sold, c.funding(), c.standing(plan.context.district_owner))
+    };
+    let (sold, with, liked) = filed(true);
+    let (lost, without, same) = filed(false);
+    assert!(sold && !lost);
+    assert_eq!(with - without, GOODS_FUNDS);
+    assert_eq!(liked, same, "losing it offends nobody");
 }
 
 #[test]

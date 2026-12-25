@@ -119,8 +119,11 @@ impl Battle {
     }
 
     /// Whether this unit has had enough. Hired guards leave once at least half of the people
-    /// who came are dead, out or already gone (ADR 0053).
+    /// who came are dead, out or already gone (ADR 0053). Ferrymen leave after their crate.
     pub fn walking_out(&self, id: UnitId) -> bool {
+        if self.shipped_out(id) {
+            return true;
+        }
         let up = |id: &&UnitId| self.unit(**id).is_some_and(|u| u.down.is_none());
         self.guard_post(id).is_some()
             && self.posts.len() > 1

@@ -1556,6 +1556,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
         ),
+        CityEvent::GoodsSold(funds) => {
+            format!("The Ferrymen's crate went to auction. +{funds} funds.")
+        }
         CityEvent::HeatOrganCatalogued => {
             "Stoker anatomy filed. Every squad can now identify the heat organ on sight.".into()
         }
@@ -3063,6 +3066,7 @@ mod tests {
                 fields.remove("salvage");
                 fields.remove("spread");
                 fields.remove("streetcraft");
+                fields.remove("goods");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3310,6 +3314,7 @@ mod tests {
         // A version 36 save is rebuilt from this mission, and its squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
+        city.campaign.recall_goods().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
@@ -3547,6 +3552,7 @@ mod tests {
         // The version 42 journal below repeats this mission, whose squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
+        city.campaign.recall_goods().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();

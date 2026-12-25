@@ -163,6 +163,7 @@ fn follow(mut city: Campaign, seed: u64, office: &str, loud: bool) -> Result<(),
         for event in events {
             match event {
                 CityEvent::GrantPaid { amount } => grants += amount,
+                CityEvent::GoodsSold(funds) => net_payment += funds,
                 CityEvent::MissionDebriefed {
                     payment,
                     cover_up_paid,

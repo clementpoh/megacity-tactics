@@ -104,6 +104,8 @@ pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
 pub const DAILY_GRANT: i32 = 10;
 pub const VICTORY_PAYMENT: i32 = 20;
+/// What the Ferrymen's crate is worth to the Bureau (ADR 0053).
+pub const GOODS_FUNDS: i32 = 15;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
 
@@ -268,6 +270,9 @@ pub struct MissionPlan {
     /// Whether the squad starts in pairs by turn order (ADR 0037). False for the opening,
     /// a standalone trial, or a dispatch from before this rule.
     pub spread: bool,
+    /// Whether the Ferrymen come for a crate (ADR 0053). False for every other group, or a
+    /// dispatch from before this rule.
+    pub goods: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -415,6 +420,8 @@ pub enum CityEvent {
     BoardFinished(Board),
     VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
+    /// The Bureau sold the crate that the Ferrymen came for.
+    GoodsSold(i32),
     HeatOrganCatalogued,
     TeamSent(Deployment),
     RoomOpened(Room),
@@ -690,6 +697,9 @@ impl MissionPlan {
         );
         state.restart_encounters();
         state.name_patrol(self.crew);
+        if self.goods {
+            state.place_goods();
+        }
         state
     }
 }
@@ -1247,6 +1257,7 @@ impl Campaign {
             crew: None,
             salvage: false,
             spread: false,
+            goods: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1278,6 +1289,7 @@ impl Campaign {
         plan.salvage = true;
         // Defenders keep their posts.
         plan.spread = plan.raid.is_none();
+        plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1331,6 +1343,14 @@ impl Campaign {
     pub fn recall_spread(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.spread = false;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the Ferrymen of journals through v57, who fought like
+    /// anyone else. Call it before the mission starts.
+    pub fn recall_goods(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.goods = false;
         Ok(*plan)
     }
 
@@ -1557,6 +1577,10 @@ impl Campaign {
         let payment = payment
             .saturating_add(custody.map_or(0, SpecimenChoice::payment))
             .saturating_add(route.map_or(0, Route::stipend));
+        if report.goods {
+            self.funding = self.funding.saturating_add(GOODS_FUNDS);
+            events.push(CityEvent::GoodsSold(GOODS_FUNDS));
+        }
         self.funding = self
             .funding
             .saturating_add(payment)
@@ -1956,6 +1980,7 @@ impl crate::battle::trial::TrialKind {
             crew: None,
             salvage: false,
             spread: false,
+            goods: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

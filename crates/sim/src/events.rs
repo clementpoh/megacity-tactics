@@ -141,6 +141,19 @@ pub enum Event {
     TakenAway {
         unit: UnitId,
     },
+    /// Someone picked up the Ferrymen's crate.
+    LiftedGoods {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// The crate was put down, or fell with whoever had it.
+    LeftGoods {
+        at: GridPos,
+    },
+    /// A Ferryman left the map with the crate.
+    ShippedGoods {
+        unit: UnitId,
+    },
     /// A unit stepped to `to`.
     Moved {
         unit: UnitId,
