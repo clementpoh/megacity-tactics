@@ -2,6 +2,7 @@
 #[path = "../support/defence.rs"]
 mod defence;
 mod orders;
+mod senate;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Goal, Pacing, Payment, prototype_districts},
@@ -20,6 +21,7 @@ use sim::{
 enum Policy {
     Passive,
     Aggressive,
+    LoudPublish,
     Discreet,
     Transparent,
     Political,
@@ -69,6 +71,7 @@ impl Policy {
             }
         };
         match self {
+            Self::LoudPublish => Ok(routed(Route::Publish)),
             Self::Routed(route) => Ok(routed(route)),
             Self::Transparent => Ok(Publish.into()),
             Self::Political | Self::Selective => Ok(Selective.into()),
@@ -448,6 +451,19 @@ fn trial(
     pacing: Pacing,
     variant: Variant,
 ) -> Result<(Campaign, Metrics), String> {
+    simulate(seed, days, policy, pacing, variant, |_, _, _, policy| {
+        policy
+    })
+}
+
+fn simulate(
+    seed: u64,
+    days: u32,
+    mut policy: Policy,
+    pacing: Pacing,
+    variant: Variant,
+    mut after_day: impl FnMut(u32, &Campaign, &Metrics, Policy) -> Policy,
+) -> Result<(Campaign, Metrics), String> {
     let (mut city, _) = Campaign::with_pacing(prototype_districts(), seed, pacing);
     if variant == Variant::PreEscape {
         city.preserve_escape_from(u64::from(days) + 2);
@@ -617,7 +633,7 @@ fn trial(
                 plan,
                 start,
                 orders::Strategy {
-                    loud: policy == Policy::Aggressive,
+                    loud: matches!(policy, Policy::Aggressive | Policy::LoudPublish),
                     first_out: variant == Variant::FirstOut,
                     continuous: false,
                 },
@@ -722,6 +738,7 @@ fn trial(
             m.peak_spread = m.peak_spread.max(city.conditions(d.id).spread);
             m.peak_heat = m.peak_heat.max(city.heat(d.id))
         }
+        policy = after_day(day, &city, &m, policy);
     }
     let expected = i64::from(sim::city::START_FUNDING)
         + i64::from(days) * i64::from(sim::city::DAILY_GRANT)
@@ -743,7 +760,10 @@ fn trial(
 }
 
 fn main() -> Result<(), String> {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    if args.peek().map(String::as_str) == Some("senate") {
+        return senate::run(args.skip(1));
+    }
     let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()

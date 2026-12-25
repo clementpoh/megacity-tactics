@@ -6,6 +6,8 @@ The [field team retest](campaign-results.md#field-team-retest-on-2026-12-22) sep
 
 For matched missions and the budget after losing four agents, use the [replacement trials](replacements.md). For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
 
+For the proposed loss of the Bureau’s charter, see [two quarters of Senate votes](senate.md).
+
 ## Run the comparison
 
 The trials use the four-agent map start available through `--campaign`. They skip the title menu’s [Morning Shift opening](../campaign.md#starting-a-campaign) and its founder casualties. Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.

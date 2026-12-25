@@ -4,12 +4,40 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Senate votes on 2026-12-25
+
+[Method, proposals and scripts](senate.md) · [Calendar proposal](../narrative/campaign-structure.md#calendar-anchors)
+
+The [campaign simulator](campaign-balance.md) ran 16 seeds × 10 policies × 180 days = 28,800 campaign days on the simulation from `92f54e6`. The 160 runs include three deliberate changes of course per seed. The same records support every vote comparison. No playable rule changed.
+
+**A vote on standing and secrecy alone closed ten of the sixteen strongest teams and let every idle office continue.** The aggressive teams published and won 164–180 cases each across 180 days. All sixteen finished at zero secrecy. Including service in the vote protected all sixteen.
+
+Each row covers 16 campaigns. The middle columns use the one-third proposal. Each probation on day 90 ends in recovery or revocation on day 180. A first failure on day 180 starts a new probation. The final column reruns both votes on politics alone.
+
+| Fixed policy | Probation at 90 | Recovered | Revoked | New probation at 180 | Revoked on politics alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ignore every call | 15 | 0 | 15 | 1 | 0 |
+| Suppress | 10 | 1 | 9 | 6 | 0 |
+| Publish | 7 | 1 | 6 | 4 | 15 |
+| Brief the Senate | 1 | 0 | 1 | 0 | 1 |
+| Maximise cash | 4 | 0 | 4 | 6 | 13 |
+| Maximise cash, skip every fourth day | 14 | 0 | 14 | 2 | 16 |
+| Aggressive squad, publish | 0 | 0 | 0 | 0 | 10 |
+
+**A second quarter can change the result.** Of the seven publishing teams on probation, one recovered by staying the course. Keeping publication and switching to aggressive play saved all seven, six more than the matched controls. Changing only the recipient to the Senate saved none. All seven still faced hostile standing at the second vote. After waiting through the first quarter, 12 of 15 offices on probation recovered by answering calls and briefing the Senate.
+
+**Two ways the trial can mislead.** In seed 4 the idle office let 134 cases expire by day 90 and had outbreaks in all four districts. Standing was −3, short of the −6 hostility threshold. Counting complete neglect as a failed vote closed all 16 idle offices after two quarters, up from 15. It changed no other revocation count. In the opposite direction, six offices briefing the Senate from the start won fewer than a third of closed cases in both quarters and still kept their charters. Senate support could be too powerful.
+
+**The threshold matters.** With a minimum of one quarter, one third or two fifths of closed cases won, the skip-every-fourth-day script lost 4, 14 or 15 charters respectively. The same thresholds cost ordinary publishing teams 2, 6 or 7 charters. The scripts stalled 408 times across all 160 runs, including repeated first quarters. A stalled attempt costs a day and can push a close result across a threshold.
+
+**Keep the forecast visible.** Of 51 first failures on day 90 across the seven fixed policies, 13 had no warning on day 60. One of 68 adverse votes on day 180 had no warning on day 150. The whole quarter of probation gives the player time to act even if the forecast changes late. Test whether players understand what can save the charter and how much political support should offset poor results before adopting a rule.
 
 ## Replacement squads on 2026-12-25
 
