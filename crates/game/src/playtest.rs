@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 46;
+const VERSION: u8 = 47;
+/// The first version that counts deeds towards the third set of knacks.
+const STREETCRAFT: u8 = 47;
 /// The first version that counts deeds towards the second set of knacks.
 const FIELDCRAFT: u8 = 45;
 /// The first version whose squad starts in pairs by turn order.
@@ -677,6 +679,9 @@ struct Header {
     /// Counts towards the second set of knacks, in squad order. Since v45.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fieldcraft: Option<Vec<[u8; 7]>>,
+    /// The same for the third set. Since v47.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    streetcraft: Option<Vec<[u8; 8]>>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1001,6 +1006,44 @@ enum CommandDef {
         #[serde(with = "CivilianIdDef")]
         civilian: CivilianId,
     },
+    DelayAfter {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        after: UnitId,
+    },
+    Swap {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    Judo {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Climb {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Shelter {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
+    LeadPress {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
 }
 
 /// Gear is recorded by its fixed name.
@@ -1054,6 +1097,7 @@ impl Recorder {
             research: Vec::new(),
             grafted: Vec::new(),
             fieldcraft: None,
+            streetcraft: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1135,6 +1179,14 @@ impl Recorder {
                 };
                 l.members().map(counts).collect()
             }),
+            streetcraft: (mission.lineup)
+                .filter(|l| l.tracks_streetcraft())
+                .map(|l| {
+                    let counts = |s: sim::soldiers::Soldier| {
+                        sim::soldiers::Knack::STREETCRAFT.map(|k| s.knacks.count(k))
+                    };
+                    l.members().map(counts).collect()
+                }),
             layout: Some(Layout::capture(mission.city_seed, start)),
             reserved: match mission.response {
                 sim::city::ResponseRules::Teams { visitor, host } if trial.is_none() => {
@@ -1312,6 +1364,7 @@ fn read_recording(
         research,
         grafted,
         fieldcraft,
+        streetcraft,
         layout,
         version,
         site,
@@ -1337,6 +1390,9 @@ fn read_recording(
     if fieldcraft
         .as_ref()
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
+        || streetcraft.as_ref().is_some_and(|all| {
+            version < STREETCRAFT || fieldcraft.is_none() || Some(all.len()) != members
+        })
     {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid knacks"));
     }
@@ -1616,7 +1672,15 @@ fn read_recording(
                     let [a, b, c, d] = deeds.unwrap_or_default();
                     let [deadeye, anatomist] = extra.unwrap_or_default();
                     let practised = fieldcraft.as_ref().and_then(|all| all.get(i));
-                    let [e, f, g, h, j, k, l] = practised.copied().unwrap_or_default();
+                    let second = practised.copied().unwrap_or_default();
+                    let practised = streetcraft.as_ref().and_then(|all| all.get(i));
+                    let third = practised.copied().unwrap_or_default();
+                    let first = [a, b, c, d, assists.unwrap_or_default(), deadeye, anatomist];
+                    let mut counts = [0; sim::soldiers::Knack::ALL.len()];
+                    let all = first.into_iter().chain(second).chain(third);
+                    for (slot, count) in counts.iter_mut().zip(all) {
+                        *slot = count;
+                    }
                     let [quick, aimed, guard] = points.unwrap_or_default();
                     *slots.get_mut(i).ok_or_else(invalid)? = Some(Soldier {
                         id: SoldierId(id),
@@ -1625,23 +1689,7 @@ fn read_recording(
                         toughness,
                         credit,
                         grafted: grafted.contains(&id),
-                        knacks: sim::soldiers::Knacks::checked([
-                            a,
-                            b,
-                            c,
-                            d,
-                            assists.unwrap_or_default(),
-                            deadeye,
-                            anatomist,
-                            e,
-                            f,
-                            g,
-                            h,
-                            j,
-                            k,
-                            l,
-                        ])
-                        .ok_or_else(invalid)?,
+                        knacks: sim::soldiers::Knacks::checked(counts).ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
                             quick,
                             aimed,
@@ -1660,10 +1708,12 @@ fn read_recording(
                 };
                 let lineup = lineup.briefed(briefing);
                 if fieldcraft.is_some() {
-                    if specialists {
+                    if !specialists {
+                        Err(invalid())
+                    } else if streetcraft.is_some() {
                         Ok(lineup)
                     } else {
-                        Err(invalid())
+                        lineup.pre_streetcraft().ok_or_else(invalid)
                     }
                 } else if specialists {
                     lineup.pre_fieldcraft().ok_or_else(invalid)
@@ -1914,6 +1964,7 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
+        header.as_object_mut().unwrap().remove("streetcraft");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
@@ -1970,16 +2021,20 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err(), "older games had no grafts");
     }
 
-    /// Version 44 counted deeds towards the first seven knacks only.
+    /// Version 44 counted deeds towards the first seven knacks only, and 45 and 46 towards fourteen.
     #[test]
-    fn a_recording_keeps_the_second_set_of_knacks() {
+    fn a_recording_keeps_the_later_sets_of_knacks() {
         use sim::soldiers::{FIELD_SIZE, Knack, Knacks, Lineup, Soldier};
         let (mut city, _) = sim::city::Campaign::prototype();
         let mut districts = city.districts().iter().map(|d| d.id);
         let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
         let mut plan = city.launch(district).unwrap();
         let squad = plan.lineup.unwrap();
-        let steady = Knacks::checked([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 5, 0, 0]).unwrap();
+        let mut counts = [0; Knack::ALL.len()];
+        counts[..14].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 5, 0, 0]);
+        counts[Knack::BorrowedEyes as usize] = 3;
+        counts[Knack::Judo as usize] = 1;
+        let steady = Knacks::checked(counts).unwrap();
         let mut slots = [None; FIELD_SIZE];
         for (i, soldier) in squad.members().enumerate() {
             let knacks = if i == 1 { steady } else { soldier.knacks };
@@ -2002,17 +2057,22 @@ mod targeting_recordings {
         assert_eq!(state_hash(&actual), state_hash(&start));
         let agent = actual.battle().unwrap().unit(UnitId(2)).unwrap();
         assert_eq!(agent.soldier().unwrap().knacks, steady);
-        assert!(steady.has(Knack::Steady));
+        assert!(steady.has(Knack::Steady) && steady.has(Knack::BorrowedEyes));
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
         let mut old = header.clone();
         old["version"] = 44.into();
+        let mut prior = header.clone();
+        prior["version"] = 46.into();
+        let mut third = header.clone();
+        third.as_object_mut().unwrap().remove("streetcraft");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
+        lost.as_object_mut().unwrap().remove("streetcraft");
         lost.as_object_mut().unwrap().remove("fieldcraft");
-        for altered in [old, short, lost] {
+        for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();
             assert!(replay_file(&path).is_err());
         }
@@ -2415,6 +2475,28 @@ mod targeting_recordings {
                 civilian: CivilianId(1),
             },
             Command::Restrain { unit, target },
+            Command::DelayAfter {
+                unit,
+                after: target,
+            },
+            Command::Swap { unit, target },
+            Command::Judo {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Climb {
+                unit,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Shelter {
+                unit,
+                civilian: CivilianId(1),
+            },
+            Command::LeadPress {
+                unit,
+                civilian: CivilianId(1),
+            },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),
