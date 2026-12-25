@@ -90,6 +90,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Displaced { from, to, .. } if from.z != to.z => {
             (Over::Cell(to), "Fell", Tone::Harm, Note)
         }
+        Event::Sheltering { at, .. } => (Over::Cell(at), "Sheltering", Tone::Help, Note),
+        Event::PressFollows { at, .. } => (Over::Cell(at), "Following", Tone::Plain, Note),
         Event::Vented { unit } => (Over::Unit(unit), "Steam", Tone::Hazard, Note),
         Event::Threw { at, .. } => (Over::Cell(at), "Steam", Tone::Hazard, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
@@ -136,6 +138,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         | Event::RaiderLeft { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
+        | Event::Swapped { .. }
+        | Event::Climbed { .. }
         | Event::Stood { .. }
         | Event::Knelt { .. }
         | Event::Rose { .. }

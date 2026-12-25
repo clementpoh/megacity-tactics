@@ -77,6 +77,7 @@ fn repack(game: &App, path: &std::path::Path) {
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("streetcraft").unwrap();
     attempt.remove("fieldcraft").unwrap();
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -364,7 +365,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 45);
+    assert_eq!(header["version"], 46);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -421,6 +422,7 @@ fn only_legacy_recordings_default_to_pump_street() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for site in [serde_json::Value::Null, "unknown".into()] {
         header["site"] = site;
@@ -770,12 +772,13 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 45);
+    assert_eq!(old["version"], 46);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
     old.as_object_mut().unwrap().remove("salvage");
     old.as_object_mut().unwrap().remove("spread");
+    old.as_object_mut().unwrap().remove("streetcraft");
     old.as_object_mut().unwrap().remove("fieldcraft");
     let old_file = dir.path().join("older.jsonl");
     std::fs::write(&old_file, format!("{old}\n{log}")).unwrap();
@@ -1030,6 +1033,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
     assert!(attempt.remove("named").is_some());
     assert!(attempt.remove("salvage").is_some());
     assert!(attempt.remove("spread").is_some());
+    assert!(attempt.remove("streetcraft").is_some());
     assert!(attempt.remove("fieldcraft").is_some());
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -1040,7 +1044,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
 }
 
@@ -1077,6 +1081,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
     assert!(attempt.remove("named").is_some());
     assert!(attempt.remove("salvage").is_some());
     assert!(attempt.remove("spread").is_some());
+    assert!(attempt.remove("streetcraft").is_some());
     assert!(attempt.remove("fieldcraft").is_some());
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -1087,7 +1092,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
 }
 
@@ -1121,6 +1126,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("salvage");
     old["active"].as_object_mut().unwrap().remove("spread");
+    old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"].as_object_mut().unwrap().remove("named");
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
@@ -1130,7 +1136,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     for _ in 0..2 {
         let game = load();
         assert_eq!(city(&game).campaign.mission(), Some(plan));
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     assert!(city(&load()).campaign.mission().unwrap().salvage);
@@ -1166,6 +1172,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
     std::fs::write(&path, old.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("spread");
+    old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"]["start_hash"] = packed.into();
     old["active"]["hash"] = packed.into();
@@ -1176,7 +1183,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let state = game.world().resource::<BattleSim>().state();
         assert_eq!(state_hash(state), packed);
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     let game = load();
@@ -1211,6 +1218,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
     let journal = read();
     let mut old = journal.clone();
     old["version"] = 46.into();
+    old["active"].as_object_mut().unwrap().remove("streetcraft");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     let layout = old["active"]["layout"].as_object_mut().unwrap();
     assert_eq!(layout.remove("collapses"), Some(true.into()));
@@ -1223,7 +1231,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
         let state = game.world().resource::<BattleSim>().state();
         assert_eq!(state_hash(state), sturdy);
         assert!(!state.grid().collapses());
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     let game = load();
@@ -1288,6 +1296,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
     attempt.remove("issued").unwrap();
     attempt.remove("salvage").unwrap();
     attempt.remove("spread").unwrap();
+    attempt.remove("streetcraft").unwrap();
     attempt.remove("fieldcraft").unwrap();
     attempt.remove("named").unwrap();
     attempt.insert("start_hash".into(), old_hash.into());
@@ -1299,7 +1308,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
-        assert_eq!(read()["version"], 52);
+        assert_eq!(read()["version"], 53);
     }
 }
 
@@ -1477,6 +1486,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
@@ -1501,7 +1511,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 52);
+    assert_eq!(json["version"], 53);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1664,6 +1674,10 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             entry["Selective"]
                 .as_object_mut()
                 .unwrap()
+                .remove("streetcraft");
+            entry["Selective"]
+                .as_object_mut()
+                .unwrap()
                 .remove("fieldcraft");
             std::fs::write(&path, old.to_string()).unwrap();
             let mut legacy = original.clone();
@@ -1743,6 +1757,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         old["active"].as_object_mut().unwrap().remove(field);
     }
@@ -1763,7 +1778,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 52);
+        assert_eq!(journal["version"], 53);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1790,6 +1805,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("fieldcraft");
     header["layout"]
         .as_object_mut()
@@ -1845,6 +1861,7 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         attempt.as_object_mut().unwrap().remove(field);
     }
@@ -1930,6 +1947,7 @@ fn check_staffed_lineup(version: u8) {
         ("salvage", 39),
         ("spread", 46),
         ("fieldcraft", 52),
+        ("streetcraft", 53),
     ] {
         if version < since {
             attempt.as_object_mut().unwrap().remove(field);
@@ -1964,6 +1982,7 @@ fn check_staffed_lineup(version: u8) {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for field in ["extraction", "survivor"] {
         header["layout"].as_object_mut().unwrap().remove(field);
@@ -2163,6 +2182,7 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
@@ -2253,6 +2273,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         active.as_object_mut().unwrap().remove(field);
     }
@@ -2321,6 +2342,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     header.as_object_mut().unwrap().remove("crew");
     header.as_object_mut().unwrap().remove("salvage");
     header.as_object_mut().unwrap().remove("spread");
+    header.as_object_mut().unwrap().remove("streetcraft");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for field in ["extraction", "survivor"] {
         header["layout"].as_object_mut().unwrap().remove(field);
@@ -2634,7 +2656,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 52);
+    assert_eq!(json["version"], 53);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2690,6 +2712,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         "salvage",
         "spread",
         "fieldcraft",
+        "streetcraft",
     ] {
         journal["active"].as_object_mut().unwrap().remove(field);
     }
@@ -2716,7 +2739,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 52);
+        assert_eq!(journal["version"], 53);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();

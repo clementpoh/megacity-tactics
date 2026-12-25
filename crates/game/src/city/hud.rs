@@ -60,14 +60,24 @@ pub(super) enum Errand {
 
 impl OfficePage {
     /// The knacks listed on this page. Seven rows are all a small window can hold.
-    pub(super) fn knacks(self) -> Option<[sim::soldiers::Knack; 7]> {
+    pub(super) fn knacks(self) -> Option<&'static [sim::soldiers::Knack]> {
         use sim::soldiers::Knack::*;
         match self {
-            Self::Knacks => Some([
+            Self::Knacks => Some(&[
                 Quickdraw, Deadeye, Sentinel, Steady, Spotter, Knifework, Anatomist,
             ]),
-            Self::Fieldwork => Some([
+            Self::Fieldwork => Some(&[
                 Medic, Bearer, Usher, Breacher, QuietHands, Bouncer, Breakfall,
+            ]),
+            Self::Streetcraft => Some(&[
+                Guardian,
+                AfterYou,
+                Scrambler,
+                Judo,
+                LoadBearer,
+                Discretion,
+                PressLiaison,
+                BorrowedEyes,
             ]),
             _ => None,
         }
@@ -82,6 +92,8 @@ pub(super) enum OfficePage {
     Knacks,
     /// The second page of knacks.
     Fieldwork,
+    /// The third, which ends with the uncanny one.
+    Streetcraft,
     Rooms(usize),
     Laboratory,
     Research(Shelf),

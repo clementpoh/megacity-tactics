@@ -155,6 +155,41 @@ impl TileGrid {
         level.filter(|p| !held.contains(p)).collect()
     }
 
+    /// The walls, stairs and doorways that hold up a raised floor, and whether that floor
+    /// would come down without them.
+    pub fn supports(&self) -> Vec<(GridPos, bool)> {
+        if !self.collapses() {
+            return Vec::new();
+        }
+        let mut found = Vec::new();
+        for z in 1..self.levels {
+            let mut seen = BTreeSet::new();
+            for p in (0..self.depth).flat_map(|y| (0..self.width).map(move |x| (x, y))) {
+                let start = GridPos { x: p.0, y: p.1, z };
+                if self.get(start).is_none() || !seen.insert(start) {
+                    continue;
+                }
+                // Everything joined together stands or falls together.
+                let (mut slab, mut next) = (vec![start], 0);
+                while let Some(&p) = slab.get(next) {
+                    next += 1;
+                    for q in neighbours_on_level(p) {
+                        if (self.get(q).is_some() || self.folded(q)) && seen.insert(q) {
+                            slab.push(q);
+                        }
+                    }
+                }
+                let hangs = slab.iter().any(|p| self.terrain.hung.contains(p));
+                let solid = slab.iter().filter(|p| self.get(**p).is_some());
+                let below = solid.map(|&p| GridPos { z: z - 1, ..p });
+                let below: Vec<GridPos> = below.filter(|&p| self.bears(p)).collect();
+                let alone = !hangs && below.len() == 1;
+                found.extend(below.into_iter().map(|p| (p, alone)));
+            }
+        }
+        found
+    }
+
     /// Walls and stairs carry the floor above. A doorway does too, open or shut.
     fn bears(&self, p: GridPos) -> bool {
         let Some(part) = self.get(p) else {

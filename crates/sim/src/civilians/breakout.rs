@@ -77,7 +77,7 @@ mod tests {
     }
 
     fn phase(grid: &mut TileGrid, crowd: &mut Crowd) -> Option<GridPos> {
-        crowd.civilian_phase(grid, &[], None, false);
+        crowd.civilian_phase(grid, (&[], None), None, false);
         crowd.get(ID).map(Civilian::pos)
     }
 

@@ -28,6 +28,11 @@ impl Card {
 pub struct Encounters(BTreeMap<Card, u32>);
 
 impl Encounters {
+    /// Whether the squad has seen nothing worth a card.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(crate) fn sight(&mut self, kind: UnitKind) {
         if let Some(card) = Card::of_unit(kind) {
             self.0.entry(card).or_default();

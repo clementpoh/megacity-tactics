@@ -676,6 +676,7 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
 
 mod fieldcraft;
 mod knack_cases;
+mod streetcraft;
 
 #[test]
 fn reflex_can_change_the_opening_actor_without_creating_extra_ap() {

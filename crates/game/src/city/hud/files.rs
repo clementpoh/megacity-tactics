@@ -603,9 +603,15 @@ impl Layout {
             let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}");
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
                 .with_children(|p| {
-                    if page == OfficePage::Fieldwork {
+                    if page == OfficePage::Streetcraft {
+                        p.spawn(self.label("STREETCRAFT", 16., GREEN, true));
+                        self.button(p, Action::Previous, "‹  Fieldwork");
+                    } else if page == OfficePage::Fieldwork {
                         p.spawn(self.label("FIELDWORK KNACKS", 16., GREEN, true));
-                        self.button(p, Action::Previous, "‹  Combat");
+                        p.spawn(row(5.)).with_children(|p| {
+                            self.button(p, Action::Previous, "‹  Combat");
+                            self.button(p, Action::Next, "Streetcraft  ›");
+                        });
                     } else if knacks {
                         p.spawn(self.label("COMBAT KNACKS", 16., GREEN, true));
                         p.spawn(row(5.)).with_children(|p| {
@@ -736,7 +742,7 @@ impl Layout {
         &self,
         p: &mut ChildSpawnerCommands,
         roster: &sim::soldiers::Roster,
-        listed: [sim::soldiers::Knack; 7],
+        listed: &[sim::soldiers::Knack],
     ) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
@@ -754,7 +760,11 @@ impl Layout {
             ..row(0.)
         };
         p.spawn(self.label(
-            format!("Each agent keeps the first {KNACK_CAP} earned at debrief."),
+            if listed.iter().any(|k| k.uncanny()) {
+                format!("Each keeps the first {KNACK_CAP}, and Borrowed Eyes in a slot of its own.")
+            } else {
+                format!("Each agent keeps the first {KNACK_CAP} earned at debrief.")
+            },
             14.,
             INK,
             false,
@@ -774,7 +784,10 @@ impl Layout {
                     p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
-                        format!("{} / {KNACK_CAP}", s.knacks.earned()),
+                        match s.knacks.uncanny() {
+                            0 => format!("{} / {KNACK_CAP}", s.knacks.earned()),
+                            n => format!("{} / {KNACK_CAP} + {n}", s.knacks.earned()),
+                        },
                         13.,
                         GREEN,
                         false,
@@ -782,7 +795,7 @@ impl Layout {
                 });
             }
         });
-        for k in listed {
+        for &k in listed {
             rule(p);
             p.spawn(row(0.)).with_children(|p| {
                 p.spawn(name()).with_children(|p| {
@@ -800,7 +813,7 @@ impl Layout {
                             STOCK,
                             true,
                         )
-                    } else if progress.earned() == KNACK_CAP {
+                    } else if !progress.has_room(k) {
                         (
                             if compact { "—" } else { "Closed" }.to_string(),
                             RULE,
@@ -841,6 +854,16 @@ impl Layout {
                 Knack::Steady => "Hits while kneeling · Kneel and stand for 0 AP.",
                 Knack::Bearer => "People carried out · Use your secondary while carrying.",
                 Knack::Breakfall => "Falls survived · Land one storey lighter and keep your feet.",
+                Knack::BorrowedEyes => {
+                    "Watched by a Window · While one watches, glimpse its friends."
+                }
+                Knack::AfterYou => "Delay, then advance the task · Choose who you act after.",
+                Knack::Guardian => "Saves in enemy sight · Swap places with a colleague.",
+                Knack::Judo => "Shoves into things · Shove sideways as well.",
+                Knack::LoadBearer => "Collapses seen · See what holds up each floor.",
+                Knack::Discretion => "Horrors nobody saw · Send civilians into shelter.",
+                Knack::Scrambler => "Deliberate drops · Climb up a floor without stairs.",
+                Knack::PressLiaison => "Press kept safe · A news crew follows you for a round.",
             };
             p.spawn(self.label(description, 14., GREEN, false));
         }

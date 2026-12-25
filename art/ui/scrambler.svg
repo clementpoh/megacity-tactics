@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Someone climbing onto a ledge. -->
+  <path stroke-width="2.8" d="M12.6 8.4H22M12.6 8.4V21.6"/>
+  <circle cx="6.6" cy="6" r="2.6" fill="white" stroke="none"/>
+  <path stroke-width="2.3" d="M7.2 10.6L12.4 4.8H15"/>
+  <path stroke-width="3.2" d="M7 11L6.2 15"/>
+  <path stroke-width="2.4" d="M6.4 15.4L9.8 16.4M6.2 15.4L3.8 21"/>
+</svg>

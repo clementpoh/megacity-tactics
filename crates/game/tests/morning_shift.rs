@@ -553,6 +553,7 @@ fn repack(app: &App, path: &std::path::Path) {
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("streetcraft");
     attempt.remove("fieldcraft");
     attempt.insert("start_hash".into(), start.into());
     attempt.insert("hash".into(), start.into());
@@ -571,6 +572,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("named");
             attempt.remove("salvage");
             attempt.remove("spread");
+            attempt.remove("streetcraft");
             attempt.remove("fieldcraft");
         }
     }
@@ -1005,7 +1007,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 52);
+    assert_eq!(invalid["version"], 53);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();

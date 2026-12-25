@@ -8,10 +8,10 @@ use crate::grid::{CHARGE_BLAST, TileGrid};
 use crate::replay::Command::Battle as Order;
 use crate::soldiers::Knack::*;
 
-const FRIEND: UnitId = UnitId(2);
+pub(super) const FRIEND: UnitId = UnitId(2);
 const WALL: GridPos = GridPos { x: 2, y: 3, z: 0 };
 
-fn part(kind: PartKind, hp: u16) -> MapPart {
+pub(super) fn part(kind: PartKind, hp: u16) -> MapPart {
     MapPart {
         kind,
         material: Material::Concrete,
@@ -23,7 +23,7 @@ fn part(kind: PartKind, hp: u16) -> MapPart {
 }
 
 /// A 12 x 6 floor with an exit in the west and one wall.
-fn hall() -> TileGridBuilder {
+pub(super) fn hall() -> TileGridBuilder {
     let mut grid = TileGridBuilder::new(12, 6, 1);
     for (x, y) in (0..12).flat_map(|x| (0..6).map(move |y| (x, y))) {
         grid.place(at(x, y), part(PartKind::Floor, 1));
@@ -33,7 +33,7 @@ fn hall() -> TileGridBuilder {
     grid
 }
 
-fn kit(secondary: Secondary) -> Loadout {
+pub(super) fn kit(secondary: Secondary) -> Loadout {
     Loadout {
         armour: Armour::None,
         secondary,
@@ -42,12 +42,18 @@ fn kit(secondary: Secondary) -> Loadout {
     }
 }
 
-fn progress(k: Knack, count: u8) -> Knacks {
+pub(super) fn progress(k: Knack, count: u8) -> Knacks {
     Knacks::checked(Knack::ALL.map(|other| if other == k { count } else { 0 })).unwrap()
 }
 
 /// S1 at (2, 2) with `count` towards `knack`, S2 behind them, and `enemy`. S1 acts first.
-fn scene(knack: Knack, count: u8, kit: Loadout, enemy: Unit, legacy: bool) -> (Battle, TileGrid) {
+pub(super) fn scene(
+    knack: Knack,
+    count: u8,
+    kit: Loadout,
+    enemy: Unit,
+    legacy: bool,
+) -> (Battle, TileGrid) {
     let grid = hall().build();
     let mut agent = Soldier::green(1);
     agent.knacks = progress(knack, count);
@@ -68,31 +74,31 @@ fn scene(knack: Knack, count: u8, kit: Loadout, enemy: Unit, legacy: bool) -> (B
     (battle, grid)
 }
 
-fn start(knack: Knack, count: u8, kit: Loadout, enemy: Unit) -> SimState {
+pub(super) fn start(knack: Knack, count: u8, kit: Loadout, enemy: Unit) -> SimState {
     let (battle, grid) = scene(knack, count, kit, enemy, false);
     SimState::mission(grid, 7, battle, 0)
 }
 
 /// An enemy beside S1 that looks away from them, unless told otherwise.
-fn guard(hp: u16, facing: Facing) -> Unit {
+pub(super) fn guard(hp: u16, facing: Facing) -> Unit {
     Unit::with_facing(ENEMY, Side::Enemy, at(3, 2), hp, 5, facing)
 }
 
-fn give(s: &mut SimState, command: Command) -> Vec<Event> {
+pub(super) fn give(s: &mut SimState, command: Command) -> Vec<Event> {
     apply_with_events_decided(s, &Order(command), true).unwrap()
 }
 
-fn unit(s: &SimState, id: UnitId) -> &Unit {
+pub(super) fn unit(s: &SimState, id: UnitId) -> &Unit {
     s.battle().unwrap().unit(id).unwrap()
 }
 
-fn deeds(s: &SimState, k: Knack) -> u8 {
+pub(super) fn deeds(s: &SimState, k: Knack) -> u8 {
     unit(s, LEAD).pending_knacks().count(k)
 }
 
 #[test]
 fn every_knack_has_its_own_slot_and_older_counts_still_load() {
-    assert_eq!(Knack::ALL.len(), 14);
+    assert_eq!(Knack::ALL.len(), 22);
     for (i, k) in Knack::ALL.into_iter().enumerate() {
         assert_eq!(k as usize, i);
         assert!(progress(k, k.threshold()).has(k));

@@ -109,6 +109,25 @@ impl Round {
         Ok(())
     }
 
+    /// `delay`, but `unit` acts straight after `after`, who must still be waiting.
+    pub fn delay_after(&mut self, unit: UnitId, after: UnitId) -> Result<(), DelayError> {
+        if self.delayed.contains(&unit) {
+            return Err(DelayError::AlreadyDelayed);
+        }
+        if self.next_actor() != Some(unit) {
+            return Err(DelayError::NotWaiting);
+        }
+        let place = self
+            .queue
+            .iter()
+            .position(|e| e.unit == after && after != unit)
+            .ok_or(DelayError::NothingToWaitFor)?;
+        let entry = self.queue.remove(0);
+        self.queue.insert(place, entry);
+        self.delayed.insert(unit);
+        Ok(())
+    }
+
     /// Whether any unit is still to act.
     pub fn is_over(&self) -> bool {
         self.queue.is_empty()
@@ -170,6 +189,27 @@ mod tests {
         let mut round = Round::new([e(1, 9), e(2, 7), e(3, 5)]);
         round.delay(UnitId(1)).unwrap();
         assert_eq!(order(&round), vec![2, 3, 1]);
+    }
+
+    #[test]
+    fn a_unit_can_rejoin_straight_after_someone_still_waiting() {
+        let start = Round::new([e(1, 9), e(2, 7), e(3, 5), e(4, 3)]);
+        for (after, expected) in [(2, [2, 1, 3, 4]), (3, [2, 3, 1, 4]), (4, [2, 3, 4, 1])] {
+            let mut round = start.clone();
+            round.delay_after(UnitId(1), UnitId(after)).unwrap();
+            assert_eq!(order(&round), expected);
+            assert_eq!(
+                round.delay_after(UnitId(1), UnitId(2)),
+                Err(DelayError::AlreadyDelayed)
+            );
+        }
+        let mut round = start;
+        for after in [1, 9] {
+            let refused = round.delay_after(UnitId(1), UnitId(after));
+            assert_eq!(refused, Err(DelayError::NothingToWaitFor));
+        }
+        let refused = round.delay_after(UnitId(2), UnitId(3));
+        assert_eq!(refused, Err(DelayError::NotWaiting));
     }
 
     #[test]

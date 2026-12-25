@@ -40,6 +40,14 @@ SHEETS = [
     ("steady.svg", "knacks/steady.png", True),
     ("bearer.svg", "knacks/bearer.png", True),
     ("breakfall.svg", "knacks/breakfall.png", True),
+    ("borrowed-eyes.svg", "knacks/borrowed-eyes.png", True),
+    ("after-you.svg", "knacks/after-you.png", True),
+    ("guardian.svg", "knacks/guardian.png", True),
+    ("judo.svg", "knacks/judo.png", True),
+    ("load-bearer.svg", "knacks/load-bearer.png", True),
+    ("discretion.svg", "knacks/discretion.png", True),
+    ("scrambler.svg", "knacks/scrambler.png", True),
+    ("press-liaison.svg", "knacks/press-liaison.png", True),
 ]
 
 

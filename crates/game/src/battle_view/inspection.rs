@@ -137,6 +137,7 @@ pub(super) fn describe(
                 Movement::Staying => "calm",
                 Movement::Fleeing => "fleeing",
                 Movement::Evacuating => "evacuating",
+                Movement::Sheltering => "sheltering",
             };
             facts.push(format!(
                 "{role} C{} · {}",

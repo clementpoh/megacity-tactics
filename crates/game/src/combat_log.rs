@@ -101,6 +101,18 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         }
         Event::RaiderLeft { unit } => format!("{} left the building", tag(units, *unit)),
         Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
+        Event::Swapped { unit, target } => format!(
+            "{} and {} change places",
+            tag(units, *unit),
+            tag(units, *target)
+        ),
+        Event::Climbed { unit, .. } => format!("{} climbs up", tag(units, *unit)),
+        Event::Sheltering { unit, .. } => {
+            format!("{} sends a civilian into shelter", tag(units, *unit))
+        }
+        Event::PressFollows { unit, .. } => {
+            format!("The news crew follows {}", tag(units, *unit))
+        }
         Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {
             unit,

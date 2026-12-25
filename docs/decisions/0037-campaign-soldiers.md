@@ -68,7 +68,22 @@ Clement, 2026-12-25: "i think we can have more than 7 knacks for sure". Add seve
 - **Bearer** takes three people carried to an exit. The agent can then use a sidearm, knife or baton with someone over their shoulder. The main weapon and other orders that need both hands stay refused.
 - **Breakfall** takes going prone or down three times. The agent then lands as if from one storey fewer, which Clement proposed the same day. They stay up where a push or blast would leave them prone, and go prone where it would knock them down. Live water still knocks them down.
 
-The first three stay permanent. The same day Clement suggested and agreed to one more slot for a separately earned uncanny knack, something the horror taught, with no swapping between missions. That slot is not built, because none of these seven is uncanny. The [knack catalogue](../design/knacks.md#how-many-each-agent-keeps) lists the candidates. The thresholds are guesses until somebody plays with them. Headquarters shows combat and fieldwork knacks on separate pages. The Morning Shift counts only the first seven, because its squad and rules are fixed.
+The first three stay permanent. The same day Clement suggested and agreed to one more slot for a separately earned uncanny knack, something the horror taught, with no swapping between missions. The next section builds it. The thresholds are guesses until somebody plays with them. Headquarters shows combat and fieldwork knacks on separate pages. The Morning Shift counts only the first seven, because its squad and rules are fixed.
+
+## Streetcraft and the uncanny slot (2026-12-25)
+
+Clement sent a shortlist of eight and agreed to build it after the second set. Unlike the first fourteen, six of these are orders of their own. They appear in the context menu only for agents who have earned them.
+
+- **Guardian** takes three colleagues stabilised or picked up where an enemy on their feet can see either of them. The agent can then change places with an adjacent colleague for 1 AP. The colleague keeps their turn.
+- **After You** takes three steps of the mission's task, each finished in a turn the agent delayed. They can then delay to act straight after any unit still waiting.
+- **Scrambler** takes five deliberate drops. The agent can then climb onto an adjacent floor one level up for 2 AP if the space above them is open.
+- **Judo** takes three enemies shoved into something that hurts them or off a level. The agent can then shove to either side or diagonally ahead. Clement's version counted any shove, which would have earned Bouncer with the same habit, so he agreed to this one.
+- **Load Bearer** takes three collapses seen. Aiming at a support already previews its collapse for everyone, so Clement agreed to a different effect: supports in view are marked without aiming, and a floor's only support looks different from a shared one.
+- **Discretion** takes three missions won against a horror with no witnesses. The agent can then send a civilian out of the enemy's sight for 1 AP. A mission with no horror is not counted, because it could make no witnesses.
+- **Press Liaison** takes three missions won with a news crew present and unhurt. The agent can then ask an adjacent crew to follow them through the next civilian phase for 1 AP. Witnessing and scrutiny are unchanged.
+- **Borrowed Eyes** takes three missions in which a turned Window watched the agent. While one is watching, the squad sees where every enemy stands. It gives positions, never sight, and [nothing explains it](0051-unexplained-horror.md).
+
+Borrowed Eyes is uncanny. It fills a fourth slot of its own and never takes one of the three. The slot holds one knack for good, so a second uncanny knack would compete with it. The AP prices and thresholds are guesses.
 
 ## Ordinary deployments (2026-12-21)
 
@@ -112,6 +127,8 @@ Journal v9 records whether a dispatch tracks spotting. Recording v10 appends an 
 Journal v11 records whether the dispatch tracks specialists. Tactical recording v12 appends the pair of Deadeye and Anatomist counts after Spotter. Include both starting and pending counts in the new hash. Older attempts retain their previous growth rules and encoding, including campaign Stokers from journal v10.
 
 Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
+
+Journal v53 and recording v46 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 

@@ -182,4 +182,4 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 ## Earned abilities
 
-[The fourteen playable knacks](../knacks.md#playable) modify existing actions automatically. Match the icon on the headquarters page to the action preview. Spotter marks new contacts for teammates and leaves a last observed position in fog. The mark alone cannot grant sight.
+The first two sets of [playable knacks](../knacks.md#playable) modify existing actions automatically. Six of the [streetcraft knacks](../knacks.md#streetcraft) add their own order to the context menu, and Judo adds one for each direction. Load Bearer marks supports on the map during the agent’s turn: orange if a floor falls without it, blue if others share the load. Match the icon on the headquarters page to the action preview. Spotter marks new contacts for teammates and leaves a last observed position in fog. The mark alone cannot grant sight.
