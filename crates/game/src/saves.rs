@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 65;
+pub const VERSION: u8 = 68;
+/// First version in which a Borer can come with a patrol (ADR 0059).
+const BORER: u8 = 68;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
 const RESTRICTED: u8 = 65;
 /// First version with the items that each faction sells only to its friends (ADR 0058).
@@ -154,6 +156,9 @@ struct Attempt {
     /// Whether the Old Garrison brought a breaching charge. Since v62.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// Whether a Borer took the place of one of the patrol. Since v68.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    borer: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -201,6 +206,7 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
+            borer: plan.borer,
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
@@ -256,6 +262,9 @@ impl Attempt {
         }
         if self.breach && (version < BREACH || !self.named) {
             return Err(invalid("inconsistent charge rules"));
+        }
+        if self.borer && (version < BORER || !self.named) {
+            return Err(invalid("inconsistent Borer rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -381,12 +390,20 @@ impl Attempt {
                 .recall_breach()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.borer {
+            plan
+        } else {
+            city.campaign
+                .recall_borer()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
             || plan.breach != self.breach
+            || plan.borer != self.borer
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft

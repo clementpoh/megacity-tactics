@@ -3184,6 +3184,7 @@ mod tests {
                 fields.remove("streetcraft");
                 fields.remove("goods");
                 fields.remove("breach");
+                fields.remove("borer");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);

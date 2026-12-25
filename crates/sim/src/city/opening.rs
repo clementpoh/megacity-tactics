@@ -111,6 +111,7 @@ impl Campaign {
             spread: false,
             goods: false,
             breach: false,
+            borer: false,
             conditions: Some(city.conditions(district)),
             lineup: Some(Lineup::founders(party)),
             city_seed: city.city_seed,

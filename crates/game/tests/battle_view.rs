@@ -2189,8 +2189,9 @@ fn creature_breach_and_vent_reveal_rubble_and_steam_at_contact() {
     assert!(app.world().get::<Transform>(cage).unwrap().scale.x < 1.03);
 }
 
-fn creature_kinds() -> [UnitKind; 2] {
+fn creature_kinds() -> [UnitKind; 3] {
     [
+        UnitKind::Borer,
         UnitKind::Bulwark,
         UnitKind::Stoker(sim::battle::HeatOrgan::Exposed),
     ]

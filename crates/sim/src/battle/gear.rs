@@ -66,7 +66,9 @@ impl Unit {
 
     /// What one blow does to a wall, door or prop.
     pub fn part_damage(&self) -> u16 {
-        if self
+        if self.kind == UnitKind::Borer {
+            DIG_DAMAGE
+        } else if self
             .loadout
             .is_some_and(|l| l.secondary == Secondary::Hammer)
         {

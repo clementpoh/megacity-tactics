@@ -128,6 +128,12 @@ pub enum Event {
         at: GridPos,
         burst: bool,
     },
+    /// A Borer bit into the wall, prop or floor at `at`, or came `through` it. Anyone on the
+    /// map can hear it.
+    Dug {
+        at: GridPos,
+        through: bool,
+    },
     /// An enemy took hold of a member of the public and means to leave with them.
     TookHold {
         unit: UnitId,

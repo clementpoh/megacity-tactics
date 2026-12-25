@@ -32,6 +32,8 @@ The current models share the Vatborn’s muscle profiles. Keep the Bulwark’s t
 
 Run `scripts/build-models.sh --creatures` to export the Window, Vatborn, Bulwark and Stoker with [Window textures](../../../scripts/texture_figures.py) and [colour and roughness maps for the three large creatures](../../../scripts/texture_creatures.py). Sculta faces −Y with feet at −0.40. On the Vatborn, Bulwark and Stoker each limb has three sibling groups. For example, `front_l`, `front_l_lower` and `front_l_foot` share bind coordinates. The [gait solver](../../../crates/game/src/battle_view/creatures/gait.rs) places the joints between the moving torso and the feet. The head and the Stoker’s `bellows` follow the torso. The `heat organ` material keeps its membrane pattern through each state change.
 
+The [Borer](../../../docs/decisions/0059-borer.md) has no Sculta scene, and only a [brief](borer.txt) for a painting. [scripts/model_borer.py](../../../scripts/model_borer.py) builds it with the same part names, and `cargo run -- --section borer` shows it. Its lapping crust is pressed full of masonry, two shovels do the digging, and a ring of alloy plates takes the place of a face.
+
 Use `cargo run -- --section bulwark`, `cargo run -- --section stoker-large` or `cargo run -- --section stoker` to inspect them. For repeatable captures run `cargo run -p megacity-tactics --example shot_check -- <output-dir> <section>` with the same section names. Append `walk` after `bulwark` or `stoker-large` to capture movement at 30 frames per second. The Stoker capture disables its organ before the breach.
 
 ### Combat animation

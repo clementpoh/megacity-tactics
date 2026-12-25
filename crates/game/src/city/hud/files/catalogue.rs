@@ -227,6 +227,7 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
             ),
         )),
         Card::Bulwark
+        | Card::Borer
         | Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -246,6 +247,7 @@ fn picture(card: Card) -> &'static str {
         Card::Stoker => "stoker",
         Card::Bulwark => "bulwark",
         Card::Vatborn => "vatborn",
+        Card::Borer => "borer",
         Card::Water => "water",
         Card::LiveWater => "live-water",
         Card::Fire => "fire",
@@ -299,6 +301,16 @@ fn accounts(card: Card) -> Option<[Account; 2]> {
                 "Nobody was supervising it when it took the lift.",
             ),
         ]),
+        Card::Borer => Some([
+            said(
+                "Caisson Syndicate",
+                "Subsidence. The ground settles, and so will the claim.",
+            ),
+            said(
+                "Tunnel foreman, Caisson works",
+                "Subsidence goes down. This came sideways, and it stopped when we did.",
+            ),
+        ]),
         Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -318,6 +330,7 @@ fn name(card: Card) -> &'static str {
         Card::Stoker => "Stoker",
         Card::Bulwark => "Bulwark",
         Card::Vatborn => "Vatborn",
+        Card::Borer => "Borer",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -349,6 +362,9 @@ fn description(card: Card) -> &'static str {
         }
         Card::Vatborn => {
             "Broad shoulders and heavier arms. It came straight for us and did not hesitate."
+        }
+        Card::Borer => {
+            "We heard it before we saw it, grinding behind the plaster. Then there was a hole where the wall had been."
         }
         Card::Water => "Burst mains and flooded floors. Keep it away from cut cables.",
         Card::LiveWater => "Water with a live cable in it. Do not send anyone in to check.",
@@ -424,6 +440,19 @@ fn words(fact: Fact) -> (&'static str, String) {
             "What it sees",
             "Every enemy knows at once. Break its line of sight".into(),
         ),
+        Fact::Digs { ap_units, damage } => (
+            "Digging",
+            format!(
+                "{damage} damage a bite to a wall or the floor under it, for {}. You can hear it",
+                ap(ap_units)
+            ),
+        ),
+        Fact::HideStops(n) => ("Hide", format!("Takes {n} off each hit")),
+        Fact::HideFailsOffItsFeet => (
+            "Off its feet",
+            "Every hit lands in full. Live water or a fall puts it down".into(),
+        ),
+        Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::BreaksWalls => (
             "Walls",
             "Breaks through when there is no clear way round".into(),

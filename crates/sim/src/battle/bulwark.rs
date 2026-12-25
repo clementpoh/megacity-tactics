@@ -11,7 +11,11 @@ pub const BULWARK_VALUE: u32 = 50;
 impl Unit {
     /// Direct impact only. Environmental damage bypasses directional plating.
     pub(crate) fn impact_damage(&self, from: GridPos, amount: u16) -> u16 {
-        if self.plated_from(from) { 0 } else { amount }
+        if self.plated_from(from) {
+            0
+        } else {
+            self.through_hide(amount)
+        }
     }
 
     /// A chosen shot. An Aimed one finds the gap between the plates once the Bureau has

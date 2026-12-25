@@ -566,6 +566,7 @@ fn repack(app: &App, path: &std::path::Path) {
     attempt.remove("streetcraft");
     attempt.remove("goods");
     attempt.remove("breach");
+    attempt.remove("borer");
     if lost_tomas(app) {
         for field in ["issued", "named", "salvage"] {
             attempt.remove(field);
@@ -593,6 +594,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("streetcraft");
             attempt.remove("goods");
             attempt.remove("breach");
+            attempt.remove("borer");
             attempt.remove("fieldcraft");
         }
     }

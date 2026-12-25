@@ -214,14 +214,30 @@ pub fn find_path_weighted(
     )
 }
 
-/// A* for a particular cell, or Dijkstra with zero heuristic for the
-/// nearest acceptable destination. All searches share the corner rule.
+/// `search` over the steps a walker can take. All of them share the corner rule.
 pub(crate) fn route(
     grid: &TileGrid,
     from: GridPos,
     arrived: impl Fn(GridPos) -> bool,
     estimate: impl Fn(GridPos) -> u32,
     cost_of: impl Fn(GridPos, GridPos) -> Option<u32>,
+) -> Option<Path> {
+    search(from, arrived, estimate, |p| {
+        neighbours(grid, p)
+            .into_iter()
+            .filter(|&q| !corner_blocked(grid, p, q))
+            .filter_map(|q| Some((q, cost_of(p, q)?)))
+            .collect()
+    })
+}
+
+/// A* for a particular cell, or Dijkstra with zero heuristic for the nearest acceptable
+/// destination. `ways` lists the cells next to one, with the cost of each.
+pub(crate) fn search(
+    from: GridPos,
+    arrived: impl Fn(GridPos) -> bool,
+    estimate: impl Fn(GridPos) -> u32,
+    ways: impl Fn(GridPos) -> Vec<(GridPos, u32)>,
 ) -> Option<Path> {
     let mut best: BTreeMap<GridPos, u32> = BTreeMap::new();
     let mut came_from: BTreeMap<GridPos, GridPos> = BTreeMap::new();
@@ -238,11 +254,7 @@ pub(crate) fn route(
                 cost,
             });
         }
-        for q in neighbours(grid, p) {
-            if corner_blocked(grid, p, q) {
-                continue;
-            }
-            let Some(step) = cost_of(p, q) else { continue };
+        for (q, step) in ways(p) {
             let next = cost.saturating_add(step);
             if best.get(&q).is_none_or(|b| next < *b) {
                 best.insert(q, next);
