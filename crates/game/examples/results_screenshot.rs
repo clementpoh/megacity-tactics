@@ -70,6 +70,7 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
         soldiers,
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::from([(mission.district_owner, 200), (WATER_MONOPOLY, 300)]),
+        sabotage: Default::default(),
         public_witnesses: 3,
         press_witnesses: 1,
         faction_witnesses: BTreeMap::from([(WATER_MONOPOLY, 1)]),

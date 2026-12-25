@@ -50,6 +50,7 @@ pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
+mod wrecker;
 pub use terrain::{
     GRAFTED_SHOVE_TILES, HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SHOVE_TILES,
     SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
@@ -1718,7 +1719,15 @@ impl Battle {
         at: GridPos,
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
+        let pipe = Self::worth_breaking(grid, at) && self.wrecking(id);
         let damage = self.attack_part(grid, id, at)?;
+        if pipe {
+            effects.events.push(Event::Sabotage {
+                unit: id,
+                at,
+                burst: !Self::worth_breaking(grid, at),
+            });
+        }
         effects.record(self.round_number, by, damage);
         Ok(())
     }

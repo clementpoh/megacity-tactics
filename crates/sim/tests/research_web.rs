@@ -64,6 +64,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
             .collect(),
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::new(),
+        sabotage: BTreeMap::new(),
         public_witnesses: 0,
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
