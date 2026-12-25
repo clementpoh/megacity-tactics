@@ -16,6 +16,8 @@ mod identity;
 pub(crate) use hardware::Detail;
 pub(crate) mod market;
 mod materials;
+#[cfg(test)]
+mod measure;
 pub(crate) mod motion;
 pub(crate) mod orchard;
 mod plants;
