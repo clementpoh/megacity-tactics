@@ -19,9 +19,11 @@ impl Battle {
         self.practise_sightings(grid);
         for (creature, _) in &self.units {
             let seen = creature.kind.is_horror()
-                && self.units().any(|u| {
+                && (self.units().any(|u| {
                     u.side == Side::Squad && u.down.is_none() && u.sees_unit(grid, creature)
-                });
+                }) || self
+                    .drones()
+                    .any(|(_, at)| creature.cells().any(|p| crate::fog::sees(grid, at, p))));
             if seen {
                 self.encounters.sight(creature.kind);
             }

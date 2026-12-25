@@ -371,7 +371,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 51);
+    assert_eq!(header["version"], 52);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -781,7 +781,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 51);
+    assert_eq!(old["version"], 52);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1101,6 +1101,75 @@ fn open_range_gear_goes_from_the_shop_to_a_mission_and_back_from_the_save() {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("talents");
     let old = format!("{header}\n{log}");
+    std::fs::write(&recording, old).unwrap();
+    assert!(replay_file(&recording).is_err());
+}
+
+/// The items for friends came in recording version 52 (ADR 0058).
+#[test]
+fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
+    use sim::equipment::{Belt, Item, MainWeapon, Pouch};
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = app();
+    let (gun, gas) = (
+        Item::Main(MainWeapon::HeavyGun),
+        Item::Belt(Pouch::First, Belt::GasCanister),
+    );
+    {
+        let c = &mut game.world_mut().resource_mut::<CityLayer>().campaign;
+        assert!(c.buy(gun).is_err(), "nobody is a friend yet");
+        let mut after = c.clone();
+        for item in [gun, gas] {
+            // A clean mission for its maker, played out on a copy to keep the case open.
+            let faction = c.maker(item).and_then(|m| m.faction()).unwrap();
+            let mut open = after.districts().iter().map(|d| d.id);
+            let district = open.find(|&d| after.incident(d).is_some()).unwrap();
+            let plan = after.launch(district).unwrap();
+            let mut report = sim::results::mission_report(&plan.start(), plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.standing.faction = faction;
+            report.standing.from_outcome = 10;
+            let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+            report.soldiers = squad
+                .map(|agent| sim::soldiers::Service::returned(agent, 0, false))
+                .collect();
+            after.debrief(&report).unwrap();
+        }
+        let agent = after.roster().members()[0].soldier.id;
+        for item in [gun, gas] {
+            after.buy(item).unwrap();
+            after.equip(agent, item).unwrap();
+        }
+        *c = after;
+    }
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(dir.path().to_owned());
+    let (key, _) = open_district(&game);
+    tap(&mut game, key);
+    let mut sim = game.world_mut().resource_mut::<BattleSim>();
+    let unit = UnitId(1);
+    while sim.battle().unwrap().active() != Some(unit) {
+        sim.send(Command::EndTurn);
+    }
+    let agent = sim.battle().unwrap().unit(unit).unwrap();
+    assert_eq!(agent.loadout().unwrap().main, MainWeapon::HeavyGun);
+    let at = agent.pos();
+    sim.send(Command::Toss {
+        unit,
+        at,
+        item: Belt::GasCanister,
+    });
+    let used = sim.battle().unwrap().unit(unit).unwrap();
+    assert!(!used.holds(Belt::GasCanister));
+    let hash = state_hash(sim.state());
+    game.update();
+    let recording = std::fs::read_dir(dir.path()).unwrap().next().unwrap();
+    let recording = recording.unwrap().path();
+    assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
+    let text = std::fs::read_to_string(&recording).unwrap();
+    let old = text.replacen(r#""version":52"#, r#""version":51"#, 1);
+    assert_ne!(old, text);
     std::fs::write(&recording, old).unwrap();
     assert!(replay_file(&recording).is_err());
 }

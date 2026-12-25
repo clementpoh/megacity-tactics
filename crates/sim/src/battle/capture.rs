@@ -18,6 +18,15 @@ pub struct Captive {
     pub large: bool,
 }
 
+impl Unit {
+    /// Whether a sedative dart would put this unit to sleep.
+    pub fn can_be_sedated(&self) -> bool {
+        self.armour == 0
+            && self.down != Some(Down::Restrained)
+            && matches!(self.kind, UnitKind::Standard | UnitKind::Vatborn)
+    }
+}
+
 impl Battle {
     /// Everyone still down when the squad holds the field comes in with it, restrained or
     /// not. A squad that leaves standing enemies behind leaves its captives too.
@@ -105,6 +114,31 @@ impl Battle {
         Ok(())
     }
 
+    /// A sedative dart that hit. It puts out a person or a Vatborn, and any armour left stops
+    /// it (ADR 0058).
+    pub(super) fn dart(&mut self, effects: &mut ActionEffects, id: UnitId, victim: &Unit) {
+        let asleep = victim.can_be_sedated();
+        effects.events.push(Event::Darted {
+            attacker: id,
+            target: victim.id,
+            asleep,
+        });
+        if !asleep {
+            return;
+        }
+        if victim.down.is_none() {
+            self.assist(id, victim.id);
+            if let Some((shooter, _)) = self
+                .units
+                .iter_mut()
+                .find(|(u, _)| u.id == id && u.soldier.is_some())
+            {
+                shooter.hits = shooter.hits.saturating_add(1);
+            }
+        }
+        self.knock_out(victim.id, effects);
+    }
+
     /// Put an enemy out, or restart the count of one that is already out.
     pub(super) fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
         self.forget(id);
@@ -147,7 +181,7 @@ impl Battle {
     }
 
     /// Someone next to the agent on the same floor, and in nobody's arms.
-    fn civilian_in_reach(
+    pub(super) fn civilian_in_reach(
         &self,
         grid: &TileGrid,
         from: GridPos,

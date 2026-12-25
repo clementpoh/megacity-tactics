@@ -43,10 +43,13 @@ impl Unit {
         self.drilled && self.kind == UnitKind::Standard
     }
 
-    /// Points this unit loses with any gun. The sleeper cannot aim a body (ADR 0021).
+    /// Points this unit loses with any gun. The sleeper cannot aim a body (ADR 0021), and a
+    /// riot shield is in the way.
     pub fn aim_penalty(&self) -> u8 {
         if self.kind == UnitKind::Window {
             crate::windows::WINDOW_AIM_PENALTY
+        } else if self.has_shield() {
+            crate::equipment::SHIELD_AIM
         } else {
             0
         }

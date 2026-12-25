@@ -160,7 +160,7 @@ impl Battle {
             if self.crowd.occupies(q) || self.units().any(|u| u.id != id && u.occupies(q)) {
                 return Err(BattleError::Occupied);
             }
-            if !is_standable(grid, q) {
+            if !is_standable(grid, q) || self.unit(id).is_some_and(|u| self.bars(u, q)) {
                 return Err(BattleError::Blocked);
             }
             if !Footprint::Square.cells(from).any(|p| p == q) {

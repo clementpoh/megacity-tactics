@@ -162,6 +162,7 @@ fn aim_line(
                 AimError::Range { distance, limit } => {
                     format!("Out of range · {distance} cells / max {limit}")
                 }
+                AimError::TooClose => "Too close · a heavy gun cannot fire beside itself".into(),
                 AimError::Facing => "Outside facing · turn toward the target".into(),
                 AimError::Unarmed if agent.charge() == Some(0) => "The cell is empty".into(),
                 AimError::Unarmed => "No ranged attack".into(),
@@ -212,7 +213,9 @@ fn aim_line(
 }
 
 fn gunfire(weapon: ranged::Weapon) -> &'static str {
-    if weapon.suppressed {
+    if weapon.sedative {
+        "Quiet"
+    } else if weapon.suppressed {
         "Suppressed"
     } else {
         "Gunfire"
@@ -339,6 +342,17 @@ pub(super) fn loss(victim: &Unit, damage: u16, rule: &str) -> String {
     text
 }
 
+/// What a sedative dart would do to `victim`.
+pub(super) fn dart_effect(victim: &Unit) -> String {
+    if victim.can_be_sedated() {
+        format!("asleep for {} turns", sim::soldiers::WAKE_TURNS)
+    } else if victim.armour() > 0 {
+        "armour stops the dart".into()
+    } else {
+        "a dart has no effect on it".into()
+    }
+}
+
 pub(super) fn target(
     hover: &mut ShotHover,
     sim: &BattleSim,
@@ -369,7 +383,9 @@ pub(super) fn target(
     let Some((mut preview, parts)) = ranged::shot_details(grid, agent, victim, hover.mode) else {
         return false;
     };
-    line.colour = if preview.damage == 0 {
+    let dart = weapon.sedative.then(|| dart_effect(victim));
+    let harmless = preview.damage == 0 && !(weapon.sedative && victim.can_be_sedated());
+    line.colour = if harmless {
         STOP
     } else if preview.cover.is_some() {
         COVERED
@@ -400,7 +416,7 @@ pub(super) fn target(
     };
     let title = title.replacen(
         "Shoot",
-        if preview.damage == 0 {
+        if preview.damage == 0 && dart.is_none() {
             "Front plate"
         } else {
             label
@@ -418,7 +434,9 @@ pub(super) fn target(
     } else {
         " · capped"
     };
-    let risk = if !risk.is_empty() {
+    let risk = if dart.is_some() {
+        "A dart that misses does no harm".to_owned()
+    } else if !risk.is_empty() {
         let mut risk = risk.to_owned();
         if let Some(at) = preview.cover {
             let damage = weapon.damage_at(ranged::distance(from, to));
@@ -462,7 +480,7 @@ pub(super) fn target(
     }
     hover.text = Some(format!(
         "{title} · {}\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
-        loss(victim, preview.damage, ""),
+        dart.unwrap_or_else(|| loss(victim, preview.damage, "")),
         parts.accuracy,
         parts.aim,
         parts.range_cost,
@@ -583,7 +601,7 @@ fn knock_back(
     (None, "Hit does not push it back".into())
 }
 
-/// What a foam canister, flash canister or decoy speaker would do on `at`. Someone out of
+/// What a canister or a decoy speaker would do on `at`. Someone out of
 /// sight never changes the words.
 pub(super) fn toss(
     overlay: &mut Overlay,
@@ -606,6 +624,41 @@ pub(super) fn toss(
             let tiles = overlay.risks.len();
             text.push_str(&format!(
                 "\nFoam on {tiles} tiles · puts out fire and burning people"
+            ));
+            in_area(overlay, sim, text);
+        }
+        Belt::GasCanister => {
+            let known = grid.observed_terrain(memory.visible.iter().copied());
+            let radius = sim::battle::GAS_CANISTER_RADIUS;
+            let burst = known.gas_burst(at, radius);
+            let lit = !burst.is_empty();
+            let area = if lit {
+                burst
+            } else {
+                known.foam_reach(at, radius)
+            };
+            let area = area.into_iter().filter(|p| memory.visible.contains(p));
+            overlay.risks.extend(area);
+            let tiles = overlay.risks.len();
+            let damage = sim::grid::GAS_FLASH.unit_damage;
+            text.push_str(&if lit {
+                format!("\nGoes off at once on {tiles} tiles · {damage} damage to everyone there")
+            } else {
+                format!(
+                    "\nGas on {tiles} tiles for {} rounds · {damage} damage there once a flame reaches it",
+                    sim::grid::GAS_ROUNDS
+                )
+            });
+            in_area(overlay, sim, text);
+        }
+        Belt::WaterCanister => {
+            let known = grid.observed_terrain(memory.visible.iter().copied());
+            let area = known.foam_reach(at, sim::battle::WATER_CANISTER_RADIUS);
+            let area = area.into_iter().filter(|p| memory.visible.contains(p));
+            overlay.risks.extend(area);
+            let tiles = overlay.risks.len();
+            text.push_str(&format!(
+                "\nWater on {tiles} tiles · puts out burning people · Silt can cross it"
             ));
             in_area(overlay, sim, text);
         }
@@ -664,8 +717,8 @@ pub(super) fn steam(
     in_area(overlay, sim, text);
 }
 
-/// What a breaching charge would do if everyone stood where they stand now. A `shaped` one
-/// was set by a Breacher.
+/// What a charge would do if everyone stood where they stand now. A `shaped` one is made that
+/// way, or was set by a Breacher.
 pub(super) fn charge(
     overlay: &mut Overlay,
     sim: &BattleSim,
@@ -685,7 +738,7 @@ pub(super) fn charge(
     ));
     overlay.risks.extend(charge_area(grid, memory, at, shaped));
     let harm = if shaped {
-        "Breacher · spares anyone beside it".to_owned()
+        "Spares anyone beside it".to_owned()
     } else {
         format!("{} damage to anyone beside it", BLAST.unit_damage)
     };
@@ -740,7 +793,24 @@ pub(super) fn charge_area(
 pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command) -> usize {
     let Some(battle) = sim.battle() else { return 0 };
     let actor = |id| battle.unit(id);
+    let crowd = |hit: &dyn Fn(&GridPos) -> bool| {
+        let people = battle.crowd().present().iter().map(|c| c.pos());
+        people
+            .filter(|p| memory.visible.contains(p) && hit(p))
+            .count()
+    };
     let (at, blow) = match command {
+        Command::Toss {
+            at,
+            item: sim::equipment::Belt::GasCanister,
+            ..
+        } => {
+            let grid = sim.state().grid();
+            let known = grid.observed_terrain(memory.visible.iter().copied());
+            let burst = known.gas_burst(at, sim::battle::GAS_CANISTER_RADIUS);
+            return crowd(&|p| burst.contains(p));
+        }
+        Command::PlaceShaped { at, .. } => (at, Blow::Shaped),
         Command::PlaceCharge { unit, at } => {
             let shaped = actor(unit).is_some_and(|u| u.has_knack(Knack::Breacher));
             (at, if shaped { Blow::Shaped } else { Blow::Charge })
@@ -766,10 +836,7 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
     let (gone, events) = collapse(sim, memory, at, blow);
     hit.extend(gone);
     hit.extend(events.iter().filter_map(debris_at));
-    let people = battle.crowd().present().iter().map(|c| c.pos());
-    people
-        .filter(|p| memory.visible.contains(p) && hit.contains(p))
-        .count()
+    crowd(&|p| hit.contains(p))
 }
 
 /// How a part is struck, for a forecast.
@@ -1249,9 +1316,11 @@ impl WalkCache {
             let Some((preview, parts)) = ranged::shot_details(grid, agent, enemy, mode) else {
                 continue;
             };
+            let dart = agent.gun(mode).is_some_and(|g| g.sedative);
+            let harmless = preview.damage == 0 && !(dart && enemy.can_be_sedated());
             let colour = if !legal {
                 SIGHT
-            } else if preview.damage == 0 {
+            } else if harmless {
                 STOP
             } else if preview.cover.is_some() {
                 COVERED
@@ -1265,8 +1334,12 @@ impl WalkCache {
                 dashed: !legal,
                 end: ShotEnd::Unit(enemy.kind()),
             });
-            let result = if legal && preview.damage == 0 {
-                "plate · 0 damage".to_owned()
+            let result = if legal && harmless {
+                if dart {
+                    "no effect".to_owned()
+                } else {
+                    "plate · 0 damage".to_owned()
+                }
             } else if legal {
                 let mut result = format!("{}%", preview.chance);
                 for k in shot_knacks(agent, enemy, mode, &parts) {

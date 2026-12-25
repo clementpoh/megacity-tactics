@@ -144,7 +144,7 @@ impl Battle {
         if !counted || self.outcome() != Some(Outcome::SquadWon) {
             return Vec::new();
         }
-        let unseen = self.crowd.witnesses().next().is_none()
+        let unseen = self.crowd.onlookers().next().is_none()
             && self.responders().iter().all(|t| t.witnesses(self) == 0);
         let discreet = unseen && !self.encounters.is_empty();
         let crowd = &self.crowd;

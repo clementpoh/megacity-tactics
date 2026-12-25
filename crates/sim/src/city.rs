@@ -425,6 +425,11 @@ pub enum CityEvent {
     HeatOrganRecovered(DistrictId),
     /// The Bureau sold the crate that the Ferrymen came for.
     GoodsSold(i32),
+    /// Warding chalk made its district worse (ADR 0058).
+    ChalkSpread {
+        district: DistrictId,
+        amount: u8,
+    },
     HeatOrganCatalogued,
     TeamSent(Deployment),
     RoomOpened(Room),
@@ -523,6 +528,8 @@ pub enum CityError {
     NoReadySoldiers,
     WrongSquad,
     OutOfStock,
+    /// A heavy gun has the second belt slot, or the agent already has a gag order.
+    NoRoom,
     /// Nobody sells it, or the Bureau already makes its own.
     NotForSale,
     /// The maker will not deal with the Bureau at this standing.
@@ -1587,6 +1594,14 @@ impl Campaign {
         } else {
             0
         };
+        if report.chalk > 0 {
+            let amount = report.chalk.saturating_mul(crate::battle::CHALK_SPREAD);
+            self.pressure.add_spread(plan.district, amount);
+            events.push(CityEvent::ChalkSpread {
+                district: plan.district,
+                amount,
+            });
+        }
         // The clinic's disclosure affects tomorrow's fee and hearings.
         // Resolve the dispatch terms first, before any treatment leaks.
         self.treat_wounded(&mut events);

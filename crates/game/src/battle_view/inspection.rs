@@ -192,7 +192,9 @@ pub(super) fn describe(
                     sim::civilians::EVACUATE_AP
                 ));
             }
-            if c.awareness() == Awareness::Witness {
+            if c.is_gagged() {
+                facts.push("Under a gag order".into());
+            } else if c.awareness() == Awareness::Witness {
                 facts.push("Witness".into());
             } else if c.role() == Role::Press && b.camera_jammed(p) {
                 facts.push("Camera jammed · films nothing here".into());
@@ -224,6 +226,15 @@ pub(super) fn describe(
             sim::grid::GAS_FLASH.unit_damage
         )),
         None => {}
+    }
+    if let Some((_, rounds)) = sim
+        .battle()
+        .and_then(|b| b.chalked().find(|&(at, _)| at == p))
+    {
+        let s = if rounds == 1 { "" } else { "s" };
+        facts.push(format!(
+            "Warded · no horror walks through · {rounds} round{s}"
+        ));
     }
     if let Some(rounds) = g.leaking(p) {
         facts.push(format!("Leaking · {rounds} rounds of gas left"));

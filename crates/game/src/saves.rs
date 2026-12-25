@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 63;
+pub const VERSION: u8 = 64;
+/// First version with the items that each faction sells only to its friends (ADR 0058).
+const FRIENDS_RANGE: u8 = 64;
 /// First version with expanded knacks and pair histories (ADR 0037).
 const TALENTS: u8 = 63;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
@@ -886,6 +888,7 @@ impl Journal {
                             self.version
                                 >= match item {
                                     item if item.is_open_range() => OPEN_RANGE,
+                                    item if item.is_for_friends() => FRIENDS_RANGE,
                                     Item::Backpack(_) => BACKPACKS,
                                     Item::Belt(..) => BELTS,
                                     _ => LOADOUTS,
@@ -899,8 +902,10 @@ impl Journal {
                 }
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
-                        sim::equipment::Item::from_key(item)
-                            .filter(|item| self.version >= BELTS && !item.is_open_range())
+                        sim::equipment::Item::from_key(item).filter(|item| {
+                            let later = item.is_open_range() || item.is_for_friends();
+                            self.version >= BELTS && !later
+                        })
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -915,6 +920,7 @@ impl Journal {
                             self.version
                                 >= match item {
                                     item if item.is_open_range() => OPEN_RANGE,
+                                    item if item.is_for_friends() => FRIENDS_RANGE,
                                     sim::equipment::Item::Backpack(_) => BACKPACKS,
                                     _ => MAKERS,
                                 }
