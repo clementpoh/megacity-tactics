@@ -16,6 +16,7 @@ impl Unit {
         self.hold(loadout.main.weapon(), CELL_SHOTS);
         self.armour = loadout.armour.points();
         self.belt = loadout.belt;
+        self.pack_uses = loadout.backpack.uses();
         self.heavy_armour = loadout.armour.is_heavy();
         self.loadout = Some(loadout);
     }

@@ -29,7 +29,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 42;
+const VERSION: u8 = 44;
 /// The first version whose squad starts in pairs by turn order.
 const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
@@ -40,6 +40,8 @@ const GIFTS: u8 = 39;
 const OFFICE_RAID: u8 = 42;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
+/// The first version to record what is on the back.
+const BACKPACKS: u8 = 44;
 /// The first version whose patrols have a name.
 const NAMED: u8 = 36;
 /// The first version whose dead drop their gear.
@@ -523,8 +525,8 @@ struct RecordedSoldier(
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
     #[serde(default)] Option<u8>,      // Reflex since v17
-    // Main, secondary and armour since v29, and two belt items since v33. None for the
-    // standard issue.
+    // Main, secondary and armour since v29, and two belt items since v33 and a
+    // backpack since v43. None for the standard issue.
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
 
@@ -972,6 +974,18 @@ enum CommandDef {
         at: GridPos,
         #[serde(with = "item_key")]
         item: sim::equipment::Item,
+    },
+    Heal {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    HealCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
     },
 }
 
@@ -1556,7 +1570,11 @@ fn read_recording(
                     }
                     if let Some(keys) = kit {
                         use sim::equipment::{Item, Loadout, Slot};
-                        let slots = if version < BELTS { 3 } else { Slot::ALL.len() };
+                        let slots = match version {
+                            ..BELTS => 3,
+                            BELTS..BACKPACKS => 5,
+                            _ => Slot::ALL.len(),
+                        };
                         let items = keys.iter().map(|k| Item::from_key(k));
                         let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
                         let kit = Loadout::from_items(&items).filter(|_| items.len() == slots);
@@ -1839,6 +1857,11 @@ mod targeting_recordings {
         assert_eq!(header["salvage"], true);
         assert_eq!(header["spread"], true);
         header["version"] = 34.into();
+        // Nor could it name a backpack.
+        for agent in header["squad"].as_array_mut().unwrap() {
+            let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
+            assert_eq!(kit.as_array_mut().unwrap().pop().unwrap(), "no-backpack");
+        }
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
@@ -2258,6 +2281,11 @@ mod targeting_recordings {
             },
             Command::Subdue { unit, target },
             Command::Stim { unit, target },
+            Command::Heal { unit, target },
+            Command::HealCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
             Command::Restrain { unit, target },
             Command::SubdueCivilian {
                 unit,

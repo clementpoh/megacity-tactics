@@ -164,6 +164,8 @@ pub(super) fn describe(
             }
             if c.awareness() == Awareness::Witness {
                 facts.push("Witness".into());
+            } else if c.role() == Role::Press && b.camera_jammed(p) {
+                facts.push("Camera jammed · films nothing here".into());
             }
             if let Affiliation::Faction(owner) = c.affiliation() {
                 facts.push(names.name(owner).to_owned());

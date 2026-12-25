@@ -2230,6 +2230,8 @@ fn draw_highlights(
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
             | Command::Stim { .. }
+            | Command::Heal { .. }
+            | Command::HealCivilian { .. }
             | Command::StabiliseCivilian { .. }
             | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),

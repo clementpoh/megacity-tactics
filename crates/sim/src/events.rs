@@ -62,6 +62,18 @@ pub enum Event {
         unit: UnitId,
         target: UnitId,
     },
+    /// A field medical pack gave `target` back `hp` hit points.
+    Healed {
+        unit: UnitId,
+        target: UnitId,
+        hp: u16,
+    },
+    /// The same for the civilian at `at`.
+    HealedCivilian {
+        unit: UnitId,
+        at: GridPos,
+        hp: u16,
+    },
     /// A non-lethal hit put an enemy out, or kept it out for longer.
     KnockedOut {
         unit: UnitId,

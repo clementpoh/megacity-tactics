@@ -60,6 +60,7 @@ impl Battle {
                 return false;
             };
             unit.hp += u16::from(soldier.toughness);
+            unit.full_hp = unit.hp;
             unit.initiative = unit.initiative.saturating_add(soldier.reflex);
             unit.soldier = Some(soldier);
             unit.briefing = lineup.briefing();

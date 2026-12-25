@@ -104,6 +104,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
         Event::Revived { target, .. } => (Over::Unit(target), "Back up", Tone::Help, Out),
+        Event::Healed { target, .. } => (Over::Unit(target), "Treated", Tone::Help, Note),
+        Event::HealedCivilian { at, .. } => (Over::Cell(at), "Treated", Tone::Help, Note),
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
         Event::Prize { custody, .. } => match custody {

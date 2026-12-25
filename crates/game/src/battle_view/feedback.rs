@@ -247,6 +247,8 @@ impl Pending {
                 Event::Killed { unit } => defeated.push(unit),
                 Event::Stabilised { .. }
                 | Event::Revived { .. }
+                | Event::Healed { .. }
+                | Event::HealedCivilian { .. }
                 | Event::Restrained { .. }
                 | Event::Woke { .. }
                 | Event::Stood { .. } => {}

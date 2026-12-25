@@ -4,7 +4,7 @@
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** Five of the six slots are built: main weapon, secondary, armour and two belt slots. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Backpacks, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+**Playable scope.** All six slots are built: main weapon, secondary, armour, two belt slots and a backpack, which has two items so far. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Other backpacks, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
 
 ## What you can play
 
@@ -28,6 +28,8 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
 | | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
 | | Field stim | Used on a downed agent beside you for 1 AP. They get up at once with 4 HP | None. 30 funding each |
+| Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
+| | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
@@ -38,6 +40,10 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **A cell carbine electrifies water.** Whatever the shot strikes, hit or stray, the connected water there goes live for the usual rounds. That knocks people down and kills Silt and Bulwarks. A dry target only takes the bullet. The forecast counts the tiles, civilians and agents in the pool before you fire.
 - **A cell holds 4 shots and cannot be recharged in the field.** Guard and shots at walls use them too. An empty one cannot fire or go on Guard. A gun taken from the floor has the shots its owner left. [Heat cell](research.md#what-you-can-research) ends the limit.
 - **A field stim works on the bleeding and the unconscious,** squad members only. Stabilising costs 2 AP and leaves them out for three turns. The patient still needs days to recover after the mission, and treating someone who is bleeding counts as a save for a medic.
+- **A medical pack is for people who are still standing,** agents and civilians. It never heals past what they started with, nobody can use one on themselves, and it does not wake anyone: that is what first aid and stims are for. Right-click the patient to use it. It is never the default order.
+- **A treated civilian still counts as injured at the debrief.** Dressing a wound keeps them alive through the next one, and does not undo the news.
+- **A jammer stops cameras, not eyes.** A news crew within 4 tiles of the wearer, on the same floor, does not become a [witness](tactical.md#scrutiny-and-the-press) while it stays there. It films as soon as the wearer walks away or goes down, if a creature is still in its sight. Bystanders, enemies and other crews see as usual. Point at a crew member to see whether their camera is jammed.
+- **Backpacks weigh nothing yet.** A dropped medical pack keeps the uses it had, and every pack is full again for the next mission.
 - **Belt items work once each mission, then come back free.** This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
 - **A bought charge is spent only if it is lost.** With a charge card open, **P** buys one more from its [maker](#makers-and-sellers). Because used charges come back, 30 funding buys one more charge for every later mission.
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
@@ -48,7 +54,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **Lost gear comes off the stores and captured gear joins them.** A captured suit can be worn before the Bureau has learned to make one. The carbine, knife, baton, pistol and vest never run out, so losing them costs nothing yet.
 - **Agents ask for the same loadout again.** If the stores no longer cover it, somebody goes back to ordinary issue, first whoever came home without the item. The morning's news says who.
 - **Armour is whole again for the next mission,** captured suits included. Repair has no price yet.
-- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour and nothing on the belt. So do missions already under way in an older save, and none of them leave gear on the floor.
+- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour and nothing on the belt or back. So do missions already under way in an older save, and none of them leave gear on the floor.
 
 ## Makers and sellers
 
@@ -63,7 +69,8 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 | Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle |
 | Pax Mutual | Pax stun baton | Pax suppressed pistol. A Pax cell carbine costs 30 |
 | Caisson Syndicate | Caisson knife | Caisson plate. A Caisson breaching charge costs 30 |
-| House Amarant | | An Amarant field stim costs 30 |
+| House Amarant | | An Amarant field stim or medical pack costs 30 |
+| Panorama | | A Panorama jammer costs 30 |
 | Watershed Conservancy | | Not for sale: the Conservancy sealed suit that patrols wear |
 | The Bureau's own workshop | Bureau steam canister | Not for sale: composite vest, sealed suit and Bulwark plate, once researched |
 
@@ -83,7 +90,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 | Part | What it shows |
 | --- | --- |
 | **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
-| **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline. A backpack frame appears when its rules are built |
+| **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline |
 | **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
 | **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise |
 
@@ -202,16 +209,16 @@ What the table says:
 
 So a cover-up mission favours the suppressed pistol, the rifle and the knife, and a mission where no one is watching favours the heavy gun.
 
-**The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. Examples, all later than the prototype and each needing its own rule when built:
+**The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. The medical pack and the jammer are [playable](#what-you-can-play), chosen by Clement on 2026-12-25. The rest are later, each needing its own rule when built:
 
 - **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is not covered by movement today (ADR 0007), and Murmurations need flying too (enemies.md), so the two could share one rule for leaving the ground (Murmurations also pass walls; a jetpack would not). Burns Wellspring charge, so it is rationed in the Dimming.
-- **Field medical pack** (Amarant): heal an adjacent unit, a few uses per mission.
+- **Field medical pack** (Amarant, playable): heal an adjacent unit, a few uses per mission.
 - **Cell pack** (Pax energy kit): recharge one energy magazine in the field.
-- **Jammer** (Panorama): hide the squad from drones and the press crew's cameras within a radius.
+- **Jammer** (Panorama, playable against cameras): hide the squad from drones and the press crew's cameras within a radius. Drones are not built, so it does nothing about them.
 - **Cordon kit** (the agency's own research): place barriers that block civilians' sight lines.
 - **Ammo pack:** holds 4 spare magazines, for a soldier who has to keep shooting. This is the one storage item, and it costs the backpack slot.
 
-Backpacks can be picked up from the dead like any item. The prototype has no backpack items, so the slot stays empty there.
+Backpacks can be picked up from the dead like any item.
 
 **No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
 

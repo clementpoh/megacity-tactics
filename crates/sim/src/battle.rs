@@ -7,7 +7,10 @@
 
 mod awareness;
 mod belt;
+mod pack;
 pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
+pub(crate) use pack::is_jammed;
+pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -296,6 +299,8 @@ pub struct Unit {
     pos: GridPos,
     footprint: Footprint,
     hp: u16,
+    /// Hit points it started with. Healing never goes past them.
+    full_hp: u16,
     initiative: u8,
     kind: UnitKind,
     dry_turns: u8,
@@ -316,6 +321,8 @@ pub struct Unit {
     charge: Option<u8>,
     /// What is left on the belt.
     belt: [crate::equipment::Belt; 2],
+    /// Treatments left in a field medical pack.
+    pack_uses: u8,
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
@@ -341,6 +348,7 @@ impl Unit {
             side,
             pos,
             hp,
+            full_hp: hp,
             initiative,
             footprint: Footprint::Single,
             kind: UnitKind::Standard,
@@ -357,6 +365,7 @@ impl Unit {
             armour: 0,
             charge: None,
             belt: Default::default(),
+            pack_uses: 0,
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
@@ -636,6 +645,15 @@ pub enum Command {
         unit: UnitId,
         at: GridPos,
         item: crate::equipment::Item,
+    },
+    /// Give a hurt agent beside this one hit points from a field medical pack (ADR 0024).
+    Heal {
+        unit: UnitId,
+        target: UnitId,
+    },
+    HealCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
     },
 }
 
@@ -1586,6 +1604,10 @@ impl Battle {
             Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
+            Command::Heal { unit, target } => self.heal(grid, effects, unit, target),
+            Command::HealCivilian { unit, civilian } => {
+                self.heal_civilian(grid, effects, unit, civilian)
+            }
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
@@ -1730,7 +1752,7 @@ impl Battle {
             .filter(|(u, _)| u.kind.is_horror())
             .flat_map(|(u, _)| u.cells())
             .collect();
-        self.crowd.notice(grid, &horrors);
+        self.crowd.notice(grid, &horrors, &self.jammers());
         self.notice_responders(grid, &horrors);
     }
 
