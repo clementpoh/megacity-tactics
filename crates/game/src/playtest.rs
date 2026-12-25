@@ -29,7 +29,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 45;
+const VERSION: u8 = 46;
 /// The first version that counts deeds towards the second set of knacks.
 const FIELDCRAFT: u8 = 45;
 /// The first version whose squad starts in pairs by turn order.
@@ -204,6 +204,9 @@ pub(crate) struct Layout {
     /// Furniture and glass break easily, and raised floors fall (ADR 0055). Since version 41.
     #[serde(default)]
     collapses: bool,
+    /// Oil, gas leaks and sprinklers (ADR 0010, 0026). Since version 46.
+    #[serde(default)]
+    spills: bool,
     /// People wait behind others leaving by the same exit (ADR 0025).
     #[serde(default)]
     queues_at_exits: bool,
@@ -286,6 +289,11 @@ impl Layout {
         } else {
             state.without_collapse()
         };
+        let state = if self.spills {
+            state
+        } else {
+            state.without_spills()
+        };
         let state = if self.queues_at_exits {
             state
         } else {
@@ -355,6 +363,7 @@ impl Layout {
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
             collapses: grid.collapses(),
+            spills: grid.spills(),
             queues_at_exits: start.battle().is_some_and(|b| b.queues_at_exits()),
             even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
             civilian_health: start.civilian_health(),
@@ -1215,6 +1224,8 @@ pub(crate) struct TrialStart {
     pub counts_unrest: bool,
     /// Raised floors fall, and furniture and glass break easily (ADR 0055).
     pub collapses: bool,
+    /// Oil slows and burns, damaged gas lines leak, and sprinklers work (ADR 0010, 0026).
+    pub spills: bool,
     /// People wait behind others leaving by the same exit (ADR 0025).
     pub queues_at_exits: bool,
     /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
@@ -1231,6 +1242,7 @@ impl TrialStart {
             uses_cover: true,
             counts_unrest: true,
             collapses: true,
+            spills: true,
             queues_at_exits: true,
             even_rescue: true,
             health: true,
@@ -1262,6 +1274,7 @@ pub(crate) fn trial_commands(
         uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
         counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
         collapses: state.grid().collapses(),
+        spills: state.grid().spills(),
         queues_at_exits: state.battle().is_some_and(|b| b.queues_at_exits()),
         even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
         health: state.civilian_health(),
@@ -2115,6 +2128,14 @@ mod targeting_recordings {
         assert!(old == Layout::capture(plan.city_seed, &restored));
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }
+    /// What an attempt recorded before the sprinkler controls and oil shut-offs were fitted.
+    fn without_spills(mut json: serde_json::Value, plan: MissionPlan) -> serde_json::Value {
+        let dry = Layout::capture(plan.city_seed, &plan.start().without_spills());
+        let layout = json.as_object_mut().unwrap();
+        layout.remove("spills");
+        layout["fixtures"] = serde_json::to_value(dry.fixtures).unwrap();
+        json
+    }
     #[test]
     fn attempts_from_before_collapse_keep_their_sturdy_map() {
         use sim::grid::{Material, PartKind};
@@ -2124,6 +2145,7 @@ mod targeting_recordings {
             assert_eq!(state_hash(&current.start(plan)), state_hash(&start));
             let mut json = serde_json::to_value(&current).unwrap();
             json.as_object_mut().unwrap().remove("collapses");
+            let json = without_spills(json, plan);
             let old: Layout = serde_json::from_value(json).unwrap();
             let restored = old.start(plan);
             assert!(!restored.grid().collapses());
@@ -2135,6 +2157,25 @@ mod targeting_recordings {
             assert!(old == Layout::capture(plan.city_seed, &restored));
             assert_ne!(state_hash(&restored), state_hash(&start));
         }
+    }
+    #[test]
+    fn attempts_from_before_spills_keep_their_dry_map() {
+        let mut fitted = 0;
+        for plan in areas() {
+            let start = plan.start();
+            let current = Layout::capture(plan.city_seed, &start);
+            assert_eq!(state_hash(&current.start(plan)), state_hash(&start));
+            let json = serde_json::to_value(&current).unwrap();
+            let json = without_spills(json, plan);
+            let old: Layout = serde_json::from_value(json).unwrap();
+            let restored = old.start(plan);
+            assert!(!restored.grid().spills() && restored.grid().collapses());
+            assert!(old == Layout::capture(plan.city_seed, &restored));
+            assert_ne!(state_hash(&restored), state_hash(&start));
+            let parts = |s: &SimState| s.grid().fixtures().len();
+            fitted += usize::from(parts(&start) > parts(&restored));
+        }
+        assert!(fitted > 10, "{fitted}");
     }
     #[test]
     fn attempts_from_before_exit_queues_keep_their_crowd_rules() {

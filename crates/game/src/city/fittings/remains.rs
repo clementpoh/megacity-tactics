@@ -18,8 +18,10 @@ enum Ruin {
 impl Ruin {
     fn of(visual: Visual) -> Option<Self> {
         match visual.model {
-            Model::Scene(Scenery::Utility(Utility::Power | Utility::Gas)) => Some(Self::Soot),
-            Model::Scene(Scenery::Utility(Utility::Water)) => None,
+            Model::Scene(Scenery::Utility(Utility::Power | Utility::Gas | Utility::Oil)) => {
+                Some(Self::Soot)
+            }
+            Model::Scene(Scenery::Utility(Utility::Water | Utility::Foam)) => None,
             Model::Built(Fitting::Furniture(Sofa | Seat)) => Some(Self::SeatFrame),
             _ if visual.pane_depth().is_some() => Some(Self::Pane),
             Model::Built(Fitting::Furniture(_) | Fitting::Desk(_)) => match visual.surface().debris

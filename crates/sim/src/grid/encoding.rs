@@ -48,6 +48,14 @@ impl TileGrid {
         if t.collapses && self.dims().2 > 1 {
             h.write_u64(0x46414c4c);
         }
+        if t.spills {
+            h.write_u64(0x5350494c4c);
+        }
+        for (&p, &rounds) in &t.leaks {
+            h.write_u64(7);
+            h.write_u64(position_code(p));
+            h.write_u64(u64::from(rounds));
+        }
         for (tag, cells) in [
             (1, &t.pools),
             (2, &t.switches),
@@ -94,10 +102,14 @@ fn surface_code(surface: Option<Surface>, cloud: Option<Cloud>) -> u64 {
         Some(Surface::Water) => 1,
         Some(Surface::ElectrifiedWater { rounds }) => 2 | u64::from(rounds) << 8,
         Some(Surface::Fire { rounds }) => 3 | u64::from(rounds) << 8,
+        Some(Surface::Oil) => 4,
+        Some(Surface::BurningOil { rounds }) => 5 | u64::from(rounds) << 8,
+        Some(Surface::Foam { rounds }) => 6 | u64::from(rounds) << 8,
     };
     let air = match cloud {
         None => 0,
         Some(Cloud::Steam { rounds }) => 1 | u64::from(rounds) << 8,
+        Some(Cloud::Gas { rounds }) => 2 | u64::from(rounds) << 8,
     };
     ground | air << 32
 }

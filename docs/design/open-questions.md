@@ -8,7 +8,6 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 
 | ADR | Title | Still open | Needs |
 | --- | --- | --- | --- |
-| 0010 | [Surfaces](../decisions/0010-surfaces.md) | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
 | 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | The [boards](research.md#case-boards) are playable. Test whether the questions can be reasoned out, whether 5 spread is enough to stop guessing, and what else should wait for an act. |
 | 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Three leases are [playable](campaign.md#staff-and-outposts). Decide in play whether two at once is right. |
@@ -19,7 +18,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0022 | [Enemy gear](../decisions/0022-enemy-gear-and-procurement.md) | Black market and horror gear, trade, smoke, breaching and jamming | Faction issue, makers and buying are built. Decide which of the rest to build next. |
 | 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Shooting civilians on purpose, heavy weapons and bulk | Review separately from the built Guard (squad and drilled patrols), shot modes, cover, strays, map shots and noise |
 | 0025 | [Civilians flee](../decisions/0025-civilians-flee-violence-and-noise.md) | Fleeing and noise amendments | Test the proposed Muffled row against current fear and exit selection. |
-| 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, barrels and leaks | Gas and water tanks already use the shared blast and flooding rules. Review the extensions. |
+| 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, water barrels and incendiary rounds | Oil barrels and gas leaks are built. Add the rest when a map or weapon needs it. |
 | 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents, civilian first aid, capturing enemies, the fates of captives, questioning and civilian knockouts implemented | Find a use for a live Bulwark |
 | 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Fleeing costs, hazard escape, burning agents and diagonal evacuation are built. Review whether a flank should ignore armour, and direct attacks on civilians. |
 | 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |

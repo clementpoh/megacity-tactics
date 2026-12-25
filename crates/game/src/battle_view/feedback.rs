@@ -208,6 +208,8 @@ impl Pending {
                 }
                 Event::Drying { .. }
                 | Event::Vented { .. }
+                | Event::GasLeak { .. }
+                | Event::Sprinkler { .. }
                 | Event::Threw { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
@@ -412,9 +414,11 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
     match event {
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
         Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
-        Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
-            visible.contains(at)
-        }
+        Event::GasLeak { at }
+        | Event::Sprinkler { at }
+        | Event::Slam { at, .. }
+        | Event::StrayCivilian { at }
+        | Event::StrayUnit { at, .. } => visible.contains(at),
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
         Event::Sabotage { unit, at, .. } => seen(*unit) || visible.contains(at),

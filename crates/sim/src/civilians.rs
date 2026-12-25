@@ -962,12 +962,11 @@ fn chaos(grid: &TileGrid, units: &[GridPos]) -> Vec<GridPos> {
         .collect()
 }
 
-/// Fire, electrified water and flood water: what civilians flee and never step into.
+/// Fire, electrified water, flood water and leaking gas: what civilians flee and never step into.
 fn is_hazard(grid: &TileGrid, p: GridPos) -> bool {
-    matches!(
-        grid.surface(p),
-        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. } | Surface::Water)
-    )
+    grid.surface(p)
+        .is_some_and(|s| s.burns() || s.live() || s == Surface::Water)
+        || matches!(grid.cloud(p), Some(crate::grid::Cloud::Gas { .. }))
 }
 
 fn distance(a: GridPos, b: GridPos) -> u16 {

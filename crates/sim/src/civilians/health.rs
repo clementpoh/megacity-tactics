@@ -58,7 +58,7 @@ impl Civilian {
     }
 
     fn fire_turns(&self, grid: &TileGrid) -> u8 {
-        if matches!(grid.surface(self.pos), Some(Surface::Fire { .. })) {
+        if grid.surface(self.pos).is_some_and(Surface::burns) {
             BURN_TURNS
         } else {
             self.burning

@@ -622,6 +622,13 @@ impl Battle {
                 e.outages += u32::from(g.switch_line(line));
                 true
             }
+            Sprinkler(line) => {
+                let sprayed = g.sprinkle(line);
+                if sprayed {
+                    e.events.push(Event::Sprinkler { at: line });
+                }
+                sprayed
+            }
             Load(q) => self.release_load(g, e, p, q),
         };
         if ok {

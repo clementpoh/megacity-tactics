@@ -1,6 +1,6 @@
 # 0010: Surfaces and their interactions (prototype)
 
-- Status: accepted (Clement, 2026-12-12; see "Review" at the end). Amended 2026-12-17 with oil, foam and gas leaks for after the prototype (proposed; see "Amendment" at the end).
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end). Amended 2026-12-17 with oil, foam and gas leaks (accepted by Clement and built 2026-12-25; see "Built" at the end).
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -57,7 +57,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 ## Open
 
 - Whether water falls to lower levels, and whether water or steam changes movement cost.
-- Oil, foam and gas leaks are proposed for after the prototype in the 2026-12-17 amendment below. Ice, acid and ichor are listed there as later candidates.
+- Oil, foam and gas leaks are in the 2026-12-17 amendment below, built on 2026-12-25. Ice, acid and ichor are listed there as later candidates.
 - Later idea: Wellspring power that behaves wrong (current flowing uphill, through dry ground) could be the first surface that counts as a horror event for witnesses.
 
 ## Reasons
@@ -90,9 +90,9 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 Accepted by Clement on 2026-12-12. On the open points: water does not fall to lower levels in the prototype, and water and steam do not change movement cost. Both can be revisited after playtesting.
 
-## Amendment (2026-12-17): oil, foam and gas leaks (proposed, after the prototype)
+## Amendment (2026-12-17): oil, foam and gas leaks
 
-Clement asked on 2026-12-17 for oil as a surface, and which other surfaces make sense. He picked oil, foam and gas leaks, and asked that ice, acid and ichor be documented as proposed for later. None of this is in the prototype, which keeps its 3 elements plus steam. Containers for oil, and barrels for every fluid, are in ADR 0026's amendment.
+Clement asked on 2026-12-17 for oil as a surface, and which other surfaces make sense. He picked oil, foam and gas leaks, and asked that ice, acid and ichor be documented as proposed for later. They were built on 2026-12-25, with [these choices](#built-oil-foam-and-gas-leaks-2026-12-25). Containers for oil, and barrels for every fluid, are in ADR 0026's amendment.
 
 ### The new set
 
@@ -183,7 +183,7 @@ The earlier idea of Wellspring power that behaves wrong (current through dry gro
 - Each comes from a faction's system (Caisson, Watershed, Wellspring), so the chaos stays political.
 - No new statuses: burning oil reuses Burning, and the flash reuses the shared blast.
 
-### Consequences (when built)
+### Consequences
 
 - `Surface` gains `Oil`, `BurningOil { rounds }` and `Foam { rounds }`; `Cloud` gains `Gas { rounds }`. `EmbeddedSystem` gains `OilLine` and `Sprinkler`. The replay hash covers them.
 - `TileGrid::hit` gains the rows and columns above. Gas leaks and flashes run in `tick_surfaces` and in the checked blast method from ADR 0026.
@@ -193,3 +193,20 @@ The earlier idea of Wellspring power that behaves wrong (current through dry gro
 ## Proposed amendment (2026-12-17)
 
 [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) applies burning and live water during the civilian phase. Since 2026-12-23 people caught in a hazard run out through it.
+
+## Built: oil, foam and gas leaks (2026-12-25)
+
+Clement approved building the 2026-12-17 amendment on 2026-12-25. It is in `grid/spills.rs`, with the element table in `grid/surfaces.rs` and scenarios in `crates/sim/tests/spills.rs`. Where the amendment left a choice, the code takes this reading:
+
+- **Foam reaches two steps** (`FOAM_RADIUS` 2), not one, so that a sprinkler covers a crossing and not only its own corner.
+- **Fire sets a sprinkler off.** Fire or burning oil in or next to a sprinkler trips it in the next environment phase. That costs nobody anything: no collateral and no scrutiny. A red pull on the floor nearby does the same for 1 AP. A sprinkler works once, by pull, by fire or by breaking.
+- **Burning oil blocks sight** (Clement, 2026-12-25). Its smoke hides the burning cells and whatever is behind them, by the same rule as steam: neighbours still see each other, bullets pass, and nobody witnesses through it. Plain fire does not. Sight comes back when the oil burns out or foam covers it.
+- **Oil and rubble do not stack.** A step onto oil costs double (`OIL_FACTOR` 2), and rubble under the oil adds nothing.
+- **Nothing but fire, a spark or a fiery blast lights gas or oil.** A cut power conduit sparks into the cells beside it. Gunfire and a burning person do not light gas.
+- **Shutting the valve stops a leak.** A leaking gas container that runs dry is billed to its owner once and becomes an ordinary part.
+- **Steam displaces gas,** as well as keeping it out.
+- **Civilians flee gas. Enemies walk around burning oil** as they do around fire, but do not avoid gas.
+- **On the maps,** Caisson works (factories, tunnels, excavations, treatment plants and substations) get an oil line with a shut-off and one oil barrel. Markets, shops and halls get one barrel of Amarant cooking oil. Every indoor section gets a Watershed sprinkler and its pull on each of its first two floors.
+- **Not built:** the squad's own foam gear, which waits for the Watershed licence in [research](../design/research.md).
+
+Missions, saves and recordings from before the rule start without any of it.

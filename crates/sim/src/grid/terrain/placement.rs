@@ -87,6 +87,10 @@ impl Routes {
         }
     }
 
+    pub(super) fn goals(self) -> BTreeSet<GridPos> {
+        self.goals
+    }
+
     fn flow(&self, p: GridPos) -> u16 {
         self.traffic.get(&p).copied().unwrap_or_default()
     }

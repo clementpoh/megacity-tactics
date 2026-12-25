@@ -1005,7 +1005,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 53);
+    assert_eq!(invalid["version"], 55);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();

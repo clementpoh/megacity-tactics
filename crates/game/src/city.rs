@@ -3013,10 +3013,10 @@ mod tests {
         // An older save could not have borrowed.
         let mut old: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        old["version"] = 52.into();
-        let v52 = dir.path().join("v52.json");
-        std::fs::write(&v52, old.to_string()).unwrap();
-        assert!(crate::saves::install(&mut city_app(), v52).is_err());
+        old["version"] = 54.into();
+        let v54 = dir.path().join("v54.json");
+        std::fs::write(&v54, old.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), v54).is_err());
 
         while campaign(&app).funding() < REPAYMENT {
             click(&mut app, Action::Wait);

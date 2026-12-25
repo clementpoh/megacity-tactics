@@ -21,9 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 53;
+const VERSION: u8 = 55;
 /// First version in which Evenhand lends to the Bureau (ADR 0053).
-const LENDER: u8 = 53;
+const LENDER: u8 = 55;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).
