@@ -18,12 +18,25 @@ impl Unit {
 }
 
 impl Battle {
-    /// What a unit pays to stand before it walks: nothing unless it is kneeling.
+    /// What a unit pays to stand before it walks: nothing unless it is
+    /// kneeling, and nothing for a Steady agent.
     pub fn rise_units(&self, id: UnitId) -> u16 {
-        if self.unit(id).is_some_and(Unit::kneeling) {
+        if self
+            .unit(id)
+            .is_some_and(|u| u.kneeling() && !u.has_knack(Knack::Steady))
+        {
             RISE_UNITS
         } else {
             0
+        }
+    }
+
+    /// What going down on one knee costs `id`: nothing for a Steady agent.
+    pub fn kneel_units(&self, id: UnitId) -> u16 {
+        if self.unit(id).is_some_and(|u| u.has_knack(Knack::Steady)) {
+            0
+        } else {
+            KNEEL_AP * UNITS_PER_AP
         }
     }
 
@@ -51,7 +64,7 @@ impl Battle {
     }
 
     pub(super) fn kneel(&mut self, e: &mut ActionEffects, id: UnitId) -> Result<(), BattleError> {
-        let (_, left) = self.terrain_actor(id, KNEEL_AP * UNITS_PER_AP)?;
+        let (_, left) = self.terrain_actor(id, self.kneel_units(id))?;
         if self.unit(id).is_some_and(Unit::kneeling) {
             return Err(BattleError::Unavailable);
         }
@@ -62,7 +75,7 @@ impl Battle {
     }
 
     pub(super) fn rise(&mut self, e: &mut ActionEffects, id: UnitId) -> Result<(), BattleError> {
-        let (_, left) = self.terrain_actor(id, RISE_UNITS)?;
+        let (_, left) = self.terrain_actor(id, self.rise_units(id))?;
         if !self.unit(id).is_some_and(Unit::kneeling) {
             return Err(BattleError::Unavailable);
         }

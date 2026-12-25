@@ -22,6 +22,8 @@ pub struct Charge {
     pub at: GridPos,
     /// The round it was placed in. It goes off in the next one.
     pub round: u32,
+    /// Set by a Breacher: it breaks the part it is on and spares whoever is beside it.
+    pub shaped: bool,
     initiative: u8,
 }
 
@@ -117,6 +119,7 @@ impl Battle {
         let item = Belt::BreachingCharge;
         let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
         let (from, initiative) = (unit.pos, unit.initiative);
+        let shaped = unit.has_knack(Knack::Breacher);
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
@@ -132,6 +135,7 @@ impl Battle {
             placer: id,
             at,
             round: self.round_number,
+            shaped,
             initiative,
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
@@ -203,11 +207,23 @@ impl Battle {
             let charge = self.charges.remove(i);
             e.events.push(Event::ChargeWentOff { at: charge.at });
             // Nobody is seen doing it, so the blast is heard but makes no witnesses.
-            e.record(
-                self.round_number,
-                None,
-                grid.explode(charge.at, CHARGE_BLAST),
-            );
+            if charge.shaped {
+                let damage = grid.breach(charge.at, CHARGE_BLAST);
+                e.record(self.round_number, None, damage);
+                // It has no blast to report, but it is as loud and as newsworthy.
+                if e.explosion_rounds.last() != Some(&self.round_number) {
+                    e.explosion_rounds.push(self.round_number);
+                }
+                e.acts.push(Act {
+                    at: charge.at,
+                    noise: Noise::Explosion,
+                    seen: Vec::new(),
+                });
+            } else {
+                let damage = grid.explode(charge.at, CHARGE_BLAST);
+                e.record(self.round_number, None, damage);
+            }
+            self.practise(charge.placer, Knack::Breacher);
             self.resolve_hazards(grid, e);
         }
     }
@@ -225,6 +241,10 @@ impl Battle {
             }
             h.write_u64(c.round.into());
             h.write_u64(c.initiative.into());
+            // Only a Breacher's charge writes it, so older charges hash as before.
+            if c.shaped {
+                h.write_u64(0x5348_4150);
+            }
         }
     }
 }

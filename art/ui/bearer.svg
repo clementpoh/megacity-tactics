@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- An agent with someone in their arms. -->
+  <circle cx="6.6" cy="4.2" r="2.7" fill="white" stroke="none"/>
+  <path stroke-width="3.3" d="M6.6 9.4V14.6"/>
+  <path stroke-width="2.6" d="M6.4 15L3.6 21.8M6.8 15L10.2 21.8"/>
+  <path stroke-width="2.2" d="M7 12.8H15"/>
+  <circle cx="12.6" cy="5.4" r="2.2" fill="white" stroke="none"/>
+  <path stroke-width="2.9" d="M12.4 9.4H17.4"/>
+  <path stroke-width="2.4" d="M17.4 9.4L20.6 8.6L21.6 14"/>
+</svg>

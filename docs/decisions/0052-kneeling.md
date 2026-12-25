@@ -20,7 +20,7 @@ Cover is automatic (ADR 0040): it depends on what stands between shooter and tar
 
 ## Decision
 
-**Kneel** is a command for a standing agent. It costs `KNEEL_AP` (1). The agent stays down between turns until they stand.
+**Kneel** is a command for a standing agent. An agent with the Steady knack kneels and stands for free ([0037](0037-campaign-soldiers.md#a-second-set-of-knacks-2026-12-25)). It costs `KNEEL_AP` (1). The agent stays down between turns until they stand.
 
 | While kneeling | Effect |
 | --- | --- |

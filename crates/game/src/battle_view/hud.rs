@@ -3,7 +3,7 @@
 use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
-    fled_line, squad_active, unit_status, unit_symbols,
+    fled_line, free_to_shoot, squad_active, unit_status, unit_symbols,
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
@@ -1763,7 +1763,7 @@ impl Layout<'_> {
                             true,
                         ));
                         let shoots = squad && unit.weapon().is_some();
-                        if shoots && !narrow && !battle.carrying(unit.id()) {
+                        if shoots && !narrow && free_to_shoot(battle, unit) {
                             p.spawn(f.label(
                                 super::targeting::mode_name(self.state.mode),
                                 13.,
@@ -1834,10 +1834,11 @@ impl Layout<'_> {
                     layout,
                 );
                 if squad && battle.outcome().is_none() {
-                    if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
+                    if active.is_some_and(|u| u.weapon().is_some() && free_to_shoot(battle, u)) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         let mode = sim::ranged::ShotMode::Standard;
-                        if active.is_some_and(|u| u.gun(mode).is_some()) {
+                        if active.is_some_and(|u| u.gun(mode).is_some() && !battle.carrying(u.id()))
+                        {
                             f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
                         }
                     }

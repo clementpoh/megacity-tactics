@@ -574,7 +574,9 @@ impl Layout {
 }
 
 impl Layout {
-    fn roster(&self, commands: &mut Commands, c: &Campaign, knacks: bool) {
+    fn roster(&self, commands: &mut Commands, c: &Campaign, page: OfficePage) {
+        let listed = page.knacks();
+        let knacks = listed.is_some();
         use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, ROSTER_LIMIT};
         let roster = c.roster();
         let ready = roster.lineup(c.day());
@@ -601,9 +603,15 @@ impl Layout {
             let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}");
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
                 .with_children(|p| {
-                    if knacks {
-                        p.spawn(self.label("FIELD KNACKS", 16., GREEN, true));
-                        self.button(p, Action::Previous, "‹  Roster");
+                    if page == OfficePage::Fieldwork {
+                        p.spawn(self.label("FIELDWORK KNACKS", 16., GREEN, true));
+                        self.button(p, Action::Previous, "‹  Combat");
+                    } else if knacks {
+                        p.spawn(self.label("COMBAT KNACKS", 16., GREEN, true));
+                        p.spawn(row(5.)).with_children(|p| {
+                            self.button(p, Action::Previous, "‹  Roster");
+                            self.button(p, Action::Next, "Fieldwork  ›");
+                        });
                     } else {
                         p.spawn(self.label(heading, 15., GREEN, true));
                         if losses > 0 {
@@ -612,8 +620,8 @@ impl Layout {
                         self.button(p, Action::Next, "Knacks  ›");
                     }
                 });
-            if knacks {
-                self.knack_profiles(p, roster);
+            if let Some(listed) = listed {
+                self.knack_profiles(p, roster, listed);
                 return;
             }
             if let Some(file) = c.opening_file() {
@@ -724,7 +732,12 @@ impl Layout {
         });
     }
 
-    fn knack_profiles(&self, p: &mut ChildSpawnerCommands, roster: &sim::soldiers::Roster) {
+    fn knack_profiles(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        roster: &sim::soldiers::Roster,
+        listed: [sim::soldiers::Knack; 7],
+    ) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
         let compact = self.size.x < 1200.;
@@ -769,7 +782,7 @@ impl Layout {
                 });
             }
         });
-        for k in Knack::ALL {
+        for k in listed {
             rule(p);
             p.spawn(row(0.)).with_children(|p| {
                 p.spawn(name()).with_children(|p| {
@@ -821,6 +834,13 @@ impl Layout {
                 Knack::Spotter => "Spotting assists · New contacts give allies +10% to hit.",
                 Knack::Deadeye => "Aimed hits · Halve the cover penalty when aiming.",
                 Knack::Anatomist => "Aimed organ hits · Standard disables exposed organs.",
+                Knack::Breacher => "Charges set off · They spare anyone beside them.",
+                Knack::QuietHands => "Enemies restrained · One baton hit fells the unaware.",
+                Knack::Knifework => "Knife hits · The knife gets past armour.",
+                Knack::Bouncer => "Enemies shoved · Your shove also leaves them prone.",
+                Knack::Steady => "Hits while kneeling · Kneel and stand for 0 AP.",
+                Knack::Bearer => "People carried out · Use your secondary while carrying.",
+                Knack::Breakfall => "Falls survived · Land one storey lighter and keep your feet.",
             };
             p.spawn(self.label(description, 14., GREEN, false));
         }
@@ -1006,11 +1026,11 @@ impl Layout {
             });
     }
 
-    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, knacks: bool) {
+    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, page: OfficePage) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
         let hq = c.headquarters();
-        self.roster(commands, c, knacks);
+        self.roster(commands, c, page);
         let m = self.margin;
         let short = self.size.y < 640.;
         commands

@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 44;
+const VERSION: u8 = 45;
+/// The first version that counts deeds towards the second set of knacks.
+const FIELDCRAFT: u8 = 45;
 /// The first version whose squad starts in pairs by turn order.
 const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
@@ -663,6 +665,9 @@ struct Header {
     /// Agents with muscle grafts, by number. Since v38.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     grafted: Vec<u64>,
+    /// Counts towards the second set of knacks, in squad order. Since v45.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fieldcraft: Option<Vec<[u8; 7]>>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1039,6 +1044,7 @@ impl Recorder {
             squad: None,
             research: Vec::new(),
             grafted: Vec::new(),
+            fieldcraft: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1114,6 +1120,12 @@ impl Recorder {
                 .filter(|s| s.grafted)
                 .map(|s| s.id.0)
                 .collect(),
+            fieldcraft: (mission.lineup).filter(|l| l.tracks_fieldcraft()).map(|l| {
+                let counts = |s: sim::soldiers::Soldier| {
+                    sim::soldiers::Knack::FIELDCRAFT.map(|k| s.knacks.count(k))
+                };
+                l.members().map(counts).collect()
+            }),
             layout: Some(Layout::capture(mission.city_seed, start)),
             reserved: match mission.response {
                 sim::city::ResponseRules::Teams { visitor, host } if trial.is_none() => {
@@ -1286,6 +1298,7 @@ fn read_recording(
         squad,
         research,
         grafted,
+        fieldcraft,
         layout,
         version,
         site,
@@ -1306,6 +1319,13 @@ fn read_recording(
     let fielded = |id: &u64| squad.iter().flatten().any(|s| s.0 == *id);
     if !grafted.is_empty() && (version < GRAFTS || !grafted.iter().all(fielded)) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid grafts"));
+    }
+    let members = squad.as_ref().map(Vec::len);
+    if fieldcraft
+        .as_ref()
+        .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
+    {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid knacks"));
     }
     let crew = crew
         .map(|key| {
@@ -1582,6 +1602,8 @@ fn read_recording(
                     }
                     let [a, b, c, d] = deeds.unwrap_or_default();
                     let [deadeye, anatomist] = extra.unwrap_or_default();
+                    let practised = fieldcraft.as_ref().and_then(|all| all.get(i));
+                    let [e, f, g, h, j, k, l] = practised.copied().unwrap_or_default();
                     let [quick, aimed, guard] = points.unwrap_or_default();
                     *slots.get_mut(i).ok_or_else(invalid)? = Some(Soldier {
                         id: SoldierId(id),
@@ -1598,6 +1620,13 @@ fn read_recording(
                             assists.unwrap_or_default(),
                             deadeye,
                             anatomist,
+                            e,
+                            f,
+                            g,
+                            h,
+                            j,
+                            k,
+                            l,
                         ])
                         .ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
@@ -1617,8 +1646,14 @@ fn read_recording(
                     lineup.with_loadouts(std::array::from_fn(|i| kits[i]))
                 };
                 let lineup = lineup.briefed(briefing);
-                if specialists {
-                    Ok(lineup)
+                if fieldcraft.is_some() {
+                    if specialists {
+                        Ok(lineup)
+                    } else {
+                        Err(invalid())
+                    }
+                } else if specialists {
+                    lineup.pre_fieldcraft().ok_or_else(invalid)
                 } else if spotting {
                     lineup.pre_specialists().ok_or_else(invalid)
                 } else if has_deeds {
@@ -1866,8 +1901,10 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
+        header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
+            lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
         header["start_hash"] = state_hash(&city.start_operation(packed)).into();
@@ -1918,6 +1955,54 @@ mod targeting_recordings {
         header["version"] = 36.into();
         fs::write(&path, format!("{header}\n")).unwrap();
         assert!(replay_file(&path).is_err(), "older games had no grafts");
+    }
+
+    /// Version 44 counted deeds towards the first seven knacks only.
+    #[test]
+    fn a_recording_keeps_the_second_set_of_knacks() {
+        use sim::soldiers::{FIELD_SIZE, Knack, Knacks, Lineup, Soldier};
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(district).unwrap();
+        let squad = plan.lineup.unwrap();
+        let steady = Knacks::checked([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 5, 0, 0]).unwrap();
+        let mut slots = [None; FIELD_SIZE];
+        for (i, soldier) in squad.members().enumerate() {
+            let knacks = if i == 1 { steady } else { soldier.knacks };
+            slots[i] = Some(Soldier { knacks, ..soldier });
+        }
+        let kits = std::array::from_fn(|i| {
+            let kit = squad.loadout(UnitId(i as u16 + 1));
+            kit.unwrap_or_default()
+        });
+        plan.lineup = Some(Lineup::checked(slots).unwrap().with_loadouts(kits));
+        let start = city.start_operation(plan);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let mut files = fs::read_dir(dir.path()).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&start));
+        let agent = actual.battle().unwrap().unit(UnitId(2)).unwrap();
+        assert_eq!(agent.soldier().unwrap().knacks, steady);
+        assert!(steady.has(Knack::Steady));
+
+        let text = fs::read_to_string(&path).unwrap();
+        let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut old = header.clone();
+        old["version"] = 44.into();
+        let mut short = header.clone();
+        short["fieldcraft"].as_array_mut().unwrap().pop();
+        let mut lost = header;
+        lost.as_object_mut().unwrap().remove("fieldcraft");
+        for altered in [old, short, lost] {
+            fs::write(&path, format!("{altered}\n")).unwrap();
+            assert!(replay_file(&path).is_err());
+        }
     }
 
     #[test]
@@ -2163,6 +2248,8 @@ mod targeting_recordings {
             assert_eq!(replayed(&record, true).1.is_ok(), party == Party::Six);
         }
         for mut plan in [two_taps(), third_shift()] {
+            // Neither file version counted the second set of knacks.
+            plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
             for who in [Changed::Tomas, Changed::Silva, Changed::Yip, Changed::Bell] {
                 plan.changed = who;
                 let start = plan.start().with_extraction(None);

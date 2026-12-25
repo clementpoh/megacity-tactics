@@ -11,11 +11,18 @@ pub enum Knack {
     Spotter,
     Deadeye,
     Anatomist,
+    Breacher,
+    QuietHands,
+    Knifework,
+    Bouncer,
+    Steady,
+    Bearer,
+    Breakfall,
 }
 
 impl Knack {
     /// Stable order in tactical recordings and hashes.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 14] = [
         Self::Quickdraw,
         Self::Sentinel,
         Self::Medic,
@@ -23,6 +30,24 @@ impl Knack {
         Self::Spotter,
         Self::Deadeye,
         Self::Anatomist,
+        Self::Breacher,
+        Self::QuietHands,
+        Self::Knifework,
+        Self::Bouncer,
+        Self::Steady,
+        Self::Bearer,
+        Self::Breakfall,
+    ];
+
+    /// Counted since campaign journal v50. Earlier attempts never credit them.
+    pub const FIELDCRAFT: [Self; 7] = [
+        Self::Breacher,
+        Self::QuietHands,
+        Self::Knifework,
+        Self::Bouncer,
+        Self::Steady,
+        Self::Bearer,
+        Self::Breakfall,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -34,15 +59,23 @@ impl Knack {
             Self::Spotter => "Spotter",
             Self::Deadeye => "Deadeye",
             Self::Anatomist => "Anatomist",
+            Self::Breacher => "Breacher",
+            Self::QuietHands => "Quiet hands",
+            Self::Knifework => "Knifework",
+            Self::Bouncer => "Bouncer",
+            Self::Steady => "Steady",
+            Self::Bearer => "Bearer",
+            Self::Breakfall => "Breakfall",
         }
     }
 
     pub const fn threshold(self) -> u8 {
         match self {
-            Self::Quickdraw | Self::Deadeye => 6,
+            Self::Quickdraw | Self::Deadeye | Self::Knifework => 6,
             Self::Anatomist => 2,
-            Self::Sentinel => 4,
-            Self::Medic => 3,
+            Self::Steady => 5,
+            Self::Sentinel | Self::Bouncer => 4,
+            Self::Medic | Self::Breacher | Self::QuietHands | Self::Bearer | Self::Breakfall => 3,
             Self::Usher | Self::Spotter => 6,
         }
     }
@@ -52,8 +85,11 @@ impl Knack {
 pub struct Knacks([u8; Knack::ALL.len()]);
 
 impl Knacks {
-    pub fn checked(counts: [u8; Knack::ALL.len()]) -> Option<Self> {
-        let progress = Self(counts);
+    /// Counts in `Knack::ALL` order. A shorter list leaves the rest at zero.
+    pub fn checked<const N: usize>(counts: [u8; N]) -> Option<Self> {
+        let mut all = [0; Knack::ALL.len()];
+        all.get_mut(..N)?.copy_from_slice(&counts);
+        let progress = Self(all);
         (progress.earned() <= KNACK_CAP
             && Knack::ALL
                 .into_iter()

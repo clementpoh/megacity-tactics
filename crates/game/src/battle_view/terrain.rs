@@ -27,6 +27,7 @@ use sim::ap::UNITS_PER_AP;
 use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
 use sim::grid::Fixture;
 use sim::ranged::ShotMode;
+use sim::soldiers::Knack;
 
 #[derive(Clone, PartialEq)]
 pub(super) struct Choices {
@@ -209,7 +210,11 @@ impl Item {
                 }
                 Command::PlaceCharge { at, .. } if self.enabled => {
                     let mut text = self.title();
-                    targeting::charge(&mut aim.overlay, sim, memory, at, &mut text);
+                    let shaped = actor.has_knack(Knack::Breacher);
+                    if shaped {
+                        aim.knacks.push(Knack::Breacher);
+                    }
+                    targeting::charge(&mut aim.overlay, sim, memory, at, shaped, &mut text);
                     aim.text = Some(text);
                 }
                 Command::Stim { target, .. } => {
@@ -253,11 +258,14 @@ impl Item {
                         let mut text = if t.plated_from(from) {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
-                            format!(
-                                "{} · {chance}% hit · {}",
-                                self.title(),
+                            let gaps = actor.finds_gaps() && t.armour() > 0;
+                            let harm = if gaps && t.down().is_none() {
+                                aim.knacks.push(Knack::Knifework);
+                                format!("{} damage · Knifework · past armour", actor.melee_damage())
+                            } else {
                                 targeting::loss(t, actor.melee_damage(), "")
-                            )
+                            };
+                            format!("{} · {chance}% hit · {harm}", self.title())
                         };
                         if let Some(risk) =
                             targeting::fling_risk(&mut aim.overlay, g, b, memory, actor, t)
@@ -271,7 +279,14 @@ impl Item {
                 Command::Subdue { target, .. } => {
                     if let Some(t) = b.unit(target) {
                         let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
-                        let effect = if t.plated_from(from) {
+                        let effect = if b.takedown(g, actor.id(), target) {
+                            aim.knacks.push(Knack::QuietHands);
+                            format!(
+                                "{}% hit · Quiet hands · unconscious for {} turns",
+                                t.melee_chance(from, at),
+                                sim::soldiers::WAKE_TURNS
+                            )
+                        } else if t.plated_from(from) {
                             "Front plate · 0 damage".into()
                         } else if t.hp() <= t.past_armour(sim::battle::SUBDUE_DAMAGE) {
                             format!(
@@ -322,8 +337,20 @@ impl Item {
             }
         }
         if self.enabled {
-            use sim::soldiers::Knack;
+            let armed = matches!(
+                cmd,
+                Command::SidearmShot { .. } | Command::Attack { .. } | Command::Subdue { .. }
+            );
+            if armed && b.carrying(actor.id()) {
+                aim.knacks.push(Knack::Bearer);
+            }
             match cmd {
+                Command::Shove { at, .. }
+                    if actor.has_knack(Knack::Bouncer)
+                        && b.occupant(at).is_some_and(|u| u.side() == Side::Enemy) =>
+                {
+                    aim.knacks.push(Knack::Bouncer);
+                }
                 Command::Watch { .. } if actor.has_knack(Knack::Sentinel) => {
                     aim.knacks.push(Knack::Sentinel);
                     aim.text = Some(format!(
@@ -895,11 +922,13 @@ pub(super) fn choices(
             }
         }
         if let Some(u) = occupant
-            && !b.carrying(unit)
+            && free_to_shoot(b, actor)
             && u.side() == Side::Enemy
         {
             for (_, shot) in targeting::MODES {
-                if actor.gun(shot).is_some() {
+                // Only a sidearm works one-handed.
+                let free = shot == ShotMode::Sidearm || !b.carrying(unit);
+                if free && actor.gun(shot).is_some() {
                     add(shot.command(unit, u.id()));
                 }
             }

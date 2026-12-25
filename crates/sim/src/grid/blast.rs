@@ -22,16 +22,19 @@ impl TileGrid {
         out
     }
 
-    pub(super) fn explode_into(
-        &mut self,
-        source: GridPos,
-        profile: BlastProfile,
-        out: &mut Damage,
-    ) {
+    /// A shaped charge at `source`: the part it is on takes the damage and nothing around it
+    /// does. Whatever that part releases or holds up still follows.
+    pub fn breach(&mut self, source: GridPos, profile: BlastProfile) -> Damage {
+        let mut out = Damage::default();
+        self.strike_source(source, profile, &mut out);
+        out
+    }
+
+    /// A charge stuck to a wall, a prop or a raised floor hits it first.
+    fn strike_source(&mut self, source: GridPos, profile: BlastProfile, out: &mut Damage) {
         let Some(origin) = self.index(source) else {
             return;
         };
-        // A charge stuck to a wall or prop hits it first.
         if profile.source_damage > 0 {
             if self.breaks_through(source) {
                 self.blow_through(source, profile.source_damage, out);
@@ -39,6 +42,18 @@ impl TileGrid {
                 self.damage_into(source, profile.source_damage, out);
             }
         }
+    }
+
+    pub(super) fn explode_into(
+        &mut self,
+        source: GridPos,
+        profile: BlastProfile,
+        out: &mut Damage,
+    ) {
+        if self.index(source).is_none() {
+            return;
+        }
+        self.strike_source(source, profile, out);
         let (area, edge) = self.blast_reach(source, profile.radius);
         if profile.fire {
             for &p in &area {
