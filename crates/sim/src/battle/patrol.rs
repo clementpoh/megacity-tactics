@@ -8,6 +8,9 @@ use crate::pressure::Conditions;
 use crate::projects::Project;
 use crate::ranged::{MARKSMAN_RIFLE, PISTOL};
 
+/// How far from the thing it guards a post can be, in quarter-points of walking.
+const POST_SEARCH: u32 = 24;
+
 impl Unit {
     /// An enemy's own equipment. Agents carry a `Loadout` instead.
     pub fn with_kit(mut self, kit: Kit, grade: Grade) -> Self {
@@ -59,11 +62,89 @@ impl Battle {
     /// The same battle with its patrol sent by `crew`, for staged scenes and tests.
     pub fn with_crew(mut self, crew: Crew) -> Self {
         self.crew = Some(crew);
+        self.posts = self.stations().collect();
         self
     }
 
-    pub(crate) fn name_patrol(&mut self, crew: Option<Crew>) {
+    /// Call it once everyone on the patrol is in place, turned members included.
+    pub(crate) fn name_patrol(&mut self, grid: &TileGrid, crew: Option<Crew>) {
         self.crew = crew;
+        self.posts = self.stations().collect();
+        if !crew.is_some_and(Crew::holds_ground) {
+            return;
+        }
+        use crate::objectives::Task;
+        // One of them keeps whatever the squad came for. A fight or an evacuation has no such
+        // place. More than one there made these the hardest missions by far.
+        let kept = match self.objective.task() {
+            Task::Combat | Task::Evacuation => return,
+            Task::Rescue | Task::Investigation | Task::Containment | Task::Infiltration => {
+                self.objective.markers(self)
+            }
+        };
+        let Some(&at) = kept.first() else { return };
+        let near = crate::path::reachable(grid, at, POST_SEARCH, |_| false);
+        let spare = near.into_keys().filter(|p| {
+            p.z == at.z
+                && !kept.contains(p)
+                && !grid.is_exit(*p)
+                && grid.surface(*p).is_none()
+                && crate::path::is_standable(grid, *p)
+        });
+        // Two steps off, so that nobody blocks the thing itself.
+        let gap = |p: &GridPos| (p.x.abs_diff(at.x) + p.y.abs_diff(at.y)).abs_diff(2);
+        // The last person on a patrol is the one with the gun.
+        if let Some(p) = spare.min_by_key(|p| (gap(p), *p))
+            && let Some(mut last) = self.posts.last_entry()
+        {
+            last.insert(p);
+        }
+    }
+
+    fn stations(&self) -> impl Iterator<Item = (UnitId, GridPos)> {
+        self.units()
+            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+            .map(|u| (u.id, u.pos))
+    }
+
+    /// Where this unit stands guard, if its group holds a place instead of hunting. Nobody
+    /// does on a raid, because they came to take something away.
+    pub fn guard_post(&self, id: UnitId) -> Option<GridPos> {
+        let holds = self.crew.is_some_and(Crew::holds_ground) && self.raid.is_none();
+        let standard = |u: &Unit| u.side == Side::Enemy && u.kind == UnitKind::Standard;
+        self.posts
+            .get(&id)
+            .copied()
+            .filter(|_| holds && self.unit(id).is_some_and(standard))
+    }
+
+    /// Whether this unit has had enough. Hired guards leave once at least half of the people
+    /// who came are dead, out or already gone (ADR 0053).
+    pub fn walking_out(&self, id: UnitId) -> bool {
+        let up = |id: &&UnitId| self.unit(**id).is_some_and(|u| u.down.is_none());
+        self.guard_post(id).is_some()
+            && self.posts.len() > 1
+            && self.posts.keys().filter(up).count() * 2 <= self.posts.len()
+    }
+
+    pub(super) fn walk_out(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        self.require_up(id)?;
+        let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if !self.walking_out(id) || !grid.is_exit(unit.pos) {
+            return Err(BattleError::Unavailable);
+        }
+        self.units.retain(|(u, _)| u.id != id);
+        self.round.remove(id);
+        self.leads.remove(&id);
+        self.walked_out.push(id);
+        e.events.push(Event::WalkedOut { unit: id });
+        Ok(())
     }
 
     /// Who hired the patrol and how well it is equipped. The player is not told who.
@@ -226,5 +307,139 @@ mod tests {
                 falls
             );
         }
+    }
+
+    const POST: GridPos = GridPos { x: 8, y: 4, z: 0 };
+
+    /// Three guards in a hall with an exit in each corner, and an agent who can see them.
+    fn hall(agent: GridPos) -> (Battle, TileGrid) {
+        let mut map = TileGridBuilder::new(20, 9, 1);
+        for x in 0..20 {
+            for y in 0..9 {
+                let at = GridPos { x, y, z: 0 };
+                map.place(
+                    at,
+                    part(PartKind::Floor, crate::grid::Material::Metal, None, 9),
+                );
+            }
+        }
+        for (x, y) in [(0, 0), (19, 8)] {
+            map.exit(GridPos { x, y, z: 0 });
+        }
+        let guard = |id, y, initiative| {
+            let at = GridPos { y, ..POST };
+            Unit::with_facing(UnitId(id), Side::Enemy, at, 8, initiative, Facing::West)
+        };
+        let mut b = Battle::new(vec![
+            guard(1, 4, 20),
+            guard(2, 2, 3),
+            guard(3, 6, 2),
+            Unit::with_facing(UnitId(9), Side::Squad, agent, 10, 1, Facing::East),
+        ])
+        .with_crew(Crew::QuietHours);
+        b.pressure = Some(Conditions::default());
+        (b, map.build())
+    }
+
+    fn ends_at(orders: &[Command], start: GridPos) -> GridPos {
+        let moves = orders.iter().rev().find_map(|c| match c {
+            Command::Move { to, .. } => Some(*to),
+            _ => None,
+        });
+        moves.unwrap_or(start)
+    }
+
+    #[test]
+    fn a_hired_guard_goes_for_whoever_comes_close_and_never_follows() {
+        let apart = |p: GridPos| p.x.abs_diff(POST.x) + p.y.abs_diff(POST.y);
+        let far = GridPos { x: 1, y: 4, z: 0 };
+        let (b, grid) = hall(far);
+        assert!(apart(ends_at(&plan_turn(&grid, &b), POST)) <= crate::enemy_ai::ROOM);
+        // Any other group walks at them.
+        let other = b.clone().with_crew(Crew::Tallymen);
+        assert!(apart(ends_at(&plan_turn(&grid, &other), POST)) > crate::enemy_ai::ROOM);
+
+        let (b, grid) = hall(GridPos { x: 5, y: 4, z: 0 });
+        let orders = plan_turn(&grid, &b);
+        assert!(
+            orders.iter().any(|c| matches!(c, Command::Attack { .. })),
+            "{orders:?}"
+        );
+    }
+
+    #[test]
+    fn a_hired_guard_with_one_shot_keeps_it_for_guard() {
+        let (mut b, grid) = hall(GridPos { x: 3, y: 4, z: 0 });
+        b.units[0].0 = b.units[0].0.clone().with_weapon(PISTOL);
+        let orders = plan_turn(&grid, &b);
+        assert!(
+            orders.contains(&Command::Watch { unit: GUNMAN }),
+            "{orders:?}"
+        );
+    }
+
+    #[test]
+    fn the_last_guard_keeps_whatever_the_squad_came_for() {
+        use crate::objectives::Task;
+        for (task, keeps) in [(Task::Containment, true), (Task::Combat, false)] {
+            let (mut b, grid) = hall(GridPos { x: 1, y: 4, z: 0 });
+            b.set_objective(&grid, task, None);
+            b.name_patrol(&grid, Some(Crew::QuietHours));
+            let post = b.guard_post(UnitId(3)).unwrap();
+            let own = b.unit(UnitId(3)).unwrap().pos;
+            assert_eq!(b.guard_post(GUNMAN), Some(POST), "{task:?}");
+            assert_eq!(post != own, keeps, "{task:?}");
+            if let Some(at) = b.objective().markers(&b).first().filter(|_| keeps) {
+                assert_eq!(post.x.abs_diff(at.x) + post.y.abs_diff(at.y), 2);
+            }
+        }
+    }
+
+    #[test]
+    fn hired_guards_walk_out_once_half_are_down_and_nobody_mourns_them() {
+        let (mut b, mut grid) = hall(GridPos { x: 1, y: 1, z: 0 });
+        let leave = Command::Extract { unit: GUNMAN };
+        b.units.retain(|(u, _)| u.id != UnitId(2));
+        assert!(!b.walking_out(GUNMAN), "one of three is not enough");
+        assert!(b.check(&grid, leave).is_err());
+        // Out cold counts as well as dead.
+        b.units[1].0.down = Some(crate::soldiers::Down::Unconscious(9));
+        assert!(b.walking_out(GUNMAN));
+        assert!(b.check(&grid, leave).is_err(), "not at an exit yet");
+        assert!(!b.clone().with_crew(Crew::Tallymen).walking_out(GUNMAN));
+
+        let mut events = Vec::new();
+        let mut trail = vec![POST];
+        for _ in 0..40 {
+            if b.unit(GUNMAN).is_none() {
+                break;
+            }
+            let orders = if b.active() == Some(GUNMAN) {
+                plan_turn(&grid, &b)
+            } else {
+                vec![Command::EndTurn]
+            };
+            for order in orders {
+                assert!(!matches!(order, Command::Attack { .. }));
+                if let Command::Move { to, .. } = order {
+                    trail.push(to);
+                }
+                let effects = b
+                    .apply_recording_effects(&mut grid, order, AttackRoll::Hit, |_, _, _, _, _| {
+                        AttackRoll::Hit
+                    })
+                    .unwrap();
+                events.extend(effects.events);
+                if b.unit(GUNMAN).is_none() {
+                    assert!(effects.acts.iter().all(|a| a.seen.is_empty()));
+                }
+            }
+        }
+        // The nearer exit is beside the agent.
+        assert_eq!(trail.last(), Some(&GridPos { x: 19, y: 8, z: 0 }));
+        assert!(events.contains(&Event::WalkedOut { unit: GUNMAN }));
+        assert!(!events.contains(&Event::Killed { unit: GUNMAN }));
+        assert!(b.fallen().iter().all(|u| u.id != GUNMAN));
+        assert_eq!(b.living(Side::Enemy), 0);
     }
 }

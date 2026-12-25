@@ -139,6 +139,7 @@ impl Campaign {
     pub fn stoker_intel(&self, district: DistrictId) -> Option<StokerIntel> {
         let incident = self.incident(district)?;
         if incident.graft.is_some()
+            || incident.location == Location::OFFICE
             || !StokerIntel::eligible(incident.task, self.conditions(district).spread)
         {
             return None;

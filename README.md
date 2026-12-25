@@ -346,6 +346,10 @@ For the [Senate study](docs/design/fittings.md#senate-visual-study), use `senate
 for seven fixed views, `senate-live` for the tactical cameras and `senate-vote`
 for the staged roll call. Play the evacuation with `cargo run -- --section senate`.
 
+### Raid on the office
+
+Run `cargo run -- --section office`. Raiders come through the street door for the captive in Containment, two floors down. Press **O** to see what they are after. A raider has to end a turn beside it, and then runs for the street. Put them down and move an agent beside what they dropped to get it back. [The design page](docs/design/headquarters-raid.md) says what is built.
+
 ## Tactical view
 
 The upper right panel gives the objective and current progress. Gold arrows mark
@@ -369,7 +373,7 @@ the north lift or platform. The brass edge marks the playable boundary.
 
 **Move a casualty.** Right-click a downed civilian or use **Enter** on their tile with the keyboard cursor. **Pull back** steps away and slides them onto your old tile for the step cost plus 1 AP. **Pick up** costs 1 AP and doubles movement costs. Bleeding continues. Open the carrier’s tile menu to stabilise the patient or, on an exit, **Evacuate patient** for free. To put them down for 1 AP, open an adjacent clear tile’s menu. In East Ward and The Last Tram, leaving with a patient rescues them too.
 
-Click an orthogonally adjacent civilian to order evacuation. They travel in the civilian
+Click an adjacent civilian, diagonals included, to order evacuation. They travel in the civilian
 phase. A person who gets out independently also counts. Losing the courier
 fails infiltration. Losing the squad fails any objective. See
 [ADR 0034](docs/decisions/0034-section-operations.md).

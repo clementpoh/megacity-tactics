@@ -51,4 +51,25 @@ Clement asked for outposts and staff "in parallel" with other work on 2026-12-24
 
 **Decided 2026-12-24:** new cases in an outpost's district wait one day longer for the Bureau, so where a lease is matters as well as what it does.
 
-**Decided 2026-12-24:** enemies can raid the headquarters. It comes after outposts and staff, as a defence mission inside the office with its own map and rules for losing rooms or people. Nothing is built yet.
+**Decided 2026-12-24:** enemies can raid the headquarters. It comes after outposts and staff, as a defence mission inside the office with its own map and rules for losing rooms or people.
+
+## Amendment 2026-12-24: raids on the headquarters (built, partly proposed)
+
+**Decided by Clement:** staff are in the building during a raid and can be killed for good. A wrecked room closes until it is repaired for half its price.
+
+**Proposed, and built so it can be played:** raiders come for one thing the Bureau chose to keep. Two rules make that a fight about a place and not a count of bodies:
+
+- **A raider has to end a turn beside the prize to take it.** Whoever has it stops fighting and runs for the street. If they go down, it drops, and an agent beside it takes it back.
+- **The raid is over when the prize is out or the raiders are.** Once the squad has it back, the raiders leave.
+
+The alternative was a last stand against a fixed number of raiders. It would have been simpler, but it would play like any other fight and give no reason to split the squad.
+
+**Also proposed and built:**
+
+- **What brings them.** A gunman held for two days brings their own gang or company. A copied design brings a group hired by its owner, once that faction is hostile. A Bureau that keeps nothing is left alone, so a raid always follows from a choice.
+- **One day's warning.** The letter says what they want but not who pays. Letting the captive go calls it off.
+- **The door comes first.** On the day, nothing else can happen until the Bureau defends or stands aside. Standing aside hands over the prize and costs nothing more.
+- **Private business.** A raid earns no fee and changes no standing, heat or secrecy.
+- **Breaking the cells.** Taking a captive smashes the glass around them, which wrecks Containment. Without this rule ordinary fights never wrecked a room, and Clement's repair rule would not have come up.
+
+[When they come to the office](../design/headquarters-raid.md) has the numbers, the trials and what is not built.

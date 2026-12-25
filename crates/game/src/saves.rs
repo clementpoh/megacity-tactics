@@ -21,11 +21,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 46;
+const VERSION: u8 = 49;
+/// First version in which the Bureau can raid a building (ADR 0056).
+const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
 const SPREAD: u8 = 46;
 /// First version whose opening takes nobody and casts a changed worker (ADR 0054).
 const CHANGED: u8 = 42;
+/// First version whose office can be raided (ADR 0017).
+const RAIDS: u8 = 48;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -108,6 +112,9 @@ struct Attempt {
     start_hash: u64,
     district: u8,
     site: String,
+    /// What a raid on the site went for. `None` for a case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raid: Option<String>,
     task: String,
     team: Option<u8>,
     commands: Vec<Entry>,
@@ -143,6 +150,7 @@ impl Attempt {
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
             site: plan.location.key(),
+            raid: plan.context.stance.raid().map(|r| r.goal.key().into()),
             task: plan.task.name().into(),
             team: plan.team.map(|f| f.0),
             commands: sim
@@ -213,7 +221,14 @@ impl Attempt {
                 .copied()
                 .map(sim::soldiers::SoldierId)
                 .collect();
-            if self.belts {
+            if let Some(goal) = &self.raid {
+                let site = sim::sites::Location::from_key(&self.site).map(|l| l.building());
+                let (site, goal) = site
+                    .zip(sim::city::Goal::from_key(goal))
+                    .filter(|_| version >= FORAYS && self.salvage && self.spread)
+                    .ok_or_else(|| invalid("invalid raid"))?;
+                city.campaign.raid(site, goal, &ids)
+            } else if self.belts {
                 city.campaign.launch_with_squad(district, &ids)
             } else if self.loadouts {
                 city.campaign.launch_pre_belts(district, &ids)
@@ -275,6 +290,7 @@ impl Attempt {
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
+            || plan.context.stance.raid().is_some() != self.raid.is_some()
             || plan.task.name() != self.task
             || plan.team.map(|f| f.0) != self.team
         {
@@ -417,6 +433,8 @@ enum Decision {
     /// A leased room, by its code, such as "clinic".
     Lease(String),
     EndLease(String),
+    /// Let raiders take what they came for.
+    StandAside,
     /// A finding's number, and the faction it went to.
     Share {
         finding: String,
@@ -481,6 +499,9 @@ struct Journal {
     escape_from: Option<u64>,
     #[serde(default)]
     breach_from: Option<u64>,
+    /// The first day a raid can be planned, in a journal older than raids.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raids_from: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -618,6 +639,16 @@ impl Journal {
             24,
             sim::city::BREACH_DAY,
         )?);
+        if self.version < RAIDS {
+            // The first letter comes after everything already in the journal.
+            self.raids_from = Some(elapsed + 2);
+        }
+        if let Some(day) = self.raids_from {
+            if day > elapsed + 2 {
+                return Err(invalid("invalid raid boundary"));
+            }
+            city.campaign.preserve_raids_from(day);
+        }
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -783,6 +814,11 @@ impl Journal {
                         .map_err(|_| invalid("invalid lease"))?;
                     continue;
                 }
+                Decision::StandAside => {
+                    let taken = city.campaign.stand_aside();
+                    city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
+                    continue;
+                }
                 Decision::Graft(id) => {
                     if self.version < GRAFTS {
                         return Err(invalid("unknown operation"));
@@ -816,7 +852,8 @@ impl Journal {
                     continue;
                 }
                 Decision::Wait => {
-                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?;
+                    let news = city.campaign.wait();
+                    city.report(news.map_err(|_| invalid("invalid wait"))?);
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -880,10 +917,8 @@ impl Journal {
                     sim::city::SpecimenChoice::Return
                 }
             });
-            city.news = city
-                .campaign
-                .file_report(&report, filing, custody)
-                .map_err(|_| invalid("unfinished debrief"))?;
+            let news = city.campaign.file_report(&report, filing, custody);
+            city.report(news.map_err(|_| invalid("unfinished debrief"))?);
         }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {
@@ -942,6 +977,9 @@ impl Slot {
     pub fn end_lease(&mut self, outpost: sim::outposts::Outpost) {
         let code = outpost.code().into();
         self.journal.history.push(Decision::EndLease(code));
+    }
+    pub fn stand_aside(&mut self) {
+        self.journal.history.push(Decision::StandAside);
     }
     pub fn share(
         &mut self,
@@ -1063,6 +1101,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         pre_team_days: Some(0),
         escape_from: Some(sim::city::ESCAPE_DAY),
         breach_from: Some(sim::city::BREACH_DAY),
+        raids_from: None,
         history: vec![],
         active: None,
         explored: Vec::new(),

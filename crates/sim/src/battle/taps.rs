@@ -203,6 +203,7 @@ pub(crate) fn concourse(who: Changed, lead: Lead, seed: u64, heat: u32) -> SimSt
     for exit in [at(0, 4), at(11, 4), at(0, 8)] {
         map.exit(exit);
     }
+    map.soften(|_| false);
     let grid = map.build();
     let mut units = squad_units(2, 4, [Facing::NorthEast; 4]);
     units.push(crate::silt::silt(UnitId(13), at(8, 5), 3));

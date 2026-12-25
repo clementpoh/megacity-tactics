@@ -38,6 +38,8 @@ impl Passing {
                 .iter()
                 .filter_map(|e| match e {
                     CityEvent::IncidentOpened { location, .. } => Some((*e, location.building())),
+                    // They come to the office, which has a marker of its own.
+                    CityEvent::RaidersArrived(_) => Some((*e, Building::Office)),
                     _ => None,
                 })
                 .collect(),
@@ -194,6 +196,18 @@ mod tests {
             assert_eq!(at(&day, NIGHT - 0.01).caption(), Caption::Night);
             assert_eq!(at(&day, NIGHT - 0.01).lean(), None);
         }
+    }
+
+    #[test]
+    fn raiders_at_the_office_arrive_like_a_case() {
+        let papers = sim::city::Target::Papers(sim::projects::Project::PlatePattern);
+        let event = CityEvent::RaidersArrived(papers);
+        let day = Passing::new(&[event]);
+        assert!(!day.revealed(Building::Office));
+        let there = at(&day, NIGHT + REVEAL);
+        assert!(there.revealed(Building::Office));
+        assert_eq!(there.caption(), Caption::Case(event, Building::Office));
+        assert_eq!(there.lean(), Some((address(Building::Office).target(), 1.)));
     }
 
     #[test]

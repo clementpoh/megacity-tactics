@@ -3,6 +3,7 @@
 //! log holds the exact figures.
 use super::{feedback::Before, hud::HudAssets, *};
 use sim::{
+    battle::raid::Custody,
     events::Event,
     grid::{EmbeddedSystem, Surface},
     soldiers::Down,
@@ -84,6 +85,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             (Over::Unit(unit), "Armour gone", Tone::Harm, Note)
         }
         Event::Rail { at } => (Over::Cell(at), "Railing gone", Tone::Hazard, Note),
+        Event::Collapsed { to, .. } => (Over::Cell(to), "Collapsed", Tone::Hazard, Note),
         Event::Slam { at, .. } => (Over::Cell(at), "Slammed", Tone::Harm, Note),
         Event::Displaced { from, to, .. } if from.z != to.z => {
             (Over::Cell(to), "Fell", Tone::Harm, Note)
@@ -98,11 +100,18 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::KnockedOut { unit } => (Over::Unit(unit), "Knocked out", Tone::Harm, Out),
         Event::Bleeding { unit } => (Over::Unit(unit), "Bleeding out", Tone::Harm, Out),
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
+        Event::WalkedOut { unit } => (Over::Unit(unit), "Walked out", Tone::Plain, Gone),
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
         Event::Revived { target, .. } => (Over::Unit(target), "Back up", Tone::Help, Out),
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
+        Event::Prize { custody, .. } => match custody {
+            Custody::Taken { by, .. } => (Over::Unit(by), "Has it", Tone::Harm, Note),
+            Custody::Dropped(at) => (Over::Cell(at), "Dropped", Tone::Plain, Note),
+            // The log says the rest: nobody in particular took it back or got away.
+            Custody::Kept(_) | Custody::Recovered | Custody::Lost => return None,
+        },
         // The crowd's own change says who was hurt, and the grid's says what broke.
         Event::StrayCivilian { .. }
         | Event::CivilianKnockedOut { .. }
@@ -114,6 +123,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         // The picture on the floor says it.
         | Event::DroppedGear { .. }
         | Event::Took { .. }
+        | Event::RaiderLeft { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
         | Event::Stood { .. }
@@ -200,6 +210,11 @@ fn unit_stamps(before: &Before, events: &[Event], seen: &impl Fn(GridPos) -> boo
         if !seen(at) && !unit.is_some_and(squad) {
             continue;
         }
+        // One stamp speaks for a whole deck.
+        let deck = |c: &Callout| c.word == word && near(c.at, at);
+        if matches!(event, Event::Collapsed { .. }) && out.iter().any(|(c, ..)| deck(c)) {
+            continue;
+        }
         if let Some(id) = unit {
             if out.iter().any(|(_, u, w)| *u == Some(id) && *w > weight) {
                 continue;
@@ -275,11 +290,13 @@ fn hazards(old: &TileGrid, new: &TileGrid, seen: &impl Fn(GridPos) -> bool) -> V
         .collect()
 }
 
+fn near(p: GridPos, q: GridPos) -> bool {
+    q.z == p.z && q.x.abs_diff(p.x).max(q.y.abs_diff(p.y)) <= SPREAD
+}
+
 /// The first cell in sight that is clear of the old hazard. One spreading from cell to cell is
 /// not news.
 fn outbreak(old: &[GridPos], new: &[GridPos], seen: &impl Fn(GridPos) -> bool) -> Option<GridPos> {
-    let near =
-        |p: GridPos, q: GridPos| q.z == p.z && q.x.abs_diff(p.x).max(q.y.abs_diff(p.y)) <= SPREAD;
     new.iter()
         .copied()
         .find(|&p| !old.iter().any(|&q| near(p, q)) && seen(p))
@@ -539,6 +556,82 @@ mod tests {
         sim.send(Command::Move { unit, to: at(2, 1) });
         assert_eq!(sim.refusal(), None);
         assert_eq!(words(&mut sim), []);
+    }
+
+    /// A walkway of four tiles held up by one wall, with an enemy at its far end.
+    fn walkway(lookout: bool) -> (BattleSim, GridPos) {
+        let mut b = TileGridBuilder::new(10, 5, 2);
+        for (x, y) in (0..5).flat_map(|y| (0..10).map(move |x| (x, y))) {
+            b.place(at(x, y), part(PartKind::Floor, None));
+        }
+        let wall = at(4, 4);
+        b.place(wall, part(PartKind::Wall, None));
+        for x in 4..8 {
+            b.place(GridPos { x, y: 4, z: 1 }, part(PartKind::Floor, None));
+        }
+        b.exit(EXIT);
+        let mut units = vec![
+            Unit::with_facing(
+                UnitId(1),
+                Side::Squad,
+                at(4, 3),
+                10,
+                9,
+                sim::fog::Facing::South,
+            ),
+            Unit::new(UnitId(2), Side::Enemy, GridPos { x: 7, y: 4, z: 1 }, 10, 5),
+        ];
+        // Someone on the walkway sees what it rests on.
+        if lookout {
+            let post = GridPos { x: 5, y: 4, z: 1 };
+            units.push(Unit::new(UnitId(3), Side::Squad, post, 10, 10));
+        }
+        let state = SimState::mission(b.build(), 3, Battle::new(units), 0);
+        (BattleSim::new(state), wall)
+    }
+
+    #[test]
+    fn a_falling_deck_gets_one_line_and_one_stamp() {
+        let (mut sim, wall) = walkway(false);
+        sim.send(Command::AttackPart {
+            unit: UnitId(1),
+            at: wall,
+        });
+        assert_eq!(sim.refusal(), None);
+        assert_eq!(sim.battle().unwrap().unit(UnitId(2)).unwrap().pos().z, 0);
+        let stamps = words(&mut sim);
+        let count = |word| stamps.iter().filter(|(w, _)| *w == word).count();
+        // Tiles more than two apart get a stamp of their own.
+        assert!((1..=2).contains(&count("Collapsed")), "{stamps:?}");
+        let lines = sim.combat_log().all();
+        let fallen: Vec<_> = lines.iter().filter(|l| l.contains("collapsed")).collect();
+        assert_eq!(fallen, ["Floor collapsed · 4 tiles fell 1 level"]);
+    }
+
+    #[test]
+    fn a_charge_on_a_walkway_warns_about_the_fall() {
+        use super::super::targeting;
+        use sim::fog::Facing;
+        let (mut sim, wall) = walkway(true);
+        let mut memory = crate::fog::FogMemory::default();
+        let forecast = |sim: &BattleSim, memory: &crate::fog::FogMemory| {
+            let mut text = String::new();
+            let mut overlay = targeting::Overlay::default();
+            targeting::charge(&mut overlay, sim, memory, wall, &mut text);
+            text
+        };
+        // Nothing is said about floors nobody has looked at.
+        assert!(!forecast(&sim, &memory).contains("Collapses"));
+        for facing in [Facing::East, Facing::West, Facing::North] {
+            memory.refresh(&sim);
+            let unit = UnitId(3);
+            sim.send(Command::Turn { unit, facing });
+            assert_eq!(sim.refusal(), None);
+        }
+        memory.refresh(&sim);
+        let text = forecast(&sim, &memory);
+        assert!(text.contains("Collapses · 4 tiles"), "{text}");
+        assert!(text.contains("Falls → "), "{text}");
     }
 
     #[test]

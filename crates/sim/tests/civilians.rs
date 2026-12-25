@@ -282,6 +282,34 @@ fn evacuating_costs_ap_and_needs_an_adjacent_squad_unit() {
     assert_eq!(b.apply(&mut g, unknown), Err(BattleError::UnknownCivilian));
 }
 
+/// "Next to" means the same for every action (ADR 0028, section 11).
+#[test]
+fn an_evacuation_order_reaches_diagonally_past_an_open_corner() {
+    let order = Command::Evacuate {
+        unit: UnitId(1),
+        civilian: CivilianId(10),
+    };
+    let people = || {
+        Battle::with_civilians(
+            vec![squad(1, at(3, 3), 9), enemy(2, at(6, 6), 5)],
+            vec![citizen(10, at(4, 4))],
+        )
+    };
+    let one_wall = map(7, 7, &[at(4, 3)]);
+    let sealed = map(7, 7, &[at(4, 3), at(3, 4)]);
+    assert!(people().apply(&mut one_wall.clone(), order).is_ok());
+    assert_eq!(
+        people().apply(&mut sealed.clone(), order),
+        Err(BattleError::OutOfRange)
+    );
+    let old =
+        sim::replay::SimState::mission(one_wall.clone(), 1, people(), 0).without_even_rescue();
+    assert_eq!(
+        old.battle().unwrap().check(&one_wall, order),
+        Err(BattleError::OutOfRange)
+    );
+}
+
 #[test]
 fn an_evacuation_order_does_not_go_through_a_floor() {
     let mut b = TileGridBuilder::new(2, 1, 2);

@@ -19,6 +19,7 @@ mod inspection;
 mod paint;
 pub(crate) mod passage;
 mod pips;
+pub(crate) mod raid;
 pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub use hud::HudInput;
@@ -169,6 +170,7 @@ impl BattleSim {
                     && p.two_taps.is_none()
                     && p.third_shift.is_none()
                     && p.early_ward.is_none()
+                    && p.raid.is_none()
             })
             .map(|p| p.location)
     }
@@ -207,6 +209,11 @@ impl BattleSim {
 
     pub(crate) fn context(&self) -> MissionContext {
         self.plan.map_or(PROTOTYPE_CONTEXT, |plan| plan.context)
+    }
+
+    /// The raid being played, if nobody called the squad out.
+    pub(crate) fn raid(&self) -> Option<sim::results::Raid> {
+        self.context().stance.raid()
     }
 
     pub(crate) fn dispatch(&self, plan: MissionPlan) -> Option<Dispatch<'_>> {
@@ -308,6 +315,21 @@ impl BattleSim {
             state
         } else {
             state.without_unrest()
+        };
+        let state = if start.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
+        let state = if start.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
+        let state = if start.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
         };
         self.begin(
             plan,
@@ -454,7 +476,8 @@ impl BattleSim {
                     Command::SetDownAgent { unit, .. } => self
                         .combat_log
                         .push(format!("S{} set their patient down", unit.0)),
-                    Command::Extract { unit } => {
+                    // A hired guard who leaves has an event of their own.
+                    Command::Extract { unit } if enemy.is_none() => {
                         self.combat_log.push(format!("S{} extracted", unit.0))
                     }
                     Command::Secure { .. } => self.combat_log.push("Field recovered".into()),
@@ -1533,7 +1556,9 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::BattleOver => "The battle is over. Open the mission menu to restart.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
-            BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
+            BattleError::NotTargetable => {
+                "Not a target: only walls and props can be attacked. A charge can bring down a raised floor."
+            }
             BattleError::UnknownCivilian => "No civilian like that nearby.",
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",
@@ -3528,7 +3553,10 @@ fn mouse_click(
             target: patient.id(),
         };
         aim.prompts.clear();
-        aim.text = match patient.down() {
+        aim.text = match b.care_deadline(grid, patient.id()) {
+            Some(Down::Unconscious(_)) if b.threatened_by_fire(grid, patient.id()) => {
+                Some("Stable · the fire will restart the bleeding".into())
+            }
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Restrained) => Some("Restrained".into()),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
@@ -3827,6 +3855,64 @@ mod tests {
             }
         }
         assert!(person && window);
+    }
+
+    #[test]
+    fn a_hired_guard_who_has_had_enough_says_so_and_walks_out() {
+        use sim::{crews::Crew, fog::Facing};
+        let grid = sim::prototype_map::prototype_map();
+        let exit = grid.exits().first().copied().unwrap();
+        let beside = |p| sim::path::neighbours(&grid, p).into_iter();
+        let squad = beside(exit).next().unwrap();
+        let partner = beside(squad).find(|&p| p != exit).unwrap();
+        let unit = |id, side, at, hp, initiative| {
+            Unit::with_facing(UnitId(id), side, at, hp, initiative, Facing::West)
+        };
+        let battle = Battle::new(vec![
+            unit(1, Side::Squad, squad, 10, 9),
+            unit(11, Side::Enemy, exit, 10, 5),
+            unit(12, Side::Enemy, partner, 1, 1),
+        ])
+        .with_crew(Crew::QuietHours);
+        let mut sim = BattleSim::new(SimState::mission(grid, 3, battle, 0));
+        let hover = |sim: &BattleSim| {
+            let mut memory = FogMemory::default();
+            memory.visible.insert(exit);
+            let mut aim = ShotHover::default();
+            inspection::describe(sim, &memory, &prototype_faction_names(), exit, &mut aim);
+            aim.text.unwrap()
+        };
+        assert!(hover(&sim).contains("Holds their ground"));
+        while sim.battle().unwrap().unit(UnitId(12)).is_some() {
+            sim.send(Command::Attack {
+                unit: UnitId(1),
+                target: UnitId(12),
+            });
+            assert_eq!(sim.refusal(), None);
+        }
+        assert!(hover(&sim).contains("Walking out"));
+        // Only someone who sees them go hears about it.
+        let step = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum();
+        let facing = Facing::from_step(step(squad.x, exit.x), step(squad.y, exit.y)).unwrap();
+        sim.send(Command::Turn {
+            unit: UnitId(1),
+            facing,
+        });
+        assert_eq!(sim.refusal(), None);
+        sim.pending.callouts.clear();
+        sim.send(Command::EndTurn);
+        assert_eq!(enemy_active(&sim), Some(UnitId(11)));
+        for order in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+            sim.send(order);
+        }
+        let b = sim.battle().unwrap();
+        assert!(b.unit(UnitId(11)).is_none() && b.body(UnitId(11)).is_none());
+        assert!(sim.pending.callouts.iter().any(|c| c.word == "Walked out"));
+        let log = sim.combat_log.all().join("\n");
+        assert!(
+            log.contains("E11 walked out") && !log.contains("extracted"),
+            "{log}"
+        );
     }
 
     #[test]

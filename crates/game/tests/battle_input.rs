@@ -243,8 +243,8 @@ fn clicking_a_diagonal_enemy_attacks_it() {
 }
 
 #[test]
-fn clicking_a_diagonal_civilian_does_not_evacuate_them() {
-    // Evacuation orders still need an orthogonal neighbour.
+fn clicking_a_diagonal_civilian_evacuates_them() {
+    // The same reach as an attack (ADR 0028, section 11).
     use sim::civilians::{Affiliation, Civilian, CivilianId};
     let b = Battle::with_civilians(
         vec![
@@ -253,7 +253,13 @@ fn clicking_a_diagonal_civilian_does_not_evacuate_them() {
         ],
         vec![Civilian::new(CivilianId(10), at(3, 3), Affiliation::Public)],
     );
-    assert_eq!(command_for_click(&arena(), &b, at(3, 3)), None);
+    assert_eq!(
+        command_for_click(&arena(), &b, at(3, 3)),
+        Some(Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(10)
+        })
+    );
 }
 
 // ADR 0023 phase 3c: a click on a visible enemy outside melee reach fires the carbine, and a

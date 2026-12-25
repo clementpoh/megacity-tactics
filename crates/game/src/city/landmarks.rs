@@ -486,7 +486,7 @@ pub(super) fn crown(building: Building) -> f32 {
         Building::Panorama => 9.8,
         Building::Skyward => 7.,
         Building::Caisson => 0.6,
-        Building::Plaza => 3.,
+        Building::Plaza | Building::Office => 3.,
         Building::Market => 3.5,
         Building::Street(lot) => super::skyline::roof(lot),
     }
@@ -506,7 +506,7 @@ pub(super) fn address(building: Building) -> Landmark {
                 on_rim: lot.outer(),
             }
         }
-        Building::Plaza => Landmark {
+        Building::Plaza | Building::Office => Landmark {
             focus: up(3.8),
             offset: Vec3::new(0., 5.8, 13.),
             on_rim: false,

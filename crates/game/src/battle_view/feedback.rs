@@ -211,12 +211,16 @@ impl Pending {
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
                 | Event::Took { .. }
+                | Event::Prize { .. }
+                | Event::RaiderLeft { .. }
                 | Event::Slam { .. }
+                | Event::Collapsed { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
                 | Event::ArmourHit { .. }
                 | Event::Knelt { .. }
                 | Event::Rose { .. }
+                | Event::WalkedOut { .. }
                 | Event::WaterLive { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
@@ -399,6 +403,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
     };
     match event {
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
+        Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
         Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
             visible.contains(at)
         }
@@ -419,6 +424,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Watching { unit }
         | Event::Knelt { unit }
         | Event::Rose { unit }
+        | Event::WalkedOut { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
     }

@@ -247,6 +247,7 @@ fn pump_street(owner: FactionId, gap: Option<u16>) -> TileGrid {
     ] {
         grid.water(p);
     }
+    grid.soften(|_| false);
     grid.build()
 }
 

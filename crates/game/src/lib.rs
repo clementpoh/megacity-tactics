@@ -411,9 +411,13 @@ fn sync_map(
         .as_ref()
         .and_then(|s| s.battle())
         .is_some_and(|b| b.early_ward().is_some());
+    let office = sim
+        .as_ref()
+        .and_then(|s| s.battle())
+        .is_some_and(|b| b.raid().is_some());
     let dispatch = sim
         .as_ref()
-        .filter(|_| site.is_some() || is_orchard || early_ward)
+        .filter(|_| site.is_some() || is_orchard || early_ward || office)
         .map(|s| (site, s.generation()));
     if *last_site != dispatch {
         for (_, _, entity) in drawn.0.values() {
@@ -429,6 +433,7 @@ fn sync_map(
         site,
         orchard: is_orchard,
         early_ward,
+        office,
         storey,
         original,
     };

@@ -67,6 +67,12 @@ pub(super) struct Terrain {
     pub outages: BTreeSet<GridPos>,
     pub tripped: BTreeSet<GridPos>,
     pub rails: BTreeMap<(GridPos, GridPos), u16>,
+    /// Raised floors can break and fall (`collapse`).
+    pub collapses: bool,
+    /// Raised cells held up from above. Fixed by the starting map, so not part of the hash.
+    pub hung: BTreeSet<GridPos>,
+    /// Material and hit points from before `soften`, for older recordings.
+    pub before: BTreeMap<GridPos, (Material, u16)>,
 }
 impl TileGridBuilder {
     pub fn device(&mut self, at: GridPos, d: Device) -> &mut Self {

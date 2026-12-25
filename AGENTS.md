@@ -18,9 +18,9 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision, indexed by `docs/decisions/README.md`. |
 | `crates/sim/` | The `sim` crate: every game rule, with no Bevy or other production dependency. `crates/sim/clippy.toml` holds its determinism bans (wall-clock time, std hash collections). |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). The `*/encoding.rs` modules hold the fixed field order: preserve it for existing journals. |
-| `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
+| `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `collapse.rs` what holds a raised floor up and what each part can take (ADR 0055), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
 | `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
-| `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/formation.rs` where the squad starts (ADR 0037), `battle/kneeling.rs` kneeling (ADR 0052), `battle/capture.rs` knocking out and restraining enemies and civilians (ADR 0027), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
+| `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/collapse.rs` who and what falls with a floor (ADR 0055), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/formation.rs` where the squad starts (ADR 0037), `battle/kneeling.rs` kneeling (ADR 0052), `battle/capture.rs` knocking out and restraining enemies and civilians (ADR 0027), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
 | `crates/sim/src/equipment.rs`, `battle/gear.rs` | The equipment slots, what each item is and how many the stores hold (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. `battle/belt.rs` is throwing canisters and placing charges. `battle/salvage.rs` is gear on the floor, and what comes home or is lost. |
 | `crates/sim/src/makers.rs` | Who makes each item and its price (ADR 0022). `Campaign::buy` in `city/web.rs` is the order. |
 | `crates/sim/src/issue.rs`, `battle/patrol.rs` | What a patrol was sent out with (ADR 0022): the grade by campaign day, the kit by employer, and who has already turned (ADR 0021). |
@@ -39,12 +39,15 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
 | `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
 | `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
+| `crates/sim/src/city/raids.rs` | Raids on the office in a campaign (ADR 0017): what brings them, the day's warning, defending or standing aside, and what the building and staff lose. |
 | `crates/sim/src/city/questioning.rs` | What a captive gives away alive (ADR 0027): statements against an employer, and the second finding of a creature's study. |
+| `crates/sim/src/city/foray.rs` | Raids the Bureau starts (ADR 0056): which buildings, for gear or evidence, what justifies one, and how long the owner stays on alert. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
 | `crates/sim/src/factions.rs` | Outside factions bidding for unanswered cases and sending visiting crews (ADR 0034). |
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |
 | `crates/sim/src/headquarters.rs` | Office restoration work orders (ADR 0033). |
 | `crates/sim/src/sites.rs`, `venues.rs`, `assembly.rs` | The city registry of properties, areas and sections (ADR 0033, 0034); the section maps built from plans and room kits (ADR 0032). |
+| `crates/sim/src/office.rs`, `battle/raid.rs` | The Bureau's own office as a map that follows the restored rooms, and the raid on it (ADR 0017): what the raiders want and who has it. `examples/raid_trial` plays it with the scripted defenders in `examples/support/defence.rs`. |
 | `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
 | `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
@@ -114,7 +117,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 6. Research that leads to gear: human projects from day one, creature studies and the technology they combine into (ADR 0016).
 7. A case board for each act, answered with evidence from the field (ADR 0016).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research" and the Returnees studies, backpacks and equipment repair (main weapon, secondary, armour, two belt slots and dropped gear are built), collapse, mental exposure, real-time city play, staff courses and specialists in the field, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research" and the Returnees studies, backpacks and equipment repair (main weapon, secondary, armour, two belt slots and dropped gear are built), mental exposure, real-time city play, staff courses and specialists in the field, and more than 2 or 3 surface types.
 
 ## Commands
 

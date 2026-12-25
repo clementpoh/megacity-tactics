@@ -112,6 +112,62 @@ impl Battle {
         }
     }
 
+    /// A burn costs a downed agent an extra turn of bleeding, or restarts the bleeding
+    /// of one who was stable, exactly as it does a civilian (ADR 0028, section 5).
+    /// Returns false for everyone a burn still kills.
+    pub(super) fn burn_down_agent(&mut self, id: UnitId, effects: &mut ActionEffects) -> bool {
+        if !self.even_rescue {
+            return false;
+        }
+        let Some((u, _)) = self
+            .units
+            .iter_mut()
+            .find(|(u, _)| u.id == id && u.side == Side::Squad)
+        else {
+            return false;
+        };
+        match u.down {
+            None => return false,
+            // `skip_down` takes the ordinary turn, and the last one is fatal there.
+            Some(Down::Bleeding(n)) => u.down = Some(Down::Bleeding(n.saturating_sub(1).max(1))),
+            Some(Down::Unconscious(_) | Down::Restrained) => {
+                u.down = Some(Down::Bleeding(BLEED_OUT_TURNS));
+                effects.events.push(Event::Bleeding { unit: id });
+                self.round.finish_turn();
+            }
+        }
+        true
+    }
+
+    /// Turns of burning ahead of a unit, counting the fire it lies in.
+    fn fire_turns(&self, grid: &TileGrid, id: UnitId) -> u8 {
+        if self.unit(id).and_then(|u| u.floor_status(grid)) == Some(Status::Burning) {
+            BURN_TURNS
+        } else {
+            self.status_turns(id, Status::Burning).unwrap_or(0)
+        }
+    }
+
+    pub fn threatened_by_fire(&self, grid: &TileGrid, id: UnitId) -> bool {
+        self.fire_turns(grid, id) > 0
+    }
+
+    /// The countdown to show for someone down, with the turns a fire will take off it.
+    pub fn care_deadline(&self, grid: &TileGrid, id: UnitId) -> Option<Down> {
+        let unit = self.unit(id)?;
+        let fire = self.fire_turns(grid, id);
+        Some(match unit.down? {
+            Down::Bleeding(n) if unit.side == Side::Squad && fire > 0 => {
+                Down::Bleeding(if self.even_rescue {
+                    n - fire.min(n / 2)
+                } else {
+                    1
+                })
+            }
+            other => other,
+        })
+    }
+
     pub(super) fn stabilise_civilian(
         &mut self,
         grid: &TileGrid,
@@ -168,7 +224,11 @@ impl Battle {
         self.set_ap(unit, ap);
         self.credit_save(unit, target);
         effects.events.push(Event::Stabilised { unit, target });
+        let douse = self.even_rescue;
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            if douse {
+                p.conditions.retain(|c| c.status != Status::Burning);
+            }
             if medic {
                 p.down = None;
                 p.hp = WAKE_HP;

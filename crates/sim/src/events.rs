@@ -29,6 +29,12 @@ pub enum Event {
         to: GridPos,
         damage: u16,
     },
+    /// Part of a raised floor fell from `at` and hit `to` (ADR 0055).
+    Collapsed {
+        at: GridPos,
+        to: GridPos,
+        kind: crate::grid::PartKind,
+    },
     Slam {
         at: GridPos,
         damage: u16,
@@ -114,6 +120,10 @@ pub enum Event {
         soaked: u16,
         left: u16,
     },
+    /// A hired guard left through an exit, unhurt or not.
+    WalkedOut {
+        unit: UnitId,
+    },
     /// A unit left the battle with no hit points.
     Killed {
         unit: UnitId,
@@ -173,6 +183,15 @@ pub enum Event {
         unit: UnitId,
         item: Item,
         left: Option<Item>,
+    },
+    /// What the raiders came for changed hands (ADR 0017).
+    Prize {
+        prize: crate::battle::raid::Prize,
+        custody: crate::battle::raid::Custody,
+    },
+    /// A raider gave up and left by the street.
+    RaiderLeft {
+        unit: UnitId,
     },
 }
 

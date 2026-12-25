@@ -52,6 +52,11 @@ pub struct Held {
 }
 
 impl Held {
+    /// Taken from its own post in a raid, rather than sent out by a rival.
+    pub fn is_guard(self) -> bool {
+        self.owner == Some(self.host) && !self.kind.is_horror()
+    }
+
     pub fn places(self) -> u32 {
         if self.large { 2 } else { 1 }
     }
@@ -170,6 +175,7 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()?;
         let index = self
             .captives
             .iter()
@@ -181,6 +187,8 @@ impl Campaign {
         let held = self.captives.remove(index);
         self.questions.release(id);
         let (owner_standing, payment) = match fate {
+            Fate::Return if held.is_guard() => (0, 0),
+            Fate::Ransom if held.is_guard() => (foray::GUARD_RANSOM_STANDING, held.ransom()),
             Fate::Return if held.talked => (TALKED_RETURN_STANDING, 0),
             Fate::Return => (CAPTIVE_RETURN_STANDING, 0),
             Fate::Ransom if held.crew.is_some() => (0, held.ransom()),
@@ -249,11 +257,14 @@ impl Campaign {
         studies: &[Project],
         events: &mut Vec<CityEvent>,
     ) {
-        let host = plan.context.district_owner;
         // The gear in the field came from whoever hired them that day.
         let employer = plan
             .issue
             .map_or_else(|| self.employer(plan), |i| Some(i.employer));
+        // Raiders caught in the office itself have no victim to be sold to but their client.
+        let host = employer
+            .filter(|_| plan.raid.is_some())
+            .unwrap_or(plan.context.district_owner);
         let mut count = 0_u32;
         for captive in &report.captives {
             let vatborn = captive.kind == UnitKind::Vatborn;

@@ -13,6 +13,7 @@ const MARKET: DistrictId = DistrictId(3);
 
 fn report(plan: &MissionPlan, outcome: Outcome, heat_added: u32) -> MissionReport {
     MissionReport {
+        raid: None,
         gear: None,
         captives: vec![],
         assistance: vec![],

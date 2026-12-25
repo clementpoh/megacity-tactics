@@ -21,6 +21,12 @@ pub(super) struct Bureau {
     rent_due: i32,
 }
 
+impl Bureau {
+    pub(super) fn has_placed(&self, project: Project) -> bool {
+        self.placed.contains_key(&project)
+    }
+}
+
 /// Where a project would be done.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bench {
@@ -39,8 +45,13 @@ impl Campaign {
     }
 
     pub fn employed(&self, profession: Profession) -> usize {
-        let staff = self.bureau.staff.iter();
+        let staff = self.bureau.staff.iter().filter(|e| self.at_work(e.id));
         staff.filter(|e| e.profession == profession).count()
+    }
+
+    /// Whether someone on the payroll is fit to work today.
+    pub fn at_work(&self, id: SoldierId) -> bool {
+        self.staff_rest(id).is_none()
     }
 
     /// Places for professionals. Every Quarters adds some.
@@ -92,11 +103,21 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()?;
+        if self.dismiss(id) {
+            Ok(())
+        } else {
+            Err(CityError::NoApplicant)
+        }
+    }
+
+    /// Take someone off the payroll for good. False if they were not on it.
+    pub(super) fn dismiss(&mut self, id: SoldierId) -> bool {
         let staff = &mut self.bureau.staff;
         let place = staff.iter().position(|e| e.id == id);
-        let employee = staff.remove(place.ok_or(CityError::NoApplicant)?);
-        self.bureau.former.push(employee);
-        Ok(())
+        let gone = place.map(|i| staff.remove(i));
+        self.bureau.former.extend(gone);
+        gone.is_some()
     }
 
     pub fn leases(&self) -> impl Iterator<Item = Outpost> + '_ {
@@ -178,7 +199,10 @@ impl Campaign {
     /// project takes a day off it.
     pub fn project_days(&self, project: Project) -> u64 {
         let track = project.track();
-        let hands = self.staff().iter().filter(|e| e.profession.works_on(track));
+        let hands = self
+            .staff()
+            .iter()
+            .filter(|e| e.profession.works_on(track) && self.at_work(e.id));
         let saved = u64::try_from(hands.count()).unwrap_or(u64::MAX);
         project.days().saturating_sub(saved).max(1)
     }
@@ -214,7 +238,7 @@ impl Campaign {
     }
 
     pub(super) fn is_placed(&self, project: Project) -> bool {
-        self.bureau.placed.contains_key(&project)
+        self.bureau.has_placed(project)
     }
 
     pub(super) fn place(&mut self, project: Project, bench: Bench) {

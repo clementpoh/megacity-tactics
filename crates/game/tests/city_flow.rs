@@ -362,7 +362,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 40);
+    assert_eq!(header["version"], 42);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -403,8 +403,9 @@ fn a_playtest_recording_replays_after_a_restart() {
 #[test]
 fn only_legacy_recordings_default_to_pump_street() {
     let mut file = tempfile::NamedTempFile::new().unwrap();
-    let expected =
-        sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3).with_legacy_injuries();
+    let expected = sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3)
+        .with_legacy_injuries()
+        .without_collapse();
     let mut header = serde_json::json!({
         "version":1,"owner":1,"heat":2,"seed":3,"start_hash":sim::replay::legacy_state_hash(&expected)
     });
@@ -766,7 +767,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 40);
+    assert_eq!(old["version"], 42);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1022,7 +1023,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 46);
+        assert_eq!(read()["version"], 49);
     }
 }
 
@@ -1067,7 +1068,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 46);
+        assert_eq!(read()["version"], 49);
     }
 }
 
@@ -1108,7 +1109,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     for _ in 0..2 {
         let game = load();
         assert_eq!(city(&game).campaign.mission(), Some(plan));
-        assert_eq!(read()["version"], 46);
+        assert_eq!(read()["version"], 49);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     assert!(city(&load()).campaign.mission().unwrap().salvage);
@@ -1152,12 +1153,59 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let state = game.world().resource::<BattleSim>().state();
         assert_eq!(state_hash(state), packed);
-        assert_eq!(read()["version"], 46);
+        assert_eq!(read()["version"], 49);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     let game = load();
     let state = game.world().resource::<BattleSim>().state();
     assert_eq!(state_hash(state), spread);
+}
+
+/// Version 46 had sturdy furniture and glass, and floors that never fell.
+#[test]
+fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v46.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let mut game = load();
+    let (key, _) = open_district(&game);
+    tap(&mut game, key);
+    let plan = city(&game).campaign.mission().unwrap();
+    let start = city(&game).campaign.start_operation(plan);
+    assert!(start.grid().collapses());
+    let sturdy = state_hash(&start.without_collapse());
+    let read =
+        || -> serde_json::Value { serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap() };
+    let journal = read();
+    let mut old = journal.clone();
+    old["version"] = 46.into();
+    let layout = old["active"]["layout"].as_object_mut().unwrap();
+    assert_eq!(layout.remove("collapses"), Some(true.into()));
+    old["active"]["start_hash"] = sturdy.into();
+    old["active"]["hash"] = sturdy.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    // The first load upgrades the file. The second reads the upgraded one.
+    for _ in 0..2 {
+        let game = load();
+        let state = game.world().resource::<BattleSim>().state();
+        assert_eq!(state_hash(state), sturdy);
+        assert!(!state.grid().collapses());
+        assert_eq!(read()["version"], 49);
+    }
+    std::fs::write(&path, journal.to_string()).unwrap();
+    let game = load();
+    assert!(
+        game.world()
+            .resource::<BattleSim>()
+            .state()
+            .grid()
+            .collapses()
+    );
 }
 
 /// Version 34 gave every patrol one pistol, however late in the campaign.
@@ -1219,7 +1267,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
-        assert_eq!(read()["version"], 46);
+        assert_eq!(read()["version"], 49);
     }
 }
 
@@ -1420,7 +1468,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 46);
+    assert_eq!(json["version"], 49);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1670,7 +1718,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 46);
+        assert_eq!(journal["version"], 49);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -2168,6 +2216,14 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     active["layout"]
         .as_object_mut()
         .unwrap()
+        .remove("queues_at_exits");
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("even_rescue");
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
         .remove("civilian_health");
     active["layout"]
         .as_object_mut()
@@ -2196,6 +2252,14 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .as_object_mut()
         .unwrap()
         .remove("counts_unrest");
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("queues_at_exits");
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("even_rescue");
     header["layout"]
         .as_object_mut()
         .unwrap()
@@ -2518,7 +2582,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 46);
+    assert_eq!(json["version"], 49);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2592,7 +2656,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 46);
+        assert_eq!(journal["version"], 49);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();

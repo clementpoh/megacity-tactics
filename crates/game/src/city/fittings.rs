@@ -5,6 +5,7 @@ use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
+mod bureau;
 pub(crate) mod caisson;
 #[cfg(test)]
 mod drops;
@@ -621,6 +622,7 @@ pub(crate) struct Plan<'a> {
     pub site: Option<Location>,
     pub orchard: bool,
     pub early_ward: bool,
+    pub office: bool,
     pub storey: crate::view::Storey,
     pub original: &'a TileGrid,
 }
@@ -628,9 +630,7 @@ impl Plan<'_> {
     pub(crate) fn resolve(&self, pos: GridPos, look: Look) -> Option<Visual> {
         if self.orchard && matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _)) {
             Some(orchard::visual(self.original, pos, self.storey))
-        } else if self.early_ward
-            && let Some(fit) = early_ward(pos, self.original, look)
-        {
+        } else if let Some(fit) = self.authored(pos, look) {
             Some(Visual {
                 model: Model::Built(fit),
                 detail: default(),
@@ -638,6 +638,16 @@ impl Plan<'_> {
             })
         } else {
             Visual::resolve(self.site, pos, self.original, look, self.storey)
+        }
+    }
+
+    fn authored(&self, pos: GridPos, look: Look) -> Option<Fitting> {
+        if self.early_ward {
+            early_ward(pos, self.original, look)
+        } else if self.office {
+            bureau::fitting(pos, self.original, look)
+        } else {
+            None
         }
     }
 

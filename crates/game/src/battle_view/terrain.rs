@@ -930,16 +930,18 @@ pub(super) fn choices(
         // Belt items are used up, so they never come first in the menu.
         if !b.carrying(unit) {
             use sim::equipment::Belt;
-            let order = if part.blocks() {
-                (near && actor.holds(Belt::BreachingCharge))
-                    .then_some(Command::PlaceCharge { unit, at })
-            } else {
-                let throw = Command::Throw { unit, at };
-                (actor.holds(Belt::SteamCanister)
-                    && b.check(g, throw) != Err(BattleError::OutOfRange))
-                .then_some(throw)
-            };
-            items.extend(order.map(|cmd| item(sim, memory, actor, cmd)));
+            let wall = near && part.blocks();
+            // A raised floor can be blown out, even from on top of it.
+            let floor = (near || at == from) && g.breaks_through(at);
+            let charge = Command::PlaceCharge { unit, at };
+            let charge = ((wall || floor) && actor.holds(Belt::BreachingCharge)).then_some(charge);
+            let throw = Command::Throw { unit, at };
+            let throw = (!part.blocks()
+                && actor.holds(Belt::SteamCanister)
+                && b.check(g, throw) != Err(BattleError::OutOfRange))
+            .then_some(throw);
+            let orders = charge.into_iter().chain(throw);
+            items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
             if actor.holds(Belt::FieldStim) {
                 let patients = b.units().filter(|u| u.pos() == at);
                 let stims = patients
@@ -1016,7 +1018,7 @@ pub(super) fn choices(
         || {
             format!(
                 "{}  ·  {}, {}",
-                hud::floor_label(sim.location(), Some(at.z)),
+                hud::floor_label(sim, Some(at.z)),
                 at.x,
                 at.y
             )

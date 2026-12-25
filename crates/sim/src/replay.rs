@@ -129,6 +129,16 @@ impl SimState {
             b.set_persistent_exits(enabled);
         }
     }
+    /// Restore a dispatch from before people committed to one exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_persistent_exits(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_exits();
+        }
+        self
+    }
     /// Restore a dispatch from before people used cover on their own. Only a starting
     /// state can select old rules.
     pub fn without_cover_seeking(mut self) -> Self {
@@ -149,6 +159,35 @@ impl SimState {
         }
         self
     }
+    /// Restore a map from before furniture and glass broke easily and floors could fall
+    /// (ADR 0055). Only a starting state can select old rules.
+    pub fn without_collapse(mut self) -> Self {
+        if self.tick == 0 {
+            self.grid.forget_collapse();
+        }
+        self
+    }
+    /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_exit_queues(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_queues();
+        }
+        self
+    }
+    /// Restore a dispatch from before agents and civilians shared the fire rule and
+    /// evacuation orders worked diagonally (ADR 0028). Only a starting state can select
+    /// old rules.
+    pub fn without_even_rescue(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.even_rescue = false;
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {
@@ -158,9 +197,15 @@ impl SimState {
             }
         }
     }
+    /// Raiders carry their employer's kit. Nobody among them has turned.
+    pub(crate) fn arm_raiders(&mut self, issue: Option<crate::issue::Issue>) {
+        if let Some(b) = &mut self.battle {
+            b.arm_patrol(issue);
+        }
+    }
     pub(crate) fn name_patrol(&mut self, crew: Option<crate::crews::Crew>) {
         if let Some(b) = &mut self.battle {
-            b.name_patrol(crew);
+            b.name_patrol(&self.grid, crew);
         }
     }
     pub(crate) fn count_gear(&mut self) {
@@ -586,7 +631,9 @@ pub(crate) fn apply_recording_effects(
 /// threshold is reached and the crew arrives as its round begins; a crew that found
 /// every exit taken tries again after the next command.
 fn call_press(state: &mut SimState) {
-    let Some(round) = state.battle.as_ref().map(Battle::round_number) else {
+    // Nobody outside hears about a raid on the office.
+    let public = state.battle.as_ref().filter(|b| b.raid().is_none());
+    let Some(round) = public.map(Battle::round_number) else {
         return;
     };
     if state.press_due.is_none() && scrutiny::total(state) >= state.press_threshold() {

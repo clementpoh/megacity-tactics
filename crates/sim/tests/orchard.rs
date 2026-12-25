@@ -388,7 +388,8 @@ fn early_evacuation_counts_but_cannot_skip_contact() {
     assert!(Objective::evacuated(b) >= 3);
     assert!(b.objective().searching());
     assert_eq!(b.outcome(), None);
-    assert_eq!(b.living(Side::Enemy), 1);
+    // The Silt is still down there, whoever else has turned.
+    assert!(b.unit(UnitId(13)).is_some());
     steps(&mut s, 1, &[at(8, 3, 1)]);
 
     let b = s.battle().unwrap();
@@ -581,4 +582,18 @@ fn the_dead_lift_is_solid_on_both_floors() {
     // Recordings made before the shutters were solid keep their open cells.
     let old = sim::orchard::unguarded_search();
     assert!(shaft.iter().all(|&p| path::is_standable(old.grid(), p)));
+}
+
+#[test]
+fn the_first_mission_uses_the_same_crowd_rules_as_later_ones() {
+    for state in [
+        sim::orchard::mission(Party::Four),
+        sim::orchard::campaign_search(Party::Four),
+        sim::orchard::campaign_search(Party::Six),
+    ] {
+        let battle = state.battle().unwrap();
+        assert!(state.persistent_exits());
+        assert!(battle.uses_cover());
+        assert!(battle.counts_unrest());
+    }
 }

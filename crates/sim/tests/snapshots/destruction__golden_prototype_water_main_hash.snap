@@ -1,6 +1,5 @@
 ---
 source: crates/sim/tests/destruction.rs
-assertion_line: 324
 expression: "format!(\"{:016x}\", state_hash(&end))"
 ---
-82df5aeeb21e9acc
+9fb02be9bc510dc7

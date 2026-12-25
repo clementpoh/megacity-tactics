@@ -1572,10 +1572,8 @@ fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
     for _ in 0..4 {
         sim.send(Command::EndTurn);
     }
-    for _ in 0..2 {
-        sim.send(Command::AttackPart { unit, at: market });
-        assert_eq!(sim.refusal(), None);
-    }
+    sim.send(Command::AttackPart { unit, at: market });
+    assert_eq!(sim.refusal(), None);
     assert_eq!(
         sim.state().grid().get(market).unwrap().kind,
         PartKind::Rubble

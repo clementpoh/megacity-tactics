@@ -15,13 +15,13 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and first appearances | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and both Amarant incidents. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
 | 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow and whether a [wet-trail variant](enemies.md#wet-trail-variant-proposal) should lead them across dry ground. |
-| 0021 | [Windows](../decisions/0021-windows-turning-and-shared-sight.md) | Window loadouts | Turning and shared sight work. Review what a Window keeps when it turns. |
-| 0022 | [Enemy gear](../decisions/0022-enemy-gear-and-procurement.md) | Whole record proposed | Accept the gear sources and procurement costs |
-| 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
+| 0021 | [Windows](../decisions/0021-windows-turning-and-shared-sight.md) | Window loadouts | Turning, shared sight and keeping a pistol work. Review gear taken from a body, residents who take sides and the count of missing people. |
+| 0022 | [Enemy gear](../decisions/0022-enemy-gear-and-procurement.md) | Black market and horror gear, trade, smoke, breaching and jamming | Faction issue, makers and buying are built. Decide which of the rest to build next. |
+| 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Shooting civilians on purpose, heavy weapons and bulk | Review separately from the built Guard (squad and drilled patrols), shot modes, cover, strays, map shots and noise |
 | 0025 | [Civilians flee](../decisions/0025-civilians-flee-violence-and-noise.md) | Fleeing and noise amendments | Test the proposed Muffled row against current fear and exit selection. |
 | 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, barrels and leaks | Gas and water tanks already use the shared blast and flooding rules. Review the extensions. |
 | 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents, civilian first aid, capturing enemies, the fates of captives, questioning and civilian knockouts implemented | Find a use for a live Bulwark |
-| 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Review armour, flight costs, hazard routing and the remaining proposals |
+| 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Fleeing costs, hazard escape, burning agents and diagonal evacuation are built. Review whether a flank should ignore armour, and direct attacks on civilians. |
 | 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
@@ -30,6 +30,8 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0051 | [Unexplained horror](../decisions/0051-unexplained-horror.md) | The morning shift ending images, the creature file lines and the drafted accounts | Confirm which thread stays unresolved. Check that players find it eerie, not unfinished. |
 | 0053 | [Gangs and private forces](../decisions/0053-armed-groups.md) | Evenhand's name, loan and evidence, the captive changes, grudges, clients and field rules | Names and hidden clients are playable. Confirm that a captive's return should wait for a statement, then try one group's behaviour at a time |
 | 0054 | [The changed worker](../decisions/0054-changed-worker.md) | The four-agent start, scene wording, the finale and whether treatment can restore the worker | Play the new first mission. Check that players notice the habits and can predict them, and that four agents feel like enough. |
+| 0055 | [Collapse and easy breaking](../decisions/0055-collapse-and-easy-breaking.md) | What bears a floor, hit points, falling debris and charges on floors | All playable. Drop a deck on someone and see whether the forecast made it clear. Decide whether the whole office deck in Market hall should hang on one landing. |
+| 0056 | [Raids the Bureau starts](../decisions/0056-raids-the-bureau-starts.md) | Prices, the week on alert, what strongrooms hold, using up proof and the guard rules | Gear and evidence raids are [playable](campaign.md#raids). Check whether a raid is ever worth its price, then decide on seizing a suspect. |
 
 ## Story and design questions
 
@@ -48,7 +50,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Whether research or events gate the acts. Leaning toward research: the [case boards](research.md#case-boards) count the acts today, but nothing else in the city waits for one (see [Research structure](narrative/story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
 - [ ] Whether the player ever chooses which [conflicting account](narrative/story.md#accounts-that-disagree) the Bureau puts on file, and what each faction does about it.
 - [ ] Whether a false lead on a case board should be able to send the squad on a bad mission, as first proposed.
-- [ ] How a raid on the headquarters plays: who comes, what starts it and what the Bureau can lose (ADR 0017, agreed 2026-12-24, not built).
+- [ ] Whether the proposed triggers, timing and one day's warning for a [raid on the headquarters](headquarters-raid.md) are right (ADR 0017). They are playable, and need a person to try them.
 - [ ] Campaign length in in-game days, which sets where the [calendar anchors](narrative/campaign-structure.md#calendar-anchors) fall and whether a second natural Dimming occurs (see [Station Zero](narrative/story.md#station-zero)).
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Refine the four [ending families](narrative/story.md#endings) and which factions back each.
