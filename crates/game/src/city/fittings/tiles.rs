@@ -217,24 +217,138 @@ enum Runner {
     Drain,
     Meter,
     Conduits,
+    Orbit,
+    Checkpoint,
+    Sound,
+    Relay,
+    Ribs,
+    Rivets,
+    Rails,
+    Rosette,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
-    let shape = match area.architecture() {
-        Garden if area == Area::Hospital => Runner::Twin,
-        Arcade if area == Area::Market => Runner::Mosaic,
-        Works if area == Area::Factory => Runner::Conveyor,
-        Works if area == Area::Control => Runner::Meter,
-        Works if area == Area::Substation => Runner::Conduits,
-        Works if area == Area::Reservoir => Runner::Gauge,
-        Works if area == Area::Treatment => Runner::Drain,
-        Works => Runner::Industrial,
-        Residential => Runner::Inlay,
-        Civic if area == Area::Assembly => Runner::Braid,
-        Civic | Garden | Arcade => Runner::Brass,
+    use Area::*;
+    let shape = match area {
+        Hospital => Runner::Twin,
+        Market => Runner::Mosaic,
+        Factory => Runner::Conveyor,
+        Control => Runner::Meter,
+        Substation => Runner::Conduits,
+        Reservoir => Runner::Gauge,
+        Treatment => Runner::Drain,
+        Assembly => Runner::Braid,
+        Observatory => Runner::Orbit,
+        Security => Runner::Checkpoint,
+        Studio => Runner::Sound,
+        Transmission => Runner::Relay,
+        Access => Runner::Ribs,
+        Halls => Runner::Rivets,
+        Excavation => Runner::Rails,
+        Plaza => Runner::Rosette,
+        _ => match area.architecture() {
+            Works => Runner::Industrial,
+            Residential => Runner::Inlay,
+            Civic | Garden | Arcade => Runner::Brass,
+        },
     };
     (shape, trim(area).1)
 }
+// Broad inlays on the approach to the lift. They belong to the floor mesh,
+// so no independent marker survives a collapse or a change in fog.
+fn inlay(m: &mut Batch, pattern: Runner, hue: Paint) -> bool {
+    use Runner::*;
+    let base = match pattern {
+        Orbit => NAVY.tint(0x223656),
+        Checkpoint | Sound | Ribs => hue,
+        Relay => NAVY.tint(0x1e424c),
+        Rivets => CLAY.tint(0xae452a),
+        Rails => NAVY.tint(0x493934),
+        Rosette => IVORY,
+        _ => return false,
+    };
+    let v = Vec3::new;
+    m.block(up(0.055), v(1., 0.15, 1.), 0., NAVY);
+    m.block(up(0.142), v(0.99, 0.036, 0.99), 0., base);
+    let bar = |m: &mut Batch, x, z, w, h, yaw, c| m.block(v(x, 0.164, z), v(w, 0.008, h), yaw, c);
+    match pattern {
+        Orbit => {
+            m.ring(up(0.161), 0.33, 0.036, 0.006, BRASS);
+            m.disk(up(0.161), 0.121, 0.009, hue);
+            m.disk(v(0.233, 0.169, 0.233), 0.065, 0.005, IVORY);
+        }
+        Checkpoint => {
+            for x in [-0.325, 0.325] {
+                bar(m, x, 0., 0.13, 1., 0., IVORY);
+            }
+            for z in [-0.18, 0.18] {
+                bar(m, 0., z, 0.38, 0.10, 0., BRASS);
+            }
+        }
+        Sound => {
+            for (i, h) in [0.14, 0.29, 0.55, 0.24, 0.77, 0.42, 0.21]
+                .into_iter()
+                .enumerate()
+            {
+                bar(m, i as f32 * 0.12 - 0.36, 0., 0.068, h, 0., IVORY);
+            }
+        }
+        Relay => {
+            m.disk(up(0.161), 0.09, 0.008, IVORY);
+            for side in [-1., 1.] {
+                for offset in [0.19, 0.36] {
+                    for z in [-1., 1.] {
+                        bar(
+                            m,
+                            side * (offset + 0.04),
+                            z * 0.132,
+                            0.064,
+                            0.28,
+                            side * z * 0.34,
+                            hue,
+                        );
+                    }
+                }
+            }
+        }
+        Ribs => {
+            for side in [-1., 1.] {
+                bar(m, 0.21 * side, 0., 0.08, 1., 0., IVORY);
+                for z in [-0.25, 0.25] {
+                    bar(m, 0.116 * side, z, 0.062, 0.235, side * 0.72, BRASS);
+                }
+            }
+        }
+        Rivets => {
+            for x in [-0.32, 0.32] {
+                bar(m, x, 0., 0.184, 1., 0., NAVY);
+                for z in [-0.25, 0.25] {
+                    m.disk(v(x, 0.169, z), 0.058, 0.005, BRASS);
+                }
+            }
+            bar(m, 0., 0., 0.24, 0.24, std::f32::consts::FRAC_PI_4, IVORY);
+        }
+        Rails => {
+            for z in [-0.333, 0., 0.333] {
+                bar(m, 0., z, 0.89, 0.14, 0., OAK);
+            }
+            for x in [-0.27, 0.27] {
+                m.block(v(x, 0.17, 0.), v(0.086, 0.006, 1.), 0., BRASS);
+            }
+        }
+        Rosette => {
+            for j in 0..8 {
+                let a = j as f32 * std::f32::consts::FRAC_PI_4;
+                let p = radial(a) * 0.289;
+                bar(m, p.x, p.z, 0.10, 0.24, a, hue);
+            }
+            m.disk(up(0.161), 0.105, 0.009, BRASS);
+        }
+        _ => unreachable!(),
+    }
+    true
+}
+
 impl Floors {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
         let mut models = BTreeMap::new();
@@ -264,6 +378,9 @@ impl Floors {
             (29, 0xf3e4bf),
             (30, 0x51616b),
             (31, 0x485663),
+            // Pale cut stone shows up even under the excavation walkways.
+            (32, 0xbc9170),
+            (33, 0xc79e7c),
         ] {
             let mut m = Batch::enamel();
             m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., NAVY);
@@ -306,7 +423,7 @@ impl Floors {
                     ward::paving(&mut m, IVORY, true);
                 } else if key.0 == Runner::Mosaic {
                     market::paving(&mut m, STONE.tint(0xffe6bc), true);
-                } else {
+                } else if !inlay(&mut m, key.0, trim(area)) {
                     paving(&mut m, area.architecture(), 2, trim(area));
                 }
                 if key.0 == Runner::Braid {
@@ -444,6 +561,7 @@ impl Floors {
                 Area::Treatment => 26,
                 Area::Control => 28,
                 Area::Substation => 30,
+                Area::Excavation => 32,
                 _ => 0,
             };
             base + ((p.x + p.y) % 2) as u8
