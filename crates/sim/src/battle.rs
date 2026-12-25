@@ -752,8 +752,12 @@ pub struct Battle {
     encounters: crate::catalogue::Encounters,
     // Not hashed: its effects are on the units.
     issue: Option<crate::issue::Issue>,
-    // Not hashed: a name for the view, which changes nothing in a fight yet.
+    // Not hashed: they decide what enemies choose to do, and a recording holds the choices.
     crew: Option<crate::crews::Crew>,
+    /// Where each person on the patrol was told to stand.
+    posts: std::collections::BTreeMap<UnitId, GridPos>,
+    /// Hired hands who went home. Nobody saw them die.
+    walked_out: Vec<UnitId>,
     pub(crate) amphibious_silt: bool,
     /// Agents and civilians share the fire and first aid rules, and evacuation orders
     /// reach the eight neighbours (ADR 0028, sections 5 and 11).
@@ -840,6 +844,8 @@ impl Battle {
             encounters: Default::default(),
             issue: None,
             crew: None,
+            posts: Default::default(),
+            walked_out: Vec::new(),
             amphibious_silt: true,
             even_rescue: true,
             impact_rules: ImpactRules::Current,
@@ -1478,6 +1484,7 @@ impl Battle {
         for (id, pos) in ids.into_iter().zip(before) {
             if self.unit(id).is_none()
                 && self.safe_agent(id).is_none()
+                && !self.walked_out.contains(&id)
                 && !self.trial().is_some_and(|w| w.escaped().contains(&id))
             {
                 effects.acts.push(Act {
@@ -1510,7 +1517,7 @@ impl Battle {
             Command::FileTrial(_) => Err(BattleError::Unavailable),
             Command::CarryAgent { unit, target } => self.carry_agent(grid, unit, target),
             Command::SetDownAgent { unit, to } => self.lower_agent(grid, unit, to),
-            Command::Extract { unit } => self.extract(grid, unit),
+            Command::Extract { unit } => self.extract(grid, effects, unit),
             Command::Secure { unit } => self.close_operation(unit, true),
             Command::Abandon { unit } => self.close_operation(unit, false),
             Command::Shove { unit, at } => {

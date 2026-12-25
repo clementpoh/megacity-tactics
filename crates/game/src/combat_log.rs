@@ -222,6 +222,7 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit)
         ),
         Event::Killed { unit } => format!("{} is dead", tag(units, *unit)),
+        Event::WalkedOut { unit } => format!("{} walked out", tag(units, *unit)),
         Event::KnockedOut { unit } => format!(
             "{} knocked out · wakes in {} turns",
             tag(units, *unit),

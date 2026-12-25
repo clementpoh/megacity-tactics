@@ -141,6 +141,32 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Quiet Hours on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. They include spaced starting pairs, falling floors, exit queues and office raids, and ran on 2026-12-25.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from Quiet Hours (`quiet-hours`) | 2,173 | 184 | 184 / 2,357 = 7.8% | 167 | 32 |
+| The mix a real campaign meets (`team`) | 1,966 | 362 | 362 / 2,328 = 15.5% | 210 | 40 |
+
+**Quiet Hours are clearly easier than an ordinary patrol,** by 9.2 points. The gap was 0.8 points when they were first built, and 4.1 once the squad started in spaced pairs. Nobody has worked out which later change widened it again. The mix is 1.5 points below a campaign of ordinary patrols, which could still be chance (one standard error is about 1).
+
+**Where they stand decides everything.** On 2026-12-24, before those changes, the same seeds compared how many of the three guard the objective. The versions that were dropped came from temporary switches in the code and cannot be run again.
+
+| Guards at the objective | Defeats | Defeat rate |
+| --- | ---: | ---: |
+| None | 33 | 33 / 2,337 = 1.4% |
+| One (kept) | 294 | 294 / 2,304 = 12.8% |
+| Two | 560 | 560 / 2,260 = 24.8% |
+| All three | 670 | 670 / 2,245 = 29.8% |
+| Ordinary patrol, for comparison | 315 | 315 / 2,309 = 13.6% |
+
+The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. A person who fights them at a distance should also find them easier than people who come looking.
+
 ## Better equipped patrols on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../enemies.md#what-you-meet-now)

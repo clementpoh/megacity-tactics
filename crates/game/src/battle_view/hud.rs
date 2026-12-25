@@ -1988,6 +1988,12 @@ impl Layout<'_> {
                     .tile_left
                     .map(|left| (left - m - 6.).max(160.))
                     .filter(|&width| width < limit)
+                    // Left to size itself, the panel is only as tall as the text would be on
+                    // one line. Text that has to wrap needs a definite width.
+                    .or_else(|| {
+                        let longest = text.lines().map(|line| line.chars().count()).max();
+                        (longest.unwrap_or(0) as f32 * 16. * 0.6 > limit - 26.).then_some(limit)
+                    })
                     .map_or(Val::Auto, px);
                 commands
                     .spawn(plate(Node {

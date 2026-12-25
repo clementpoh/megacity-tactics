@@ -100,6 +100,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::KnockedOut { unit } => (Over::Unit(unit), "Knocked out", Tone::Harm, Out),
         Event::Bleeding { unit } => (Over::Unit(unit), "Bleeding out", Tone::Harm, Out),
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
+        Event::WalkedOut { unit } => (Over::Unit(unit), "Walked out", Tone::Plain, Gone),
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
         Event::Revived { target, .. } => (Over::Unit(target), "Back up", Tone::Help, Out),

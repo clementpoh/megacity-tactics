@@ -29,6 +29,7 @@ Choose **Raid on the office** under the title menu's playtests, or run `cargo ru
 
 - **Your building is the map.** It has the nine rooms of the cutaway on three floors, with the street at the top. A restored wing has its furniture. A boarded one has loose timber. The squad knows the layout from the start, but still sees only the people in view.
 - **They want one thing.** The mission panel says what it is and where it is now. **Next objective** moves the view there.
+- **Every group plays it the same way.** Even [Quiet Hours](armed-groups.md#quiet-hours), who normally hold their ground, go for the prize.
 - **Taking it costs a turn.** A raider has to end a turn beside it. Then it is carried to the street door, and whoever has it runs instead of fighting.
 - **You can get it back.** Put the carrier down and it drops there. An agent who gets beside it has it back, and the raiders leave.
 - **How it ends.** You win when no raiders are left in the building. You lose when the prize reaches the street, or when nobody is left standing to defend.

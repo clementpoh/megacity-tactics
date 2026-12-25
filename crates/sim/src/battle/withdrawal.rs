@@ -249,7 +249,15 @@ impl Battle {
             }
         }
     }
-    pub(super) fn extract(&mut self, g: &TileGrid, unit: UnitId) -> Result<(), BattleError> {
+    pub(super) fn extract(
+        &mut self,
+        g: &TileGrid,
+        e: &mut ActionEffects,
+        unit: UnitId,
+    ) -> Result<(), BattleError> {
+        if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
+            return self.walk_out(g, e, unit);
+        }
         let (from, _) = self.terrain_actor(unit, 0)?;
         if !self.extraction_enabled() || self.trial.is_some() || !g.is_exit(from) {
             return Err(BattleError::Unavailable);

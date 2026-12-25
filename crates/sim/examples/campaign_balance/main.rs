@@ -5,6 +5,7 @@ mod orders;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Pacing, Payment, prototype_districts},
+    crews::Crew,
     disclosure::{Filing, Route, Support},
     equipment::{Armour, Item},
     headquarters::{Order, Room, RoomStatus},
@@ -112,6 +113,8 @@ enum Variant {
     PreSpread,
     PreCollapse,
     Research,
+    /// Every patrol comes from this group, so two groups can be compared.
+    Hired(Crew),
     /// `Research`, with professionals hired and rooms leased.
     Bureau,
     /// Research, and sell every finding the day it is filed.
@@ -496,6 +499,13 @@ fn trial(
             } else {
                 plan
             };
+            let plan = match variant {
+                Variant::Hired(crew) => sim::city::MissionPlan {
+                    crew: plan.crew.map(|_| crew),
+                    ..plan
+                },
+                _ => plan,
+            };
             let start = attempt.start_operation(plan);
             let start = match variant {
                 Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams => {
@@ -509,6 +519,7 @@ fn trial(
                 | Variant::FirstOut
                 | Variant::SkipFourth
                 | Variant::Research
+                | Variant::Hired(_)
                 | Variant::Bureau
                 | Variant::Captives
                 | Variant::Raids
@@ -647,7 +658,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -687,7 +698,7 @@ fn main() -> Result<(), String> {
         "raids" => Variant::Raids,
         "sharing" => Variant::Sharing,
         "licensing" => Variant::Licensing,
-        _ => return Err(usage.into()),
+        key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
         None => &[
