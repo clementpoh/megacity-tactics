@@ -44,6 +44,8 @@ impl Moving {
             BondPress => reserve::stamp(t),
             Typewriter => reserve::carriage(t),
             CustodyBox => reserve::rattle(t),
+            WeddingPress => depths::stroke(t),
+            FreightCrate => depths::swing(t),
             ShiftMeter => wellspring::reading(t),
             // The intake hand trembles just above the red zero.
             WaterGauge => Transform::from_rotation(Quat::from_rotation_y(
@@ -136,6 +138,8 @@ mod tests {
             Moving::Fitting(BondPress),
             Moving::Fitting(Typewriter),
             Moving::Fitting(CustodyBox),
+            Moving::Fitting(WeddingPress),
+            Moving::Fitting(FreightCrate),
             Moving::Fitting(ShiftMeter),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),

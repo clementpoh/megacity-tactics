@@ -1,4 +1,4 @@
-//! Compare the Reserve, utilities and factory interiors from matching cameras.
+//! Compare Caisson, the Reserve, utilities and factory interiors from matching cameras.
 //! Only the display copy of the reception desk is damaged.
 use super::*;
 use megacity_tactics::{
@@ -15,6 +15,8 @@ pub(super) fn study(mode: &str) -> Option<(Area, bool)> {
         "vault" => Area::Vault,
         "factory" => Area::Factory,
         "control" => Area::Control,
+        "halls" => Area::Halls,
+        "excavation" => Area::Excavation,
         "substation" => Area::Substation,
         "reservoir" => Area::Reservoir,
         "treatment" => Area::Treatment,
@@ -169,7 +171,10 @@ fn line(
         _ => {
             let t = ease(195, 135);
             // Stay on the aisle side of the column beside the bond press.
-            let eye = if site.area() == Area::Banking {
+            let eye = if matches!(site.area(), Area::Halls | Area::Excavation) {
+                // Hold the front of the tag in frame throughout the pan.
+                v(8.21 - 0.96 * t, 1.42 + 0.08 * t, 3.61 + 0.12 * t)
+            } else if site.area() == Area::Banking {
                 v(8.09 + 0.22 * t, 1.34 - 0.18 * t, 3.42 - 0.36 * t)
             } else {
                 v(8.09 - 0.86 * t, 1.34 + 0.13 * t, 3.42 + 0.07 * t)
