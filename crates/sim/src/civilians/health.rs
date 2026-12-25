@@ -67,6 +67,7 @@ impl Civilian {
 
     pub(super) fn can_act(&self, grid: &TileGrid) -> bool {
         self.down().is_none()
+            && self.carrier.is_none()
             && !matches!(
                 grid.surface(self.pos),
                 Some(Surface::ElectrifiedWater { .. })
@@ -144,6 +145,26 @@ impl Crowd {
             if evacuate {
                 self.evacuated.push(self.present.remove(i));
             }
+        }
+    }
+
+    pub(crate) fn take(&mut self, unit: UnitId) {
+        if let Some(i) = self.present.iter().position(|c| c.carrier == Some(unit)) {
+            self.present[i].carrier = None;
+            self.taken.push(self.present.remove(i));
+        }
+    }
+
+    /// People a gang walked off the map.
+    pub fn taken(&self) -> &[Civilian] {
+        &self.taken
+    }
+
+    pub(crate) fn frighten(&mut self, id: CivilianId, from: GridPos) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id)
+            && c.can_be_frightened()
+        {
+            c.take_fright(from);
         }
     }
 

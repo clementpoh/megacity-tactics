@@ -177,6 +177,47 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Sumpers on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#sumpers)
+
+The same seeds, days and policies as the Tallymen below, on the same build plus the Sumpers' own behaviour.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from the Sumpers (`sumpers`) | 1,947 | 354 | 354 / 2,301 = 15.4% | 212 | 67 |
+| The mix a real campaign meets (`team`) | 2,061 | 283 | 283 / 2,344 = 12.1% | 202 | 39 |
+
+**About as hard as an ordinary patrol.** The gap of 1.6 points is about one and a half standard errors, so it could be chance. The mix has not moved from the 12.1% measured with the Tallymen.
+
+**They burst a main in 1,374 of 2,301 decided missions (59.7%).** The script never tries to stop them. This count came from a temporary line in the script.
+
+**More missions ran past the 30 round limit,** 67 against 43, mostly infiltrations (31 against 13). Left to run on, 45 of the 67 were won, so the script gets slower and is not shut in. Nobody has worked out why.
+
+## Tallymen on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#tallymen)
+
+Seeds 1–24 for 25 days each, 24 × 4 = 96 campaigns that took cases in each group, on the same build as the Quiet Hours table below plus the Tallymen's own behaviour.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from the Tallymen (`tallymen`) | 2,097 | 237 | 237 / 2,334 = 10.2% | 183 | 49 |
+| The mix a real campaign meets (`team`) | 2,059 | 283 | 283 / 2,342 = 12.1% | 191 | 38 |
+
+**The squad wins more often,** by 6.8 points, because the collector is busy with somebody else. The mix falls from 15.5% to 12.1%. With two of the five groups now easier than an ordinary patrol, the campaign as a whole is easier than it was, and the groups still to come should be measured against that.
+
+**What they cost is people.** These counts came from a temporary line in the script, so the ordinary commands do not print them.
+
+| Decided missions against the Tallymen | Missions | Share |
+| --- | ---: | ---: |
+| Somebody was taken hold of | 1,211 | 1,211 / 2,334 = 51.9% |
+| Somebody left the map with them, or was still held at the end | 1,025 | 1,025 / 2,334 = 43.9% |
+
+The script ignores the collector, so this is close to the most a player would lose. In a first version the collector had to see a person before going for them, and somebody was taken hold of in only 115 of 2,340 missions (4.9%).
+
 ## Quiet Hours on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)

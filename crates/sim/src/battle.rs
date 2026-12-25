@@ -46,12 +46,14 @@ pub use stoker::{
     large_stoker_study, stoker_study,
 };
 mod collapse;
+mod collector;
 pub mod early_ward;
 pub mod shift;
 pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
+mod wrecker;
 pub use terrain::{
     GRAFTED_SHOVE_TILES, HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SHOVE_TILES,
     SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
@@ -820,7 +822,7 @@ impl Battle {
         }
         for c in self.crowd.present() {
             if let Some(id) = c.carrier() {
-                debug_assert!(c.down().is_some());
+                debug_assert!(c.down().is_some() || self.held_by(id).is_some());
                 debug_assert_eq!(self.unit(id).map(Unit::pos), Some(c.pos()));
                 debug_assert_eq!(self.crowd.passenger(id).map(Civilian::id), Some(c.id()));
             }
@@ -1498,6 +1500,7 @@ impl Battle {
         }
         let finished = initial.filter(|_| command == Command::EndTurn);
         self.advance_raid(grid, finished, &mut effects);
+        self.free_the_held(grid, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
             if self.unit(id).is_none()
@@ -1657,7 +1660,13 @@ impl Battle {
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::PullCivilian { unit, civilian } => self.pull(grid, effects, unit, civilian),
-            Command::CarryCivilian { unit, civilian } => self.pick_up(grid, unit, civilian),
+            Command::CarryCivilian { unit, civilian } => {
+                if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
+                    self.take_hold(grid, effects, unit, civilian)
+                } else {
+                    self.pick_up(grid, unit, civilian)
+                }
+            }
             Command::SetDownCivilian { unit, to } => self.set_down(grid, unit, to),
             Command::StabiliseCivilian { unit, civilian } => {
                 self.stabilise_civilian(grid, unit, civilian)
@@ -1732,7 +1741,15 @@ impl Battle {
         at: GridPos,
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
+        let pipe = Self::worth_breaking(grid, at) && self.wrecking(id);
         let damage = self.attack_part(grid, id, at)?;
+        if pipe {
+            effects.events.push(Event::Sabotage {
+                unit: id,
+                at,
+                burst: !Self::worth_breaking(grid, at),
+            });
+        }
         effects.record(self.round_number, by, damage);
         Ok(())
     }
@@ -2747,7 +2764,12 @@ impl Battle {
 
     fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
         if let Some(pos) = self.unit(id).map(Unit::pos) {
+            let held = self.held_by(id).map(Civilian::id);
             self.crowd.unload(id, pos, false);
+            if let Some(person) = held {
+                self.crowd.frighten(person, pos);
+                effects.events.push(Event::Freed { at: pos });
+            }
         }
         self.drop_agent(id);
         self.drop_register(id);

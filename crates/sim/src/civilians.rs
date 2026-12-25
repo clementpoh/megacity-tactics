@@ -352,6 +352,7 @@ impl Civilian {
     /// Window keeps its routine (ADR 0025, section 4).
     fn can_be_frightened(&self) -> bool {
         self.down().is_none()
+            && self.carrier.is_none()
             && self.role == Role::Bystander
             && self.movement == Movement::Staying
             && self.nature == Nature::Human
@@ -385,6 +386,8 @@ pub struct Crowd {
     /// Left the map by evacuating, in the order they left.
     evacuated: Vec<Civilian>,
     dead: Vec<Civilian>,
+    // Walked off the map by a gang (ADR 0053). Missing, and not a witness anyone can find.
+    taken: Vec<Civilian>,
     pub(crate) legacy_injuries: bool,
     // An injury still made news if the civilian later turned.
     injured_before_turning: usize,
@@ -448,6 +451,7 @@ impl Crowd {
             queues: false,
             evacuated: Vec::new(),
             dead: Vec::new(),
+            taken: Vec::new(),
             legacy_injuries: false,
             injured_before_turning: 0,
             deliberate: Default::default(),
@@ -499,7 +503,7 @@ impl Crowd {
             .iter_mut()
             .find(|c| c.id == id)
             .ok_or(EvacuateError::NotPresent)?;
-        if c.down().is_some() {
+        if c.down().is_some() || c.carrier.is_some() {
             return Err(EvacuateError::Down);
         }
         if c.role == Role::Press {
@@ -691,7 +695,7 @@ impl Crowd {
             .filter(|p| is_hazard(grid, *p))
             .collect();
         for c in &mut self.present {
-            if c.role != Role::Bystander || c.movement != Movement::Staying {
+            if c.role != Role::Bystander || c.movement != Movement::Staying || c.carrier.is_some() {
                 continue;
             }
             let nearest = hazards

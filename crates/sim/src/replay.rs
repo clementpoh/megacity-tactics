@@ -60,6 +60,8 @@ pub struct SimState {
     tick: u64,
     /// Collateral tallied per owning faction, in a fixed order.
     collateral: BTreeMap<FactionId, u32>,
+    /// What hired gunmen broke on purpose, per owner. The Bureau is not charged (ADR 0053).
+    sabotage: BTreeMap<FactionId, u32>,
     /// The tactical battle, when one is running. Hashed with everything else.
     battle: Option<Battle>,
     /// Scrutiny drawn by events so far: bursts and rounds of fire (ADR 0012). The
@@ -296,6 +298,9 @@ impl SimState {
     pub fn collateral(&self) -> &BTreeMap<FactionId, u32> {
         &self.collateral
     }
+    pub fn sabotage(&self) -> &BTreeMap<FactionId, u32> {
+        &self.sabotage
+    }
 
     /// Scrutiny drawn by events, before adding mission length and starting district heat.
     pub fn event_scrutiny(&self) -> u32 {
@@ -411,6 +416,7 @@ impl SimState {
             rng: Rng::new(seed),
             tick: 0,
             collateral: BTreeMap::new(),
+            sabotage: BTreeMap::new(),
             battle: None,
             scrutiny: 0,
             district_heat: 0,
@@ -552,6 +558,7 @@ pub(crate) fn apply_recording_effects(
                 } else {
                     AttackRoll::Hit
                 };
+                let sabotage = battle.sabotage(*battle_command);
                 let result = battle.apply_recording_effects(
                     &mut state.grid,
                     *battle_command,
@@ -595,7 +602,14 @@ pub(crate) fn apply_recording_effects(
                             *loss = loss.saturating_add(effects.amarant_loss);
                         }
                         for outcome in &effects.damage {
-                            tally(&mut state.collateral, outcome);
+                            tally(
+                                if sabotage {
+                                    &mut state.sabotage
+                                } else {
+                                    &mut state.collateral
+                                },
+                                outcome,
+                            );
                             state.scrutiny = state
                                 .scrutiny
                                 .saturating_add(scrutiny::from_damage(outcome));
@@ -713,6 +727,15 @@ fn encode_state(state: &SimState, legacy: bool) -> Fnv1a {
         h.write_u64(SCRUTINY_TAG);
         h.write_u64(u64::from(state.scrutiny));
     }
+    // The same for what the other side broke.
+    if !state.sabotage.is_empty() {
+        h.write_u64(SABOTAGE_TAG);
+        h.write_u64(state.sabotage.len() as u64);
+        for (faction, total) in &state.sabotage {
+            h.write_u64(u64::from(faction.0));
+            h.write_u64(u64::from(*total));
+        }
+    }
     // The same for the district's heat.
     if state.district_heat > 0 {
         h.write_u64(HEAT_TAG);
@@ -741,6 +764,8 @@ fn encode_state(state: &SimState, legacy: bool) -> Fnv1a {
 
 /// Marks the scrutiny field in the hash encoding.
 const SCRUTINY_TAG: u64 = 0x5C;
+/// Marks what hired gunmen broke in the hash encoding.
+const SABOTAGE_TAG: u64 = 0x5AB0;
 /// Marks the district heat field in the hash encoding.
 const HEAT_TAG: u64 = 0x4EA7;
 /// Marks the press's arrival round in the hash.

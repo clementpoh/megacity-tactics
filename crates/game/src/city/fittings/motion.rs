@@ -41,6 +41,10 @@ impl Moving {
                     * Quat::from_rotation_x(0.027 * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
             }
+            // The intake hand trembles just above the red zero.
+            WaterGauge => Transform::from_rotation(Quat::from_rotation_y(
+                -2.15 + 0.118 * (t * 1.7).sin() + 0.017 * (t * 9.).sin(),
+            )),
             Machine => Transform::from_rotation(Quat::from_rotation_y(phase + 3.5 * t)),
             Press => Transform::from_translation(up(
                 -0.078 * (0.5 + 0.5 * (3. * t + phase).cos()).powi(3)
@@ -124,6 +128,7 @@ mod tests {
             Moving::Fitting(Fern),
             Moving::Fitting(Planter),
             Moving::Fitting(Press),
+            Moving::Fitting(WaterGauge),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),
             Moving::Fitting(ParcelTable),

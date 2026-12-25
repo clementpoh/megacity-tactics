@@ -1,18 +1,27 @@
-//! Orchard Row. Stage the packing line and break only the display copy.
+//! Works interiors. Compare both waterworks and the factory from matching cameras.
+//! Only the display copy of the reception desk is damaged.
 use super::*;
 use megacity_tactics::{
     DrawnCells, MapGrid, View, battle_view::BattleSim, camera::CameraTarget, playtest,
     view::LevelView,
 };
 
-pub(super) fn plan() -> sim::city::MissionPlan {
-    playtest::areas()
-        .find(|p| p.location.area() == sim::sites::Area::Factory)
-        .unwrap()
+use sim::sites::Area;
+
+pub(super) fn study(mode: &str) -> Option<(Area, bool)> {
+    let area = match mode.strip_suffix("-line").unwrap_or(mode) {
+        "factory" => Area::Factory,
+        "reservoir" => Area::Reservoir,
+        "treatment" => Area::Treatment,
+        _ => return None,
+    };
+    Some((area, mode.ends_with("-line")))
 }
 
-pub(super) fn setup(app: &mut App, film: bool) {
-    let plan = plan();
+pub(super) fn setup(app: &mut App, area: Area, film: bool) {
+    let plan = playtest::areas()
+        .find(|p| p.location.area() == area)
+        .unwrap();
     let mut sim = BattleSim::new(plan.start());
     sim.launch(plan);
     app.insert_resource(MapGrid(sim.start().grid().clone()))
@@ -45,8 +54,9 @@ fn frame(
     mut exit: MessageWriter<AppExit>,
 ) {
     let v = Vec3::new;
+    let site = sim.location().unwrap();
     let shots = [
-        (3, v(-6., 20., -0.1), v(12., 0.5, 12.)),
+        (site.levels() - 1, v(-6., 20., -0.1), v(12., 0.5, 12.)),
         (0, v(23., 18., -4.), v(12., 0.2, 12.)),
         (0, v(12.7, 1.35, 22.91), v(7.5, 1.86, 26.4)),
         (0, v(11.42, 1.34, 25.24), v(7.62, 1.08, 26.1)),
@@ -66,7 +76,7 @@ fn frame(
         return;
     };
     if n == (shots.len() - 1) * 20 {
-        let p = sim.location().unwrap().reception();
+        let p = site.reception();
         assert!(drawn.model(p).is_some());
         let hp = grid.0.get(p).unwrap().hp;
         grid.0.damage(p, hp);

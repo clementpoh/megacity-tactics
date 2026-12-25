@@ -92,7 +92,13 @@ pub(super) fn describe(
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
                     aim.crew = Some(crew);
-                    if b.walking_out(u.id()) {
+                    if b.wrecking(u.id())
+                        && g.iter()
+                            .any(|(at, _)| sim::battle::Battle::worth_breaking(g, at))
+                    {
+                        facts.push("Here for the water".into());
+                        facts.push("Stop them or shut the line off".into());
+                    } else if b.walking_out(u.id()) {
                         facts.push("Walking out".into());
                     } else if b.guard_post(u.id()).is_some() {
                         facts.push("Holds their ground".into());
@@ -106,7 +112,10 @@ pub(super) fn describe(
                     if u.grafted() { "" } else { " · 2× move" }
                 ));
             }
-            if let Some(c) = b.crowd().passenger(u.id()) {
+            if let Some(c) = b.held_by(u.id()) {
+                facts.push(format!("Has hold of C{} · 2× move", c.id().0));
+                facts.push("Stop them before an exit".into());
+            } else if let Some(c) = b.crowd().passenger(u.id()) {
                 facts.push(format!("C{} · {}", c.id().0, civilian_status(sim, c)));
                 facts.push(
                     if g.is_exit(p) {
