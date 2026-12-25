@@ -562,6 +562,7 @@ fn repack(app: &App, path: &std::path::Path) {
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("talents");
     attempt.remove("streetcraft");
     attempt.remove("goods");
     attempt.remove("breach");
@@ -588,6 +589,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("named");
             attempt.remove("salvage");
             attempt.remove("spread");
+            attempt.remove("talents");
             attempt.remove("streetcraft");
             attempt.remove("goods");
             attempt.remove("breach");

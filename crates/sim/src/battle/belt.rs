@@ -209,6 +209,12 @@ impl Battle {
         face_target(&mut self.units, id, from, at);
         if matches!(down, Some(Down::Bleeding(_))) {
             self.credit_guardian(grid, id, target);
+            self.assisted_recovery(
+                grid,
+                id,
+                at,
+                self.care_deadline(grid, target) == Some(Down::Bleeding(1)),
+            );
             self.credit_save(id, target);
         }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {

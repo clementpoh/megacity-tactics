@@ -82,6 +82,21 @@ impl Round {
         self.delayed.contains(&unit)
     }
 
+    /// Exchange places without granting the current actor a second turn start.
+    pub(crate) fn exchange(&mut self, unit: UnitId, partner: UnitId) -> Result<(), DelayError> {
+        if self.next_actor() != Some(unit) || self.has_delayed(unit) || self.has_delayed(partner) {
+            return Err(DelayError::NotWaiting);
+        }
+        let i = self
+            .queue
+            .iter()
+            .position(|e| e.unit == partner && partner != unit)
+            .ok_or(DelayError::NotWaiting)?;
+        self.queue.swap(0, i);
+        self.delayed.insert(unit);
+        Ok(())
+    }
+
     /// The current actor finishes its turn and leaves the queue. Returns the unit, or
     /// `None` if the round is over.
     pub fn finish_turn(&mut self) -> Option<UnitId> {
