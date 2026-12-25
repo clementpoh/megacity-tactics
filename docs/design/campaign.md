@@ -28,7 +28,7 @@ flowchart LR
 3. **Deploy.** Each case uses one [section of a property](tactical.md#maps-and-destruction). The [contract](tactical.md#section-objectives) sets the win condition. Keep working after completion or extract. At least one agent must get home to win. The report records what happened even if the objective failed.
 4. **File.** Compare the projected balance, standing, district heat and secrecy. Debrief settles the case and advances recovery, work and other deadlines. A building keeps its case history. A return visit rebuilds the terrain.
 
-A new campaign starts with two cases. Each new case has a two-day window. After expiry and the regular opening, the city tries a second opening at the end of each even day if a district is available. For example, two cases opened at the end of day 2 are playable on days 3 and 4. If both remain on day 4, only one can be answered. A missed call costs 3 standing with its host and adds 5 local spread.
+A new campaign starts with two cases. Each new case has a two-day window. Signals adds a day, and so does an [outpost](#staff-and-outposts) for cases in its own district. After expiry and the regular opening, the city tries a second opening at the end of each even day if a district is available. For example, two cases opened at the end of day 2 are playable on days 3 and 4. If both remain on day 4, only one can be answered. A missed call costs 3 standing with its host and adds 5 local spread.
 
 ## What carries forward
 
@@ -81,11 +81,11 @@ See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) fo
 
 ## Headquarters
 
-Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the captives, or the Catalogue when nobody is held. The sealed archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
+Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the captives, or the Catalogue when nobody is held. The archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
 
 | Floor | Left | Centre | Right |
 | --- | --- | --- | --- |
-| Ground | Dispatch | Briefing room | Sealed archive |
+| Ground | Dispatch | Briefing room | Caretaker's office |
 | Basement 1 | Quarters | Infirmary | Workshop |
 | Basement 2 | Laboratory | Evidence office | Containment |
 
@@ -95,11 +95,11 @@ Dispatch and all three centre rooms are open on day one. The briefing room count
 
 At Dispatch a cup of tea still steams beside an envelope and stamp. The Bureau’s paper tick covers part of the old crest. Brass keys hang beside it. Once the Workshop and Containment open, steam rises from the kettle and bubbles move past the gauges. These details give the office a rhythm while the campaign clock is stopped.
 
-Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), a campaign saved before 24 December 2026 that lost Tomas keeps a folded blanket and photograph on one bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
+Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), a campaign saved before 24 December 2026 that lost Tomas keeps a folded blanket and photograph on one bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It stays shut: the crew digs its own way down, and the lift has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
 
 **Digging (proposed, built).** Below the restoration rows, the ledger can dig levels under the house one at a time with the same crew. Level 1 and 3 have three bays each; build a room there once the same room is open in the house. Every containment room adds the same number of places. Level 2 is a founding records stack and level 4 is the sealed archive door, which stays shut. The cutaway grows downward as levels are dug, and the ground floor's right bay is the Caretaker's office. The room tour still stops only in the house. See [the 2026-12-23 amendment](../decisions/0033-city-sites-and-restoration.md#amendment-2026-12-23-digging-down-proposed).
 
-One crew restores the four basement rooms in the wings as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
+One crew restores the four basement rooms in the wings as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed. Its door is at the fourth level you [dig](../decisions/0033-city-sites-and-restoration.md).
 
 Open **Research** on the ledger for [the engineers' and laboratory's projects](research.md#what-you-can-research). Human projects are open on day one and lead to better armour, more of the scarce guns and an extra day's warning of new cases. The first Window, Silt or Bulwark brought down on a win opens its study.
 
@@ -127,7 +127,7 @@ An outpost also gives us a day longer to answer new cases in its district. Its l
 
 Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:
 
-- **Keep** it by doing nothing. Containment holds four once restored and nobody before that. A Bulwark or a large Stoker takes two places. Each horror held adds 1 spread a day where it was caught and 1 lab exposure.
+- **Keep** it by doing nothing. Containment holds four once restored and nobody before that. Each containment room dug below adds four more. A Bulwark or a large Stoker takes two places. Each horror held adds 1 spread a day where it was caught and 1 lab exposure.
 - **Return** it to its owner for standing, or **Ransom** it for funds and a little standing. A gunman can go back only once a captive from the same raid has [named who hired them](armed-groups.md#who-sent-them). Their own gang or company pays the ransom, which earns no standing. Vatborn and Bulwarks belong to House Amarant. Wild horrors belong to nobody and cannot be returned.
 - **Sell** a gunman to the people they raided, or a horror to House Amarant, Panorama or Skyward. An owner always finds out. Selling a horror costs secrecy and raises spread in the buyer's home district. Skyward pays most and does the most harm.
 - **Put down** a horror to free its place without a sale.

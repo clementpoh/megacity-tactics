@@ -192,6 +192,9 @@ pub(crate) struct Layout {
     /// Furniture and glass break easily, and raised floors fall (ADR 0055). Since version 41.
     #[serde(default)]
     collapses: bool,
+    /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
+    #[serde(default)]
+    even_rescue: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -261,6 +264,11 @@ impl Layout {
         } else {
             state.without_collapse()
         };
+        let state = if self.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -320,6 +328,7 @@ impl Layout {
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
             collapses: grid.collapses(),
+            even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -1104,6 +1113,8 @@ pub(crate) struct TrialStart {
     pub counts_unrest: bool,
     /// Raised floors fall, and furniture and glass break easily (ADR 0055).
     pub collapses: bool,
+    /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
+    pub even_rescue: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -1116,6 +1127,7 @@ impl TrialStart {
             uses_cover: true,
             counts_unrest: true,
             collapses: true,
+            even_rescue: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -1145,6 +1157,7 @@ pub(crate) fn trial_commands(
         uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
         counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
         collapses: state.grid().collapses(),
+        even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -1916,6 +1929,22 @@ mod targeting_recordings {
             assert!(old == Layout::capture(plan.city_seed, &restored));
             assert_ne!(state_hash(&restored), state_hash(&start));
         }
+    }
+    #[test]
+    fn attempts_from_before_even_rescue_keep_their_fire_and_reach_rules() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().even_rescue());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("even_rescue");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.even_rescue());
+        // The rules from the day before still apply to it.
+        assert!(battle.counts_unrest());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {

@@ -753,6 +753,9 @@ pub struct Battle {
     // Not hashed: a name for the view, which changes nothing in a fight yet.
     crew: Option<crate::crews::Crew>,
     pub(crate) amphibious_silt: bool,
+    /// Agents and civilians share the fire and first aid rules, and evacuation orders
+    /// reach the eight neighbours (ADR 0028, sections 5 and 11).
+    pub(crate) even_rescue: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -835,6 +838,7 @@ impl Battle {
             issue: None,
             crew: None,
             amphibious_silt: true,
+            even_rescue: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -965,6 +969,7 @@ impl Battle {
 
     pub(crate) fn use_legacy_injuries(&mut self) {
         self.crowd.legacy_injuries = true;
+        self.even_rescue = false;
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
@@ -978,6 +983,19 @@ impl Battle {
     /// Whether people run out through a hazard and a fleeing crowd draws scrutiny (ADR 0028).
     pub fn counts_unrest(&self) -> bool {
         self.crowd.unrest
+    }
+    /// Whether a burning agent can be saved like a civilian, and evacuation orders work
+    /// diagonally (ADR 0028, sections 5 and 11).
+    pub fn even_rescue(&self) -> bool {
+        self.even_rescue
+    }
+    /// Whether someone at `from` is close enough to order `to` out.
+    pub fn in_order_reach(&self, grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+        if self.even_rescue {
+            in_melee_reach(grid, from, to)
+        } else {
+            orthogonal_neighbour(grid, from, to)
+        }
     }
     pub(crate) fn forget_unrest(&mut self) {
         self.crowd.unrest = false;
@@ -1773,7 +1791,7 @@ impl Battle {
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
         let target_pos = target.pos();
-        if !orthogonal_neighbour(grid, unit.pos, target_pos) {
+        if !self.in_order_reach(grid, unit.pos, target_pos) {
             return Err(BattleError::OutOfRange);
         }
         let ap = self
@@ -2621,7 +2639,8 @@ impl Battle {
     }
 
     /// Burn damage at the start of the unit's turn, counting the burn down. A burn that
-    /// kills removes the unit, which can decide the battle.
+    /// kills removes the unit, which can decide the battle. An agent who is already down
+    /// loses time instead (`burn_down_agent`).
     fn tick_burn(&mut self, id: UnitId, effects: &mut ActionEffects) {
         let Some(turns) = self.status_turns(id, Status::Burning) else {
             return;
@@ -2640,7 +2659,7 @@ impl Battle {
                 });
             }
         }
-        if remaining == 0 {
+        if remaining == 0 && !self.burn_down_agent(id, effects) {
             self.lethal(id, effects);
         }
     }
