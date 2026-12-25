@@ -34,19 +34,24 @@ fn gun(w: Weapon) -> String {
     )
 }
 
+/// How long a cell carbine lasts.
+pub(super) fn cell_shots(c: &Campaign) -> String {
+    if c.researched(Project::HeatCell) {
+        "Never runs out".into()
+    } else {
+        format!("{CELL_SHOTS} shots a mission")
+    }
+}
+
 fn steps(units: u16) -> f32 {
     f32::from(units) / f32::from(sim::ap::UNITS_PER_AP)
 }
 
-fn effect(c: &Campaign, item: Item) -> String {
+pub(super) fn effect(c: &Campaign, item: Item) -> String {
     match item {
         Item::Main(main) if main.weapon().electric => {
             let w = main.weapon();
-            let shots = if c.researched(Project::HeatCell) {
-                "Never runs out".to_owned()
-            } else {
-                format!("{CELL_SHOTS} shots a mission")
-            };
+            let shots = cell_shots(c);
             format!(
                 "{} damage · {} AP · {}% · {shots} · Makes water under its target live",
                 w.damage, w.ap, w.accuracy
@@ -192,7 +197,7 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
     lines
 }
 
-fn numbers(item: Item) -> Vec<(&'static str, String)> {
+pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
     let reach = |w: Weapon| {
         let far = w.damage_at(w.max_range);
         if far == w.damage {
