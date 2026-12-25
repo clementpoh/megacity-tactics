@@ -53,6 +53,12 @@ impl Ap {
         Self(self.0.saturating_sub(points))
     }
 
+    /// A colleague contributes one whole point. Never waste a partial transfer.
+    pub(crate) fn assisted(self) -> Option<Self> {
+        let new = self.0 + UNITS_PER_AP;
+        (new <= u16::from(AP_CAP) * UNITS_PER_AP).then_some(Self(new))
+    }
+
     /// Spend `cost` points. Returns `None` and leaves the pool unchanged when there are
     /// not enough points, so a failed action never half-spends.
     pub fn spend(self, cost: u16) -> Option<Self> {

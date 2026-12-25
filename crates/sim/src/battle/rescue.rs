@@ -32,13 +32,25 @@ impl Battle {
                 return None;
             }
             let rubble = grid.get(to).is_some_and(|p| p.kind == PartKind::Rubble);
+            // All footfalls are already quiet. Catfoot also crosses rubble
+            // at an ordinary pace and slips through doors without stopping.
+            let catfoot = actor.has_knack(Knack::Catfoot);
+            let quick_step = rubble
+                && catfoot
+                && !matches!(
+                    grid.surface(to),
+                    Some(Surface::Oil | Surface::BurningOil { .. })
+                );
+            if quick_step {
+                cost /= crate::path::RUBBLE_FACTOR as u16;
+            }
             cost += actor.bulk()
-                * if rubble {
+                * if rubble && !quick_step {
                     crate::path::RUBBLE_FACTOR as u16
                 } else {
                     1
                 };
-            if actor.side() == Side::Enemy && grid.walk_door(to) {
+            if (actor.side() == Side::Enemy || catfoot) && grid.walk_door(to) {
                 cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
             }
             if actor.kind() == UnitKind::Silt
@@ -71,6 +83,10 @@ impl Battle {
             | Command::DelayAfter { .. }
             | Command::Shelter { .. }
             | Command::LeadPress { .. }
+            | Command::Talent {
+                knack: Knack::Relay | Knack::LastOneOut,
+                ..
+            }
             | Command::EndTurn
             | Command::Ignite { .. }
             | Command::KnockDown { .. }
@@ -180,7 +196,17 @@ impl Battle {
         unit: UnitId,
         civilian: CivilianId,
     ) -> Result<(), BattleError> {
-        let (from, left) = self.terrain_actor(unit, PICK_UP_AP * UNITS_PER_AP)?;
+        self.pick_civilian(grid, unit, civilian, PICK_UP_AP)
+    }
+
+    pub(super) fn pick_civilian(
+        &mut self,
+        grid: &TileGrid,
+        unit: UnitId,
+        civilian: CivilianId,
+        cost: u16,
+    ) -> Result<(), BattleError> {
+        let (from, left) = self.terrain_actor(unit, cost * UNITS_PER_AP)?;
         self.patient_at(grid, from, civilian)?;
         if Self::surface_status(grid, from).is_some() {
             return Err(BattleError::Blocked);
@@ -195,7 +221,7 @@ impl Battle {
         if self.crowd.passenger(unit).is_some() {
             let previous = self.crowd.evacuated().len();
             self.crowd.unload(unit, at, true);
-            self.practise(unit, Knack::Bearer);
+            self.credit_transport(unit, Knack::Relay);
             if self.extraction_enabled() {
                 self.credit_evacuations(previous);
             }

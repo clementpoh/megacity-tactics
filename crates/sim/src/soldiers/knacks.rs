@@ -29,11 +29,44 @@ pub enum Knack {
     Discretion,
     Scrambler,
     PressLiaison,
+    Catfoot,
+    Slipstream,
+    Sidestep,
+    FiremansLift,
+    Relay,
+    SecondPairOfHands,
+    LastOneOut,
+    StayWithMe,
+    Plumber,
+    LiveWire,
+    Doorman,
+    FurnitureMover,
+    Locksmith,
+    Improviser,
+    FamiliarFace,
+    TrafficWarden,
+    SteadyVoice,
+    FollowThrough,
+    Wrestler,
+    Counterweight,
+    Opportunist,
+    WaterReader,
+    ColdReader,
+    HeatSense,
+    Matador,
+    Undertow,
+    BadFeeling,
+    DejaVu,
+    Leapfrog,
+    OldRoutine,
+    IOweYou,
+    DoubleAct,
+    WithoutAWord,
 }
 
 impl Knack {
     /// Stable order in tactical recordings and hashes.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 55] = [
         Self::Quickdraw,
         Self::Sentinel,
         Self::Medic,
@@ -56,8 +89,87 @@ impl Knack {
         Self::Discretion,
         Self::Scrambler,
         Self::PressLiaison,
+        Self::Catfoot,
+        Self::Slipstream,
+        Self::Sidestep,
+        Self::FiremansLift,
+        Self::Relay,
+        Self::SecondPairOfHands,
+        Self::LastOneOut,
+        Self::StayWithMe,
+        Self::Plumber,
+        Self::LiveWire,
+        Self::Doorman,
+        Self::FurnitureMover,
+        Self::Locksmith,
+        Self::Improviser,
+        Self::FamiliarFace,
+        Self::TrafficWarden,
+        Self::SteadyVoice,
+        Self::FollowThrough,
+        Self::Wrestler,
+        Self::Counterweight,
+        Self::Opportunist,
+        Self::WaterReader,
+        Self::ColdReader,
+        Self::HeatSense,
+        Self::Matador,
+        Self::Undertow,
+        Self::BadFeeling,
+        Self::DejaVu,
+        Self::Leapfrog,
+        Self::OldRoutine,
+        Self::IOweYou,
+        Self::DoubleAct,
+        Self::WithoutAWord,
     ];
-
+    pub const TALENTS: [Self; 28] = [
+        Self::Catfoot,
+        Self::Slipstream,
+        Self::Sidestep,
+        Self::FiremansLift,
+        Self::Relay,
+        Self::SecondPairOfHands,
+        Self::LastOneOut,
+        Self::StayWithMe,
+        Self::Plumber,
+        Self::LiveWire,
+        Self::Doorman,
+        Self::FurnitureMover,
+        Self::Locksmith,
+        Self::Improviser,
+        Self::FamiliarFace,
+        Self::TrafficWarden,
+        Self::SteadyVoice,
+        Self::FollowThrough,
+        Self::Wrestler,
+        Self::Counterweight,
+        Self::Opportunist,
+        Self::WaterReader,
+        Self::ColdReader,
+        Self::HeatSense,
+        Self::Matador,
+        Self::Undertow,
+        Self::BadFeeling,
+        Self::DejaVu,
+    ];
+    pub const PAIRS: [Self; 5] = [
+        Self::Leapfrog,
+        Self::OldRoutine,
+        Self::IOweYou,
+        Self::DoubleAct,
+        Self::WithoutAWord,
+    ];
+    pub const fn shared(self) -> bool {
+        matches!(
+            self,
+            Self::Leapfrog
+                | Self::OldRoutine
+                | Self::IOweYou
+                | Self::DoubleAct
+                | Self::WithoutAWord
+        )
+    }
     /// Counted since campaign journal v52. Earlier attempts never credit them.
     pub const FIELDCRAFT: [Self; 7] = [
         Self::Breacher,
@@ -83,7 +195,17 @@ impl Knack {
 
     /// Whether it takes the uncanny slot instead of an ordinary one.
     pub const fn uncanny(self) -> bool {
-        matches!(self, Self::BorrowedEyes)
+        matches!(
+            self,
+            Self::BorrowedEyes
+                | Self::WaterReader
+                | Self::ColdReader
+                | Self::HeatSense
+                | Self::Matador
+                | Self::Undertow
+                | Self::BadFeeling
+                | Self::DejaVu
+        )
     }
 
     pub const fn name(self) -> &'static str {
@@ -110,6 +232,39 @@ impl Knack {
             Self::Discretion => "Discretion",
             Self::Scrambler => "Scrambler",
             Self::PressLiaison => "Press Liaison",
+            Self::Catfoot => "Catfoot",
+            Self::Slipstream => "Slipstream",
+            Self::Sidestep => "Sidestep",
+            Self::FiremansLift => "Fireman’s Lift",
+            Self::Relay => "Relay",
+            Self::SecondPairOfHands => "Second Pair of Hands",
+            Self::LastOneOut => "Last One Out",
+            Self::StayWithMe => "Stay With Me",
+            Self::Plumber => "Plumber",
+            Self::LiveWire => "Live Wire",
+            Self::Doorman => "Doorman",
+            Self::FurnitureMover => "Furniture Mover",
+            Self::Locksmith => "Locksmith",
+            Self::Improviser => "Improviser",
+            Self::FamiliarFace => "Familiar Face",
+            Self::TrafficWarden => "Traffic Warden",
+            Self::SteadyVoice => "Steady Voice",
+            Self::FollowThrough => "Follow-through",
+            Self::Wrestler => "Wrestler",
+            Self::Counterweight => "Counterweight",
+            Self::Opportunist => "Opportunist",
+            Self::WaterReader => "Water Reader",
+            Self::ColdReader => "Cold Reader",
+            Self::HeatSense => "Heat Sense",
+            Self::Matador => "Matador",
+            Self::Undertow => "Undertow",
+            Self::BadFeeling => "Bad Feeling",
+            Self::DejaVu => "Déjà Vu",
+            Self::Leapfrog => "Leapfrog",
+            Self::OldRoutine => "Old Routine",
+            Self::IOweYou => "I Owe You",
+            Self::DoubleAct => "Double Act",
+            Self::WithoutAWord => "Without a Word",
         }
     }
 
@@ -132,13 +287,51 @@ impl Knack {
             | Self::Discretion
             | Self::PressLiaison => 3,
             Self::Usher | Self::Spotter => 6,
+            Self::Catfoot => 3,
+            Self::Slipstream => 6,
+            Self::Sidestep => 5,
+            Self::FiremansLift => 3,
+            Self::Relay => 3,
+            Self::SecondPairOfHands => 3,
+            Self::LastOneOut => 3,
+            Self::StayWithMe => 3,
+            Self::Plumber => 3,
+            Self::LiveWire => 3,
+            Self::Doorman => 5,
+            Self::FurnitureMover => 3,
+            Self::Locksmith => 4,
+            Self::Improviser => 4,
+            Self::FamiliarFace => 8,
+            Self::TrafficWarden => 3,
+            Self::SteadyVoice => 4,
+            Self::FollowThrough => 4,
+            Self::Wrestler => 4,
+            Self::Counterweight => 3,
+            Self::Opportunist => 5,
+            Self::WaterReader => 3,
+            Self::ColdReader => 3,
+            Self::HeatSense => 3,
+            Self::Matador => 3,
+            Self::Undertow => 3,
+            Self::BadFeeling => 3,
+            Self::DejaVu => 3,
+            Self::Leapfrog => 6,
+            Self::OldRoutine => 5,
+            Self::IOweYou => 2,
+            Self::DoubleAct => 3,
+            Self::WithoutAWord => 3,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Knacks([u8; Knack::ALL.len()]);
 
+impl Default for Knacks {
+    fn default() -> Self {
+        Self([0; Knack::ALL.len()])
+    }
+}
 impl Knacks {
     /// Counts in `Knack::ALL` order. A shorter list leaves the rest at zero.
     pub fn checked<const N: usize>(counts: [u8; N]) -> Option<Self> {
@@ -149,7 +342,7 @@ impl Knacks {
             && progress.uncanny() <= UNCANNY_CAP
             && Knack::ALL
                 .into_iter()
-                .all(|k| progress.count(k) <= k.threshold()))
+                .all(|k| progress.count(k) <= if k.shared() { 0 } else { k.threshold() }))
         .then_some(progress)
     }
 
@@ -180,7 +373,9 @@ impl Knacks {
 
     /// Whether the kind of slot `k` needs is still free.
     pub fn has_room(self, k: Knack) -> bool {
-        if k.uncanny() {
+        if k.shared() {
+            false
+        } else if k.uncanny() {
             self.uncanny() < UNCANNY_CAP
         } else {
             self.earned() < KNACK_CAP

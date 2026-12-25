@@ -609,15 +609,17 @@ pub(crate) fn apply_recording_effects(
                     resolution,
                     |battle, grid, actor, mover, preview| {
                         let hits = roll.unwrap_or_else(|| {
-                            state.rng.next_u64() % 100 < u64::from(preview.chance)
+                            state.rng.next_u64() % 100 < u64::from(preview.chance())
                         });
                         resolve_roll(
                             &mut state.rng,
                             grid,
                             battle,
                             hits,
-                            preview.cover,
-                            Some((actor.pos(), crate::ranged::target_cell(grid, actor, mover))),
+                            preview.cover(),
+                            matches!(preview, crate::battle::Reaction::Shot(_)).then(|| {
+                                (actor.pos(), crate::ranged::target_cell(grid, actor, mover))
+                            }),
                         )
                     },
                 );

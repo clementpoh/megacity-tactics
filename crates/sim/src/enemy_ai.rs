@@ -363,7 +363,7 @@ pub(crate) fn nearest_enemy(
 
 /// Route to a safe pool or a cell in reach of prey. Use actual movement
 /// costs, preferring water on ties. Never deliberately enter a live pool.
-fn silt_route(
+pub(crate) fn silt_route(
     grid: &TileGrid,
     battle: &Battle,
     me: &Unit,

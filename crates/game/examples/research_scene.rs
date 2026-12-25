@@ -93,6 +93,7 @@ fn courted(ally: FactionId, sealed: bool) -> (Campaign, Vec<CityEvent>) {
             let mut report = mission_report(&c.start_operation(plan), plan.context);
             report.outcome = Some(Outcome::SquadWon);
             report.standing.faction = ally;
+            report.standing.from_outcome = 10;
             report.field = None;
             report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
                 .map(|agent| Service::returned(agent, 0, false))

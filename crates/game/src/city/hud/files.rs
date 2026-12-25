@@ -625,9 +625,25 @@ impl Layout {
             let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}");
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
                 .with_children(|p| {
-                    if page == OfficePage::Streetcraft {
+                    if let OfficePage::Talents(i) = page {
+                        let titles = ["Movement", "Rescue", "City", "Uncanny"];
+                        let title = titles.get(i).copied().unwrap_or("Pairs");
+                        p.spawn(self.label(title.to_uppercase(), 16., GREEN, true));
+                        p.spawn(row(5.)).with_children(|p| {
+                            self.button(p, Action::Previous, "‹  Back");
+                            if i + 1 < titles.len() + total {
+                                let next = titles.get(i + 1).copied().unwrap_or(
+                                    if i >= titles.len() { "Next agent" } else { "Pairs" }
+                                );
+                                self.button(p, Action::Next, format!("{next}  ›"));
+                            }
+                        });
+                    } else if page == OfficePage::Streetcraft {
                         p.spawn(self.label("STREETCRAFT", 16., GREEN, true));
-                        self.button(p, Action::Previous, "‹  Fieldwork");
+                        p.spawn(row(5.)).with_children(|p| {
+                            self.button(p, Action::Previous, "‹  Fieldwork");
+                            self.button(p, Action::Next, "Movement  ›");
+                        });
                     } else if page == OfficePage::Fieldwork {
                         p.spawn(self.label("FIELDWORK KNACKS", 16., GREEN, true));
                         p.spawn(row(5.)).with_children(|p| {
@@ -649,7 +665,14 @@ impl Layout {
                     }
                 });
             if let Some(listed) = listed {
-                self.knack_profiles(p, roster, listed);
+                let partner = if let OfficePage::Talents(i) = page {
+                    i.checked_sub(4)
+                        .and_then(|j| roster.members().get(j))
+                        .map(|m| m.soldier.id)
+                } else {
+                    None
+                };
+                self.knack_profiles(p, roster, listed, partner);
                 return;
             }
             if let Some(file) = c.opening_file() {
@@ -765,11 +788,12 @@ impl Layout {
         p: &mut ChildSpawnerCommands,
         roster: &sim::soldiers::Roster,
         listed: &[sim::soldiers::Knack],
+        partner: Option<sim::soldiers::SoldierId>,
     ) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
         let compact = self.size.x < 1200.;
-        let name_width = if compact { 95. } else { 136. };
+        let name_width = if compact { 130. } else { 177. };
         let name = || Node {
             width: px(name_width),
             flex_shrink: 0.,
@@ -782,8 +806,13 @@ impl Layout {
             ..row(0.)
         };
         p.spawn(self.label(
-            if listed.iter().any(|k| k.uncanny()) {
-                format!("Each keeps the first {KNACK_CAP}, and Borrowed Eyes in a slot of its own.")
+            if let Some(id) = partner {
+                format!(
+                    "Shared with {} · Both must deploy. No slot used.",
+                    id.name()
+                )
+            } else if listed.iter().any(|k| k.uncanny()) {
+                format!("Each keeps the first {KNACK_CAP}, plus one uncanny knack.")
             } else {
                 format!("Each agent keeps the first {KNACK_CAP} earned at debrief.")
             },
@@ -825,11 +854,26 @@ impl Layout {
                         self.icons
                             .icon(k, if short || compact { 18. } else { 25. }, GREEN),
                     );
-                    p.spawn(self.label(k.name(), 16., INK, true));
+                    p.spawn(self.label(
+                        k.name(),
+                        if k.name().len() > 13 { 12. } else { 15. },
+                        INK,
+                        true,
+                    ));
                 });
                 for member in roster.members() {
                     let progress = member.soldier.knacks;
-                    let (label, color, filled) = if progress.has(k) {
+                    let (label, color, filled) = if let Some(id) = partner {
+                        let other = member.soldier.id;
+                        let n = roster.joint_progress(id, other, k);
+                        if id == other {
+                            ("—".into(), RULE, false)
+                        } else if n == k.threshold() {
+                            ("Yes".into(), STOCK, true)
+                        } else {
+                            (format!("{n}/{}", k.threshold()), INK, false)
+                        }
+                    } else if progress.has(k) {
                         (
                             if compact { "Yes" } else { "Earned" }.to_string(),
                             STOCK,
@@ -862,6 +906,42 @@ impl Layout {
                 }
             });
             let description = match k {
+                Knack::Catfoot => "Courier runs · No extra cost for doors or rubble.",
+                Knack::Slipstream => {
+                    "Follow through watched doors · Step behind a colleague for free."
+                }
+                Knack::Sidestep => "Melee dodges · Step aside for free after a miss.",
+                Knack::FiremansLift => "Agents carried out · Step onto a patient and lift them.",
+                Knack::Relay => "Civilians carried out · Pass a patient to a colleague.",
+                Knack::SecondPairOfHands => "Assisted saves · Give 1 AP to a neighbour.",
+                Knack::LastOneOut => "Last to leave · Take a downed colleague out beside you.",
+                Knack::StayWithMe => "Last-minute saves · Pause bleeding beside you.",
+                Knack::Plumber => "Floods drained · Seal a burst water main.",
+                Knack::LiveWire => "Power isolated · Restore a circuit at a nearby fitting.",
+                Knack::Doorman => "Doors shut across sight · Close the door behind you.",
+                Knack::FurnitureMover => "Cover moved · Pull a cart and step back.",
+                Knack::Locksmith => "Routes unlocked · Open a lock over two turns.",
+                Knack::Improviser => "Controls used on jobs · Use a ruined control once.",
+                Knack::FamiliarFace => "Evacuations · Have a frightened bystander follow you.",
+                Knack::TrafficWarden => "Exits used · Choose the exit on a civilian’s order.",
+                Knack::SteadyVoice => "Panicked evacuees · Calm nearby bystanders.",
+                Knack::FollowThrough => "Shove impacts · Step into the vacated space.",
+                Knack::Wrestler => "Captives restrained · Hold a foe in place until released.",
+                Knack::Counterweight => "Displacements · Brace beside a wall against a push.",
+                Knack::Opportunist => "Flanking hits · React when a foe steps out of reach.",
+                Knack::WaterReader => "Silt seen · Read last round’s ripples.",
+                Knack::ColdReader => "Windows turning · See which known Windows will turn.",
+                Knack::HeatSense => "Stokers seen · Trace a Stoker through its steam.",
+                Knack::Matador => "Haymakers evaded · Take a free step into an opening.",
+                Knack::Undertow => "Silt stranded · See a route back to water.",
+                Knack::BadFeeling => "Close encounters · Sense an unseen presence nearby.",
+                Knack::DejaVu => "Witness echoes · Recognise traces of a past sighting.",
+                Knack::Leapfrog => "Steps under Guard · Walk through your partner’s tile.",
+                Knack::OldRoutine => "Missions together · Exchange turns before acting.",
+                Knack::IOweYou => "Mutual saves · Opt in to step towards a fallen partner.",
+                Knack::DoubleAct => "Joint restraints · Restrain a foe held by your partner.",
+                Knack::WithoutAWord => "Infiltrations won · Have your partner work a control.",
+
                 Knack::Quickdraw => "Quick hits · First Quick each turn costs 0.5 AP less.",
                 Knack::Sentinel => "Guard hits · React twice on one Guard order.",
                 Knack::Medic => "Stabilisations · Revive patients immediately at 1 HP.",

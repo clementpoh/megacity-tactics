@@ -1,4 +1,4 @@
-//! The orders and marks that the third set of knacks adds to a battle (ADR 0037).
+//! Orders and map hints from individual and shared knacks (ADR 0037).
 use super::*;
 use crate::fog::FogMemory;
 use sim::battle::Unit;
@@ -10,6 +10,7 @@ const SHARED: Color = Color::srgb(0.51, 0.76, 0.94);
 /// The knack that an order comes from, if it needs one.
 pub(super) fn source(command: Command) -> Option<Knack> {
     Some(match command {
+        Command::Talent { knack, .. } => knack,
         Command::DelayAfter { .. } => Knack::AfterYou,
         Command::Swap { .. } => Knack::Guardian,
         Command::Judo { .. } => Knack::Judo,
@@ -63,9 +64,46 @@ pub(super) fn offers(sim: &BattleSim, actor: &Unit, at: GridPos) -> Vec<Command>
     } else {
         orders.push(Command::Climb { unit, to: at });
     }
+    if from.z == at.z && (from == at || in_melee_reach(g, from, at)) {
+        for knack in Knack::TALENTS.into_iter().filter(|&k| actor.has_knack(k)) {
+            let options = match knack {
+                Knack::TrafficWarden => g.exits().len(),
+                Knack::Wrestler => 2,
+                Knack::Catfoot | Knack::StayWithMe | Knack::Counterweight | Knack::Opportunist => 0,
+                k if k.uncanny() && k != Knack::Matador => 0,
+                _ => 1,
+            };
+            for choice in (0..options).filter_map(|i| u8::try_from(i).ok()) {
+                orders.push(Command::Talent {
+                    unit,
+                    knack,
+                    at,
+                    choice,
+                });
+            }
+        }
+    }
+    for ally in b
+        .units()
+        .filter(|u| u.side() == Side::Squad && u.id() != unit)
+    {
+        for knack in Knack::PAIRS
+            .into_iter()
+            .filter(|&k| b.paired(unit, ally.id(), k))
+        {
+            if let Ok(choice) = u8::try_from(ally.id().0) {
+                orders.push(Command::Talent {
+                    unit,
+                    knack,
+                    at,
+                    choice,
+                });
+            }
+        }
+    }
     orders
         .into_iter()
-        .filter(|cmd| source(*cmd).is_some_and(|k| actor.has_knack(k)) && open(cmd))
+        .filter(|cmd| source(*cmd).is_some_and(|k| k.shared() || actor.has_knack(k)) && open(cmd))
         .collect()
 }
 
@@ -93,6 +131,37 @@ pub(super) fn way(from: GridPos, at: GridPos, to: GridPos) -> &'static str {
 /// What the preview says below the order's name and cost.
 pub(super) fn note(b: &Battle, command: Command) -> Option<String> {
     Some(match command {
+        Command::Talent {
+            unit,
+            knack,
+            choice,
+            ..
+        } => match knack {
+            Knack::Plumber => "Seal the broken main".into(),
+            Knack::LiveWire => "Restore power to the isolated line".into(),
+            Knack::Locksmith => "Work the lock on two consecutive turns".into(),
+            Knack::Improviser => "One last use of the broken control".into(),
+            Knack::Doorman => "Close the door you just passed through".into(),
+            Knack::FurnitureMover => "Step back and pull the cover with you".into(),
+            Knack::TrafficWarden => "Send this civilian to the chosen exit".into(),
+            Knack::FamiliarFace => "Ask this bystander to follow you".into(),
+            Knack::SteadyVoice => "Calm nearby bystanders for the round".into(),
+            Knack::Wrestler if choice == 1 => "Release your hold".into(),
+            Knack::Wrestler => "Neither of you can move until released".into(),
+            Knack::FiremansLift => "Step onto the tile and lift the patient".into(),
+            Knack::LastOneOut => "Extract with this downed colleague".into(),
+            Knack::Relay => "Transfer the patient directly to this agent".into(),
+            Knack::SecondPairOfHands => "Give this colleague 1 AP".into(),
+            Knack::IOweYou if b.assisting(unit, UnitId(choice.into())) => {
+                "Cancel automatic aid for this partner".into()
+            }
+            Knack::IOweYou => "If they fall, spend banked AP to step towards them".into(),
+            Knack::Leapfrog => "Pass through your partner’s position".into(),
+            Knack::OldRoutine => "Trade turns and keep your remaining AP".into(),
+            Knack::DoubleAct => "Restrain the person your partner is holding".into(),
+            Knack::WithoutAWord => "Your partner spends their AP on this control".into(),
+            _ => "Step here without spending AP".into(),
+        },
         Command::DelayAfter { after, .. } => {
             format!("Act again straight after {}", queue_name(b, after))
         }
@@ -207,6 +276,30 @@ mod tests {
         );
         let battle = battle.with_lineup(lineup);
         BattleSim::new(SimState::mission(map.build(), 1, battle, 0))
+    }
+
+    #[test]
+    fn new_orders_offer_the_right_symbol_and_explanation() {
+        use Knack::{Relay, SecondPairOfHands, Wrestler};
+        let game = street([Wrestler, SecondPairOfHands, Relay]);
+        let b = game.battle().unwrap();
+        let a = b.unit(LEAD).unwrap();
+        for (at, k) in [(cell(3, 2), Wrestler), (cell(1, 2), SecondPairOfHands)] {
+            let cmd = Command::Talent {
+                unit: LEAD,
+                knack: k,
+                at,
+                choice: 0,
+            };
+            assert!(offers(&game, a, at).contains(&cmd));
+            assert_eq!(source(cmd), Some(k));
+            assert!(note(b, cmd).is_some());
+        }
+        assert!(
+            offers(&game, a, cell(1, 2))
+                .iter()
+                .all(|&cmd| source(cmd) != Some(Relay))
+        );
     }
 
     #[test]
