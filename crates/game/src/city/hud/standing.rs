@@ -7,7 +7,7 @@ fn line(name: &str, from: i32, to: i32) -> String {
     let status = match (invitation(from), invitation(to)) {
         (a, b) if a == b => "",
         (_, Some(Stance::Requested)) => " · Friendly",
-        (_, Some(Stance::Uninvited)) => " · Hostile",
+        (_, Some(Stance::Uninvited | Stance::Raid(_))) => " · Hostile",
         (_, None) => " · Neutral",
     };
     format!("{name} {from:+} → {to:+}{status}")

@@ -55,6 +55,7 @@ impl Milestone {
             | CityEvent::GearRecovered { .. }
             | CityEvent::Reissued { .. }
             | CityEvent::CaptivesTaken { .. }
+            | CityEvent::PapersSeized { .. }
             | CityEvent::CaptiveTalked { .. }
             | CityEvent::LiveFindingFiled(_)
             | CityEvent::HeatOrganRecovered(_)

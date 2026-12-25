@@ -4,7 +4,7 @@ mod defence;
 mod orders;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
-    city::{Campaign, CityEvent, Pacing, Payment, prototype_districts},
+    city::{Campaign, CityEvent, Goal, Pacing, Payment, prototype_districts},
     crews::Crew,
     disclosure::{Filing, Route, Support},
     equipment::{Armour, Item},
@@ -13,6 +13,7 @@ use sim::{
     projects::Project,
     prototype_map::WATER_MONOPOLY,
     results::Disclosure,
+    sites::Building,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +37,8 @@ impl Policy {
         }
         city.districts()
             .iter()
+            // A raid can bring an inquiry to a district that still has a case.
+            .filter(|d| city.closed_for(d.id).is_none())
             .filter_map(|d| {
                 let i = city.incident(d.id)?;
                 let host = i.location.building().owner(d.owner);
@@ -126,6 +129,23 @@ enum Variant {
     Raids,
     /// The same, but license whatever the Bureau invented.
     Licensing,
+    /// Raid for gear whenever anyone can be raided, and answer cases on the other days.
+    RaidGear,
+    /// The same, for papers.
+    RaidPapers,
+    /// Raid for gear once a week.
+    RaidWeekly,
+}
+
+impl Variant {
+    fn raids(self, day: u32) -> Option<Goal> {
+        match self {
+            Self::RaidWeekly if day.is_multiple_of(7) => Some(Goal::Gear),
+            Self::RaidGear => Some(Goal::Gear),
+            Self::RaidPapers => Some(Goal::Evidence),
+            _ => None,
+        }
+    }
 }
 
 impl Variant {
@@ -219,6 +239,9 @@ struct Metrics {
     peak_heat: u32,
     damage: u64,
     witnesses: u64,
+    forays: u32,
+    forays_won: u32,
+    foray_heat: u64,
 }
 
 impl Metrics {
@@ -353,6 +376,27 @@ fn sell_findings(city: &mut Campaign, license: bool) -> Result<i64, String> {
     Ok(earned)
 }
 
+/// Where the squad goes today.
+#[derive(Clone, Copy)]
+enum Call {
+    Case(DistrictId),
+    Raid(Building, Goal),
+}
+
+/// The building of whoever likes the Bureau least. The day picks among them, so that a
+/// faction is not always met at one address.
+fn target(city: &Campaign, goal: Goal) -> Option<Building> {
+    let owner = |b: Building| city.district(b.district()).map(|d| b.owner(d.owner));
+    let open: Vec<_> = Building::all()
+        .filter(|&b| city.can_raid(b, goal).is_ok())
+        .filter_map(|b| Some((city.standing(owner(b)?), owner(b)?, b)))
+        .collect();
+    let (_, foe) = open.iter().map(|&(s, f, _)| (s, f)).min()?;
+    let homes: Vec<_> = open.iter().filter(|o| o.1 == foe).map(|o| o.2).collect();
+    let pick = city.day().wrapping_mul(7) % homes.len() as u64;
+    homes.get(pick as usize).copied()
+}
+
 const PRISONER: sim::battle::Captive = sim::battle::Captive {
     unit: sim::turn::UnitId(10),
     kind: sim::battle::UnitKind::Standard,
@@ -473,19 +517,24 @@ fn trial(
         } else if variant == Variant::SkipFourth && day % 4 == 0 && policy.district(&city).is_some()
         {
             m.skipped += 1;
-        } else if let Some(d) = policy.district(&city) {
+        } else if let Some(call) = variant
+            .raids(day)
+            .filter(|_| policy != Policy::Passive)
+            .and_then(|goal| Some(Call::Raid(target(&city, goal)?, goal)))
+            .or_else(|| policy.district(&city).map(Call::Case))
+        {
             let mut attempt = city.clone();
-            let plan = if variant.pre_loadouts() {
-                let ids: Vec<_> = attempt
-                    .roster()
-                    .lineup(attempt.day())
-                    .into_iter()
-                    .flat_map(sim::soldiers::Lineup::members)
-                    .map(|s| s.id)
-                    .collect();
-                attempt.launch_pre_loadouts(d, &ids)
-            } else {
-                attempt.launch(d)
+            let ids: Vec<_> = attempt
+                .roster()
+                .lineup(attempt.day())
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .map(|s| s.id)
+                .collect();
+            let plan = match call {
+                Call::Raid(site, goal) => attempt.raid(site, goal, &ids),
+                Call::Case(d) if variant.pre_loadouts() => attempt.launch_pre_loadouts(d, &ids),
+                Call::Case(d) => attempt.launch(d),
             }
             .map_err(|e| format!("{e:?}"))?;
             let plan = if variant.pre_issue() {
@@ -525,6 +574,9 @@ fn trial(
                 | Variant::Raids
                 | Variant::Sharing
                 | Variant::Licensing
+                | Variant::RaidGear
+                | Variant::RaidPapers
+                | Variant::RaidWeekly
                 | Variant::PreIssue
                 | Variant::PreSpread
                 | Variant::PreCollapse
@@ -556,6 +608,11 @@ fn trial(
                     }
                 } else {
                     m.losses += 1
+                }
+                if matches!(call, Call::Raid(..)) {
+                    m.forays += 1;
+                    m.forays_won += u32::from(report.outcome == Some(Outcome::SquadWon));
+                    m.foray_heat += u64::from(report.heat_added);
                 }
                 m.wounded += report.soldiers.iter().filter(|r| r.wounded()).count() as u32;
                 m.damage += report
@@ -658,7 +715,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -698,6 +755,9 @@ fn main() -> Result<(), String> {
         "raids" => Variant::Raids,
         "sharing" => Variant::Sharing,
         "licensing" => Variant::Licensing,
+        "raid-gear" => Variant::RaidGear,
+        "raid-papers" => Variant::RaidPapers,
+        "raid-weekly" => Variant::RaidWeekly,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -733,6 +793,10 @@ fn main() -> Result<(), String> {
         for &policy in policies {
             let (c, m) = trial(seed, days, policy, pacing, variant)?;
             let standing = c.standings().map(|(_, s)| i64::from(s)).sum::<i64>();
+            let hostile = c
+                .standings()
+                .filter(|&(_, s)| s <= sim::city::HOSTILE)
+                .count();
             let heat = c
                 .districts()
                 .iter()
@@ -842,6 +906,11 @@ fn main() -> Result<(), String> {
                 ("raids_held", m.raids_held.to_string()),
                 ("staff_killed", m.staff_killed.to_string()),
                 ("rooms_wrecked", m.rooms_wrecked.to_string()),
+                ("forays", m.forays.to_string()),
+                ("forays_won", m.forays_won.to_string()),
+                ("foray_heat", m.foray_heat.to_string()),
+                ("hostile", hostile.to_string()),
+                ("papers", c.statements().len().to_string()),
             ];
             if matches!(policies[0], Policy::Routed(_)) {
                 row.extend([

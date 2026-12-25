@@ -52,6 +52,11 @@ pub struct Held {
 }
 
 impl Held {
+    /// Taken from its own post in a raid, rather than sent out by a rival.
+    pub fn is_guard(self) -> bool {
+        self.owner == Some(self.host) && !self.kind.is_horror()
+    }
+
     pub fn places(self) -> u32 {
         if self.large { 2 } else { 1 }
     }
@@ -182,6 +187,8 @@ impl Campaign {
         let held = self.captives.remove(index);
         self.questions.release(id);
         let (owner_standing, payment) = match fate {
+            Fate::Return if held.is_guard() => (0, 0),
+            Fate::Ransom if held.is_guard() => (foray::GUARD_RANSOM_STANDING, held.ransom()),
             Fate::Return if held.talked => (TALKED_RETURN_STANDING, 0),
             Fate::Return => (CAPTIVE_RETURN_STANDING, 0),
             Fate::Ransom if held.crew.is_some() => (0, held.ransom()),

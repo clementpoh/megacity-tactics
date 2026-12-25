@@ -27,8 +27,8 @@ pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
 pub use hud::Bookmarks;
-use hud::{Action, OfficePage, Rack, Screen, Selection};
-use sim::city::{Campaign, CityError, CityEvent, Graft};
+use hud::{Action, Errand, OfficePage, Rack, Screen, Selection};
+use sim::city::{Campaign, CityError, CityEvent, Goal, Graft};
 use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::{Disclosure, Stance};
@@ -448,11 +448,35 @@ fn city_keys(
         }
         return;
     }
+    if let Screen::File(site) = selection.screen {
+        let order = match click {
+            Some(Action::Raid(goal)) => Some(goal),
+            _ => Goal::ALL
+                .into_iter()
+                .zip(DISTRICTS)
+                .find(|&(_, key)| pressed(key))
+                .map(|(goal, _)| goal),
+        };
+        if let Some(goal) = order {
+            city.refusal = city.campaign.can_raid(site, goal).err();
+            if city.refusal.is_none()
+                && let Some(lineup) = city.campaign.roster().lineup(city.campaign.day())
+            {
+                selection.squad = lineup.members().map(|s| s.id).collect();
+                selection.screen = Screen::Squad(Errand::Raid(site, goal));
+            }
+            return;
+        }
+    }
     let mut chosen = None;
+    let mut raid = None;
     let mut click = click;
-    if let Screen::Squad(index) = selection.screen {
+    if let Screen::Squad(errand) = selection.screen {
         if keys.just_pressed(BACK) || click == Some(Action::Back) {
-            selection.screen = Screen::Map;
+            selection.screen = match errand {
+                Errand::Case(_) => Screen::Map,
+                Errand::Raid(site, _) => Screen::File(site),
+            };
             city.refusal = None;
             return;
         }
@@ -485,7 +509,15 @@ fn city_keys(
         }
         chosen = Some(std::mem::take(&mut selection.squad));
         selection.screen = Screen::Map;
-        click = Some(Action::Launch(index));
+        let index = match errand {
+            Errand::Case(index) => Some(index),
+            Errand::Raid(site, goal) => {
+                raid = Some((site, goal));
+                let mut districts = city.campaign.districts().iter();
+                districts.position(|d| d.id == site.district())
+            }
+        };
+        click = index.map(Action::Launch);
     }
     if selection.screen != Screen::Map {
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
@@ -1025,11 +1057,12 @@ fn city_keys(
             || lineup.members().count() > sim::soldiers::STARTING_AGENTS)
     {
         selection.squad = lineup.members().map(|s| s.id).collect();
-        selection.screen = Screen::Squad(index);
+        selection.screen = Screen::Squad(Errand::Case(index));
         city.refusal = None;
         return;
     }
     let plan = match chosen {
+        Some(ids) if let Some((site, goal)) = raid => city.campaign.raid(site, goal, &ids),
         Some(ids) => city.campaign.launch_with_squad(district, &ids),
         None => city.campaign.launch(district),
     };
@@ -1124,7 +1157,7 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
                 },
                 match incident.stance {
                     Stance::Requested => "they asked for us",
-                    Stance::Uninvited => "uninvited",
+                    Stance::Uninvited | Stance::Raid(_) => "uninvited",
                 },
                 days_text(incident.days_left)
             )
@@ -1487,6 +1520,11 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 ),
             }
         }
+        CityEvent::PapersSeized { accused, recipient } => format!(
+            "We hold papers that show {} working against {}",
+            names.name(accused),
+            names.name(recipient)
+        ),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
             Support::SourceProtection => {
@@ -1506,8 +1544,14 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             compensation,
             faction,
             standing,
+            raid,
         } => format!(
-            "Mission in {}: {disclosure:?}, payment +{payment}, heat +{}, cover-up {}, claims {compensation}, standing with {} {}",
+            "{} {}: {disclosure:?}, payment +{payment}, heat +{}, cover-up {}, claims {compensation}, standing with {} {}",
+            if raid.is_some() {
+                "Raid on"
+            } else {
+                "Mission in"
+            },
             location.title(),
             heat_added,
             cover_up_paid,
@@ -1592,6 +1636,9 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::InsufficientFunds => "insufficient funding",
         CityError::CrewBusy => "the restoration crew is already assigned",
         CityError::UnknownDistrict => "no such district",
+        CityError::CaseOpen => "answer the open case there instead",
+        CityError::OnAlert => "its owner is watching for another raid",
+        CityError::NothingToTake => "we can already make everything they keep",
         CityError::NoIncident => "nothing to answer there",
         CityError::DistrictClosed => "a Pax Mutual inquiry keeps us out",
         CityError::MissionUnderway => "a mission is under way",
@@ -2792,6 +2839,66 @@ mod tests {
             .iter(app.world())
             .filter(|n| n.as_str() == name)
             .count()
+    }
+
+    #[test]
+    fn a_raid_starts_from_a_quiet_file_and_survives_a_reload() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("raid.json");
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let screen = |a: &App| a.world().resource::<Selection>().screen;
+        let visible = |a: &mut App, part: &str| hud_text(a).iter().any(|t| t.contains(part));
+        let mut app = reopened(&path);
+        // The first morning has its own case to answer.
+        click(&mut app, Action::Wait);
+        let before = campaign(&app);
+        let quiet = |b: &Building| {
+            before.incident(b.district()).is_none() && before.can_raid(*b, Goal::Gear).is_ok()
+        };
+        let site = Building::all().find(quiet).unwrap();
+        let owner = site.owner(before.district(site.district()).unwrap().owner);
+        app.world_mut().resource_mut::<Selection>().screen = Screen::File(site);
+        app.update();
+        assert!(visible(&mut app, "RAID THIS BUILDING"));
+        assert!(visible(&mut app, "Standing -12   ·   Heat +4   ·   No fee"));
+
+        // Choosing a raid commits nothing until the squad is sent.
+        click(&mut app, Action::Raid(Goal::Gear));
+        assert_eq!(screen(&app), Screen::Squad(Errand::Raid(site, Goal::Gear)));
+        assert!(visible(&mut app, "RAID    /    Take gear"));
+        click(&mut app, Action::Back);
+        assert_eq!(screen(&app), Screen::File(site));
+        assert_eq!(campaign(&app), before);
+        click(&mut app, Action::Raid(Goal::Gear));
+        click(&mut app, Action::Deploy);
+        let plan = campaign(&app).mission().unwrap();
+        assert_eq!(plan.location.building(), site);
+        assert_eq!(plan.context.stance.raid().map(|r| r.goal), Some(Goal::Gear));
+
+        // The raid is still a raid after a reload, and older saves cannot hold one.
+        let mut app = reopened(&path);
+        assert_eq!(campaign(&app).mission(), Some(plan));
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(old["active"]["raid"], "gear");
+        old["version"] = 48.into();
+        let v48 = dir.path().join("v48.json");
+        std::fs::write(&v48, old.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), v48).is_err());
+
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        assert!(battle.raid().is_some());
+        win(&mut battle, false);
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        let mut app = reopened(&path);
+        assert!(campaign(&app).on_alert(owner).is_some());
+        app.world_mut().resource_mut::<Selection>().screen = Screen::File(site);
+        app.update();
+        assert!(visible(&mut app, "ON ALERT"));
+        assert!(!visible(&mut app, "No fee"));
     }
 
     #[test]

@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 48;
+const VERSION: u8 = 49;
+/// First version in which the Bureau can raid a building (ADR 0056).
+const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
 const SPREAD: u8 = 46;
 /// First version whose opening takes nobody and casts a changed worker (ADR 0054).
@@ -110,6 +112,9 @@ struct Attempt {
     start_hash: u64,
     district: u8,
     site: String,
+    /// What a raid on the site went for. `None` for a case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raid: Option<String>,
     task: String,
     team: Option<u8>,
     commands: Vec<Entry>,
@@ -145,6 +150,7 @@ impl Attempt {
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
             site: plan.location.key(),
+            raid: plan.context.stance.raid().map(|r| r.goal.key().into()),
             task: plan.task.name().into(),
             team: plan.team.map(|f| f.0),
             commands: sim
@@ -215,7 +221,14 @@ impl Attempt {
                 .copied()
                 .map(sim::soldiers::SoldierId)
                 .collect();
-            if self.belts {
+            if let Some(goal) = &self.raid {
+                let site = sim::sites::Location::from_key(&self.site).map(|l| l.building());
+                let (site, goal) = site
+                    .zip(sim::city::Goal::from_key(goal))
+                    .filter(|_| version >= FORAYS && self.salvage && self.spread)
+                    .ok_or_else(|| invalid("invalid raid"))?;
+                city.campaign.raid(site, goal, &ids)
+            } else if self.belts {
                 city.campaign.launch_with_squad(district, &ids)
             } else if self.loadouts {
                 city.campaign.launch_pre_belts(district, &ids)
@@ -277,6 +290,7 @@ impl Attempt {
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
+            || plan.context.stance.raid().is_some() != self.raid.is_some()
             || plan.task.name() != self.task
             || plan.team.map(|f| f.0) != self.team
         {

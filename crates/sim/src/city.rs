@@ -32,7 +32,9 @@
 mod bureau;
 pub use bureau::Bench;
 mod captives;
+mod foray;
 pub use captives::*;
+pub use foray::*;
 mod casework;
 pub use casework::Link;
 mod opening;
@@ -73,7 +75,7 @@ use crate::pressure::{self, Conditions, Pressure};
 use crate::projects::Project;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
 use crate::replay::Rng;
-use crate::results::{Disclosure, MissionContext, MissionReport, Stance};
+use crate::results::{Disclosure, MissionContext, MissionReport, Raid, Stance};
 use crate::sites::{Building, Location};
 use crate::soldiers::{Lineup, RECRUIT_COST, Roster, Soldier, SoldierId};
 
@@ -285,6 +287,11 @@ pub enum CityEvent {
         accused: FactionId,
         recipient: FactionId,
     },
+    /// A raid found papers that prove what `accused` did to `recipient`.
+    PapersSeized {
+        accused: FactionId,
+        recipient: FactionId,
+    },
     /// Watching a live creature gave the second finding of its study.
     LiveFindingFiled(LiveFinding),
     /// Items the stores count that did not come back from a mission.
@@ -408,6 +415,7 @@ pub enum CityEvent {
     },
     /// A mission was debriefed.
     MissionDebriefed {
+        raid: Option<Raid>,
         payment: i32,
         location: Location,
         district: DistrictId,
@@ -507,6 +515,12 @@ pub enum CityError {
     NoIncident,
     /// A Pax Mutual inquiry keeps the agency out of the district.
     DistrictClosed,
+    /// The building has a case open. Answer that instead of raiding it.
+    CaseOpen,
+    /// The owner was raided lately and is watching for another.
+    OnAlert,
+    /// The Bureau can already make everything in the strongroom.
+    NothingToTake,
     /// Raiders are at the office door: nothing else can happen until they are dealt with.
     RaidersAtDoor,
     /// A mission is already under way: debrief it first.
@@ -683,6 +697,8 @@ pub struct Campaign {
     records: BTreeMap<Building, SiteRecord>,
     /// Districts under a Pax Mutual inquiry, with the days it has left.
     closed: BTreeMap<DistrictId, u32>,
+    /// Factions the Bureau raided, with the day they let their guard down.
+    alerts: BTreeMap<FactionId, u64>,
     mission: Option<MissionPlan>,
     rng: Rng,
 }
@@ -757,6 +773,7 @@ impl Campaign {
             incidents: BTreeMap::new(),
             records: BTreeMap::new(),
             closed: BTreeMap::new(),
+            alerts: BTreeMap::new(),
             mission: None,
             rng: Rng::new(seed),
         }
@@ -1445,18 +1462,30 @@ impl Campaign {
             });
         }
         let modern = plan.conditions.is_some();
-        let payment = if modern {
+        let raid = plan.context.stance.raid();
+        let account = report.has_testimony().then_some(disclosure);
+        let payment = if raid.is_some() {
+            // Nobody hired us, and nothing was contained.
+            self.pressure.testify(account);
+            0
+        } else if modern {
             self.pressure.resolve(
                 self.victory_fee(),
                 plan.district,
                 plan.task,
                 outcome,
-                report.has_testimony().then_some(disclosure),
+                account,
             )
         } else {
             0
         };
-        self.apply_revelations(plan, outcome);
+        match raid {
+            Some(raid) if outcome == crate::battle::Outcome::SquadWon => {
+                self.collect_haul(plan, raid, &mut events);
+            }
+            Some(_) => {}
+            None => self.apply_revelations(plan, outcome),
+        }
         let payment = payment
             .saturating_add(custody.map_or(0, SpecimenChoice::payment))
             .saturating_add(route.map_or(0, Route::stipend));
@@ -1505,6 +1534,7 @@ impl Campaign {
             },
         );
         events.push(CityEvent::MissionDebriefed {
+            raid,
             payment,
             location: plan.location,
             district: plan.district,

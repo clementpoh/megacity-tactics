@@ -4,6 +4,7 @@ pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
+mod foray;
 mod laboratory;
 mod loadout;
 mod personnel;
@@ -230,6 +231,24 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             signed(standing)
         ),
         MissionDebriefed {
+            raid: Some(_),
+            location,
+            standing,
+            cover_up_paid,
+            compensation,
+            heat_added,
+            ..
+        } => format!(
+            "Armed people from your Bureau broke into {}. Nobody had asked for you. We have doubled the guard at every address we own. Standing {}. The night cost you {cover_up_paid} in cover-up costs, {compensation} in compensation and +{heat_added} district heat.",
+            location.title(),
+            signed(standing)
+        ),
+        PapersSeized { accused, recipient } => format!(
+            "The papers are genuine. {} has been paying people to work against {}. Open Statements at HQ to decide who sees them.",
+            names.name(accused),
+            names.name(recipient)
+        ),
+        MissionDebriefed {
             location,
             standing,
             payment,
@@ -428,6 +447,8 @@ impl Layout {
                     ("ATTEND", SEAL)
                 } else if c.closed_for(d.id).is_some() {
                     ("INQUIRY", SEAL)
+                } else if c.on_alert(owner).is_some() {
+                    ("ON ALERT", SEAL)
                 } else {
                     ("ON FILE", GREEN)
                 };
@@ -516,6 +537,9 @@ impl Layout {
                     );
                 } else {
                     p.spawn(self.label("No open incident here.", 15., INK, false));
+                }
+                if active.is_none() && site != Building::Office {
+                    self.raid_offer(p, city, site, owner);
                 }
                 if let Some(record) = c.record(site) {
                     let result = match record.outcome {
@@ -1240,9 +1264,15 @@ impl Layout {
             Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
             Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
             Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
+            Some(PapersSeized { .. }) => (desk("Evidence office"), "SEIZED"),
             Some(CaptiveTalked { .. }) => (desk("Containment"), "STATEMENT"),
             Some(LiveFindingFiled(_)) => (desk("Laboratory"), "FILED"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
+            Some(MissionDebriefed {
+                faction,
+                raid: Some(_),
+                ..
+            }) => (house(*faction), "PROTEST"),
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),

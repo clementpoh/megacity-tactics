@@ -19,7 +19,7 @@ pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
 pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
-    city::{Campaign, CityEvent, District, Incident},
+    city::{Campaign, CityEvent, District, Goal, Incident},
     disclosure::{
         Filing, PANORAMA_CREDIT, PAX_ASSISTANCE, Route, SENATE_PROTECTION, SENATE_STIPEND, Support,
     },
@@ -40,7 +40,7 @@ const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 pub(super) enum Screen {
     #[default]
     Map,
-    Squad(usize),
+    Squad(Errand),
     Playtests {
         failed: bool,
     },
@@ -48,6 +48,14 @@ pub(super) enum Screen {
     Mail(usize),
     Tour(usize),
     File(Building),
+}
+
+/// What the squad under review is being sent to do.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Errand {
+    /// The case in this district, by its place in the list.
+    Case(usize),
+    Raid(Building, Goal),
 }
 
 #[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
@@ -199,6 +207,8 @@ pub(super) enum Action {
     Back,
     Wait,
     Launch(usize),
+    /// Choose a squad to raid the building on the open file.
+    Raid(Goal),
     News,
     Heat,
     Debrief(Disclosure),
@@ -354,6 +364,10 @@ impl Layout {
                 Some(self.keys.key(Bind::Two).into())
             }
             Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
+            Action::Raid(goal) => Goal::ALL
+                .iter()
+                .position(|&g| g == goal)
+                .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Recipient(route) => Route::RECIPIENTS
                 .iter()
                 .position(|&r| r == route)
@@ -814,7 +828,7 @@ impl Layout {
         } else if let Some(a) = incident {
             let stance = match a.stance {
                 Stance::Requested => "Owner requested assistance",
-                Stance::Uninvited => "Uninvited intervention",
+                Stance::Uninvited | Stance::Raid(_) => "Uninvited intervention",
             };
             format!(
                 "{}   /   {} left",
@@ -880,7 +894,7 @@ impl Layout {
                 let conditions = c.conditions(d.id);
                 let relationship = match sim::city::invitation(standing) {
                     Some(Stance::Requested) => "Friendly",
-                    Some(Stance::Uninvited) => "Hostile",
+                    Some(Stance::Uninvited | Stance::Raid(_)) => "Hostile",
                     None => "Standing",
                 };
                 let owner_line = format!("{label}    /    {relationship} {}", signed(standing));
@@ -944,7 +958,7 @@ impl Layout {
                             a.stance.tolerance()
                         )
                     } else {
-                        "Select a district to review its incident.".into()
+                        "Click any building to open its file or raid it.".into()
                     };
                     p.spawn(self.label(line, 14., MUTED, false));
                 }
@@ -1470,7 +1484,7 @@ pub(super) fn show_city(
         return;
     }
     if let Screen::Squad(i) = selection.screen {
-        ui.squad(&mut commands, &city, i, &selection.squad);
+        ui.squad(&mut commands, &city, &names, i, &selection.squad);
         return;
     }
     if let Screen::Playtests { failed } = selection.screen {

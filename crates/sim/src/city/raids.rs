@@ -51,7 +51,7 @@ pub struct Raiders {
 pub(super) struct Raids {
     /// The first day on which anyone may start planning one.
     from: u64,
-    coming: Option<Raiders>,
+    pub(super) coming: Option<Raiders>,
     /// Papers that raiders carried off. The Bureau remembers the work, but has nothing left
     /// to trade.
     stolen: BTreeSet<Project>,
