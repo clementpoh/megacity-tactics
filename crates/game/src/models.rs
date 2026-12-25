@@ -20,7 +20,7 @@ pub fn required_models() -> Vec<String> {
     use scenery::Scenery;
     let mut names = Actor::ALL.map(|actor| actor.name().to_string()).to_vec();
     names.extend(Scenery::ALL.iter().map(|s| s.base().name().to_string()));
-    names.extend(gear::worn_models().chain(gear::PACKS).map(str::to_string));
+    names.extend(gear::worn_models().map(str::to_string));
     names.push("carbine".to_string());
     names.sort();
     names.dedup();

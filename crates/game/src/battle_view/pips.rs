@@ -191,6 +191,7 @@ pub(super) fn show(
                 *shown = u.armour();
             }
         }
+        let face = Face::of(eye);
         let eye = GlobalTransform::from(*eye);
         let place = |body: &Transform, fall: &UnitFall, lift: f32| {
             let lift = if fall.is_occupied() { 0.4 } else { lift };
@@ -200,6 +201,9 @@ pub(super) fn show(
         for (marker, body, fall, visibility) in &units {
             // A squad agent wears a chevron or a guard's eye there already.
             let unit = battle.unit(marker.0);
+            if unit.is_some_and(|u| u.carrier().is_some()) {
+                continue;
+            }
             let lift = if unit.is_some_and(|u| u.side() == Side::Squad) {
                 0.88
             } else {
@@ -231,10 +235,22 @@ pub(super) fn show(
                 let shown = vitals.get_or_insert_with(|| Vitals::new(Row::Other, 0, 0));
                 shown.symbols.push((Symbol::Window, None));
             }
-            if *visibility != Visibility::Hidden
-                && vitals.is_some()
-                && let Some(at) = place(body, fall, 0.74)
-            {
+            if *visibility == Visibility::Hidden || vitals.is_none() {
+                continue;
+            }
+            let at = if c.down().is_some() {
+                let carried = c.carrier().and_then(|id| {
+                    units
+                        .iter()
+                        .find(|(m, _, _, v)| m.0 == id && **v != Visibility::Hidden)
+                        .map(|(_, carrier, ..)| carrier.translation)
+                });
+                let badge = patient_badge(face, sim.storey(), c.pos(), carried);
+                camera.world_to_viewport(&eye, face.at(badge, 0., 0.2)).ok()
+            } else {
+                place(body, fall, 0.74)
+            };
+            if let Some(at) = at {
                 wanted.insert(Who::Civilian(marker.0), (vitals, at));
             }
         }

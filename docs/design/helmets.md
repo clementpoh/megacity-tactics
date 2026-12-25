@@ -37,9 +37,11 @@ Friends and allies pay less, on the [usual scale](gear-range.md#prices). The sta
 
 Clement suggested on 2026-12-25 that one helmet should use the scout model. The other matches are Claude's. The four shells are in `art/sculta/gear/`, and [`scripts/build_visors.py`](../../scripts/build_visors.py) builds the parts that go over them.
 
+**Only the helmet decides the shape of the head.** The [field uniform](../../crates/game/src/models/gear.rs) used these models for a few hours to tell suits apart. Suits now differ by their plates, coat and bag instead, because a helmet that means a suit can't also show who sees what.
+
 | Helmet | Model | Why it fits |
 | --- | --- | --- |
-| **Standard helmet** | `helmet-patrol` | What the squad already wears |
+| **Standard helmet** | `helmet-patrol` | What the squad has worn from the start |
 | **Range visor** | `helmet-recon`, the scout helmet | It is the scout's helmet, and its narrow slit suits a view that only looks ahead |
 | **Tunnel helmet** | `helmet-ember` | A broad brim and a ridged top, like a miner's hard hat, with a small mirror under each side of the brim |
 | **Listening headset** | `helmet-iris` | It has a large disc over one ear |

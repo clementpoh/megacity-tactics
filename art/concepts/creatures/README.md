@@ -51,3 +51,11 @@ Append `actions` to the Bulwark capture for a block and a collapse, or to the la
 | [Stoker B](stoker-states-v1-agy.jpg) | [Heat and steam](stoker-states.txt) | [Generation](stoker-states-v1-agy.json) |
 | [Gold plates](bulwark-gold-v1-local.png) | Local colour study | [Retouch](bulwark-gold-v1-local.json) |
 | [Lineup](lineup-v1-local.jpg) | Local comparison sheet | [Layout](lineup-v1-local.json) |
+
+## Act One studies
+
+Both are visual proposals for the [draft roster](../../../docs/design/enemies.md#shape-of-the-roster). Neither has a playable unit, model or animation.
+
+**[Afterimage](../afterimages-v1-agy.jpg)** · [brief](../afterimages.txt). A dark commuter remains at the tram stop. The raised hand and the paving crossing the coat work at portrait size. The copper offset is hard to see and the bystander looking away could be anyone. Try one displaced shoulder and heel against a bright floor, then compare with a civilian and a Window from above.
+
+**[Murmuration](../murmurations-v1-agy.jpg)** · [brief](../murmurations.txt). The garden bird's crest and sea-green wings survive the change. From above the broken ribbon over the terraces reads more clearly than a single bird. Check a small flock over a busy walkway before choosing its scale. Keep the ground and neighbouring units visible between wing beats.

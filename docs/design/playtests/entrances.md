@@ -24,6 +24,23 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **Proposals.** The nave already has tall columns and rows of pews, so it can wait.
 
+## Lift approaches, 25 December 2026
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/inlays 1280 720 inlays`. The capture order below includes the front and service wing of each site. Each wing gives three views, so 8 × 2 × 3 = 48 frames. Check the deployment camera first. The marks are flush with the paving and carry no gameplay meaning.
+
+| Capture pair | Area | What to look for |
+| --- | --- | --- |
+| 00–01 | Observatory | Gold orbit and a pale satellite on midnight blue |
+| 02–03 | Security | White checkpoint stripes with brass bars |
+| 04–05 | Studio | A white waveform across turquoise |
+| 06–07 | Transmission | Aerial marks on dark slate |
+| 08–09 | Access | Twin ivory ribs on blue grey |
+| 10–11 | Assembly halls | Riveted red panels with a pale diamond |
+| 12–13 | Excavation | Brass tracks on timber sleepers, surrounded by pale cut stone |
+| 14–15 | Plaza | Terracotta flowers on ivory |
+
+The overlay hides the middle of the lane. The waveform and orbit still read in the exposed tiles. The two Caisson approaches needed more than the central mark. Pale stone now separates Excavation from the dark workshop floor in both wings. The Access and Plaza stalls still look alike in reverse. This was a visual inspection, with no player recognition scores.
+
 ## Field notes
 
 | Area | At deployment | What the wider views add |

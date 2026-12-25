@@ -1,6 +1,8 @@
 //! Presentation-only playback of grid steps. Logical positions still come from the battle.
 
+pub(crate) mod hands;
 mod idle;
+pub(crate) mod passenger;
 pub(crate) use idle::Bystander;
 mod stance;
 pub(crate) use stance::{Stance, rig};
@@ -78,6 +80,7 @@ const VENT_SECONDS: f32 = 0.68;
 
 #[derive(Default)]
 pub(crate) struct CombatCue {
+    pub(crate) gesture: Option<hands::Gesture>,
     pub(crate) creature: Option<CreatureAction>,
     pub(crate) swing: Option<UnitId>,
     /// Victim and HP immediately before this impact.
@@ -100,6 +103,9 @@ impl CombatCue {
     }
 
     fn duration(&self) -> f32 {
+        if let Some(g) = self.gesture {
+            return g.seconds();
+        }
         let strike = if matches!(self.creature, Some(CreatureAction::Vent(_))) {
             VENT_SECONDS
         } else if self.shot.is_some() {
@@ -167,6 +173,7 @@ impl CombatPlayback {
         // A swing waits for the unit to finish its displayed walk into reach.
         if self.pending.front().is_some_and(|cue| {
             !matches!(cue.creature, Some(CreatureAction::Vent(id)) if walking(id))
+                && !cue.gesture.is_some_and(|g| walking(g.unit))
                 && !cue.swing.is_some_and(&walking)
                 && !cue.shot.and_then(|s| s.wait_for).is_some_and(walking)
         }) {
@@ -931,6 +938,7 @@ mod tests {
 
     fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
         CombatCue {
+            gesture: None,
             creature: None,
             swing: Some(shooter),
             recoil: Some((target, 10)),
@@ -1005,6 +1013,7 @@ mod tests {
     #[test]
     fn a_melee_cue_still_plays_the_swing() {
         let playback = playing(CombatCue {
+            gesture: None,
             creature: None,
             swing: Some(UnitId(1)),
             recoil: Some((UnitId(2), 10)),

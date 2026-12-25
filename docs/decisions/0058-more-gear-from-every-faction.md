@@ -54,4 +54,4 @@ Details that Claude chose while building. Clement has not confirmed them:
 - Campaigns saved before version 59 load as before, and can buy the new items once they go on. The items for friends came in version 64.
 - The equipment screen lists the items for friends from the first day, with the standing they need, so the player knows what a friendship is worth.
 - Scripted campaigns never buy gear, so nothing here is measured for balance.
-- The pictures are stand-ins until they are [painted](../../art/equipment/README.md#still-to-paint).
+- The first nine item pictures are now [painted](../../art/equipment/README.md#the-equipment-screen).
