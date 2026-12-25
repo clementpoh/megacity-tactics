@@ -380,11 +380,16 @@ impl Campaign {
     }
 
     fn quote(&self, item: Item) -> Result<(makers::Maker, i32), CityError> {
+        self.on_sale(item, self.price(item))
+    }
+
+    /// A seller's `terms` for one more `item`, if the Bureau can order today and could run
+    /// short of it. `None` is a seller who has none.
+    fn on_sale<T>(&self, item: Item, terms: Option<T>) -> Result<T, CityError> {
         self.office_available()?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
-        self.price(item).ok_or(CityError::NotForSale)
+        terms
+            .filter(|_| self.supply(item) != Supply::Unlimited)
+            .ok_or(CityError::NotForSale)
     }
 
     fn afford(&self, price: i32) -> Result<i32, CityError> {
@@ -406,11 +411,7 @@ impl Campaign {
     /// Whether the Ferrymen can supply one more `item` today, and what it costs. They ask
     /// nothing about standing, and give nobody a friend's price.
     pub fn can_smuggle(&self, item: Item) -> Result<i32, CityError> {
-        self.office_available()?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
-        self.afford(makers::market_price(item).ok_or(CityError::NotForSale)?)
+        self.afford(self.on_sale(item, makers::market_price(item))?)
     }
 
     /// Buy one more from the Ferrymen, the way round a maker who refuses (ADR 0053).

@@ -1,8 +1,9 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
-use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
+use crate::equipment::{Armour, Item, MainWeapon, Secondary};
 use crate::grid::FactionId;
 use crate::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
 use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
+use crate::wares;
 
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 /// The one item that each faction sells to anybody costs the same (ADR 0058).
@@ -87,36 +88,7 @@ impl Maker {
 
 /// Who made the one in the Bureau's stores, or `None` for an empty slot.
 pub fn maker(item: Item) -> Option<Maker> {
-    Some(match item {
-        Item::Main(
-            MainWeapon::Carbine
-            | MainWeapon::MarksmanRifle
-            | MainWeapon::Shotgun
-            | MainWeapon::HeavyGun,
-        )
-        | Item::Secondary(Secondary::Pistol)
-        | Item::Armour(Armour::Vest) => Maker::Greaves,
-        Item::Main(MainWeapon::CellCarbine)
-        | Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton | Secondary::RiotShield)
-        | Item::Belt(_, Belt::FlashCanister) => Maker::Pax,
-        Item::Secondary(Secondary::SedativePistol)
-        | Item::Belt(_, Belt::FieldStim | Belt::Tonic)
-        | Item::Backpack(Backpack::MedicalPack) => Maker::Amarant,
-        Item::Backpack(Backpack::Jammer | Backpack::SpotterDrone)
-        | Item::Belt(_, Belt::DecoySpeaker) => Maker::Panorama,
-        Item::Secondary(Secondary::Loudhailer) | Item::Belt(_, Belt::GagOrder) => Maker::Senate,
-        Item::Belt(_, Belt::SpareCell | Belt::GasCanister) => Maker::Wellspring,
-        Item::Belt(_, Belt::FoamCanister | Belt::WaterCanister) => Maker::Conservancy,
-        Item::Armour(Armour::WatchersCoat) | Item::Belt(_, Belt::WardingChalk) => Maker::Skyward,
-        Item::Secondary(Secondary::Knife | Secondary::Hammer)
-        | Item::Armour(Armour::Plate)
-        | Item::Belt(_, Belt::BreachingCharge | Belt::ShapedCharge) => Maker::Caisson,
-        Item::Armour(Armour::Composite | Armour::SealedSuit | Armour::BulwarkPlate)
-        | Item::Belt(_, Belt::SteamCanister) => Maker::Bureau,
-        Item::Armour(Armour::None) | Item::Belt(_, Belt::None) | Item::Backpack(Backpack::None) => {
-            return None;
-        }
-    })
+    wares::maker(item)
 }
 
 /// Who made the one a patrol carries. Its sealed suits are the Conservancy's, because the
@@ -131,17 +103,7 @@ pub fn patrol_maker(item: Item) -> Option<Maker> {
 /// Funds for one more, or `None` if nobody sells it: basic issue is free and the Bureau
 /// makes its own patterns. Some of it only goes to friends (`Campaign::price`).
 pub fn price(item: Item) -> Option<i32> {
-    let sold = maker(item)? != Maker::Bureau;
-    let price = match item {
-        _ if item.is_open_range() => PRICE,
-        _ if item.is_for_friends() => FRIENDS_PRICE,
-        Item::Belt(_, Belt::FieldStim) => STIM_PRICE,
-        Item::Belt(..) => CHARGE_PRICE,
-        Item::Backpack(_) => PACK_PRICE,
-        Item::Main(MainWeapon::CellCarbine) => CELL_PRICE,
-        _ => PRICE,
-    };
-    (sold && item.stock().is_some()).then_some(price)
+    wares::price(item)
 }
 
 /// Funds for one more from the Ferrymen, who deal in scarce guns and plate, or `None` for
