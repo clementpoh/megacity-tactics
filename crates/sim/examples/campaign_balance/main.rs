@@ -7,7 +7,7 @@ use sim::{
     city::{Campaign, CityEvent, Goal, Pacing, Payment, prototype_districts},
     crews::Crew,
     disclosure::{Filing, Route, Support},
-    equipment::{Armour, Item},
+    equipment::{Armour, Backpack, Item},
     headquarters::{Order, Room, RoomStatus},
     heat::DistrictId,
     projects::Project,
@@ -135,6 +135,8 @@ enum Variant {
     RaidPapers,
     /// Raid for gear once a week.
     RaidWeekly,
+    /// Two agents wear the field medical packs the Bureau starts with.
+    Packs,
 }
 
 impl Variant {
@@ -493,6 +495,14 @@ fn trial(
         if (variant.staffed() && !saving) || studies {
             m.research += study_and_equip(&mut city)?;
         }
+        if variant == Variant::Packs {
+            let members = city.roster().members().iter();
+            let ids: Vec<_> = members.map(|m| m.soldier.id).collect();
+            for id in ids {
+                // The stores refuse once both are out, and the rest go without.
+                let _ = city.equip(id, Item::Backpack(Backpack::MedicalPack));
+            }
+        }
         if matches!(variant, Variant::Sharing | Variant::Licensing) {
             m.traded += sell_findings(&mut city, variant == Variant::Licensing)?;
         }
@@ -577,6 +587,7 @@ fn trial(
                 | Variant::RaidGear
                 | Variant::RaidPapers
                 | Variant::RaidWeekly
+                | Variant::Packs
                 | Variant::PreIssue
                 | Variant::PreSpread
                 | Variant::PreCollapse
@@ -758,6 +769,7 @@ fn main() -> Result<(), String> {
         "raid-gear" => Variant::RaidGear,
         "raid-papers" => Variant::RaidPapers,
         "raid-weekly" => Variant::RaidWeekly,
+        "packs" => Variant::Packs,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
