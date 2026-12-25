@@ -236,5 +236,5 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 - Whether Ferrymen who can be ignored are a welcome rest or a wasted mission. If they are too easy, put the crate nearer the objective, or have them react from further away.
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
 - Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.
-- Whether the paintings agreed on 2026-12-25 change the clothes. The [prompts](../../art/concepts/armed-groups/README.md) are written.
+- Whether the paintings agreed on 2026-12-25 change the clothes. The [line-up](../../art/concepts/armed-groups/README.md#line-up-v1) is painted; its greyscale and overhead checks are not done.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.
