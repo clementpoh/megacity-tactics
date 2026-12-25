@@ -101,6 +101,7 @@ pub(crate) fn show_surround(
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let palette = &assets.fittings.palette;
     let mat = match site.area().architecture() {
+        _ if site.building() == sim::sites::Building::Reserve => assets.fittings.finish.clone(),
         Works if site.area() == Area::Tunnels => palette.vault(),
         Civic if site.floor() < 0 => palette.vault(),
         Works if matches!(site.area(), Area::Control | Area::Substation) => {
@@ -219,9 +220,11 @@ pub(crate) fn show_surround(
             threshold(&mut base, site, owner);
             traces::incident(&mut base, site, task);
         }
+        let mut lit = Batch::enamel();
         edge(
             &mut base,
             &mut high,
+            &mut lit,
             site,
             gate,
             i,
@@ -243,6 +246,17 @@ pub(crate) fn show_surround(
                     visible(n),
                 ));
             }
+        }
+        for (_, mesh) in lit.surfaces() {
+            let n = Some(radial(yaw));
+            commands.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(assets.fittings.junction.lit.clone()),
+                transform,
+                Edge(n),
+                visible(n),
+                bevy::light::NotShadowCaster,
+            ));
         }
         if let Some(lamps) = &lamps {
             let n = Some(radial(yaw));
@@ -491,7 +505,15 @@ fn lift_bank(m: &mut Batch, site: Location, gate: f32) {
         }
     }
 }
-fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: u32, address: u32) {
+fn edge(
+    base: &mut Batch,
+    high: &mut Batch,
+    lit: &mut Batch,
+    site: Location,
+    gate: f32,
+    quarter: u32,
+    address: u32,
+) {
     let north = quarter == 0;
     let hue = tiles::trim(site.area());
     let wall = if site.floor() < 0 {
@@ -508,7 +530,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             | Area::Reservoir
             | Area::Treatment
             | Area::Control
-    ) {
+    ) || (site.building() == sim::sites::Building::Reserve && site.floor() > 0)
+    {
         residence::skyline(high);
     } else if site.area() == Area::Market {
         market::sky(high);
@@ -573,6 +596,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if site.building() == sim::sites::Building::Reserve {
+                reserve::bay(base, high, lit, p, site.area(), j, quarter);
             } else if matches!(site.area(), Area::Control | Area::Substation) {
                 wellspring::bay(base, high, p, site.area());
             } else if matches!(site.area(), Area::Reservoir | Area::Treatment) {
