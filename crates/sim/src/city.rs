@@ -47,6 +47,8 @@ pub use service::{
 };
 mod questioning;
 pub use questioning::*;
+mod lender;
+pub use lender::*;
 mod sharing;
 pub use sharing::*;
 mod raids;
@@ -292,6 +294,21 @@ pub enum CityEvent {
         accused: FactionId,
         recipient: FactionId,
     },
+    /// The Bureau paid back what it borrowed.
+    LoanRepaid {
+        amount: i32,
+    },
+    /// The Bureau could not pay on the day. The loan is what it owes now.
+    LoanMissed {
+        loan: Loan,
+        /// Whether the Tallymen will come about it.
+        collectors: bool,
+    },
+    /// Something points from Evenhand to the Tallymen.
+    LenderTrace(Trace),
+    LenderProven,
+    /// The city learned that the Bureau knew and said nothing.
+    LenderSecretOut,
     /// Watching a live creature gave the second finding of its study.
     LiveFindingFiled(LiveFinding),
     /// Items the stores count that did not come back from a mission.
@@ -461,6 +478,10 @@ pub enum CityError {
     NoCell,
     /// No such captive, or that choice is not open for it.
     NoCaptive,
+    /// Evenhand has nothing to offer, or the Bureau owes it nothing.
+    NoLoan,
+    /// The lender's link to the Tallymen is not proven, or has been dealt with.
+    NoVerdict,
     /// Someone has already given us everything this captive could.
     NothingToLearn,
     /// A creature is watched only once its body has been studied.
@@ -686,6 +707,7 @@ pub struct Campaign {
     captives: Vec<Held>,
     raids: raids::Raids,
     questions: questioning::Questions,
+    lender: lender::Lender,
     next_captive: u32,
     creatures: crate::catalogue::Files,
     milestones: BTreeMap<Milestone, u64>,
@@ -762,6 +784,7 @@ impl Campaign {
             captives: Vec::new(),
             raids: raids::Raids::default(),
             questions: questioning::Questions::default(),
+            lender: lender::Lender::default(),
             next_captive: 0,
             creatures: Default::default(),
             milestones: BTreeMap::new(),
@@ -1228,7 +1251,7 @@ impl Campaign {
         } else {
             plan.issue = self.issue_for(plan);
             plan.crew = self.employer(plan).and_then(|client| {
-                Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
+                self.hire_against(client, plan.context.district_owner, plan.seed)
             });
         }
         plan.salvage = true;
@@ -1435,6 +1458,7 @@ impl Campaign {
             Vec::new()
         };
         self.collect_clue(plan, outcome, &mut events);
+        self.read_lender(plan, report, &mut events);
         // Consume yesterday's offer only after all refusal paths. Queue today's
         // separately so a Senate brief can never shield its own filing.
         let previous = self.support.take();
@@ -1553,6 +1577,7 @@ impl Campaign {
                         district: plan.district,
                         funding_cut: cut,
                     });
+                    self.secret_out(&mut events);
                 }
                 Fallout::Inquiry => {
                     self.closed.insert(plan.district, INQUIRY_DAYS);
@@ -1690,6 +1715,7 @@ impl Campaign {
         }
 
         self.settle_accounts(&mut events);
+        self.collect_loan(&mut events);
         self.hold_up_work();
         self.advance_raids(&mut events);
 

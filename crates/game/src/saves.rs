@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 51;
+const VERSION: u8 = 52;
+/// First version in which Evenhand lends to the Bureau (ADR 0053).
+const LENDER: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -397,6 +399,40 @@ enum SavedPayment {
     Licence,
 }
 
+/// An order about the lender.
+#[derive(Clone, Copy)]
+pub(crate) enum Deal {
+    Borrow,
+    Repay,
+    Settle(sim::city::Verdict),
+}
+
+impl Deal {
+    pub fn carry_out(self, c: &mut sim::city::Campaign) -> Result<(), sim::city::CityError> {
+        match self {
+            Self::Borrow => c.borrow(),
+            Self::Repay => c.repay(),
+            Self::Settle(verdict) => c.settle_lender(verdict),
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Borrow => "borrow",
+            Self::Repay => "repay",
+            Self::Settle(verdict) => verdict.key(),
+        }
+    }
+
+    fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "borrow" => Some(Self::Borrow),
+            "repay" => Some(Self::Repay),
+            _ => sim::city::Verdict::from_key(key).map(Self::Settle),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -437,6 +473,8 @@ enum Decision {
     EndLease(String),
     /// Let raiders take what they came for.
     StandAside,
+    /// Borrow, repay, or what to do with the proof about the lender.
+    Lender(String),
     /// A finding's number, and the faction it went to.
     Share {
         finding: String,
@@ -824,6 +862,13 @@ impl Journal {
                         .map_err(|_| invalid("invalid lease"))?;
                     continue;
                 }
+                Decision::Lender(key) => {
+                    let deal = Deal::from_key(key).filter(|_| self.version >= LENDER);
+                    if !deal.is_some_and(|deal| deal.carry_out(&mut city.campaign).is_ok()) {
+                        return Err(invalid("invalid business with the lender"));
+                    }
+                    continue;
+                }
                 Decision::StandAside => {
                     let taken = city.campaign.stand_aside();
                     city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
@@ -990,6 +1035,11 @@ impl Slot {
     }
     pub fn stand_aside(&mut self) {
         self.journal.history.push(Decision::StandAside);
+    }
+    pub fn deal(&mut self, deal: Deal) {
+        self.journal
+            .history
+            .push(Decision::Lender(deal.key().into()));
     }
     pub fn share(
         &mut self,
@@ -1367,5 +1417,16 @@ mod tests {
         let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
         sim.resume(plan, &new, &walk[..1]);
         assert!(sim.refusal().is_some());
+    }
+
+    #[test]
+    fn every_deal_with_the_lender_has_its_own_name_in_a_journal() {
+        let verdicts = sim::city::Verdict::ALL.map(Deal::Settle);
+        let deals = [Deal::Borrow, Deal::Repay].into_iter().chain(verdicts);
+        let mut names = std::collections::BTreeSet::new();
+        for deal in deals {
+            assert!(names.insert(deal.key()));
+            assert_eq!(Deal::from_key(deal.key()).map(Deal::key), Some(deal.key()));
+        }
     }
 }

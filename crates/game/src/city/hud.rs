@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
+pub(super) use files::{board, bureau, lender, live_finding, raid, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Goal, Incident},
@@ -79,6 +79,7 @@ pub(super) enum OfficePage {
     },
     Captives(usize),
     Statements(usize),
+    Lender,
     Memorial(usize),
     Inspectors,
     Catalogue(files::Topic),
@@ -188,6 +189,10 @@ pub(super) enum Action {
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Question(sim::city::CaptiveId),
     Statements,
+    Lender,
+    Borrow,
+    Repay,
+    Expose(sim::city::Verdict),
     UseStatement(sim::city::StatementId, sim::city::StatementUse),
     Returnees,
     ScreenPatients,
@@ -1583,6 +1588,10 @@ pub(super) fn show_city(
         }
         if let OfficePage::Statements(index) = selection.office {
             ui.statements(&mut commands, &city.campaign, &names, index);
+            return;
+        }
+        if selection.office == OfficePage::Lender {
+            ui.lender(&mut commands, &city, &names);
             return;
         }
         if selection.office == OfficePage::Returnees

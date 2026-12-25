@@ -177,6 +177,23 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Evenhand loans on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#a-respectable-front-evenhand-household-credit)
+
+Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way. `loans` takes every loan offered. Everything else is the same as `team`.
+
+| | Defeat rate | Loans | Missed days | Days in debt per campaign | Mean final funds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `team` | 283 / 2,344 = 12.1% | 0 | 0 | 17.1 | −258 |
+| `loans` | 231 / 2,344 = 9.9% | 106 | 271 | 15.6 | −232 |
+
+**A loan helps, probably by paying for another agent.** The gap is about 2.4 standard errors if every mission is independent, which they are not, so treat it as likely and not proven.
+
+**The script is a poor borrower.** It never holds money back for the day, so each loan is missed 2.6 times on average. The figures say little about someone who plans to repay.
+
+**The link proves itself early when nobody stops the collectors.** In `team`, 54 of 96 campaigns had two pieces of evidence, by day 10 at the median. The script never questions a Tallyman and never rescues the person they take, so a player will find different evidence at a different pace. None of the three choices has been measured.
+
 ## Sumpers on 2026-12-25
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#sumpers)

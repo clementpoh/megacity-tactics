@@ -52,7 +52,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread pre-collapse research sharing licensing bureau captives raids raid-gear raid-papers raid-weekly packs
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread pre-collapse research sharing licensing bureau captives raids raid-gear raid-papers raid-weekly packs loans
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -74,6 +74,7 @@ python3 scripts/test_summarize_campaign.py
 | `licensing` | As `sharing`, but license the Bureau's own inventions instead of selling them. |
 | `packs` | As `team`, with the two [medical packs](../equipment.md#what-you-can-play) in the stores worn by two agents. They treat a neighbour who is missing 4 HP or more, before anything but first aid. |
 | `raid-weekly` | As `team`, and [raid](../campaign.md#raids) for gear on every seventh day. |
+| `loans` | As `team`, and take every [loan](../armed-groups.md#a-respectable-front-evenhand-household-credit) that Evenhand offers. |
 | `raid-gear`, `raid-papers` | As `team`, and raid for gear or evidence whenever a building can be raided, before answering any case. |
 | `pre-collapse` | Keep sturdy furniture and glass, and raised floors that never fall ([ADR 0055](../../decisions/0055-collapse-and-easy-breaking.md)). The other `pre-` variants do the same. |
 | `pre-spread` | Start every squad in the old packed block instead of [spaced pairs](../soldiers.md#deployment-size). The other `pre-` variants do the same. |
