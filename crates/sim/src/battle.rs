@@ -801,6 +801,11 @@ pub enum Command {
         unit: UnitId,
         to: GridPos,
     },
+    /// An enemy's standard shot at the drone that `owner` has up (ADR 0058).
+    ShootDrone {
+        unit: UnitId,
+        owner: UnitId,
+    },
     /// Mark a doorway that no horror may cross (ADR 0058).
     Chalk {
         unit: UnitId,
@@ -1518,6 +1523,10 @@ impl Battle {
             Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
                 Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
             }
+            Command::ShootDrone { unit, owner } => {
+                let at = *self.drones.get(&owner)?;
+                Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
+            }
             Command::Attack { unit, target } | Command::Subdue { unit, target } => {
                 let victim = self.unit(target)?;
                 let (from, at) = self.unit(unit)?.contact(grid, victim)?;
@@ -1844,6 +1853,9 @@ impl Battle {
             }
             Command::Gag { unit, civilian } => self.gag(grid, effects, unit, civilian),
             Command::Fly { unit, to } => self.fly(grid, effects, unit, to),
+            Command::ShootDrone { unit, owner } => {
+                self.shoot_drone(grid, effects, unit, owner, roll)
+            }
             Command::Chalk { unit, at } => self.mark_doorway(grid, effects, unit, at),
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),

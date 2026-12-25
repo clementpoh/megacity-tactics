@@ -218,11 +218,13 @@ impl Backpack {
         Self::SpotterDrone,
     ];
 
-    /// Times it can be used in one mission. Zero for a pack that never runs out.
+    /// Times it can be used in one mission. A drone flies as often as its owner likes, and has
+    /// one until it is shot down. Zero for a pack that never runs out.
     pub fn uses(self) -> u8 {
         match self {
             Self::MedicalPack => PACK_USES,
-            Self::None | Self::Jammer | Self::SpotterDrone => 0,
+            Self::SpotterDrone => 1,
+            Self::None | Self::Jammer => 0,
         }
     }
 }

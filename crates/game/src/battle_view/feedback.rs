@@ -203,6 +203,16 @@ impl Pending {
                 Event::TerrainMiss { at, .. } => {
                     destination = Some((at, ShotEnd::Miss(UnitKind::Standard)))
                 }
+                Event::ShotDrone { at, down, .. } => {
+                    destination = Some((
+                        at,
+                        if down {
+                            ShotEnd::Unit(UnitKind::Standard)
+                        } else {
+                            ShotEnd::Miss(UnitKind::Standard)
+                        },
+                    ))
+                }
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
@@ -358,6 +368,7 @@ impl Pending {
                 Some(unit)
             }
             Command::ShootRail { unit, .. }
+            | Command::ShootDrone { unit, .. }
             | Command::TerrainShot { unit, .. }
             | Command::ShootPart { unit, .. } => {
                 if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {

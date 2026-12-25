@@ -1,8 +1,10 @@
 //! Panorama's spotter drone (ADR 0058). It flies out from its owner, hovers, and shows the
 //! squad everything around it until the owner's next turn. Nobody can shoot from what it
-//! sees: it is information, not a line of fire.
+//! sees: it is information, not a line of fire. Armed people who see it and no agent shoot at
+//! it, and a drone that is hit is broken for the rest of the mission.
 use super::*;
 use crate::equipment::Backpack;
+use crate::ranged::ShotMode;
 
 pub const FLY_AP: u16 = 2;
 /// Steps it can fly from its owner, through open cells on one level.
@@ -17,7 +19,7 @@ impl Battle {
     /// Every cell that `id` could send a drone to. AP is not checked.
     pub fn drone_reach(&self, grid: &TileGrid, id: UnitId) -> Vec<GridPos> {
         self.unit(id)
-            .filter(|u| u.backpack() == Backpack::SpotterDrone)
+            .filter(|u| u.backpack() == Backpack::SpotterDrone && u.pack_uses > 0)
             .map_or_else(Vec::new, |u| grid.foam_reach(u.pos, DRONE_RANGE))
     }
 
@@ -29,7 +31,10 @@ impl Battle {
         to: GridPos,
     ) -> Result<(), BattleError> {
         let (from, left) = self.terrain_actor(id, FLY_AP * UNITS_PER_AP)?;
-        if self.unit(id).map(Unit::backpack) != Some(Backpack::SpotterDrone) {
+        if !self
+            .unit(id)
+            .is_some_and(|u| u.backpack() == Backpack::SpotterDrone && u.pack_uses > 0)
+        {
             return Err(BattleError::Unavailable);
         }
         if !grid.in_bounds(to) {
@@ -47,6 +52,39 @@ impl Battle {
         self.set_ap(id, left);
         self.drones.insert(id, to);
         e.events.push(Event::Flew { unit: id, to });
+        Ok(())
+    }
+
+    /// A standard shot at `owner`'s drone. Any hit breaks it, whatever the gun does. The pack
+    /// keeps the damage, so it is still broken if someone else picks it up.
+    pub(super) fn shoot_drone(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        owner: UnitId,
+        roll: AttackRoll,
+    ) -> Result<(), BattleError> {
+        self.require_up(id)?;
+        self.require_active(id)?;
+        if self.unit(id).is_none_or(|u| u.side != Side::Enemy) {
+            return Err(BattleError::FriendlyFire);
+        }
+        let at = *self.drones.get(&owner).ok_or(BattleError::Unavailable)?;
+        self.fire(grid, e, id, at, Some(ShotMode::Standard), None)?;
+        let down = roll == AttackRoll::Hit;
+        if down {
+            self.drones.remove(&owner);
+            if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == owner) {
+                u.pack_uses = 0;
+            }
+        }
+        e.events.push(Event::ShotDrone {
+            attacker: id,
+            owner,
+            at,
+            down,
+        });
         Ok(())
     }
 

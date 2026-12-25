@@ -282,7 +282,7 @@ impl Item {
                 Command::Fly { to, .. } if self.enabled => {
                     aim.landing = Some(to);
                     aim.text = Some(format!(
-                        "{} · Shows the squad all it can see from there\nUntil this agent’s next turn · Nobody can shoot from it",
+                        "{} · Shows the squad all it can see from there\nUntil this agent’s next turn · Gunmen can shoot it down",
                         self.title()
                     ));
                 }

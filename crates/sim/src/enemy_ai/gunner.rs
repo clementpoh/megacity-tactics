@@ -3,7 +3,7 @@
 use super::*;
 use crate::battle::TURN_UNITS;
 use crate::fog::{Facing, in_front_arc};
-use crate::ranged::{Cover, ShotMode, chance_from, cover_against};
+use crate::ranged::{Cover, ShotMode, chance_from, cover_against, sight, terrain_chance};
 use crate::turn::UnitId;
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -108,6 +108,30 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         orders.push(Command::Watch { unit: id });
     }
     Some(orders)
+}
+
+/// A shot at a drone it sees, by an armed person who sees no agent. It fires from where it
+/// stands, at the likeliest one. Creatures do not know what a drone is, and a Window is one.
+///
+/// A plan takes every shot as a hit, so it holds one for each drone.
+pub(super) fn swat(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
+    let me = battle.unit(id).filter(|me| !me.kind().is_horror())?;
+    if visible_enemies(grid, battle, id, me.side())
+        .next()
+        .is_some()
+    {
+        return None;
+    }
+    if battle.ap_units(id) < ShotMode::Standard.ap_units(me.weapon()?) {
+        return None;
+    }
+    let (_, owner) = battle
+        .drones()
+        .filter(|&(_, at)| sight(grid, me, at).is_ok())
+        .filter_map(|(owner, at)| Some((terrain_chance(me, at)?, owner)))
+        .filter(|&(chance, _)| chance >= MIN_SHOT)
+        .max_by_key(|&(chance, owner)| (chance, std::cmp::Reverse(owner)))?;
+    Some(Command::ShootDrone { unit: id, owner })
 }
 
 /// A drilled gunman or a hired guard who has only heard about the squad faces that way and

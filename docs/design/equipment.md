@@ -47,7 +47,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Warding chalk | 1 AP: no horror walks through a doorway for 2 rounds. +1 spread | None. 30 funding each, friends only |
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
-| | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | None. 30 funding each, friends only |
+| | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | Any hit breaks it for the mission. 30 funding each, friends only |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
