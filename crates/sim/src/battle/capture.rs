@@ -84,10 +84,8 @@ impl Battle {
             });
             return Ok(());
         }
-        if !already_down {
-            if impact > 0 || takedown {
-                self.assist(id, target);
-            }
+        if !already_down && (impact > 0 || takedown) {
+            self.assist(id, target);
         }
         if !already_down && !takedown {
             let damage = hp.min(self.soak(target, impact, effects));
