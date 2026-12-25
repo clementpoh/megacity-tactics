@@ -236,6 +236,8 @@ Built-in pools and the Reservoir ward service channels have a bed at −0.090, w
 
 Spilled water uses a thin overlay centred at 0.220. Bursting a main leaves the original paving and banks in place. Walking costs the same at either depth. Only a permanent basin cushions a fall. A drain clears connected spills and leaves the basin intact. The grid records permanent water before applying district flooding.
 
+Fire, oil, gas, foam and steam keep a flat tile or box that marks the exact cell, with small moving parts over it: flames, embers and smoke, a slow sheen, drifting puffs, and bubbles that swell and sink. They stay inside their own cell, stop while the battle is paused, and show only where the squad can see now, so a remembered fire is a flat tile. `hazards.rs` holds them. Film them with `cargo run --example calyx_landmarks_check -- <dir> 640 640 spills-motion`.
+
 ## Worktops
 
 The bench top sits at 0.5925 and the cabinet top at 0.6880. Centre attachments at the origin of the top surface. Keep them inside the smaller shared footprint of 0.94 × 0.84. The 16 attachments include a monitor, register, ledger, bottles, microscope, bread, cloth bolts, kitchenware, tea, orrery, dial, bonds, files, studio camera, relay and candles. Bases and attachments bake into one mesh per combination.

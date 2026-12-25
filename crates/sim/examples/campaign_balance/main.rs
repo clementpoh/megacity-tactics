@@ -115,6 +115,7 @@ enum Variant {
     PreIssue,
     PreSpread,
     PreCollapse,
+    PreSpills,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -183,6 +184,11 @@ impl Variant {
     fn pre_collapse(self) -> bool {
         self.pre_spread() || self == Self::PreCollapse
     }
+
+    /// Rules from before oil, gas leaks and sprinklers.
+    fn pre_spills(self) -> bool {
+        self.pre_collapse() || self == Self::PreSpills
+    }
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -241,6 +247,9 @@ struct Metrics {
     peak_heat: u32,
     damage: u64,
     witnesses: u64,
+    civilians_dead: u32,
+    civilians_hurt: u32,
+    evacuated: u32,
     forays: u32,
     forays_won: u32,
     foray_heat: u64,
@@ -593,10 +602,16 @@ fn trial(
                 | Variant::PreIssue
                 | Variant::PreSpread
                 | Variant::PreCollapse
+                | Variant::PreSpills
                 | Variant::PreLoadouts => start,
             };
             let start = if variant.pre_collapse() {
                 start.without_collapse()
+            } else {
+                start
+            };
+            let start = if variant.pre_spills() {
+                start.without_spills()
             } else {
                 start
             };
@@ -634,6 +649,9 @@ fn trial(
                     .copied()
                     .map(u64::from)
                     .sum::<u64>();
+                m.civilians_dead += report.civilians_dead;
+                m.civilians_hurt += report.civilians_hurt;
+                m.evacuated += report.evacuated;
                 m.witnesses += u64::from(report.public_witnesses + report.press_witnesses)
                     + report
                         .faction_witnesses
@@ -728,7 +746,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -762,6 +780,7 @@ fn main() -> Result<(), String> {
         "pre-issue" => Variant::PreIssue,
         "pre-spread" => Variant::PreSpread,
         "pre-collapse" => Variant::PreCollapse,
+        "pre-spills" => Variant::PreSpills,
         "research" => Variant::Research,
         "bureau" => Variant::Bureau,
         "captives" => Variant::Captives,
@@ -916,6 +935,9 @@ fn main() -> Result<(), String> {
                 ("projects", m.projects.to_string()),
                 ("upkeep", m.upkeep.to_string()),
                 ("evictions", m.evictions.to_string()),
+                ("civilians_dead", m.civilians_dead.to_string()),
+                ("civilians_hurt", m.civilians_hurt.to_string()),
+                ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),
                 ("staff_killed", m.staff_killed.to_string()),

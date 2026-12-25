@@ -255,6 +255,14 @@ impl ActionEffects {
         self.isolated.extend(damage.isolated);
         self.blasts.extend(damage.blasts);
         self.fallen.extend(damage.fallen);
+        self.events
+            .extend(damage.leaks.into_iter().map(|at| Event::GasLeak { at }));
+        self.events.extend(
+            damage
+                .sprinklers
+                .into_iter()
+                .map(|at| Event::Sprinkler { at }),
+        );
     }
 
     /// Record damage to the part at `at`. A part broken by an attack is violence seen at
@@ -1687,9 +1695,9 @@ impl Battle {
     /// its turn starts there.
     fn surface_status(grid: &TileGrid, pos: GridPos) -> Option<Status> {
         match grid.surface(pos) {
-            Some(Surface::Fire { .. }) => Some(Status::Burning),
+            Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => Some(Status::Burning),
             Some(Surface::ElectrifiedWater { .. }) => Some(Status::KnockedDown),
-            Some(Surface::Water) | None => None,
+            Some(Surface::Water | Surface::Oil | Surface::Foam { .. }) | None => None,
         }
     }
 
@@ -1940,6 +1948,12 @@ impl Battle {
                 self.broken_mounts(grid, effects);
             }
             self.bring_down(grid, effects);
+            // A surge or a hydrant can light gas with no damage of its own to report.
+            if grid.sparked() {
+                let mut flash = Damage::default();
+                grid.settle(&mut flash);
+                effects.record(self.round_number, None, flash);
+            }
             if effects.blasts_resolved == effects.blasts.len() {
                 break;
             }
@@ -2592,7 +2606,7 @@ impl Battle {
         }
         let burning = |grid: &TileGrid| {
             grid.iter()
-                .any(|(p, _)| matches!(grid.surface(p), Some(Surface::Fire { .. })))
+                .any(|(p, _)| grid.surface(p).is_some_and(Surface::burns))
         };
         let before = burning(grid);
         effects.record(self.round_number, None, grid.tick_surfaces());

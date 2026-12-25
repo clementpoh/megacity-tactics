@@ -8,7 +8,7 @@ These ideas extend the playable interface. Some examples combine existing feedba
 
 ### Movement
 
-- **Oil.** A route through oil (when ADR 0010's amendment is built) shows its doubled cost on those steps, since the cost comes from the sim's route.
+- **Oil.** A route through oil shows its doubled cost on those steps, since the cost comes from the sim's route.
 - **Ghost (later).** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
 - **Sight from the ghost (later).** Keep the existing Alt preview visible when the ghost appears so the player can check for potential witnesses before moving.
 - **Cover from there (later).** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
@@ -102,7 +102,7 @@ Further tooltip detail proposed for the full interface includes the following.
 - **Down units:** unconscious or bleeding out, turns left, "Stabilise" or "Restrain" if a squad unit can.
 - **Civilians:** state (calm, afraid, evacuating, witness, press), faction if any. Never anything that tells a Window apart.
 - **Map parts:** kind, material, HP, owner and value, embedded system, what it does when broken, cover it gives (full or half), whether it blocks sight or movement. Gas tanks in fire show their cook-off fuse ("Explodes next round").
-- **Surfaces and clouds:** water, electrified water, fire, steam, and later oil, burning oil and foam (ADR 0010 amendment), with what each does to a unit and to movement.
+- **Surfaces and clouds:** water, electrified water, fire, steam, gas, oil, burning oil and foam, with what each does to a unit and to movement.
 - **HUD items:** scrutiny band and thresholds, press clock, turn order entries.
 
 ## Undo

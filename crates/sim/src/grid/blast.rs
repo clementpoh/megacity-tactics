@@ -19,6 +19,7 @@ impl TileGrid {
     pub fn explode(&mut self, source: GridPos, profile: BlastProfile) -> Damage {
         let mut out = Damage::default();
         self.explode_into(source, profile, &mut out);
+        self.settle(&mut out);
         out
     }
 
@@ -39,7 +40,7 @@ impl TileGrid {
             if self.breaks_through(source) {
                 self.blow_through(source, profile.source_damage, out);
             } else if !self.holds_surface(origin) {
-                self.damage_into(source, profile.source_damage, out);
+                self.damage_into(source, profile.source_damage, profile.fire, out);
             }
         }
     }
@@ -55,6 +56,9 @@ impl TileGrid {
         }
         self.strike_source(source, profile, out);
         let (area, edge) = self.blast_reach(source, profile.radius);
+        for &p in &area {
+            self.spark(p);
+        }
         if profile.fire {
             for &p in &area {
                 self.ignite_gas(p);
@@ -67,7 +71,7 @@ impl TileGrid {
         });
         if profile.area_damage > 0 {
             for (_, p) in edge {
-                self.damage_into(p, profile.area_damage, out);
+                self.damage_into(p, profile.area_damage, profile.fire, out);
             }
             for p in area {
                 if self.breaks_through(p) {
@@ -82,7 +86,7 @@ impl TileGrid {
         if self.get(p).is_some_and(|c| c.kind == PartKind::Rubble) {
             out.fallen.extend(self.open_hole(p));
         } else {
-            self.damage_into(p, damage, out);
+            self.damage_into(p, damage, false, out);
         }
     }
 

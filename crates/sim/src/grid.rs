@@ -65,12 +65,21 @@ pub enum EmbeddedSystem {
     GasTank,
     /// A store of water in a prop (ADR 0026). Floods `TANK_FLOOD_RADIUS` when destroyed.
     WaterTank,
+    /// Machine oil behind the Caisson's plant. Spills a slick when it breaks (ADR 0010).
+    OilLine,
+    /// Watershed foam in a wall. Fire beside it, its control or a break sets it off.
+    Sprinkler,
+    /// Oil in a prop. Spills when it breaks, and bursts in a fireball if fire breaks it.
+    OilBarrel,
 }
 
 impl EmbeddedSystem {
     /// Whether this is a stored system that only a prop can hold (ADR 0026).
     pub fn is_tank(self) -> bool {
-        matches!(self, EmbeddedSystem::GasTank | EmbeddedSystem::WaterTank)
+        matches!(
+            self,
+            EmbeddedSystem::GasTank | EmbeddedSystem::WaterTank | EmbeddedSystem::OilBarrel
+        )
     }
 }
 
@@ -139,6 +148,10 @@ pub struct Damage {
     pub blasts: Vec<Blast>,
     /// Raised floors broken through. Their debris is still in the air.
     pub fallen: Vec<Fallen>,
+    /// Gas lines and containers that started to leak.
+    pub leaks: Vec<GridPos>,
+    /// Sprinklers that fire set off.
+    pub sprinklers: Vec<GridPos>,
 }
 
 /// A city system embedded in a part, with its own owner and value. The system's owner
@@ -164,6 +177,11 @@ pub use surfaces::{
 };
 
 mod blast;
+mod spills;
+pub use spills::{
+    FOAM_RADIUS, FOAM_ROUNDS, GAS_CLOUD_RADIUS, GAS_FLASH, GAS_LEAK_ROUNDS, GAS_ROUNDS,
+    OIL_BARREL_RADIUS, OIL_FACTOR, OIL_FIRE_ROUNDS, OIL_FIREBALL, OIL_LINE_RADIUS,
+};
 mod collapse;
 pub use collapse::{DECK_HP, Fallen, GLASS_HP, PROP_HP, WOOD_PROP_HP};
 
@@ -178,12 +196,36 @@ pub enum Surface {
     Fire {
         rounds: u8,
     },
+    /// Slippery fuel. It stays until it burns or foam covers it.
+    Oil,
+    /// Water does not put it out. Foam does.
+    BurningOil {
+        rounds: u8,
+    },
+    Foam {
+        rounds: u8,
+    },
+}
+
+impl Surface {
+    pub fn burns(self) -> bool {
+        matches!(self, Surface::Fire { .. } | Surface::BurningOil { .. })
+    }
+    pub fn live(self) -> bool {
+        matches!(self, Surface::ElectrifiedWater { .. })
+    }
 }
 
 /// What hangs in a cell's air (ADR 0010). Steam acts like smoke and blocks sight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cloud {
-    Steam { rounds: u8 },
+    Steam {
+        rounds: u8,
+    },
+    /// Leaking gas. It hides nobody, and goes off all at once when lit.
+    Gas {
+        rounds: u8,
+    },
 }
 
 /// How far a burst water main floods, in steps across the level. Provisional.
@@ -289,6 +331,7 @@ impl TileGridBuilder {
     /// The finished map. Raised floors can fall from here on (`collapse`).
     pub fn build(mut self) -> TileGrid {
         self.grid.terrain.collapses = true;
+        self.grid.terrain.spills = true;
         self.grid.hang(|_| true);
         self.grid
     }
@@ -364,6 +407,16 @@ impl TileGrid {
         })
     }
 
+    /// The cell stored at `i`, the inverse of `index`.
+    fn position(&self, i: usize) -> GridPos {
+        let (w, d) = (usize::from(self.width), usize::from(self.depth));
+        GridPos {
+            x: (i % w) as u16,
+            y: (i / w % d) as u16,
+            z: (i / w / d) as u8,
+        }
+    }
+
     pub fn get(&self, p: GridPos) -> Option<&MapPart> {
         self.index(p).and_then(|i| self.cells[i].as_ref())
     }
@@ -405,6 +458,14 @@ impl TileGrid {
         let visible: std::collections::BTreeSet<GridPos> = visible.into_iter().collect();
         scratch.remember(self, visible.iter().copied());
         scratch.terrain.collapses = self.terrain.collapses;
+        scratch.terrain.spills = self.terrain.spills;
+        scratch.terrain.leaks = self
+            .terrain
+            .leaks
+            .iter()
+            .filter(|(p, _)| visible.contains(p))
+            .map(|(&p, &rounds)| (p, rounds))
+            .collect();
         scratch.terrain.hung = self.terrain.hung.intersection(&visible).copied().collect();
         scratch.terrain.folded = self
             .terrain
@@ -466,11 +527,14 @@ impl TileGrid {
     /// gas tank explodes. Every part damaged on the way is reported, the part at `p` first.
     pub fn damage_chain(&mut self, p: GridPos, amount: u16) -> Damage {
         let mut out = Damage::default();
-        self.damage_into(p, amount, &mut out);
+        self.damage_into(p, amount, false, &mut out);
+        self.settle(&mut out);
         out
     }
 
-    fn damage_into(&mut self, p: GridPos, amount: u16, out: &mut Damage) {
+    /// `fire` is whether fire dealt the damage, which bursts an oil barrel instead of
+    /// spilling it.
+    fn damage_into(&mut self, p: GridPos, amount: u16, fire: bool, out: &mut Damage) {
         let barrel = self.device(p) == Some(Device::Barrel);
         let broken_floor = self.get(p).is_some_and(|c| c.kind == PartKind::Floor);
         let mut outcome = self.damage_part(p, amount);
@@ -483,6 +547,13 @@ impl TileGrid {
             if released.is_some_and(|e| e.system == EmbeddedSystem::PowerConduit) && self.fitted() {
                 self.terrain.tripped.insert(p);
             }
+        }
+        match outcome {
+            DamageOutcome::Damaged { .. } => self.begin_leak(p, out),
+            DamageOutcome::Destroyed { .. } => {
+                self.terrain.leaks.remove(&p);
+            }
+            DamageOutcome::NoPart => {}
         }
         let released = match &outcome {
             DamageOutcome::Destroyed {
@@ -502,6 +573,9 @@ impl TileGrid {
             if barrel && system == EmbeddedSystem::GasTank {
                 self.explode_into(p, GAS_BARREL_BLAST, out);
             } else {
+                if fire && system == EmbeddedSystem::OilBarrel {
+                    self.explode_into(p, OIL_FIREBALL, out);
+                }
                 self.release(p, system, out);
             }
         }

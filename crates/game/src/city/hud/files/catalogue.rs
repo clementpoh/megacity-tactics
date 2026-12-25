@@ -231,7 +231,10 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
         | Card::Water
         | Card::LiveWater
         | Card::Fire
-        | Card::Steam => None,
+        | Card::Steam
+        | Card::Oil
+        | Card::Foam
+        | Card::Gas => None,
     }
 }
 
@@ -247,6 +250,9 @@ fn picture(card: Card) -> &'static str {
         Card::LiveWater => "live-water",
         Card::Fire => "fire",
         Card::Steam => "steam",
+        Card::Oil => "oil",
+        Card::Foam => "foam",
+        Card::Gas => "gas",
     }
 }
 
@@ -293,7 +299,14 @@ fn accounts(card: Card) -> Option<[Account; 2]> {
                 "Nobody was supervising it when it took the lift.",
             ),
         ]),
-        Card::Carbine | Card::Water | Card::LiveWater | Card::Fire | Card::Steam => None,
+        Card::Carbine
+        | Card::Water
+        | Card::LiveWater
+        | Card::Fire
+        | Card::Steam
+        | Card::Oil
+        | Card::Foam
+        | Card::Gas => None,
     }
 }
 
@@ -309,6 +322,9 @@ fn name(card: Card) -> &'static str {
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
         Card::Steam => "Steam",
+        Card::Oil => "Oil",
+        Card::Foam => "Foam",
+        Card::Gas => "Leaking gas",
     }
 }
 
@@ -338,6 +354,11 @@ fn description(card: Card) -> &'static str {
         Card::LiveWater => "Water with a live cable in it. Do not send anyone in to check.",
         Card::Fire => "It takes hold of timber and anyone standing too close.",
         Card::Steam => "A white wall to hide behind. It hides them as well.",
+        Card::Oil => {
+            "Slow going underfoot. Nobody should be standing in it when the shooting starts."
+        }
+        Card::Foam => "Watershed's answer to a fire. It ruins the carpet and saves the building.",
+        Card::Gas => "A yellow haze from a cracked line. Shut the valve, or be elsewhere.",
     }
 }
 
@@ -444,6 +465,17 @@ fn words(fact: Fact) -> (&'static str, String) {
         Fact::ResistsDisplacement => ("Shoves and throws", "Move it one tile less".into()),
         Fact::CarriesCurrent => ("Electricity", "Makes the whole connected pool live".into()),
         Fact::BoilsToSteam => ("Fire", "Boils it to steam".into()),
+        Fact::StepFactor(n) => ("Steps onto it", format!("Cost {n}× AP")),
+        Fact::LightsAllAtOnce => ("Fire or a spark", "Lights every joined cell at once".into()),
+        Fact::BurnsFor(rounds) => ("Once lit", format!("Burns for {}", count(rounds, "round"))),
+        Fact::WaterLeavesItBurning => ("Water", "Does not put it out. Foam does".into()),
+        Fact::PutsOutFire => ("Fire and oil", "Smothers both, and raises no steam".into()),
+        Fact::CoversLiveWater => ("Live water", "Safe to cross where foam covers it".into()),
+        Fact::FlashDamage(n) => ("When lit", format!("{n} damage to everyone in the cloud")),
+        Fact::HangsAfterLeak(rounds) => (
+            "After the leak stops",
+            format!("Hangs for {}", count(rounds, "round")),
+        ),
         Fact::Lasts(rounds) => ("Lasts", count(rounds, "round")),
         Fact::KnocksDown { turns } => (
             "Anyone in it",
@@ -469,6 +501,7 @@ fn words(fact: Fact) -> (&'static str, String) {
         ),
         Fact::MarkedUnderWater => ("In the water", "The cell where it waits is marked".into()),
         Fact::BlocksSight => ("Sight", "Nobody sees through it".into()),
+        Fact::SmokeBlocksSight => ("While it burns", "Nobody sees through the smoke".into()),
     }
 }
 

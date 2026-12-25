@@ -12,7 +12,8 @@
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings, briefing and first tram stop.
 //! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
-//! Use `exhibits` with a square size for the Catalogue's carbine and hazard stills.
+//! Use `exhibits` with a square size for the Catalogue's carbine and water stills.
+//! Use `spills` the same way for its other hazards, or `spills-motion` to film them.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
@@ -62,6 +63,8 @@ mod profile;
 mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
+#[path = "calyx_landmarks_check/spills.rs"]
+mod spills;
 #[path = "calyx_landmarks_check/vigil.rs"]
 mod vigil;
 #[path = "calyx_landmarks_check/ward.rs"]
@@ -162,6 +165,11 @@ fn main() {
     }
     if mode.as_deref() == Some("exhibits") {
         exhibits::setup(&mut app);
+        app.run();
+        return;
+    }
+    if let Some(mode @ ("spills" | "spills-motion")) = mode.as_deref() {
+        spills::setup(&mut app, mode == "spills-motion");
         app.run();
         return;
     }

@@ -3744,7 +3744,7 @@ mod tests {
         let new: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let mut old = new.clone();
-        old["version"] = 52.into();
+        old["version"] = 53.into();
         let bought = serde_json::json!({ "Purchase": rifle.key() });
         old["history"].as_array_mut().unwrap().push(bought);
         std::fs::write(&path, old.to_string()).unwrap();
