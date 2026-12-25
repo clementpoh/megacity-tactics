@@ -56,9 +56,15 @@ impl Milestone {
             | CityEvent::Reissued { .. }
             | CityEvent::CaptivesTaken { .. }
             | CityEvent::PapersSeized { .. }
+            | CityEvent::LoanRepaid { .. }
+            | CityEvent::LoanMissed { .. }
+            | CityEvent::LenderTrace(_)
+            | CityEvent::LenderProven
+            | CityEvent::LenderSecretOut
             | CityEvent::CaptiveTalked { .. }
             | CityEvent::LiveFindingFiled(_)
             | CityEvent::HeatOrganRecovered(_)
+            | CityEvent::GoodsSold(_)
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
             | CityEvent::FindingLeaked { .. }
@@ -82,6 +88,8 @@ impl Milestone {
             | CityEvent::InquiryClosed { .. }
             | CityEvent::LevelDug(_)
             | CityEvent::BayBuilt { .. }
+            | CityEvent::SenateForecast(_)
+            | CityEvent::SenateVote(_)
             | CityEvent::GrantPaid { .. } => return None,
         })
     }

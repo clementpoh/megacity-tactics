@@ -90,6 +90,26 @@ pub enum Event {
         unit: UnitId,
         target: UnitId,
     },
+    /// Two agents changed places (Guardian).
+    Swapped {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// An agent climbed onto the floor above (Scrambler).
+    Climbed {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// The civilian at `at` was told to take shelter (Discretion).
+    Sheltering {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// The news crew at `at` agreed to follow an agent (Press Liaison).
+    PressFollows {
+        unit: UnitId,
+        at: GridPos,
+    },
     /// An agent knocked out the civilian at `at`, or kept them out for longer.
     CivilianKnockedOut {
         at: GridPos,
@@ -119,6 +139,19 @@ pub enum Event {
     },
     /// An enemy left the map with the person they held.
     TakenAway {
+        unit: UnitId,
+    },
+    /// Someone picked up the Ferrymen's crate.
+    LiftedGoods {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// The crate was put down, or fell with whoever had it.
+    LeftGoods {
+        at: GridPos,
+    },
+    /// A Ferryman left the map with the crate.
+    ShippedGoods {
         unit: UnitId,
     },
     /// A unit stepped to `to`.

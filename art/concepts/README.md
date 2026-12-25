@@ -38,6 +38,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Squad](squad-sheet.txt) | [v1](squad-sheet-v1-agy.jpg) | Armour, helmet shapes and dark high collars. v2 repeated the lower row's scale and angle. Check readability with the game camera. |
 | [Window](window-single-eye.txt) | [Portraits](window-single-eye-v1-local.png) · [Lineup](window-single-eye-lineup-v1-local.png) | Witness, Aperture and Hollow. Keep the [original commuter](window-turn-v1-agy.jpg) and reserve the [many-eyed sculpt](../sculta/figures/window-advanced.sculta) for later. |
 | [Silt](silt.txt) | [v1](silt-v1-agy.jpg) | Body shape, side profile and amber slit pupils. Check the S-bend in motion in the game. |
+| [Wellspring](wellspring/README.md) | [Control hall](wellspring/control-v1-agy.jpg) · [Duty meter](wellspring/meter-v1-agy.jpg) · [Substation](wellspring/substation-v1-agy.jpg) | Repeat the desk meter along the gallery wall. Carry the copper from the sealed reel into the underground paving. |
 | [North Intake](waterworks/README.md) | [Reservoir](waterworks/reservoir-v1-agy.jpg) · [Gauge](waterworks/reading-v1-agy.jpg) · [Treatment works](waterworks/treatment-v1-agy.jpg) | Water levels under the arches, a scratched dial and four matching samples. |
 | [Orchard Row factory](factory/README.md) | [Assembly line](factory/line-v1-agy.jpg) · [Parcel](factory/parcel-v1-agy.jpg) · [Loading bay](factory/bay-v1-agy.jpg) | Blue enamel, orange frames and the parcel addressed to its packer. |
 | [East Ward](east-ward/README.md) | [Gallery](east-ward/gallery-v1-agy.jpg) · [Dispensary](east-ward/dispensary-v1-agy.jpg) · [Rounds](east-ward/rounds-v1-agy.jpg) | Twin aisle lines, pleated screens, empty beds and three matching bottles. |
@@ -88,9 +89,16 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 2. Build simple 3D volumes in Bevy, starting with the Hub on its existing terrace. Use the [overview camera](../../crates/game/src/city/view.rs) and check the approach to the district. Look for buildings hiding one another, then turn the labels back on and check the incident cards.
 3. Refine the approved shapes with the city's existing materials, planting and lighting. Add movement where it tells the player what the place does, such as water crossing an aqueduct. Check again at city scale.
 
+## Gangs and private forces
+
+The [five hired groups](armed-groups/README.md) and the Tallymen's lender have prompts and no paintings yet. Start with the line-up.
+
 ## Other studies
 
-1. [Faction heads](faction-heads.txt) for Mara Vale, Augustin Calder and Lio Ferrant. Crop each portrait and check it at thumbnail size.
+1. Faction heads, three to a sheet. Crop each portrait and check it at thumbnail size. The first sheet was generated once and never reviewed, so look at that before making the others. Pass the picked sheet to the next one as an appearance reference.
+   - [Sheet 1](faction-heads.txt): Mara Vale, Augustin Calder and Lio Ferrant.
+   - [Sheet 2](faction-heads-2.txt): Ines Halloran, Dorian Kessane and Sabine Oduya.
+   - [Sheet 3](faction-heads-3.txt): Priya Castellane, the Lamplighter and Honora Pell.
 2. [Agency headquarters](headquarters.txt) with [Strata v4](strata-v4-agy.jpg) as the founding-city reference.
 3. [Murmurations](murmurations.txt) with Pump Street v1 as the garden-city reference.
 4. [Vatborn](vatborn.txt), then [Bulwark](bulwark.txt) with the selected Vatborn and Squad v1 as appearance references.

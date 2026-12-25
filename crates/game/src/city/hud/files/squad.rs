@@ -100,6 +100,10 @@ impl Layout {
                 true,
             );
             p.spawn(self.label(case.location.title(), 22., INK, true));
+            let bonus = c.board_standing(case.task,case.stance,Outcome::SquadWon);
+            if bonus > 0 {
+                p.spawn(self.label(format!("Requested {} · Win for +{bonus} extra host standing",case.task.name()),15.,GREEN,true));
+            }
             if let Some(person) = case.early_ward {
                 p.spawn(self.label(crate::battle_view::early_ward::briefing(person),16.,SEAL,true));
                 p.spawn(self.label("Check the door log for a faster screening. The gold desk hands patients to the hospital.",15.,INK,false));

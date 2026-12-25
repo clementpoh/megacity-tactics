@@ -90,7 +90,18 @@ fn established(seed: u64) -> Campaign {
 
 /// The morning the raiders come for a gunman in the cells, and the news of the day before.
 fn raided(seed: u64) -> (Campaign, Raiders) {
+    let (mut c, raid) = warned(seed, 0);
+    let news = play(&mut c, 0);
+    assert!(news.contains(&CityEvent::RaidersArrived(raid.target)));
+    assert_eq!(c.raid_today(), Some(raid));
+    (c, raid)
+}
+
+fn warned(seed: u64, reserve: i32) -> (Campaign, Raiders) {
     let mut c = established(seed);
+    while c.funding() < reserve {
+        play(&mut c, 0);
+    }
     while c.captives().is_empty() {
         play(&mut c, 1);
     }
@@ -105,9 +116,6 @@ fn raided(seed: u64) -> (Campaign, Raiders) {
     assert!(news.contains(&CityEvent::RaidWarning(raid.target)));
     assert!(c.day() >= RAID_DAY && c.day() >= held.day + FOUND_DAYS);
     assert_eq!(c.raid_today(), None, "the letter comes a day early");
-    let news = play(&mut c, 0);
-    assert!(news.contains(&CityEvent::RaidersArrived(raid.target)));
-    assert_eq!(c.raid_today(), Some(raid));
     (c, raid)
 }
 
@@ -130,6 +138,26 @@ fn raiders_at_the_door_come_before_everything_else() {
     assert_eq!(
         stuck.settle_captive(id, Fate::Ransom),
         Err(CityError::RaidersAtDoor)
+    );
+    let blocked = Err(CityError::RaidersAtDoor);
+    assert_eq!(stuck.recruit().map(|_| ()), blocked);
+    assert_eq!(stuck.borrow(), blocked);
+    assert_eq!(stuck.repay(), blocked);
+    for verdict in sim::city::LenderVerdict::ALL {
+        assert_eq!(stuck.settle_lender(verdict), blocked);
+    }
+    assert_eq!(stuck.restore(Room::Workshop), blocked);
+    assert_eq!(stuck.employ(Profession::Engineer).map(|_| ()), blocked);
+    assert_eq!(stuck.question(id), blocked);
+    assert_eq!(
+        stuck.license_pattern(sim::projects::Project::PlatePattern),
+        blocked
+    );
+    assert_eq!(stuck.lease(sim::outposts::Outpost::Clinic), blocked);
+    assert_eq!(stuck.research(sim::projects::Project::Signals), blocked);
+    assert_eq!(
+        stuck.share(Knowledge::HeatOrgan, sim::sites::PAX, Payment::Funds),
+        blocked
     );
     assert_eq!(c, stuck, "a refusal changes nothing");
     assert_eq!(c.incident(HOME).unwrap().location, Location::OFFICE);
@@ -308,7 +336,7 @@ fn a_wrecked_room_closes_until_it_is_repaired_at_half_price() {
 #[test]
 fn work_in_a_wrecked_room_waits_and_is_not_lost() {
     use sim::projects::Project;
-    let (mut c, _) = raided(1);
+    let (mut c, _) = warned(1, Project::PlatePattern.cost() + 30);
     let project = Project::ALL
         .into_iter()
         .find(|&p| {
@@ -321,6 +349,8 @@ fn work_in_a_wrecked_room_waits_and_is_not_lost() {
         other => panic!("{other:?}"),
     };
     c.research(project).unwrap();
+    play(&mut c, 0);
+    assert!(c.raid_today().is_some());
     let before = left(&c);
     defend(
         &mut c,

@@ -138,10 +138,7 @@ impl Campaign {
 
     /// Whether the Bureau can raid `site` today. The error is the first thing in the way.
     pub fn can_raid(&self, site: Building, goal: Goal) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        self.door_clear()?;
+        self.office_available()?;
         self.cells_ready()?;
         if site == Building::Office {
             return Err(CityError::UnknownDistrict);

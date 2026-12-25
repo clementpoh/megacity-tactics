@@ -109,6 +109,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                         crew: None,
                         salvage: false,
                         spread: false,
+                        goods: false,
                         ..plan
                     }
                     .start()

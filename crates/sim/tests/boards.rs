@@ -48,6 +48,7 @@ fn report(plan: &MissionPlan, outcome: Outcome) -> MissionReport {
         civilians_hurt: 0,
         civilians_dead: 0,
         civilians_taken: 0,
+        goods: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -372,5 +373,38 @@ proptest! {
         while c.board().is_some() {
             finish(&mut c);
         }
+    }
+}
+
+#[test]
+fn each_board_rewards_only_its_requested_contract_from_the_next_mission() {
+    use sim::results::Stance;
+    let mut c = start(3);
+    for (board, task) in [
+        (Board::Source, Task::Rescue),
+        (Board::Wellspring, Task::Containment),
+        (Board::Outside, Task::Investigation),
+    ] {
+        assert_eq!(
+            c.board_standing(task, Stance::Requested, Outcome::SquadWon),
+            0
+        );
+        assert_eq!(finish(&mut c), board);
+        assert_eq!(
+            c.board_standing(task, Stance::Requested, Outcome::SquadWon),
+            2
+        );
+        assert_eq!(
+            c.board_standing(task, Stance::Uninvited, Outcome::SquadWon),
+            0
+        );
+        assert_eq!(
+            c.board_standing(task, Stance::Requested, Outcome::EnemyWon),
+            0
+        );
+        assert_eq!(
+            c.board_standing(Task::Combat, Stance::Requested, Outcome::SquadWon),
+            0
+        );
     }
 }

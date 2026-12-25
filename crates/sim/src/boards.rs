@@ -59,7 +59,19 @@ pub enum Thread {
     Lesson,
 }
 
+/// Extra host standing for a requested win covered by a finished board.
+pub const BOARD_STANDING: i32 = 2;
+
 impl Board {
+    pub fn contract(self) -> crate::objectives::Task {
+        use crate::objectives::Task;
+        match self {
+            Self::Source => Task::Rescue,
+            Self::Wellspring => Task::Containment,
+            Self::Outside => Task::Investigation,
+        }
+    }
+
     pub const ALL: [Self; 3] = [Self::Source, Self::Wellspring, Self::Outside];
 
     pub fn threads(self) -> [Thread; 5] {

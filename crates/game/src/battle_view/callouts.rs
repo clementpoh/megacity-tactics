@@ -92,6 +92,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Displaced { from, to, .. } if from.z != to.z => {
             (Over::Cell(to), "Fell", Tone::Harm, Note)
         }
+        Event::Sheltering { at, .. } => (Over::Cell(at), "Sheltering", Tone::Help, Note),
+        Event::PressFollows { at, .. } => (Over::Cell(at), "Following", Tone::Plain, Note),
         Event::Vented { unit } => (Over::Unit(unit), "Steam", Tone::Hazard, Note),
         Event::Threw { at, .. } => (Over::Cell(at), "Steam", Tone::Hazard, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
@@ -110,6 +112,9 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Sabotage { .. } => return None,
         Event::TookHold { unit, .. } => (Over::Unit(unit), "Took hold", Tone::Harm, Note),
         Event::Freed { at } => (Over::Cell(at), "Freed", Tone::Help, Note),
+        Event::LiftedGoods { unit, .. } => (Over::Unit(unit), "Has the crate", Tone::Plain, Note),
+        Event::LeftGoods { at } => (Over::Cell(at), "Crate", Tone::Plain, Note),
+        Event::ShippedGoods { unit } => (Over::Unit(unit), "Crate gone", Tone::Plain, Gone),
         Event::TakenAway { unit } => (Over::Unit(unit), "Taken away", Tone::Harm, Gone),
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
@@ -138,6 +143,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         | Event::RaiderLeft { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
+        | Event::Swapped { .. }
+        | Event::Climbed { .. }
         | Event::Stood { .. }
         | Event::Knelt { .. }
         | Event::Rose { .. }

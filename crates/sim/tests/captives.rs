@@ -69,6 +69,7 @@ fn report(plan: &MissionPlan, kinds: &[UnitKind]) -> MissionReport {
         civilians_hurt: 0,
         civilians_dead: 0,
         civilians_taken: 0,
+        goods: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
@@ -267,7 +268,8 @@ fn a_group_pays_for_its_own_and_its_client_owes_nothing() {
 #[test]
 fn a_mission_recalled_to_the_old_rules_keeps_an_open_employer() {
     let (mut c, _) = Campaign::prototype();
-    let named = c.launch(open(&c)).unwrap();
+    c.launch(open(&c)).unwrap();
+    let named = c.recall_goods().unwrap();
     assert!(named.crew.is_some());
     assert_eq!(named.start().battle().unwrap().crew(), named.crew);
     let plan = c.recall_crew().unwrap();

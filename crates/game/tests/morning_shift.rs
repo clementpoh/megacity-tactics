@@ -545,7 +545,15 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
 /// that what is played from here can stand in for an older journal.
 fn repack(app: &App, path: &std::path::Path) {
     let mut packed = campaign(app).clone();
+    // The Tomas fixture will be read as v24. Play the commands with that
+    // patrol and salvage policy from the start, before recording either hash.
+    if lost_tomas(app) {
+        packed.recall_issue().unwrap();
+        packed.recall_crew().unwrap();
+        packed.recall_salvage().unwrap();
+    }
     packed.recall_spread().unwrap();
+    packed.recall_goods().unwrap();
     let plan = packed.recall_fieldcraft().unwrap();
     let start = state_hash(&packed.start_operation(plan));
     let mut journal: serde_json::Value =
@@ -553,6 +561,13 @@ fn repack(app: &App, path: &std::path::Path) {
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("streetcraft");
+    attempt.remove("goods");
+    if lost_tomas(app) {
+        for field in ["issued", "named", "salvage"] {
+            attempt.remove(field);
+        }
+    }
     attempt.remove("fieldcraft");
     attempt.insert("start_hash".into(), start.into());
     attempt.insert("hash".into(), start.into());
@@ -571,6 +586,8 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("named");
             attempt.remove("salvage");
             attempt.remove("spread");
+            attempt.remove("streetcraft");
+            attempt.remove("goods");
             attempt.remove("fieldcraft");
         }
     }
@@ -1005,7 +1022,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 56);
+    assert_eq!(invalid["version"], megacity_tactics::saves::VERSION);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();

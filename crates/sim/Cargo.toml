@@ -27,3 +27,7 @@ test = true
 [[example]]
 name = "first_act"
 test = true
+
+[[example]]
+name = "replacements"
+test = true

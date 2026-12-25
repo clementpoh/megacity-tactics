@@ -216,6 +216,8 @@ pub struct MissionReport {
     pub civilians_dead: u32,
     /// People a gang took away (ADR 0053). Missing, not dead.
     pub civilians_taken: u32,
+    /// Whether the squad came away with the Ferrymen's crate (ADR 0053).
+    pub goods: bool,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -393,6 +395,9 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         civilians_hurt,
         civilians_dead,
         civilians_taken,
+        goods: state
+            .battle()
+            .is_some_and(crate::battle::Battle::goods_secured),
         standing: StandingChange {
             from_deaths: i32::try_from(civilians_dead)
                 .unwrap_or(i32::MAX)

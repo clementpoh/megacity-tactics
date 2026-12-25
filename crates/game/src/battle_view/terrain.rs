@@ -25,6 +25,7 @@ pub(super) fn label(d: Device) -> &'static str {
 }
 
 use sim::ap::UNITS_PER_AP;
+use sim::battle::goods::{LIFT_AP, Place};
 use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
 use sim::grid::Fixture;
 use sim::ranged::ShotMode;
@@ -346,11 +347,20 @@ impl Item {
                 aim.knacks.push(Knack::Bearer);
             }
             match cmd {
-                Command::Shove { at, .. }
+                Command::Shove { at, .. } | Command::Judo { at, .. }
                     if actor.has_knack(Knack::Bouncer)
                         && b.occupant(at).is_some_and(|u| u.side() == Side::Enemy) =>
                 {
                     aim.knacks.push(Knack::Bouncer);
+                }
+                cmd if streetcraft::source(cmd).is_some() => {
+                    aim.knacks.extend(streetcraft::source(cmd));
+                    if let Some(note) = streetcraft::note(b, cmd) {
+                        aim.text = Some(format!("{}\n{note}", self.title()));
+                    }
+                    if let Command::Climb { to, .. } = cmd {
+                        aim.landing = Some(to);
+                    }
                 }
                 Command::Watch { .. } if actor.has_knack(Knack::Sentinel) => {
                     aim.knacks.push(Knack::Sentinel);
@@ -585,6 +595,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         Command::CarryCivilian { .. } => {
             (Icon::PickUp, "Pick up", rescue::PICK_UP_AP * UNITS_PER_AP)
         }
+        Command::LiftGoods { .. } => (Icon::PickUp, "Take crate", LIFT_AP * UNITS_PER_AP),
+        Command::LowerGoods { .. } => (Icon::SetDown, "Set crate down", LIFT_AP * UNITS_PER_AP),
         Command::SetDownCivilian { to, .. } if to == actor.pos() => {
             (Icon::EvacuatePatient, "Evacuate patient", 0)
         }
@@ -594,6 +606,28 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             rescue::SET_DOWN_AP * UNITS_PER_AP,
         ),
         Command::Shove { .. } => (Icon::Shove, "Shove", SHOVE_AP * UNITS_PER_AP),
+        Command::Judo { .. } => (Icon::Shove, "Judo shove", SHOVE_AP * UNITS_PER_AP),
+        Command::Swap { .. } => (
+            Icon::PullBack,
+            "Swap places",
+            sim::battle::SWAP_AP * UNITS_PER_AP,
+        ),
+        Command::Climb { .. } => (
+            Icon::Stairs,
+            "Climb up",
+            sim::battle::CLIMB_AP * UNITS_PER_AP,
+        ),
+        Command::Shelter { .. } => (
+            Icon::DirectCivilians,
+            "Send into shelter",
+            sim::battle::SHELTER_AP * UNITS_PER_AP,
+        ),
+        Command::LeadPress { .. } => (
+            Icon::Evacuate,
+            "Lead the press",
+            sim::battle::BRIEF_PRESS_AP * UNITS_PER_AP,
+        ),
+        Command::DelayAfter { .. } => (Icon::DelayTurn, "Act after", 0),
         Command::BreakRail { .. } => (Icon::BreakRail, "Break rail", attack),
         Command::ShootRail { .. } => (Icon::ShootRail, "Shoot rail", shot(ShotMode::Standard)),
         Command::Drop { to, .. } => (
@@ -717,6 +751,12 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         name,
         detail: if let Command::CarryAgent { target, .. } = cmd {
             format!("{} · {detail}", field_name(b, target))
+        } else if let Command::DelayAfter { after, .. } = cmd {
+            format!("{} · {detail}", streetcraft::queue_name(b, after))
+        } else if let Command::Judo { at, to, .. } = cmd {
+            format!("{} · {detail}", streetcraft::way(actor.pos(), at, to))
+        } else if let Command::Climb { to, .. } = cmd {
+            format!("{}, {} · {detail}", to.x, to.y)
         } else if let Command::Take { item, .. } = cmd {
             format!("{} · {detail}", crate::symbols::item_name(item))
         } else {
@@ -985,10 +1025,22 @@ pub(super) fn choices(
         {
             items.push(order);
         }
+        // A knack's own orders are never the default, so a plain click means what it did.
+        let orders = streetcraft::offers(sim, actor, at).into_iter();
+        items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
         // Never the default order, so a click still walks onto the tile.
         if (near || at == from) && !b.carrying(unit) {
             let orders = b.takings(unit, at).into_iter();
             items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
+        }
+        if !b.carrying(unit)
+            && b.goods().is_some_and(|g| g.place() == Place::Floor(at))
+            && b.beside_goods(g, unit)
+        {
+            items.push(item(sim, memory, actor, Command::LiftGoods { unit }));
+        }
+        if at == from && b.has_goods(unit) {
+            items.push(item(sim, memory, actor, Command::LowerGoods { unit }));
         }
         // Belt items are used up, so they never come first in the menu.
         if !b.carrying(unit) {
@@ -1179,7 +1231,7 @@ fn forecast(
         let chance = sim::ranged::terrain_chance(actor, deck).unwrap_or_default();
         text.push_str(&format!(" · {chance}% hit"));
     }
-    if let Command::Shove { unit, at } = command
+    if let Command::Shove { unit, at } | Command::Judo { unit, at, .. } = command
         && let Some(actor) = b.unit(unit)
     {
         let suffix = if let Some(target) = b.occupant(at) {
@@ -1254,7 +1306,7 @@ fn forecast(
                     _ => {}
                 }
             }
-            if let Command::Shove { at, .. } = command
+            if let Command::Shove { at, .. } | Command::Judo { at, .. } = command
                 && let Some(c) = b.crowd().present().iter().find(|c| c.pos() == at)
                 && let Some(after) = scratch
                     .battle()

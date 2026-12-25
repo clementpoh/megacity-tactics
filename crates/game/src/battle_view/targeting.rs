@@ -694,6 +694,15 @@ impl Blow {
     }
 }
 
+/// The map as the squad knows it: what it sees now, and what it saw that has not changed.
+pub(super) fn as_known(grid: &TileGrid, memory: &FogMemory) -> TileGrid {
+    let same = |p: &GridPos| {
+        memory.visible.contains(p)
+            || (memory.knows(*p) && memory.remembered_hp(*p) == grid.get(*p).map(|part| part.hp))
+    };
+    grid.observed_terrain(grid.iter().map(|(p, _)| p).filter(same))
+}
+
 /// What a blow would bring down. Floors out of sight count while they are as the squad last
 /// saw them. Any other unseen floor is taken to stand and to hold its neighbours up.
 /// Returns the tiles that go and what follows, as far as the squad knows what is below.
@@ -706,12 +715,7 @@ fn collapse(
     let (Some(battle), grid) = (sim.battle(), sim.state().grid()) else {
         return default();
     };
-    let same = |p: &GridPos| {
-        memory.visible.contains(p)
-            || (memory.knows(*p) && memory.remembered_hp(*p) == grid.get(*p).map(|part| part.hp))
-    };
-    let known = grid.iter().map(|(p, _)| p).filter(same);
-    let mut scratch = grid.observed_terrain(known);
+    let mut scratch = as_known(grid, memory);
     let changes = blow.land(&mut scratch, at);
     let mut gone: BTreeSet<_> = changes.fallen.iter().map(|f| f.at).collect();
     gone.extend(scratch.loose());

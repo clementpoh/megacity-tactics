@@ -103,6 +103,9 @@ pub(crate) fn show_surround(
     let mat = match site.area().architecture() {
         Works if site.area() == Area::Tunnels => palette.vault(),
         Civic if site.floor() < 0 => palette.vault(),
+        Works if matches!(site.area(), Area::Control | Area::Substation) => {
+            assets.fittings.finish.clone()
+        }
         Works if site.area() == Area::Reservoir => palette.piece(Skin::Marble),
         Works if site.area() == Area::Treatment => palette.piece(Skin::Porcelain),
         Works => palette.piece(Skin::Concrete),
@@ -499,7 +502,12 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
     if matches!(
         site.area(),
-        Area::Residence | Area::Hospital | Area::Factory | Area::Reservoir | Area::Treatment
+        Area::Residence
+            | Area::Hospital
+            | Area::Factory
+            | Area::Reservoir
+            | Area::Treatment
+            | Area::Control
     ) {
         residence::skyline(high);
     } else if site.area() == Area::Market {
@@ -507,6 +515,9 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     }
     if north {
         lift_bank(high, site, gate);
+    }
+    if north && market::junction(site) {
+        market::arch(high, v(threshold_x(site), 0., -12.));
     }
     if site.area() == Area::Assembly {
         senate::chamber(base, high, gate, quarter);
@@ -551,13 +562,19 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
                 base.block(q + v(k, 0., 0.09), v(0.061, 1.36, 0.09), 0., SHADE);
             }
         }
-        if lift {
+        // A narrow pitch beside the lift, two full pitches round the corner.
+        if market::junction(site) && matches!((quarter, j), (0, -2) | (1, 2 | 3)) {
+            base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
+            market::booth(base, high, p, j);
+        } else if lift {
             base.block(p + v(0., -0.36, -2.32), v(3.46, 0.41, 4.6), 0., IRON);
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if matches!(site.area(), Area::Control | Area::Substation) {
+                wellspring::bay(base, high, p, site.area());
             } else if matches!(site.area(), Area::Reservoir | Area::Treatment) {
                 waterworks::bay(base, high, p, site.area());
             } else if site.area() == Area::Factory {

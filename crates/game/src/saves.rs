@@ -21,11 +21,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 56;
+/// What a journal is saved as now.
+pub const VERSION: u8 = 59;
+/// First version in which the Ferrymen come for a crate (ADR 0053).
+const GOODS: u8 = 58;
+/// First version in which Evenhand lends to the Bureau (ADR 0053).
+const LENDER: u8 = 57;
 /// First version in which friendly factions give better terms (ADR 0057).
 const FRIENDS: u8 = 54;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
+/// The first version that counts deeds towards the third.
+const STREETCRAFT: u8 = 56;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -117,6 +124,12 @@ struct Attempt {
     /// Whether deeds counted towards the second set of knacks. Since v52.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fieldcraft: bool,
+    /// Whether the Ferrymen came for a crate. Since v58.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    goods: bool,
+    /// The same for the third set. Since v56.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    streetcraft: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -156,6 +169,8 @@ impl Attempt {
             salvage: plan.salvage,
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
+            goods: plan.goods,
+            streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -198,8 +213,13 @@ impl Attempt {
         if self.spread && (version < SPREAD || !self.salvage) {
             return Err(invalid("inconsistent starting positions"));
         }
-        if self.fieldcraft && (version < FIELDCRAFT || !self.specialists) {
+        if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
+        {
             return Err(invalid("inconsistent knack rules"));
+        }
+        if self.goods && (version < GOODS || !self.named) {
+            return Err(invalid("inconsistent crate rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -296,18 +316,31 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.fieldcraft {
+        let plan = if self.streetcraft {
             plan
+        } else if self.fieldcraft {
+            city.campaign
+                .recall_streetcraft()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else {
             city.campaign
                 .recall_fieldcraft()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
+        let plan = if self.goods {
+            plan
+        } else {
+            city.campaign
+                .recall_goods()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
+            || plan.goods != self.goods
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
+            || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
@@ -416,6 +449,40 @@ enum SavedPayment {
     Licence,
 }
 
+/// An order about the lender.
+#[derive(Clone, Copy)]
+pub(crate) enum Deal {
+    Borrow,
+    Repay,
+    Settle(sim::city::LenderVerdict),
+}
+
+impl Deal {
+    pub fn carry_out(self, c: &mut sim::city::Campaign) -> Result<(), sim::city::CityError> {
+        match self {
+            Self::Borrow => c.borrow(),
+            Self::Repay => c.repay(),
+            Self::Settle(verdict) => c.settle_lender(verdict),
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Borrow => "borrow",
+            Self::Repay => "repay",
+            Self::Settle(verdict) => verdict.key(),
+        }
+    }
+
+    fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "borrow" => Some(Self::Borrow),
+            "repay" => Some(Self::Repay),
+            _ => sim::city::LenderVerdict::from_key(key).map(Self::Settle),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -458,6 +525,8 @@ enum Decision {
     EndLease(String),
     /// Let raiders take what they came for.
     StandAside,
+    /// Borrow, repay, or what to do with the proof about the lender.
+    Lender(String),
     /// A finding's number, and the faction it went to.
     Share {
         finding: String,
@@ -872,6 +941,13 @@ impl Journal {
                         .map_err(|_| invalid("invalid lease"))?;
                     continue;
                 }
+                Decision::Lender(key) => {
+                    let deal = Deal::from_key(key).filter(|_| self.version >= LENDER);
+                    if !deal.is_some_and(|deal| deal.carry_out(&mut city.campaign).is_ok()) {
+                        return Err(invalid("invalid business with the lender"));
+                    }
+                    continue;
+                }
                 Decision::StandAside => {
                     let taken = city.campaign.stand_aside();
                     city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
@@ -1049,6 +1125,11 @@ impl Slot {
     }
     pub fn stand_aside(&mut self) {
         self.journal.history.push(Decision::StandAside);
+    }
+    pub fn deal(&mut self, deal: Deal) {
+        self.journal
+            .history
+            .push(Decision::Lender(deal.key().into()));
     }
     pub fn share(
         &mut self,
@@ -1430,5 +1511,16 @@ mod tests {
         let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
         sim.resume(plan, &new, &walk[..1]);
         assert!(sim.refusal().is_some());
+    }
+
+    #[test]
+    fn every_deal_with_the_lender_has_its_own_name_in_a_journal() {
+        let verdicts = sim::city::LenderVerdict::ALL.map(Deal::Settle);
+        let deals = [Deal::Borrow, Deal::Repay].into_iter().chain(verdicts);
+        let mut names = std::collections::BTreeSet::new();
+        for deal in deals {
+            assert!(names.insert(deal.key()));
+            assert_eq!(Deal::from_key(deal.key()).map(Deal::key), Some(deal.key()));
+        }
     }
 }

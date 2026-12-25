@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 53;
+const VARIANTS: usize = 60;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -85,6 +85,13 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::HealedCivilian { .. } => (50, "HealedCivilian"),
         Event::GasLeak { .. } => (51, "GasLeak"),
         Event::Sprinkler { .. } => (52, "Sprinkler"),
+        Event::Swapped { .. } => (53, "Swapped"),
+        Event::Climbed { .. } => (54, "Climbed"),
+        Event::Sheltering { .. } => (55, "Sheltering"),
+        Event::PressFollows { .. } => (56, "PressFollows"),
+        Event::LiftedGoods { .. } => (57, "LiftedGoods"),
+        Event::LeftGoods { .. } => (58, "LeftGoods"),
+        Event::ShippedGoods { .. } => (59, "ShippedGoods"),
     }
 }
 
@@ -228,6 +235,19 @@ fn samples() -> Vec<Event> {
         Event::Restrained { unit: s, target: e },
         Event::Knelt { unit: s },
         Event::Rose { unit: s },
+        Event::Swapped { unit: s, target: e },
+        Event::Climbed {
+            unit: s,
+            to: GridPos { x: 1, y: 2, z: 1 },
+        },
+        Event::Sheltering {
+            unit: s,
+            at: at(1, 0),
+        },
+        Event::PressFollows {
+            unit: s,
+            at: at(1, 0),
+        },
         Event::WalkedOut { unit: e },
         Event::TookHold {
             unit: e,
@@ -235,6 +255,12 @@ fn samples() -> Vec<Event> {
         },
         Event::Freed { at: at(1, 0) },
         Event::TakenAway { unit: e },
+        Event::LiftedGoods {
+            unit: e,
+            at: at(1, 0),
+        },
+        Event::LeftGoods { at: at(1, 0) },
+        Event::ShippedGoods { unit: e },
         Event::Sabotage {
             unit: e,
             at: at(1, 0),
@@ -341,7 +367,10 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
         Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
         Event::Sabotage { unit, at, .. } => unseen_unit(*unit) && !view.contains(at),
-        Event::TookHold { at, .. } | Event::Freed { at } => !view.contains(at),
+        Event::TookHold { at, .. }
+        | Event::Freed { at }
+        | Event::LiftedGoods { at, .. }
+        | Event::LeftGoods { at } => !view.contains(at),
         Event::Hit {
             attacker, target, ..
         }
@@ -360,6 +389,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::Rose { unit }
         | Event::WalkedOut { unit }
         | Event::TakenAway { unit }
+        | Event::ShippedGoods { unit }
         | Event::TerrainMiss { unit, .. } => unseen_unit(*unit) && !shot_by_guard(*unit),
         _ => false,
     }

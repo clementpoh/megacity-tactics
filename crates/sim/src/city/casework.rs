@@ -90,9 +90,7 @@ impl Campaign {
 
     /// Whether the evidence office can test `link` today.
     pub fn can_test(&self, link: Link) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if self.casework.testing.is_some() {
             return Err(CityError::EvidenceBusy);
         }
@@ -184,6 +182,20 @@ impl Campaign {
         events.push(CityEvent::ClueFiled { clue, district });
     }
 
+    /// Read before end_day checks today's link. An invitation is fixed at opening.
+    pub fn board_standing(&self, task: Task, stance: Stance, outcome: Outcome) -> i32 {
+        if outcome == Outcome::SquadWon
+            && stance == Stance::Requested
+            && Board::ALL
+                .into_iter()
+                .any(|b| b.contract() == task && self.revealed(b))
+        {
+            BOARD_STANDING
+        } else {
+            0
+        }
+    }
+
     /// Finished boards tell field teams what to look for.
     pub(super) fn apply_revelations(&mut self, plan: MissionPlan, outcome: Outcome) {
         if outcome == Outcome::SquadWon
@@ -207,5 +219,42 @@ impl Campaign {
             .false_leads
             .iter()
             .fold(0, |sum: u8, _| sum.saturating_add(FALSE_LEAD_EXPOSURE))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{results::mission_report, soldiers::Service};
+
+    #[test]
+    fn filing_never_rewards_the_board_finished_that_night() {
+        let (mut c, _) = Campaign::prototype();
+        let [last, rest @ ..] = Board::Source.threads();
+        for thread in rest {
+            c.casework.answered.insert(thread, Clue::Record(thread));
+        }
+        let clue = Clue::Record(last);
+        c.casework.found.push((clue, HOUSE));
+        c.test_link(Link { clue, thread: last }).unwrap();
+        for expected in [0, BOARD_STANDING] {
+            let (&d, case) = c.incidents.iter_mut().next().unwrap();
+            case.task = Task::Rescue;
+            case.stance = Stance::Requested;
+            let plan = c.launch(d).unwrap();
+            let mut report = mission_report(&c.start_operation(plan), plan.context);
+            report.field = None;
+            report.outcome = Some(Outcome::SquadWon);
+            report.soldiers = plan
+                .lineup
+                .unwrap()
+                .members()
+                .map(|s| Service::returned(s, 0, false))
+                .collect();
+            let ordinary = report.standing.total();
+            let events = c.debrief(&report).unwrap();
+            assert!(events.iter().any(|e|matches!(e,CityEvent::MissionDebriefed{standing,..} if *standing == ordinary + expected)));
+            assert!(c.revealed(Board::Source));
+        }
     }
 }

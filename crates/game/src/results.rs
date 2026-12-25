@@ -381,6 +381,12 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             report.civilians_taken
         )));
     }
+    if report.goods {
+        lines.push(Detail::plain(format!(
+            "  The Ferrymen's crate  /  +{} funds",
+            sim::city::GOODS_FUNDS
+        )));
+    }
     lines.push(Detail::plain(""));
     lines.push(Detail::symbol(
         Symbol::Scrutiny,
@@ -779,6 +785,7 @@ mod tests {
             civilians_hurt: 0,
             civilians_dead: 0,
             civilians_taken: 0,
+            goods: false,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,

@@ -11,7 +11,8 @@ pub const CARRY_FACTOR: u16 = 2;
 impl Battle {
     fn load_factor(&self, unit: UnitId) -> u16 {
         // Muscle grafts carry a person at an ordinary pace (research H6).
-        if self.carrying(unit) && !self.unit(unit).is_some_and(Unit::grafted) {
+        let person = self.crowd.passenger(unit).is_some() || self.agent_passenger(unit).is_some();
+        if person && !self.unit(unit).is_some_and(Unit::grafted) {
             CARRY_FACTOR
         } else {
             1
@@ -64,11 +65,15 @@ impl Battle {
             Command::Move { .. }
             | Command::Turn { .. }
             | Command::Delay { .. }
+            | Command::DelayAfter { .. }
+            | Command::Shelter { .. }
+            | Command::LeadPress { .. }
             | Command::EndTurn
             | Command::Ignite { .. }
             | Command::KnockDown { .. }
             | Command::SetDownCivilian { .. }
             | Command::SetDownAgent { .. }
+            | Command::LowerGoods { .. }
             | Command::Secure { .. }
             | Command::Abandon { .. }
             | Command::Extract { .. }

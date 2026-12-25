@@ -25,9 +25,9 @@ fn glasshouse_forecasts_replay_every_filing_and_stop_after_three() {
                 assert_eq!(run.preview(b), None);
                 assert_eq!(run, replay);
                 if [a, b, c] == [Pax, Pax, Senate] {
-                    assert_eq!(run.balances(), (100, 10, 39));
+                    assert_eq!(run.balances(), (115, 10, 39));
                 } else {
-                    assert!(run.balances().0 < 100);
+                    assert!(run.balances().0 < 115);
                 }
                 paths += 1;
             }
@@ -43,7 +43,7 @@ fn pax_lead_cools_one_followup_and_panorama_keeps_its_redacted_story() {
     assert_eq!(pax.route.record(), Record::NamedReferral);
     assert_eq!(
         (pax.funds, pax.heat, pax.secrecy, pax.assistance),
-        (75, 9, 45, 2)
+        (80, 9, 45, 2)
     );
     assert_eq!(run.report(), Some((5, 1)));
     let story = run.file(Panorama).unwrap();
@@ -70,7 +70,7 @@ fn senate_protection_only_offsets_a_current_cut_and_publicity_rearms_it() {
     let mut run = Trial::default();
     let brief = run.preview(Senate).unwrap();
     assert_eq!(brief.route.record(), Record::SealedBrief);
-    assert_eq!((brief.stipend, brief.cut, brief.funds), (10, 0, 85));
+    assert_eq!((brief.stipend, brief.cut, brief.funds), (10, 0, 90));
     let public = run.file(Publish).unwrap();
     assert_eq!(public.route.record(), Record::PublicTestimony);
     assert_eq!(
@@ -94,17 +94,17 @@ fn senate_protection_only_offsets_a_current_cut_and_publicity_rearms_it() {
     assert_eq!(run.file(Publish).unwrap().cut, 60);
     let end = run.file(Publish).unwrap();
     assert!(end.inquiry);
-    assert_eq!((end.cut, end.heat, end.secrecy, end.funds), (0, 20, 21, 0));
+    assert_eq!((end.cut, end.heat, end.secrecy, end.funds), (0, 20, 21, 15));
 }
 
 #[test]
 fn repeated_routes_match_the_trial_guide() {
     for (route, expected) in [
-        (Suppress, (-20, 11, 48)),
-        (Pax, (90, 10, 39)),
-        (Panorama, (30, 14, 39)),
-        (Senate, (90, 14, 39)),
-        (Publish, (0, 20, 21)),
+        (Suppress, (-5, 11, 48)),
+        (Pax, (105, 10, 39)),
+        (Panorama, (45, 14, 39)),
+        (Senate, (105, 14, 39)),
+        (Publish, (15, 20, 21)),
     ] {
         let mut run = Trial::default();
         for _ in 0..FILES {

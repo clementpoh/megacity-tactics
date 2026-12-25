@@ -20,6 +20,20 @@ pub enum Crew {
     OldGarrison,
 }
 
+/// Who stands behind the Tallymen, which changes once the Bureau proves whose company they
+/// are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backing {
+    /// The Reserve pays them through the lender.
+    Lender,
+    /// The Reserve has cut them off, so they work for anyone, and against anyone.
+    Nobody,
+    /// Their money is gone as well, so they take half as much work.
+    Broke,
+    /// They take no work against the Bureau for now.
+    Truce,
+}
+
 impl Crew {
     pub const ALL: [Self; 5] = [
         Self::Tallymen,
@@ -99,15 +113,39 @@ impl Crew {
         self == Self::Sumpers
     }
 
+    /// Smugglers came to move one crate, not to fight.
+    pub fn fetches_goods(self) -> bool {
+        self == Self::Ferrymen
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
-    pub fn hired(client: FactionId, host: FactionId, day: u64, seed: u64) -> Option<Self> {
+    pub fn hired(
+        client: FactionId,
+        host: FactionId,
+        day: u64,
+        seed: u64,
+        tallymen: Backing,
+    ) -> Option<Self> {
+        let patron = |c: Self| {
+            let cut_off = c == Self::Tallymen && tallymen != Backing::Lender;
+            (!cut_off).then(|| c.usual_client())
+        };
         let free = Self::ALL
             .into_iter()
-            .filter(|c| day >= c.first_day() && c.usual_client() != host);
+            .filter(|&c| day >= c.first_day() && patron(c) != Some(host));
         let hat: Vec<Self> = free
             .flat_map(|c| {
-                let usual = c.usual_client() == client;
-                (0..if usual { USUAL_WEIGHT } else { 1 }).map(move |_| c)
+                let usual = patron(c) == Some(client);
+                let weight = if usual { USUAL_WEIGHT } else { 1 };
+                let weight = match (tallymen, c) {
+                    (Backing::Truce, Self::Tallymen) => 0,
+                    (Backing::Broke, Self::Tallymen) | (Backing::Lender | Backing::Nobody, _) => {
+                        weight
+                    }
+                    // Everyone else is twice as likely, which makes the Tallymen half as.
+                    (Backing::Truce | Backing::Broke, _) => weight * 2,
+                };
+                (0..weight).map(move |_| c)
             })
             .collect();
         // The low bits already decide who pays, and the middle ones which clue turns up.
@@ -123,9 +161,18 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn counts(client: FactionId, host: FactionId, day: u64) -> BTreeMap<Crew, u64> {
+        counts_with(client, host, day, Backing::Lender)
+    }
+
+    fn counts_with(
+        client: FactionId,
+        host: FactionId,
+        day: u64,
+        tallymen: Backing,
+    ) -> BTreeMap<Crew, u64> {
         let mut counts = BTreeMap::new();
         for n in 0..840_u64 {
-            let crew = Crew::hired(client, host, day, n << 32).unwrap();
+            let crew = Crew::hired(client, host, day, n << 32, tallymen).unwrap();
             *counts.entry(crew).or_default() += 1;
         }
         counts
@@ -145,6 +192,24 @@ mod tests {
                     assert_eq!(*times, fewest * weight, "{crew:?} for {client:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_tallymen_find_less_work_without_the_lender() {
+        let share = |client, tallymen| {
+            let seen = counts_with(client, crate::sites::SENATE, FULL_DAY, tallymen);
+            seen.get(&Crew::Tallymen).copied().unwrap_or(0)
+        };
+        assert_eq!(share(RESERVE, Backing::Lender), 360);
+        assert_eq!(share(RESERVE, Backing::Nobody), 168);
+        // One place in nine: 93 full turns of the hat and part of another.
+        assert_eq!(share(RESERVE, Backing::Broke), 94);
+        assert_eq!(share(RESERVE, Backing::Truce), 0);
+        // Only a gang the Reserve still pays leaves the Reserve alone.
+        for (backing, works) in [(Backing::Lender, false), (Backing::Nobody, true)] {
+            let seen = counts_with(PAX, RESERVE, FULL_DAY, backing);
+            assert_eq!(seen.contains_key(&Crew::Tallymen), works);
         }
     }
 

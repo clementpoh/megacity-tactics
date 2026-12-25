@@ -4,14 +4,17 @@ pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
+mod directory;
 mod foray;
 pub(in crate::city) mod kits;
 mod laboratory;
+pub(in crate::city) mod lender;
 mod loadout;
 mod personnel;
 pub(in crate::city) mod raid;
 pub(in crate::city) mod research;
 mod returnees;
+pub(in crate::city) mod senate;
 pub(in crate::city) mod sharing;
 mod squad;
 use crate::battle_view::icons::Icon;
@@ -267,6 +270,8 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             cover_up_paid,
             heat_added
         ),
+        SenateForecast(r) => senate::letter(r, &format!("Forecast for the vote · {}", senate::outlook(r))),
+        SenateVote(v) => senate::letter(v.review, senate::result(v)),
         GrantPaid { amount } => format!(
             "The Senate has released your daily appropriation of {amount}. The credit is available immediately."
         ),
@@ -278,6 +283,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         BaselineFiled => c.returnees().map_or_else(String::new, |account|
             format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
+        GoodsSold(funds) => format!(
+            "The crate you took from the Ferrymen had no owner's name on it, and nobody has come to claim it. The auction house paid {funds} funds and asked no questions either."
+        ),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
         GearLost { item, count } => format!(
@@ -298,6 +306,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             names.name(recipient)
         ),
         LiveFindingFiled(finding) => live_finding(finding).into(),
+        LoanRepaid { .. } | LoanMissed { .. } | LenderTrace(_) | LenderProven | LenderSecretOut => {
+            lender::letter(event).unwrap_or_default()
+        }
         SampleRecovered { study, .. } => format!(
             "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
             research::sample(study)
@@ -606,9 +617,15 @@ impl Layout {
             let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}");
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
                 .with_children(|p| {
-                    if page == OfficePage::Fieldwork {
+                    if page == OfficePage::Streetcraft {
+                        p.spawn(self.label("STREETCRAFT", 16., GREEN, true));
+                        self.button(p, Action::Previous, "‹  Fieldwork");
+                    } else if page == OfficePage::Fieldwork {
                         p.spawn(self.label("FIELDWORK KNACKS", 16., GREEN, true));
-                        self.button(p, Action::Previous, "‹  Combat");
+                        p.spawn(row(5.)).with_children(|p| {
+                            self.button(p, Action::Previous, "‹  Combat");
+                            self.button(p, Action::Next, "Streetcraft  ›");
+                        });
                     } else if knacks {
                         p.spawn(self.label("COMBAT KNACKS", 16., GREEN, true));
                         p.spawn(row(5.)).with_children(|p| {
@@ -739,7 +756,7 @@ impl Layout {
         &self,
         p: &mut ChildSpawnerCommands,
         roster: &sim::soldiers::Roster,
-        listed: [sim::soldiers::Knack; 7],
+        listed: &[sim::soldiers::Knack],
     ) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
@@ -757,7 +774,11 @@ impl Layout {
             ..row(0.)
         };
         p.spawn(self.label(
-            format!("Each agent keeps the first {KNACK_CAP} earned at debrief."),
+            if listed.iter().any(|k| k.uncanny()) {
+                format!("Each keeps the first {KNACK_CAP}, and Borrowed Eyes in a slot of its own.")
+            } else {
+                format!("Each agent keeps the first {KNACK_CAP} earned at debrief.")
+            },
             14.,
             INK,
             false,
@@ -777,7 +798,10 @@ impl Layout {
                     p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
-                        format!("{} / {KNACK_CAP}", s.knacks.earned()),
+                        match s.knacks.uncanny() {
+                            0 => format!("{} / {KNACK_CAP}", s.knacks.earned()),
+                            n => format!("{} / {KNACK_CAP} + {n}", s.knacks.earned()),
+                        },
                         13.,
                         GREEN,
                         false,
@@ -785,7 +809,7 @@ impl Layout {
                 });
             }
         });
-        for k in listed {
+        for &k in listed {
             rule(p);
             p.spawn(row(0.)).with_children(|p| {
                 p.spawn(name()).with_children(|p| {
@@ -803,7 +827,7 @@ impl Layout {
                             STOCK,
                             true,
                         )
-                    } else if progress.earned() == KNACK_CAP {
+                    } else if !progress.has_room(k) {
                         (
                             if compact { "—" } else { "Closed" }.to_string(),
                             RULE,
@@ -844,6 +868,16 @@ impl Layout {
                 Knack::Steady => "Hits while kneeling · Kneel and stand for 0 AP.",
                 Knack::Bearer => "People carried out · Use your secondary while carrying.",
                 Knack::Breakfall => "Falls survived · Land one storey lighter and keep your feet.",
+                Knack::BorrowedEyes => {
+                    "Watched by a Window · While one watches, glimpse its friends."
+                }
+                Knack::AfterYou => "Delay, then advance the task · Choose who you act after.",
+                Knack::Guardian => "Saves in enemy sight · Swap places with a colleague.",
+                Knack::Judo => "Shoves into things · Shove sideways as well.",
+                Knack::LoadBearer => "Collapses seen · See what holds up each floor.",
+                Knack::Discretion => "Horrors nobody saw · Send civilians into shelter.",
+                Knack::Scrambler => "Deliberate drops · Climb up a floor without stairs.",
+                Knack::PressLiaison => "Press kept safe · A news crew follows you for a round.",
             };
             p.spawn(self.label(description, 14., GREEN, false));
         }
@@ -1035,7 +1069,8 @@ impl Layout {
         let hq = c.headquarters();
         self.roster(commands, c, page);
         let m = self.margin;
-        let short = self.size.y < 640.;
+        // The review adds a third row of actions on the ledger.
+        let short = self.size.y < 760.;
         commands
             .spawn((
                 CityPanel,
@@ -1070,11 +1105,16 @@ impl Layout {
                         if short { 22. } else { 28. },
                         WHITE,
                     );
+                    self.button(p, Action::Directory, "Directory");
                     if c.returnees().is_some() {
                         self.button(p, Action::Returnees, "The Returnees · 06:42");
                     } else {
-                        let motto = "VIGIL  /  So that the city may sleep.";
-                        p.spawn(self.label(motto, 14., SEAL, true));
+                        p.spawn(self.label(
+                            "VIGIL  /  So that the city may sleep.",
+                            14.,
+                            SEAL,
+                            true,
+                        ));
                     }
                 });
                 p.spawn(Node {
@@ -1084,7 +1124,11 @@ impl Layout {
                 .with_children(|p| {
                     p.spawn(self.label(
                         "Restoration ledger",
-                        if self.size.x < 1100. { 17. } else { 21. },
+                        if short || self.size.x < 1100. {
+                            17.
+                        } else {
+                            21.
+                        },
                         INK,
                         true,
                     ));
@@ -1095,7 +1139,7 @@ impl Layout {
                 });
                 p.spawn(self.label(
                     format!(
-                        "Day {} · Funding {} · +{} daily · Base fee {}",
+                        "Day {} · Funds {} · +{}/day · Base fee {}",
                         c.day(),
                         c.funding(),
                         sim::city::DAILY_GRANT,
@@ -1249,8 +1293,25 @@ impl Layout {
                 })
                 .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
+                    let review = c.senate_review();
+                    let caption = if c.on_probation() {
+                        "Probation"
+                    } else if review.adverse() {
+                        "Senate risk"
+                    } else {
+                        "Senate"
+                    };
+                    self.choice(
+                        p,
+                        Action::Senate,
+                        format!("{caption} · Day {}", review.vote_day),
+                        Some(Mark::Crest(Crest::Senate)),
+                    );
                     self.button(p, Action::CaseBoard, "Case board");
                     self.button(p, Action::Staff, "Staff and outposts");
+                    if let Some(offer) = lender::offer(c) {
+                        self.button(p, Action::Lender, offer);
+                    }
                     self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
@@ -1295,6 +1356,11 @@ impl Layout {
             Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
             Some(PapersSeized { .. }) => (desk("Evidence office"), "SEIZED"),
             Some(CaptiveTalked { .. }) => (desk("Containment"), "STATEMENT"),
+            Some(LoanRepaid { .. }) => (("Evenhand Household Credit".into(), None), "PAID"),
+            Some(LoanMissed { .. }) => (("Evenhand Household Credit".into(), None), "OVERDUE"),
+            Some(LenderTrace(_)) => (desk("Evidence office"), "RECEIVED"),
+            Some(LenderProven) => (desk("Evidence office"), "PROVEN"),
+            Some(LenderSecretOut) => (house(PANORAMA), "PRESS"),
             Some(LiveFindingFiled(_)) => (desk("Laboratory"), "FILED"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
             Some(MissionDebriefed {
@@ -1305,6 +1371,8 @@ impl Layout {
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),
+            Some(SenateForecast(_)) => (house(SENATE), "FORECAST"),
+            Some(SenateVote(_)) => (house(SENATE), "DECISION"),
             Some(GrantPaid { .. }) => (house(SENATE), "PAID"),
             Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
             // The Returnees belong to no office.
@@ -1312,6 +1380,7 @@ impl Layout {
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
+            Some(GoodsSold(_)) => (desk("Bureau stores"), "PAID"),
             Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
                 (desk("Field recovery"), "RECEIVED")
             }
@@ -1427,6 +1496,9 @@ impl Layout {
                     ) = event
                     {
                         self.button(p, Action::File(location.building()), "Open file");
+                    }
+                    if matches!(event, Some(SenateForecast(_) | SenateVote(_))) {
+                        self.control(p, Action::Senate, "Senate review", None);
                     }
                     if matches!(event, Some(RaidersArrived(_))) && c.raid_today().is_some() {
                         self.button(p, Action::File(Building::Office), "Go to the door");

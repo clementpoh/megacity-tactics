@@ -21,11 +21,13 @@ pub(crate) mod passage;
 mod pips;
 pub(crate) mod raid;
 pub(crate) mod shift;
+mod streetcraft;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub use hud::HudInput;
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod dropped;
+mod goods;
 mod targeting;
 mod terrain;
 use crate::combat_log::{CombatLog, part_name, utility_name};
@@ -1071,7 +1073,7 @@ pub enum CivilianState {
 pub fn civilian_look(c: &Civilian) -> CivilianLook {
     let state = match (c.awareness(), c.movement()) {
         (Awareness::Witness, _) => CivilianState::Witness,
-        (Awareness::Unaware, Movement::Staying) => CivilianState::Calm,
+        (Awareness::Unaware, Movement::Staying | Movement::Sheltering) => CivilianState::Calm,
         (Awareness::Unaware, Movement::Evacuating) => CivilianState::Leaving,
         (Awareness::Unaware, Movement::Fleeing) => CivilianState::Afraid,
     };
@@ -1571,10 +1573,11 @@ pub fn explain(refusal: StepError) -> &'static str {
         StepError::NoBattle => "No battle is running.",
         StepError::Battle(e) => match e {
             BattleError::Unavailable => "Control unavailable or door already open.",
-            BattleError::HandsFull => "Set the patient down first.",
+            BattleError::HandsFull => "Set down what you are carrying first.",
             BattleError::ResistsShove => "Too heavy to shove.",
             BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
             BattleError::Kneeling => "Stand up first.",
+            BattleError::Untrained => "This agent has not learned that.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -1703,6 +1706,7 @@ impl Plugin for BattlePlugin {
                     (
                         sync_civilians,
                         dropped::sync,
+                        goods::sync,
                         passage::gallery,
                         passage::sync,
                     ),
@@ -1933,6 +1937,7 @@ fn squad_pin(pins: &mut Brush, face: Face, agent: Vec3, active: bool) {
 struct ReachCache {
     revision: Option<u64>,
     cells: BTreeMap<GridPos, u8>,
+    supports: streetcraft::SupportCache,
 }
 
 /// Where the squad's charges will reach, worked out once for each change to the battle.
@@ -2144,6 +2149,10 @@ fn draw_highlights(
             }
         }
     }
+    reach.supports.refresh(&sim, &memory, me);
+    reach.supports.draw(paint, storey, |at| {
+        !cut.hides(at) && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+    });
     for c in battle.crowd().present() {
         let at = c.pos();
         if let Some(timer) = c.care_deadline(grid)

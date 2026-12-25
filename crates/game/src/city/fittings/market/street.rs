@@ -43,7 +43,7 @@ pub(super) fn awning(m: &mut Batch, p: Vec3, width: f32, depth: f32, drop: f32, 
     }
 }
 
-fn fanlight(m: &mut Batch, p: Vec3) {
+pub(super) fn fanlight(m: &mut Batch, p: Vec3) {
     let arch = |t: f32| p + v(t * 1.57, 0.17 + 0.483 * (1. - t * t), 0.);
     for j in -10..10 {
         let t = j as f32 / 10.;
@@ -133,22 +133,7 @@ pub(crate) fn bay(low: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
     }
     // Recessed tiled counter. Keep the pavement in front of the goods clear.
     let counter = q + v(0., 0.398, 1.946);
-    low.block(counter, v(2.864, 0.64, 0.708), 0., TEAL);
-    for x in -8..=8 {
-        for y in -1..=1 {
-            low.block(
-                counter + v(x as f32 * 0.166, y as f32 * 0.166, 0.359),
-                v(0.159, 0.159, 0.023),
-                0.,
-                if (x + y) % 3 == 0 {
-                    GLASS.tint(0x339095)
-                } else {
-                    BLUE
-                },
-            );
-        }
-    }
-    low.block(counter + up(0.322), v(2.932, 0.066, 0.773), 0., HONEY);
+    tiles(low, counter, 8);
     for k in -1..=1 {
         let place = counter + v(k as f32 * 0.935, 0.354, 0.);
         match shop {
@@ -171,6 +156,31 @@ pub(crate) fn bay(low: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
     if j.abs() == 3 {
         high.tree(q + v(-1.12, 3.43, 0.4), 1.59, j.unsigned_abs() as usize);
     }
+}
+
+pub(super) fn tiles(low: &mut Batch, counter: Vec3, half: i32) {
+    let width = (2 * half + 1) as f32 * 0.166 + 0.042;
+    low.block(counter, v(width, 0.64, 0.708), 0., TEAL);
+    for x in -half..=half {
+        for y in -1..=1 {
+            low.block(
+                counter + v(x as f32 * 0.166, y as f32 * 0.166, 0.359),
+                v(0.159, 0.159, 0.023),
+                0.,
+                if (x + y) % 3 == 0 {
+                    GLASS.tint(0x339095)
+                } else {
+                    BLUE
+                },
+            );
+        }
+    }
+    low.block(
+        counter + up(0.322),
+        v(width + 0.068, 0.066, 0.773),
+        0.,
+        HONEY,
+    );
 }
 
 pub(crate) fn sky(m: &mut Batch) {

@@ -4,7 +4,9 @@
 
 The [field team retest](campaign-results.md#field-team-retest-on-2026-12-22) separates the effects of cover and independent responders. The [earlier trial](campaign-results.md#withdrawal-and-recovery-on-2026-12-22) follows the squad from dispatch through individual extraction and later recovery. Earlier trials stopped at the primary objective. These runs measure a scripted squad. [Human playtests](#what-to-playtest) can tell us whether the choices are clear.
 
-For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
+For matched missions and the budget after losing four agents, use the [replacement trials](replacements.md). For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
+
+For the proposed loss of the Bureau’s charter, see [two quarters of Senate votes](senate.md).
 
 ## Run the comparison
 
@@ -52,7 +54,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread pre-collapse pre-spills research sharing licensing bureau captives raids raid-gear raid-papers raid-weekly packs
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread pre-collapse pre-spills research sharing licensing bureau captives raids raid-gear raid-papers raid-weekly packs loans
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -75,11 +77,13 @@ python3 scripts/test_summarize_campaign.py
 | `pre-spills` | Keep maps without oil, gas leaks and sprinklers ([ADR 0010](../../decisions/0010-surfaces.md#built-oil-foam-and-gas-leaks-2026-12-25)). The other `pre-` variants do the same. |
 | `packs` | As `team`, with the two [medical packs](../equipment.md#what-you-can-play) in the stores worn by two agents. They treat a neighbour who is missing 4 HP or more, before anything but first aid. |
 | `raid-weekly` | As `team`, and [raid](../campaign.md#raids) for gear on every seventh day. |
+| `loans` | As `team`, and take every [loan](../armed-groups.md#a-respectable-front-evenhand-household-credit) that Evenhand offers. |
 | `raid-gear`, `raid-papers` | As `team`, and raid for gear or evidence whenever a building can be raided, before answering any case. |
+| `pre-goods` | Give the [Ferrymen](../armed-groups.md#ferrymen) no crate, so they fight like anyone else. The other `pre-` variants do the same. |
 | `pre-collapse` | Keep sturdy furniture and glass, and raised floors that never fall ([ADR 0055](../../decisions/0055-collapse-and-easy-breaking.md)). The other `pre-` variants do the same. |
 | `pre-spread` | Start every squad in the old packed block instead of [spaced pairs](../soldiers.md#deployment-size). The other `pre-` variants do the same. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
-| `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. The groups without their own behaviour all give the same missions. |
+| `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. Only `old-garrison` still fights like an ordinary patrol. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |
 | `pre-guns` | Also keep the unarmed patrols and civilians who never hide. The other `pre-` variants below do the same, and so does `pre-escape`. |

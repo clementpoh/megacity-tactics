@@ -40,6 +40,7 @@ use sim::sites::Building;
 use crate::battle_view::{BattlePaused, BattleSim};
 use crate::fog::FogMemory;
 use crate::results::{FactionNames, MissionResults};
+use crate::saves::Deal;
 
 /// The campaign, what happened last, and whether the city map is up.
 #[derive(Resource, Clone, Debug)]
@@ -523,6 +524,16 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if click == Some(Action::Senate)
+        || (selection.screen == Screen::Office
+            && matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+            && pressed(Bind::Two))
+    {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Senate;
+        city.refusal = None;
+        return;
+    }
     if let Some(Action::Catalogue(topic)) = click {
         selection.screen = Screen::Office;
         selection.office = OfficePage::Catalogue(topic);
@@ -645,7 +656,8 @@ fn city_keys(
                 }
                 (
                     Screen::Office,
-                    OfficePage::Rooms(_)
+                    OfficePage::Directory
+                    | OfficePage::Rooms(_)
                     | OfficePage::Laboratory
                     | OfficePage::Research(_)
                     | OfficePage::Staff(_)
@@ -654,7 +666,9 @@ fn city_keys(
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
+                    | OfficePage::Lender
                     | OfficePage::Returnees
+                    | OfficePage::Senate
                     | OfficePage::Inspectors
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
@@ -667,9 +681,18 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if click == Some(Action::Directory) {
+                selection.office = OfficePage::Directory;
+                city.refusal = None;
+                return;
+            }
             if matches!(
                 selection.office,
-                OfficePage::Roster | OfficePage::Knacks | OfficePage::Fieldwork
+                OfficePage::Roster
+                    | OfficePage::Knacks
+                    | OfficePage::Fieldwork
+                    | OfficePage::Streetcraft
+                    | OfficePage::Directory
             ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
                 selection.office = OfficePage::Rooms(0);
@@ -793,6 +816,26 @@ fn city_keys(
                 city.refusal = None;
                 return;
             }
+            if click == Some(Action::Lender) {
+                selection.office = OfficePage::Lender;
+                city.refusal = None;
+                return;
+            }
+            let deal = match click {
+                Some(Action::Borrow) => Some(Deal::Borrow),
+                Some(Action::Repay) => Some(Deal::Repay),
+                Some(Action::Expose(verdict)) => Some(Deal::Settle(verdict)),
+                _ => None,
+            };
+            if let Some(deal) = deal {
+                city.refusal = deal.carry_out(&mut city.campaign).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.deal(deal);
+                }
+                return;
+            }
             if let OfficePage::Statements(index) = selection.office {
                 if let Some(Action::UseStatement(id, how)) = click {
                     city.refusal = city.campaign.use_statement(id, how).err();
@@ -861,7 +904,9 @@ fn city_keys(
                     OfficePage::Roster
                         | OfficePage::Knacks
                         | OfficePage::Fieldwork
+                        | OfficePage::Streetcraft
                         | OfficePage::Laboratory
+                        | OfficePage::Directory
                 )
                 && city.campaign.returnees().is_some()
             {
@@ -891,8 +936,10 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ (OfficePage::Laboratory
+                    page @ (OfficePage::Senate
+                    | OfficePage::Laboratory
                     | OfficePage::Sharing(..)
+                    | OfficePage::Lender
                     | OfficePage::Outposts) => page,
                     OfficePage::Staff(page) => {
                         let count = city.campaign.staff().len();
@@ -913,10 +960,12 @@ fn city_keys(
                     }
                     OfficePage::Knacks if next => OfficePage::Fieldwork,
                     OfficePage::Fieldwork if previous => OfficePage::Knacks,
-                    OfficePage::Fieldwork if city.campaign.roster().losses() > 0 => {
+                    OfficePage::Fieldwork => OfficePage::Streetcraft,
+                    OfficePage::Streetcraft if previous => OfficePage::Fieldwork,
+                    OfficePage::Streetcraft if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
-                    page @ OfficePage::Fieldwork => page,
+                    page @ OfficePage::Streetcraft => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -1224,7 +1273,11 @@ impl CityLayer {
     /// The day's letters, with raiders on top.
     pub fn report(&mut self, mut events: Vec<CityEvent>) {
         use CityEvent::{RaidWarning, RaidersArrived};
-        events.sort_by_key(|e| !matches!(e, RaidWarning(_) | RaidersArrived(_)));
+        events.sort_by_key(|e| match e {
+            RaidWarning(_) | RaidersArrived(_) => 0,
+            CityEvent::SenateForecast(_) | CityEvent::SenateVote(_) => 1,
+            _ => 2,
+        });
         self.news = events;
     }
 
@@ -1345,6 +1398,14 @@ fn support_text(support: Support) -> String {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::SenateForecast(r) => format!(
+            "Senate vote on day {} · {} · Review at HQ",
+            r.vote_day,
+            hud::senate::outlook(r)
+        ),
+        CityEvent::SenateVote(v) => {
+            format!("Senate vote · {} · Review at HQ", hud::senate::result(v))
+        }
         CityEvent::PatrolsEquipped(grade) => match grade {
             sim::issue::Grade::Full => {
                 "Everyone on patrol now wears protection their client paid for".into()
@@ -1571,6 +1632,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
         ),
+        CityEvent::GoodsSold(funds) => {
+            format!("The Ferrymen's crate went to auction. +{funds} funds.")
+        }
         CityEvent::HeatOrganCatalogued => {
             "Stoker anatomy filed. Every squad can now identify the heat organ on sight.".into()
         }
@@ -1658,6 +1722,11 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             names.name(accused),
             names.name(recipient)
         ),
+        CityEvent::LoanRepaid { .. }
+        | CityEvent::LoanMissed { .. }
+        | CityEvent::LenderTrace(_)
+        | CityEvent::LenderProven
+        | CityEvent::LenderSecretOut => hud::lender::news(e).unwrap_or_default(),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
             Support::SourceProtection => {
@@ -1741,6 +1810,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoCaptive => "that choice is not open for this captive",
         CityError::NothingToLearn => "there is nothing more to learn from this captive",
         CityError::StudyFirst => "finish the study of its kind first",
+        CityError::NoLoan => "Evenhand has nothing to offer us today",
+        CityError::NoVerdict => "there is nothing to decide about Evenhand",
         CityError::NoStatement => "that is not open for this statement",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
@@ -1989,6 +2060,49 @@ mod tests {
     }
 
     #[test]
+    fn directory_opens_each_desk_without_issuing_orders() {
+        let app = city_app();
+        let city = app.world().resource::<CityLayer>();
+        let c = &city.campaign;
+        let applicant = c.roster().candidate(c.day()).unwrap().id;
+        for action in [
+            Action::Office,
+            Action::Mail,
+            Action::Roster,
+            Action::Staff,
+            Action::Personnel(applicant),
+            Action::Catalogue(city.bookmarks.opening(c)),
+            Action::ResearchDesk,
+            Action::Laboratory,
+            Action::CaseBoard,
+            Action::Outposts,
+            Action::Rooms,
+            Action::Back,
+        ] {
+            let mut app = city_app();
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(&mut app, Action::Office);
+            click(&mut app, Action::Directory);
+            let text = hud_text(&mut app);
+            for heading in [
+                "Operations",
+                "Personnel",
+                "Research",
+                "Intelligence",
+                "Facilities",
+            ] {
+                assert!(text.iter().any(|s| s == heading));
+            }
+            click(&mut app, action);
+            let selection = app.world().resource::<Selection>();
+            assert!(
+                selection.screen != Screen::Office || selection.office != OfficePage::Directory
+            );
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        }
+    }
+
+    #[test]
     fn room_desks_open_their_own_records_without_committing_orders() {
         for room in [
             "Dispatch",
@@ -2126,12 +2240,19 @@ mod tests {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
         click(&mut app, Action::Office);
-        let pages = [OfficePage::Knacks, OfficePage::Fieldwork];
+        let pages = [
+            OfficePage::Knacks,
+            OfficePage::Fieldwork,
+            OfficePage::Streetcraft,
+        ];
         let listed = |page: OfficePage| page.knacks().unwrap();
-        let mut every: Vec<_> = pages.into_iter().flat_map(listed).collect();
+        let mut every: Vec<_> = pages.into_iter().flat_map(listed).copied().collect();
         every.sort_by_key(|&k| k as usize);
         assert_eq!(every, sim::soldiers::Knack::ALL);
-        for (page, knack) in pages.into_iter().flat_map(|p| listed(p).map(|k| (p, k))) {
+        for (page, knack) in pages
+            .into_iter()
+            .flat_map(|p| listed(p).iter().map(move |&k| (p, k)))
+        {
             if app.world().resource::<Selection>().office != page {
                 click(&mut app, Action::Next);
             }
@@ -2151,7 +2272,7 @@ mod tests {
             );
             let progress = format!("0/{}", knack.threshold());
             let shared = listed(page)
-                .into_iter()
+                .iter()
                 .filter(|k| k.threshold() == knack.threshold())
                 .count();
             let shown = world
@@ -2161,7 +2282,8 @@ mod tests {
                 .count();
             assert_eq!(shown, shared * before.roster().members().len());
         }
-        // There is no third page while nobody has been lost.
+        // There is no fourth page while nobody has been lost.
+        click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         assert!(
@@ -3019,6 +3141,8 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("streetcraft");
+                fields.remove("goods");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3034,6 +3158,123 @@ mod tests {
         crate::saves::install(&mut app, path.to_owned()).unwrap();
         app.update();
         app
+    }
+
+    /// A campaign that has spent everything on the office and owes Evenhand for it.
+    #[test]
+    fn a_loan_is_offered_when_money_is_short_and_survives_a_reload() {
+        use sim::city::{LOAN, LOAN_DAYS, REPAYMENT, SHORT_OF_FUNDS};
+        use sim::headquarters::Room;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("loan.json");
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let shows = |a: &mut App, part: &str| hud_text(a).iter().any(|t| t.contains(part));
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        assert!(!shows(&mut app, "Evenhand"), "nothing to borrow for");
+        for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
+            while campaign(&app).funding() >= SHORT_OF_FUNDS
+                && campaign(&app).restore(room).is_err()
+            {
+                click(&mut app, Action::Wait);
+            }
+            if campaign(&app).funding() >= SHORT_OF_FUNDS {
+                click(&mut app, Action::Restore(room));
+            }
+        }
+        let before = campaign(&app);
+        assert!(before.funding() < SHORT_OF_FUNDS);
+        click(&mut app, Action::Lender);
+        // Both numbers, the day and the price of missing it come before the choice.
+        let due = format!("Collected on day {}", before.day() + LOAN_DAYS);
+        let back = format!("{REPAYMENT} to pay back");
+        for part in [
+            &back,
+            &due,
+            "If we are short that day",
+            "“Field reconciliation”",
+        ] {
+            assert!(shows(&mut app, part), "{part}");
+        }
+        click(&mut app, Action::Borrow);
+        assert_eq!(campaign(&app).funding(), before.funding() + LOAN);
+        let mut app = reopened(&path);
+        let owing = campaign(&app);
+        assert_eq!(owing.loan().map(|l| l.owed), Some(REPAYMENT));
+
+        // An older save could not have borrowed.
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 56.into();
+        let v56 = dir.path().join("v56.json");
+        std::fs::write(&v56, old.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), v56).is_err());
+
+        while campaign(&app).funding() < REPAYMENT {
+            click(&mut app, Action::Wait);
+        }
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Lender);
+        click(&mut app, Action::Repay);
+        let paid = campaign(&app);
+        assert_eq!(paid.loan(), None);
+        assert_eq!(campaign(&reopened(&path)), paid);
+    }
+
+    /// A campaign that has just won an Investigation in which the Tallymen took somebody.
+    fn lender_proven() -> Campaign {
+        use sim::soldiers::{Lineup, Service};
+        let mut c = Campaign::prototype().0;
+        for _ in 0..200 {
+            let open = c.districts().iter().map(|d| d.id);
+            let cases: Vec<_> = open.filter(|&d| c.incident(d).is_some()).collect();
+            for district in cases {
+                let mut trial = c.clone();
+                let Ok(plan) = trial.launch(district) else {
+                    continue;
+                };
+                if plan.crew != Some(sim::crews::Crew::Tallymen)
+                    || plan.task != sim::objectives::Task::Investigation
+                {
+                    continue;
+                }
+                let start = trial.start_operation(plan);
+                let mut report = sim::results::mission_report(&start, plan.context);
+                report.outcome = Some(sim::battle::Outcome::SquadWon);
+                report.civilians_taken = 1;
+                report.field = None;
+                report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                    .map(|agent| Service::returned(agent, 0, false))
+                    .collect();
+                trial.debrief(&report).unwrap();
+                return trial;
+            }
+            c.wait().unwrap();
+        }
+        panic!("no Investigation against the Tallymen in 200 days");
+    }
+
+    #[test]
+    fn the_proof_against_the_lender_is_decided_once_with_every_price_shown() {
+        use sim::city::LenderVerdict;
+        let mut app = city_app();
+        let c = lender_proven();
+        assert!(c.lender_proven());
+        app.world_mut().resource_mut::<CityLayer>().campaign = c.clone();
+        app.update();
+        click(&mut app, Action::Office);
+        assert!(hud_text(&mut app).contains(&"Evenhand · proof on file".into()));
+        click(&mut app, Action::Lender);
+        let text = hud_text(&mut app).join("\n");
+        for part in ["PROVEN", "Publish it", "Keep it to ourselves", "+30 funds"] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        click(&mut app, Action::Expose(LenderVerdict::Publish));
+        let after = app.world().resource::<CityLayer>().campaign.clone();
+        assert_eq!(after.lender_verdict(), Some(LenderVerdict::Publish));
+        let mut buttons = app.world_mut().query::<&Action>();
+        let mut left = buttons.iter(app.world());
+        assert!(!left.any(|a| matches!(a, Action::Expose(_))));
     }
 
     fn patches(app: &mut App, crew: sim::crews::Crew) -> usize {
@@ -3149,6 +3390,7 @@ mod tests {
         // A version 36 save is rebuilt from this mission, and its squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
+        city.campaign.recall_goods().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
@@ -3386,6 +3628,7 @@ mod tests {
         // The version 42 journal below repeats this mission, whose squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
+        city.campaign.recall_goods().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
@@ -3716,6 +3959,61 @@ mod tests {
         click(&mut app, Action::Wait);
         assert!(campaign(&app).raid_expected().is_some());
         assert_eq!(campaign(&load("old.json")), campaign(&app));
+    }
+
+    #[test]
+    fn senate_forecast_and_probation_survive_reloading_the_journal() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("senate.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Senate);
+        assert!(hud_text(&mut app).iter().any(|t| t == "Vote on day 90"));
+        click(&mut app, Action::Back);
+        for _ in 0..60 {
+            click(&mut app, Action::Wait);
+        }
+        let layer = app.world().resource::<CityLayer>();
+        assert!(matches!(
+            layer.news.first(),
+            Some(CityEvent::SenateForecast(_))
+        ));
+        assert!(!layer.campaign.on_probation());
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Mail);
+        click(&mut app, Action::Senate);
+        let forecast = hud_text(&mut app);
+        assert!(forecast.iter().any(|t| t.contains("At risk")));
+        assert!(forecast.iter().any(|t| t.contains("30 days left")));
+        assert!(forecast.iter().any(|t| t.contains("out of reach")));
+        click(&mut app, Action::Back);
+        for _ in 60..90 {
+            click(&mut app, Action::Wait);
+        }
+        let layer = app.world().resource::<CityLayer>();
+        assert!(matches!(layer.news.first(), Some(CityEvent::SenateVote(_))));
+        let before = layer.campaign.clone();
+        assert!(before.on_probation());
+        let mut restored = load();
+        assert_eq!(restored.world().resource::<CityLayer>().campaign, before);
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Senate);
+        let text = hud_text(&mut restored);
+        assert!(text.iter().any(|t| t == "ON PROBATION"));
+        assert!(text.iter().any(|t| t == "Vote on day 180"));
+        assert!(
+            text.iter()
+                .any(|t| t.contains("Day 90 · Bureau placed on probation"))
+        );
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Wait);
+        assert_eq!(restored.world().resource::<CityLayer>().campaign.day(), 92);
     }
 
     #[test]

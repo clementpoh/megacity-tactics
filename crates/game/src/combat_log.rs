@@ -106,6 +106,18 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         }
         Event::RaiderLeft { unit } => format!("{} left the building", tag(units, *unit)),
         Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
+        Event::Swapped { unit, target } => format!(
+            "{} and {} change places",
+            tag(units, *unit),
+            tag(units, *target)
+        ),
+        Event::Climbed { unit, .. } => format!("{} climbs up", tag(units, *unit)),
+        Event::Sheltering { unit, .. } => {
+            format!("{} sends a civilian into shelter", tag(units, *unit))
+        }
+        Event::PressFollows { unit, .. } => {
+            format!("The news crew follows {}", tag(units, *unit))
+        }
         Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {
             unit,
@@ -235,6 +247,9 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::TookHold { unit, .. } => format!("{} took hold of a civilian", tag(units, *unit)),
         Event::Freed { .. } => "Civilian breaks free".to_string(),
         Event::TakenAway { unit } => format!("{} left with a civilian", tag(units, *unit)),
+        Event::LiftedGoods { unit, .. } => format!("{} picked up the crate", tag(units, *unit)),
+        Event::LeftGoods { .. } => "The crate is on the floor".to_string(),
+        Event::ShippedGoods { unit } => format!("{} left with the crate", tag(units, *unit)),
         Event::KnockedOut { unit } => format!(
             "{} knocked out · wakes in {} turns",
             tag(units, *unit),

@@ -1,0 +1,8 @@
+Use: a portrait sheet for the city layer, with three portraits that can be cropped into separate square thumbnails. It is one of a set of three sheets, so match the framing, scale and light described here exactly.
+Scene: three separate head-and-shoulders portraits of adult civic leaders in a bright garden city, in equal square panels. Each face sits at the same height and scale, with clean space around the head and shoulders. The faces have distinct silhouettes, expressions and ages. Each has an uncluttered midtone background and a broad colour block in their clothes that still reads in a small city-panel thumbnail.
+Left: Priya Castellane, the voice of every holiday broadcast. A poised brown-skinned woman in her forties with a smooth dark bob and a bright cyan high-necked jacket. A warm professional smile that stops just short of the eyes.
+Centre: the Lamplighter, leader of a sky-watching congregation and once a power engineer. A gaunt, weathered person in their sixties, a chalk white hood folded back on the shoulders and a long grey scarf. The face is lifted a little and lit from above, calm and certain.
+Right: Honora Pell, head of the city's oldest bank. A small, immaculate person in their seventies with white hair pinned flat, a formal black jacket with thin gold piping and a high collar. They look straight at the viewer with patient, courteous interest.
+Finish: cohesive painterly game portraits, clear profiles, large shapes and warm even made daylight.
+Exclude: props covering faces, military uniforms, weapons, menace, decay, letters, numbers, logos, labels, lettering, borders and watermarks.
+Output: one landscape image with three equally sized portrait areas, cleanly separable by thirds.
