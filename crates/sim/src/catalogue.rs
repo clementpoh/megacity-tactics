@@ -130,6 +130,7 @@ pub enum Fact {
     },
     DamagesFlammableParts(u16),
     BlocksSight,
+    SmokeBlocksSight,
     StepFactor(u32),
     LightsAllAtOnce,
     BurnsFor(u8),
@@ -379,6 +380,7 @@ impl Card {
                 line(Issued, "0010.oil", LightsAllAtOnce),
                 line(Issued, "0010.oil", BurnsFor(OIL_FIRE_ROUNDS)),
                 line(Issued, "0010.oil", WaterLeavesItBurning),
+                line(Issued, "0010.smoke", SmokeBlocksSight),
             ],
             Self::Foam => vec![
                 line(Issued, "0010.foam", Lasts(FOAM_ROUNDS)),

@@ -171,6 +171,7 @@ fn aim_line(
                         Obstruction::Corner(a, b) => ("Sealed corner", vec![a, b]),
                         Obstruction::Deck(p) => ("Floor crossing", vec![p]),
                         Obstruction::Steam(p) => ("Steam", vec![p]),
+                        Obstruction::Smoke(p) => ("Smoke", vec![p]),
                         Obstruction::OutsideMap => ("Map edge", vec![]),
                     };
                     if !cells.is_empty() && cells.iter().all(|p| memory.visible.contains(p)) {

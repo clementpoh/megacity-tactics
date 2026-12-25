@@ -9,6 +9,7 @@ use sim::grid::{
     GAS_FLASH, GAS_LEAK_ROUNDS, GAS_TANK_BLAST, GridPos, MapPart, Material, OIL_FIRE_ROUNDS,
     OIL_FIREBALL, PartKind, Surface, TANK_HP, TileGrid, TileGridBuilder,
 };
+use sim::los::{Obstruction, trace, trace_shot};
 use sim::replay::{Command as ReplayCommand, SimState, apply};
 use sim::turn::UnitId;
 
@@ -136,6 +137,44 @@ fn a_shot_oil_barrel_spills_and_a_spark_then_lights_the_whole_slick() {
     }
     g.tick_surfaces();
     assert!(lit(&g).is_empty(), "the fuel is spent");
+}
+
+#[test]
+fn burning_oil_hides_what_is_in_it_and_behind_it_until_foam_covers_it() {
+    // Three heads, so that their foam covers the whole row.
+    let heads = [at(3, 4), at(4, 4), at(5, 4)];
+    let sprinkler = wall(SYSTEM_HP, Some(EmbeddedSystem::Sprinkler));
+    let mut parts = heads.map(|p| (p, sprinkler.clone())).to_vec();
+    parts.push((at(4, 2), barrel()));
+    let mut g = map(9, 5, 1, &parts);
+    g.damage_chain(at(4, 2), 4);
+    let sees = |g: &TileGrid, a, b| {
+        let seen = trace(g, a, b).is_ok();
+        assert_eq!(seen, trace(g, b, a).is_ok(), "{a:?} and {b:?}");
+        seen
+    };
+    let (west, east) = (at(0, 2), at(8, 2));
+    assert!(
+        sees(&g, west, east),
+        "oil that is not burning hides nothing"
+    );
+    g.explode(at(4, 2), MATCH);
+    assert!(!sees(&g, west, east), "behind it");
+    assert!(!sees(&g, west, at(4, 2)), "in it");
+    assert_eq!(trace(&g, west, east), Err(Obstruction::Smoke(at(3, 2))));
+    assert!(
+        sees(&g, at(2, 2), at(3, 2)),
+        "neighbours still see each other"
+    );
+    assert!(sees(&g, at(0, 0), at(8, 0)), "past it");
+    assert!(trace_shot(&g, west, east).is_ok(), "a bullet flies through");
+    // Plain fire has no such smoke.
+    g.explode(at(1, 0), MATCH);
+    assert!(sees(&g, at(0, 0), at(8, 0)));
+    for p in heads {
+        g.damage_chain(p, SYSTEM_HP);
+    }
+    assert!(sees(&g, west, east), "foam puts out the row");
 }
 
 #[test]

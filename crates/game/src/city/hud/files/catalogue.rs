@@ -501,6 +501,7 @@ fn words(fact: Fact) -> (&'static str, String) {
         ),
         Fact::MarkedUnderWater => ("In the water", "The cell where it waits is marked".into()),
         Fact::BlocksSight => ("Sight", "Nobody sees through it".into()),
+        Fact::SmokeBlocksSight => ("While it burns", "Nobody sees through the smoke".into()),
     }
 }
 

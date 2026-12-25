@@ -298,7 +298,7 @@ pub fn sight_with(
 }
 
 /// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
-/// can use a teammate's view: the target may stand behind them or beyond steam, if the
+/// can use a teammate's view: the target may stand behind them or beyond steam or smoke, if the
 /// bullet has a clear path and the gun reaches.
 pub fn aim_at(
     grid: &TileGrid,
@@ -311,7 +311,7 @@ pub fn aim_at(
     let own = sight_with(grid, attacker, to, mode);
     if !matches!(
         own,
-        Err(AimError::Facing | AimError::Blocked(Obstruction::Steam(_)))
+        Err(AimError::Facing | AimError::Blocked(Obstruction::Steam(_) | Obstruction::Smoke(_)))
     ) || !battle.shares_sight(grid, attacker, target)
     {
         return own;
@@ -533,7 +533,7 @@ impl From<Obstruction> for Stray {
             Obstruction::Corner(at, _) | Obstruction::Deck(at) | Obstruction::Wall(at) => {
                 Self::Part(at)
             }
-            Obstruction::OutsideMap | Obstruction::Steam(_) => Self::Lost,
+            Obstruction::OutsideMap | Obstruction::Steam(_) | Obstruction::Smoke(_) => Self::Lost,
         }
     }
 }

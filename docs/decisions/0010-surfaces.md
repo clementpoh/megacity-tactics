@@ -200,6 +200,7 @@ Clement approved building the 2026-12-17 amendment on 2026-12-25. It is in `grid
 
 - **Foam reaches two steps** (`FOAM_RADIUS` 2), not one, so that a sprinkler covers a crossing and not only its own corner.
 - **Fire sets a sprinkler off.** Fire or burning oil in or next to a sprinkler trips it in the next environment phase. That costs nobody anything: no collateral and no scrutiny. A red pull on the floor nearby does the same for 1 AP. A sprinkler works once, by pull, by fire or by breaking.
+- **Burning oil blocks sight** (Clement, 2026-12-25). Its smoke hides the burning cells and whatever is behind them, by the same rule as steam: neighbours still see each other, bullets pass, and nobody witnesses through it. Plain fire does not. Sight comes back when the oil burns out or foam covers it.
 - **Oil and rubble do not stack.** A step onto oil costs double (`OIL_FACTOR` 2), and rubble under the oil adds nothing.
 - **Nothing but fire, a spark or a fiery blast lights gas or oil.** A cut power conduit sparks into the cells beside it. Gunfire and a burning person do not light gas.
 - **Shutting the valve stops a leak.** A leaking gas container that runs dry is billed to its owner once and becomes an ordinary part.

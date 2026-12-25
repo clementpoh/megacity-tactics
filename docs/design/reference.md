@@ -143,6 +143,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Fire or a spark | Lights every joined cell at once | Day one | 0010.oil |
 | Once lit | Burns for 5 rounds | Day one | 0010.oil |
 | Water | Does not put it out. Foam does | Day one | 0010.oil |
+| Sight | Blocked by its smoke while it burns | Day one | 0010.smoke |
 
 ### Foam
 

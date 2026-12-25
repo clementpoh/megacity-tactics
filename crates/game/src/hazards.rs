@@ -77,7 +77,7 @@ impl Hazards {
             flame: flat(1., 0.46, 0.05, 1.),
             core: flat(1., 0.83, 0.32, 1.),
             oil_flame: flat(0.87, 0.24, 0.04, 1.),
-            smoke: flat(0.15, 0.13, 0.14, 0.62),
+            smoke: flat(0.15, 0.13, 0.14, 0.55),
             sheens: [flat(0.42, 0.34, 0.62, 0.13), flat(0.30, 0.52, 0.58, 0.13)],
             gas: flat(0.80, 0.77, 0.22, 0.36),
             steam: flat(0.97, 0.97, 0.97, 0.30),
@@ -103,7 +103,7 @@ impl Hazards {
             Look::Surface(SurfaceShade::BurningOil) => &[
                 (Flame, 4, 0.66, &self.tongue, &self.oil_flame),
                 (Flame, 3, 0.40, &self.tongue, &self.flame),
-                (Smoke, 3, 0.13, &self.ball, &self.smoke),
+                (Smoke, 14, 0.30, &self.ball, &self.smoke),
             ],
             Look::Surface(SurfaceShade::Oil) => &[
                 (Sheen, 2, 0.34, &self.disc, &self.sheens[0]),
@@ -207,7 +207,7 @@ impl Wisp {
             Kind::Smoke => {
                 let age = life(2.6);
                 let drift = Vec3::new(0.18 * age, 0.42 + 0.75 * age, 0.12 * age);
-                Transform::from_translation(seat * 0.6 + drift)
+                Transform::from_translation(seat * 0.75 + drift)
                     .with_scale(Vec3::splat(self.size * (0.5 + age) * fade(age)))
             }
             Kind::Sheen => {

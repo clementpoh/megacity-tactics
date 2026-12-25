@@ -251,6 +251,7 @@ fn words(fact: Fact) -> (&'static str, String) {
             format!("{damage} damage a round"),
         ),
         Fact::BlocksSight => ("Sight", "Blocked".into()),
+        Fact::SmokeBlocksSight => ("Sight", "Blocked by its smoke while it burns".into()),
     }
 }
 

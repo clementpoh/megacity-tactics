@@ -19,10 +19,10 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 | | Wins | Defeats | Defeat rate | Agents dead | Civilians dead | Civilians hurt | Civilians out safely | Property damage |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dry maps (`pre-spills`) | 1,631 | 315 | 315 / 1,946 = 16.2% | 190 | 60 | 29 | 5,935 | 27,545 |
-| Oil, leaks and sprinklers (`team`) | 1,642 | 304 | 304 / 1,946 = 15.6% | 191 | 62 | 29 | 5,953 | 28,360 |
+| Dry maps (`pre-spills`) | 1,702 | 250 | 250 / 1,952 = 12.8% | 153 | 60 | 36 | 6,743 | 32,780 |
+| Oil, leaks and sprinklers (`team`) | 1,702 | 250 | 250 / 1,952 = 12.8% | 153 | 60 | 37 | 6,743 | 34,025 |
 
-**No clear change.** Civilian deaths are 62 / 1,946 = 0.032 a mission against 60 / 1,946 = 0.031, with one standard error of about 0.004. The defeat rates differ by 0.6 points, with one standard error of about 1.2.
+**No change.** Civilian deaths are 60 / 1,952 = 0.031 a mission either way, with one standard error of about 0.004, and so are the defeats. An earlier run, before raids, new knacks and oil smoke that blocks sight, gave 62 deaths against 60 and defeats of 15.6% against 16.2%.
 
 The script never shoots a barrel, breaks a gas line or pulls a sprinkler on purpose, so this only measures stray shots. It cannot say how dangerous the hazards are to a player who uses them.
 
