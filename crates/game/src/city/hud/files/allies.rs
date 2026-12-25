@@ -48,8 +48,25 @@ fn listed(names: &FactionNames, factions: impl Iterator<Item = FactionId>) -> St
     }
 }
 
+/// Who is speaking: the Bureau on its own pages, or a faction in a letter to it.
+#[derive(Clone, Copy)]
+enum Voice {
+    Bureau,
+    Faction,
+}
+
+impl Voice {
+    fn pick<'a>(self, bureau: &'a str, faction: &'a str) -> &'a str {
+        match self {
+            Self::Bureau => bureau,
+            Self::Faction => faction,
+        }
+    }
+}
+
 /// What a request comes down to.
-fn wish(c: &Campaign, names: &FactionNames, request: Request) -> String {
+fn wish(c: &Campaign, names: &FactionNames, request: Request, by: Voice) -> String {
+    let our = by.pick("our", "your");
     match request.errand {
         Wish::TakeCase(at) => format!("Answer the case at {} before any other", at.title()),
         Wish::LeaveCase { location, rival } => format!(
@@ -58,17 +75,17 @@ fn wish(c: &Campaign, names: &FactionNames, request: Request) -> String {
             names.name(rival)
         ),
         Wish::File(_) => format!(
-            "File our next witness testimony with {}",
-            names.name(request.from)
+            "File {our} next witness testimony with {}",
+            by.pick(names.name(request.from).as_str(), "us")
         ),
         Wish::Give(finding) => format!(
-            "Hand over our findings on {} for nothing",
+            "Hand over {our} findings on {} for nothing",
             sharing::name(finding).to_lowercase()
         ),
         Wish::HandOver(id) => {
             let held = c.captives().iter().find(|held| held.id == id);
             let what = held.map_or("captive", |held| crate::results::kind_name(held.kind));
-            format!("Hand over the {what} we are holding")
+            format!("Hand over the {what} {} are holding", by.pick("we", "you"))
         }
     }
 }
@@ -95,36 +112,38 @@ fn price(c: &Campaign, names: &FactionNames, request: Request) -> Vec<String> {
 }
 
 /// What an ally gives, apart from its favour.
-fn ally_terms(faction: FactionId) -> String {
+fn ally_terms(faction: FactionId, by: Voice) -> String {
     use sim::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
+    let (its, title) = (by.pick("its", "our"), by.pick("Its", "Our"));
+    let (ours, our) = (by.pick("ours", "yours"), by.pick("our", "your"));
     let off = |what: &str| format!("{ALLY_DISCOUNT}% off {what}");
     match faction {
         SENATE => format!(
-            "The University takes a day off our own work, with {}.",
-            off("its annex")
+            "The University takes a day off {our} own work, with {}.",
+            off(&format!("{its} annex"))
         ),
         RESERVE => format!(
-            "{}. Its rifle licence is free and ours for good.",
+            "{}. {title} rifle licence is free and {ours} for good.",
             off("everything from Greaves Ordnance")
         ),
         PAX => format!(
-            "{}. Its pistol and carbine licences are free and ours for good.",
-            off("its gear")
+            "{}. {title} pistol and carbine licences are free and {ours} for good.",
+            off(&format!("{its} gear"))
         ),
         CAISSON => format!(
-            "{}. Its plate licence is free and ours for good.",
-            off("its gear and workshop")
+            "{}. {title} plate licence is free and {ours} for good.",
+            off(&format!("{its} gear and workshop"))
         ),
         BIOTECH_HOUSE => format!(
-            "{}. Its field stim licence is free and ours for good.",
-            off("its gear and clinic")
+            "{}. {title} field stim licence is free and {ours} for good.",
+            off(&format!("{its} gear and clinic"))
         ),
         SKYWARD => format!(
-            "{}. Its watchers’ notes halve the cost of creature studies and spare the laboratory.",
-            off("its gear")
+            "{}. {title} watchers’ notes halve the cost of creature studies and spare the laboratory.",
+            off(&format!("{its} gear"))
         ),
-        WATER_MONOPOLY => format!("{}, sealed suit included.", off("its gear")),
-        _ => format!("{}.", off("its gear")),
+        WATER_MONOPOLY => format!("{}, sealed suit included.", off(&format!("{its} gear"))),
+        _ => format!("{}.", off(&format!("{its} gear"))),
     }
 }
 
@@ -213,7 +232,7 @@ pub(in crate::city) fn news(
             format!(
                 "{} {why}. {} by day {}.",
                 names.name(request.from),
-                wish(c, names, request),
+                wish(c, names, request, Voice::Bureau),
                 request.until
             )
         }
@@ -271,14 +290,14 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
     Some(match *event {
         CityEvent::RequestMade(request) if request.seals => format!(
             "We think well of the Bureau, and would like to stand beside it. First, one thing. {} by day {}. Do it and we are allies. While we are, {} will never think better of you than {}. Declining costs you nothing. Open Factions at HQ to answer.",
-            wish(c, names, request),
+            wish(c, names, request, Voice::Faction),
             request.until,
             feud(request.from),
             signed(RIVAL_LIMIT)
         ),
         CityEvent::RequestMade(request) => format!(
             "We did you a favour, and now we need one. {} by day {}. If you refuse or forget, our standing changes by {}. Open Factions at HQ to answer.",
-            wish(c, names, request),
+            wish(c, names, request, Voice::Faction),
             request.until,
             signed(REFUSED_STANDING)
         ),
@@ -298,7 +317,7 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
             });
             format!(
                 "The papers are signed and we are allies. {}{favour} {} will have heard by now, and will keep a distance.",
-                ally_terms(faction),
+                ally_terms(faction, Voice::Faction),
                 feud(faction)
             )
         }
@@ -394,12 +413,21 @@ impl Layout {
             ..row(6.)
         })
         .with_children(|p| {
-            let action = Action::Faction(faction);
-            if shown {
-                self.noted(p, Mark::of(faction), names.name(faction), 15., INK, true);
-            } else {
-                self.choice(p, action, names.name(faction), Mark::of(faction));
-            }
+            let (width, height) = if self.small { (156., 26.) } else { (220., 38.) };
+            p.spawn(Node {
+                width: px(width),
+                min_height: px(height),
+                justify_content: JustifyContent::Center,
+                ..column(0.)
+            })
+            .with_children(|p| {
+                let name = names.name(faction);
+                if shown {
+                    self.noted(p, Mark::of(faction), name, 15., INK, true);
+                } else {
+                    self.choice(p, Action::Faction(faction), name, Mark::of(faction));
+                }
+            });
             let line = format!("{note} {standing}");
             p.spawn(self.label(line.trim_start(), 14., tint, true));
         });
@@ -441,12 +469,12 @@ impl Layout {
         }
         if ally {
             heading(p, "OUR ALLY");
-            p.spawn(self.label(ally_terms(faction), 15., INK, false));
+            p.spawn(self.label(ally_terms(faction, Voice::Bureau), 15., INK, false));
         } else {
             heading(p, &format!("FRIENDS, FROM {}", signed(FRIENDLY)));
             p.spawn(self.label(research::friend_terms(faction), 15., INK, false));
             heading(p, &format!("ALLIES, FROM {} WHEN THEY ASK", signed(ALLIED)));
-            p.spawn(self.label(ally_terms(faction), 15., INK, false));
+            p.spawn(self.label(ally_terms(faction, Voice::Bureau), 15., INK, false));
         }
         if let Some(favour) = Favour::of(faction) {
             if ally {
@@ -480,7 +508,7 @@ impl Layout {
         if ally {
             let effects = [
                 format!("Standing {}", signed(LEAVING_STANDING)),
-                "We keep our licences and lose the favour and the prices".into(),
+                "We keep our licences. The favour and the lower prices end".into(),
             ];
             let leave = Action::Ally(Pact::Leave(faction));
             self.alternative(p, leave, "End the alliance".into(), None, &effects, &[]);
@@ -494,7 +522,11 @@ impl Layout {
         names: &FactionNames,
         request: Request,
     ) {
-        let line = format!("{} by day {}.", wish(c, names, request), request.until);
+        let line = format!(
+            "{} by day {}.",
+            wish(c, names, request, Voice::Bureau),
+            request.until
+        );
         p.spawn(self.label(line, 16., INK, true));
         let costs = price(c, names, request);
         if c.can_grant(request.from).is_ok() {

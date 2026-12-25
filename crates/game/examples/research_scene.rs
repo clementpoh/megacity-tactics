@@ -444,6 +444,7 @@ fn drive_city(
         Press("Answer"),
         Shot("2-request"),
         Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
         Shot("3-ledger"),
         Key(KeyCode::Escape),
         Court(PAX, true),
@@ -453,7 +454,7 @@ fn drive_city(
         Key(KeyCode::KeyB),
         Press("Factions · 1 ally"),
         Shot("5-ally"),
-        Press("Senate"),
+        Press("Senate of Daymark"),
         Shot("6-rival"),
     ];
     let steps: &[Step] = match mode.0.as_str() {
@@ -504,7 +505,15 @@ fn drive_city(
             city.report(news);
         }
         (0, Court(ally, sealed)) => {
-            let (campaign, news) = courted(*ally, *sealed);
+            let (campaign, mut news) = courted(*ally, *sealed);
+            news.retain(|e| {
+                matches!(
+                    e,
+                    CityEvent::RequestMade(_)
+                        | CityEvent::RequestDone(_)
+                        | CityEvent::AllianceMade(_)
+                )
+            });
             city.campaign = campaign;
             city.report(news);
         }

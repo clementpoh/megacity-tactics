@@ -545,6 +545,12 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if let Some(Action::Faction(faction)) = click {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Factions(faction);
+        city.refusal = None;
+        return;
+    }
     if let Some(Action::Catalogue(topic)) = click {
         selection.screen = Screen::Office;
         selection.office = OfficePage::Catalogue(topic);
@@ -831,11 +837,6 @@ fn city_keys(
             }
             if click == Some(Action::Factions) {
                 selection.office = hud::allies::opening(&city.campaign);
-                city.refusal = None;
-                return;
-            }
-            if let Some(Action::Faction(faction)) = click {
-                selection.office = OfficePage::Factions(faction);
                 city.refusal = None;
                 return;
             }
@@ -4266,8 +4267,19 @@ mod tests {
         }
         let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
         let mut app = city_app();
-        app.world_mut().resource_mut::<CityLayer>().campaign = c.clone();
-        click(&mut app, Action::Office);
+        let asked = CityEvent::RequestMade(c.request(ally).unwrap());
+        let mut city = app.world_mut().resource_mut::<CityLayer>();
+        city.campaign = c.clone();
+        city.report(vec![asked]);
+        // The letter leads straight to the page, and so does the ledger.
+        click(&mut app, Action::Mail);
+        click(&mut app, Action::Faction(ally));
+        assert!(
+            hud_text(&mut app)
+                .iter()
+                .any(|t| t == "THEY WOULD BE OUR ALLY")
+        );
+        click(&mut app, Action::Back);
         click(&mut app, Action::Factions);
         let page = hud_text(&mut app);
         assert!(
