@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T12:09:26+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/afterimages.txt",
+  "prompt_sha256": "09dc41be19f5e40bb874b1e6d3e0aa03cb7638f8295573e2999e794462575fbc",
+  "prompt": "Use: Act One creature concept for a painted tactical game.\nRequest: A witness has just stepped away from the tram shelter in Image 1. Where the witness looked, a standing figure has remained in the light. The architecture and daylight are the same as the reference. The witness is a small figure at left with their back to us.\nSubject: A life-sized negative exposure of an ordinary adult commuter in a knee-length civic coat. The far shoulder and heel are printed a second time a hand-width away in a faded copper offset. Bright flat areas on the commuter preserve dark photographic impressions of the shelter behind them, at a slightly wrong angle. Their edge is as clean as a cut photograph. No facial features. A detail of the same paving tiles crosses the lower coat at the wrong height. One raised hand held in a motion the witness finished a moment ago.\nComposition: Square. One high three-quarter camera. The figure is a single clear dark silhouette at centre, half the height of the whole image. The ordinary witness stands three strides away in unbroken sunlight. Make their relationship clear even at the size of a small icon.\nFinish: Restrained gouache, broad planes, pale civic stone, bottle-green tile, warm ivory, a single copper registration error.\nExclude: glowing outlines, floating ghosts, smoke, gore, skulls, legible text, letters, numbers, logos, borders and watermarks.\nOutput: one square painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/morning-shift/orchard-row-v1-agy.jpg",
+      "role": "tram shelter, civic daylight and paint reference",
+      "sha256": "6cfe42331fe05f5ae26f70f20053e0c818ce0dc6bea8b78ea8f64e72718b78cc",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/afterimages-v1-agy.jpg",
+    "sha256": "5263a331175c25cbe2411ba05ad35225409c1a37082a07dea17d2664d51f4cfd",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "e863b78c-c887-4d3e-b883-59adeb05121d",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/e863b78c-c887-4d3e-b883-59adeb05121d/act_one_creature_concept_1798200618153.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/e863b78c-c887-4d3e-b883-59adeb05121d/act_one_creature_concept_1798200618153.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

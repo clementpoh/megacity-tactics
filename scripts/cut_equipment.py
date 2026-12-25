@@ -20,15 +20,15 @@ OUTLINE = 233  # Height an empty slot's shape is drawn at, before it is fitted t
 ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 0, 0.94),  # Carbine
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
-    ("cells-v1-local.png", 2, 1, 0, 0.94),  # CellCarbine
-    ("range-v1-local.png", 3, 3, 0, 0.94),  # Shotgun
+    ("cells-v1-agy.jpg", 2, 1, 0, 0.94),  # CellCarbine
+    ("range-v1-agy.jpg", 3, 3, 0, 0.94),  # Shotgun
     ("friends-v1-local.png", 3, 3, 0, 1.0),  # HeavyGun
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
     ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
-    ("range-v1-local.png", 3, 3, 1, 0.96),  # Hammer
-    ("range-v1-local.png", 3, 3, 2, 0.88),  # Loudhailer
+    ("range-v1-agy.jpg", 3, 3, 1, 0.96),  # Hammer
+    ("range-v1-agy.jpg", 3, 3, 2, 0.88),  # Loudhailer
     ("friends-v1-local.png", 3, 3, 1, 0.94),  # RiotShield
     ("friends-v1-local.png", 3, 3, 2, 0.72),  # SedativePistol
     ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
@@ -37,16 +37,16 @@ ITEMS = [
     ("armour-v1-agy.jpg", 3, 2, 3, 0.96),  # Composite
     ("armour-v1-agy.jpg", 3, 2, 4, 1.0),  # SealedSuit
     ("armour-v1-agy.jpg", 3, 2, 5, 1.0),  # BulwarkPlate
-    ("range-v1-local.png", 3, 3, 3, 1.0),  # WatchersCoat
+    ("range-v1-agy.jpg", 3, 3, 3, 1.0),  # WatchersCoat
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # EmptyBelt, drawn as an outline
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
     ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
-    ("cells-v1-local.png", 2, 1, 1, 0.8),  # FieldStim
-    ("range-v1-local.png", 3, 3, 4, 0.8),  # FoamCanister
-    ("range-v1-local.png", 3, 3, 5, 0.8),  # FlashCanister
-    ("range-v1-local.png", 3, 3, 6, 0.88),  # DecoySpeaker
-    ("range-v1-local.png", 3, 3, 7, 0.84),  # SpareCell
-    ("range-v1-local.png", 3, 3, 8, 0.86),  # Tonic
+    ("cells-v1-agy.jpg", 2, 1, 1, 0.8),  # FieldStim
+    ("range-v1-agy.jpg", 3, 3, 4, 0.8),  # FoamCanister
+    ("range-v1-agy.jpg", 3, 3, 5, 0.8),  # FlashCanister
+    ("range-v1-agy.jpg", 3, 3, 6, 0.88),  # DecoySpeaker
+    ("range-v1-agy.jpg", 3, 3, 7, 0.84),  # SpareCell
+    ("range-v1-agy.jpg", 3, 3, 8, 0.86),  # Tonic
     ("friends-v1-local.png", 3, 3, 3, 0.88),  # GagOrder
     ("friends-v1-local.png", 3, 3, 4, 0.8),  # GasCanister
     ("friends-v1-local.png", 3, 3, 5, 0.8),  # WaterCanister
@@ -61,7 +61,7 @@ ITEMS = [
 
 # A row for each main weapon, a figure for each armour. The cell carbine, the
 # shotgun and the heavy gun have no row of their own yet.
-FIGURES = ["figures-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
+FIGURES = ["figures-carbine-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
 ARMOURS = 6
 SEALED_SUIT = 4  # The Watcher's coat has no figure yet, so it is this one dyed.
 BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.

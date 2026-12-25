@@ -35,11 +35,11 @@ Friends and allies pay less, on the [usual scale](gear-range.md#prices). The sta
 
 ## How they look
 
-Every agent wears the patrol model today. Three more are finished and unused, in `art/sculta/gear/`. Clement suggested on 2026-12-25 that one helmet should use the scout model. The matches are Claude's proposal.
+The [field uniform](../../crates/game/src/models/gear.rs) uses all four models in `art/sculta/gear/` as visual variants. No armour and the vest use patrol, composite and the Watcher’s coat use recon, plate and bulwark plate use ember, and the sealed suit uses iris. These appearances have no effect on sight. Clement suggested on 2026-12-25 that one helmet should use the scout model. The matches are Claude's proposal.
 
 | Helmet | Model | Why it fits |
 | --- | --- | --- |
-| **Standard helmet** | `helmet-patrol` | What the squad already wears |
+| **Standard helmet** | `helmet-patrol` | What an agent in the default vest wears |
 | **Range visor** | `helmet-recon`, the scout helmet | It is the scout's helmet, and its narrow slit suits a view that only looks ahead |
 | **Tunnel helmet** | `helmet-ember` | A broad brim and a ridged top, like a miner's hard hat. It needs small mirrors under the brim |
 | **Listening headset** | `helmet-iris` | It has a large disc over one ear |

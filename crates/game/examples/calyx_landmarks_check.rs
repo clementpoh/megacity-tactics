@@ -25,6 +25,7 @@
 //! the opening, a reverse angle toward the squad and explicit Page Up.
 //! Use `floors` to step down through every deck in both wings of each area.
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
+//! Use `inlays` for the eight new approach patterns in both wings.
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
@@ -263,10 +264,11 @@ fn main() {
                 | "cutaways"
                 | "floors"
                 | "finishes"
+                | "inlays"
                 | "readability"
         )
     ) {
-        let readability = mode.as_deref() == Some("readability");
+        let readability = matches!(mode.as_deref(), Some("readability" | "inlays"));
         let floors = mode.as_deref() == Some("floors");
         let finishes = mode.as_deref() == Some("finishes");
         let works = matches!(
@@ -298,6 +300,20 @@ fn main() {
         } else if floors || readability || works {
             megacity_tactics::playtest::areas()
                 .filter(|p| match mode.as_deref() {
+                    Some("inlays") => {
+                        use sim::sites::Area::*;
+                        matches!(
+                            p.location.area(),
+                            Observatory
+                                | Security
+                                | Studio
+                                | Transmission
+                                | Access
+                                | Halls
+                                | Excavation
+                                | Plaza
+                        )
+                    }
                     Some("factory-live") => p.location.area() == sim::sites::Area::Factory,
                     Some("reserve-live") => p.location.building() == sim::sites::Building::Reserve,
                     Some("wellspring-live") => matches!(

@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-25T12:20:45+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/range.txt",
+  "prompt_sha256": "00f1feb492ed5ad11eba48a9a1789cc71d9fc06c90ac51986a0251edfb30629f",
+  "prompt": "Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.\n\nRequest: a sheet of exactly nine separate pieces of field kit, one per cell of an even grid of three columns and three rows. They belong with the kit in Image 1 (guns) and Image 2 (field kit). Image 3 is a rough layout with the right items in the right cells: keep its order and paint each one properly.\n\nSubject, top row from left to right:\n1. A short pump shotgun: blue-grey stock and barrel, ivory enamel body, a ribbed ivory pump grip and three short dull red shells in a rack on top.\n2. A breaching hammer: a long ochre wooden shaft with a dark ribbed grip and a heavy square blue-grey steel head with ivory striking faces.\n3. A hand-held loudhailer: an ivory horn with a blue-grey rim, a dark grip, one sky blue band and a small red button.\nSubject, middle row from left to right:\n4. A long dark green field coat, double-breasted, with a wide collar, pale bone buttons and a dark belt. No hood and no badge.\n5. A foam canister: a fat hand-thrown cylinder in brick red with an ivory band showing three plain white bubbles, a ring pull and a lever.\n6. A flash canister: a slim dark cylinder with a grid of openings that show a pale yellow core, a ring pull and a lever.\nSubject, bottom row from left to right:\n7. A decoy speaker: a small ochre box with one large round dark speaker cone, a carrying handle, a short aerial and one dial.\n8. A spare energy cell: a dark block with a window of glowing pale cyan bars, matching the cell in the energy carbine, with steel contacts on top.\n9. A tonic: a squat brown glass bottle with an ivory cap and an ivory paper label that shows only a small green lightning shape.\n\nComposition: strict side view for the shotgun and loudhailer, pointing right and lying level. The hammer is tilted with its head up and to the right. Front view for the rest. Each piece is centred in its cell, fills most of its width, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.\n\nFinish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.\n\nLight and palette: even front light. Warm ivory, blue-grey, dark navy, steel, ochre, brick red, dark green, pale cyan. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, muzzle flash, bullets in flight, real-world brand shapes, extra items.\n\nOutput: one wide image, 4:3.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "style",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/kit-v1-agy.jpg",
+      "role": "accessories",
+      "sha256": "0b7bba2b6b927791967eb567ae8a4074d569a08d2ea0d4917652ee3de62932f2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/equipment/range-v1-local.png",
+      "role": "layout",
+      "sha256": "1479aa8ef706cf48bdc5da496e0d723db3d0c3c3c4d8080beab5426a6e732b9d",
+      "width": 1344,
+      "height": 1008,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/range-v1-agy.jpg",
+    "sha256": "11e1d8de84aac3725b16dfa77ba95b3ec3d6cd7e3b788f7d79b54793a867a94c",
+    "width": 1152,
+    "height": 864,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "a5e14788-5dd8-4694-9aa2-3646d8145660",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/a5e14788-5dd8-4694-9aa2-3646d8145660/equipment_range_sheet_1798201304450.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/a5e14788-5dd8-4694-9aa2-3646d8145660/equipment_range_sheet_1798201304450.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

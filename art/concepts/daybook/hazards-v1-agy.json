@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T12:12:35+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/daybook/hazards.txt",
+  "prompt_sha256": "8ca6c5aa91db769abe9707e3d328e18055e36974e2cd2d64432095d174b7c83d",
+  "prompt": "Use: Nine square Daybook illustrations for a tactical game, cropped separately at 200 pixels.\nRequest: Paint NINE separate equal square illustrations in a precise THREE by THREE grid. Fill a square canvas edge to edge. The boundaries are exactly at each third. No gaps or borders. Match the civic market's cream tile, brass and painterly handling in Image 1. Each square is an atmospheric close up with ONE large focal point in the centre and its own ground and background.\nTop left: a copper water main with clear turquoise water gushing out and pooling on pale stone paving. Top middle: bright white-blue forks of electricity arcing out of a broken cable lying in shallow blue water. Top right: bright orange flames leaping up from the base of a timber market stall.\nMiddle left: thick white steam billowing from a brass vent and obscuring a street behind it. Middle centre: a fallen black oil drum has spilled a glossy iridescent black slick over workshop tiles. Middle right: heaped clumps of thick white firefighting foam spreading over a tiled floor, with two footprints in it.\nBottom left: mustard yellow gas pouring from a disconnected pipe near the floor. Bottom middle: close up of a bureaucrat's desk with a stack of reports with blank ivory covers and three brass handled rubber stamps in red, green and blue. Bottom right: a small crowd craning up toward an enormous bright public screen showing a huge stylised eye above the promenade.\nFinish: painterly gouache story illustration, clean silhouettes, bold shapes, visible paper grain, very readable at tiny size.\nExclude: legends, icons, borders, captions, letters, numbers, labels, logos and watermarks.\nOutput: square, 1:1, grid of 3 rows of 3 equally sized square paintings.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/pump-street/scale-v1-agy.jpg",
+      "role": "painting style and paving",
+      "sha256": "80b76f07156ab3186b532d9885fed2e7b47a90270c4914131759f75797e9f210",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/daybook/hazards-v1-agy.jpg",
+    "sha256": "de1513e63abb39c9eadc65b5a56b38b63226db765b9766143778df68a1c7575b",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "249960a2-fb7d-4462-8353-76c1460be165",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/249960a2-fb7d-4462-8353-76c1460be165/daybook_grid_9_1798200841391.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/249960a2-fb7d-4462-8353-76c1460be165/daybook_grid_9_1798200841391.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,7 @@
+Use: Six separate square pictures for an illustrated civic guide in a tactical game.
+Request: Paint SIX individual illustrations in an exact three-column two-row grid. Each panel is square, its own complete composition with its subject centred. No borders or gaps. Image 1 shows the architecture of the reservoir. Image 2 shows the costumes of the Bureau agents. Image 3 gives the civic street palette and painting style.
+Top left: a monumental stepped white reservoir palace with twin long water cascades and tall classical aqueduct arches. Top middle: a Bureau agent sheltering low beside a broken chest-high limestone balustrade, head just visible, seen from above. Top right: a high diagonal view of three Bureau agents hurrying up the broad steps of a tiled concourse. Ivory helmet silhouettes stand out against teal.
+Bottom left: a hovering civic screen dominates the crowd, broadcasting a close view of the sealed brass double doors of the Bureau. Bottom middle: a navy uniformed investigator and a striped blue and white cordon across a sunny civic street, papers in hand, stopping a queue. Bottom right: a public tram turning around a fountain in a planted plaza.
+Finish: clean gouache, daylight, confident simplified shapes. Each square readable at 200 pixels.
+Exclude: words, letters, numbers, captions, logos, panel outlines, gutters, borders and watermarks.
+Output: 3:2 landscape. Two rows, three square paintings each.

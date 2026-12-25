@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-25T12:19:07+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/cells.txt",
+  "prompt_sha256": "94d49fedf923b896d8f0f2e8e63b2d827bb629bbd2abb0cdcb9759a8ac13d3eb",
+  "prompt": "Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.\n\nRequest: a sheet of exactly two separate pieces of field kit side by side, one per half of the image. They belong with the kit in Image 1 (guns) and Image 2 (field kit).\n\nSubject, from left to right:\n1. An energy carbine: the compact carbine from the top left of Image 1, same ivory body, housing, stock and sight. In place of its straight magazine hangs a dark cell with a window of glowing pale cyan bars. A small row of the same bars shows charge on the side of the body, and three thin cyan rings sit round the barrel.\n2. A field stim: a sturdy hand-held injector. An ivory barrel with a green liquid behind a long window, dark finger grips, a red plunger and a short steel needle.\n\nComposition: strict side view. The carbine points right and lies level. The injector is tilted with its needle up and to the right. Each piece is centred in its half, fills most of its width, and has wide empty space around it. Nothing touches or crosses the middle. No grid lines, frames, shadows on the ground, hands or people.\n\nFinish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.\n\nLight and palette: even front light. Warm ivory, blue-grey, dark navy, steel, pale cyan, clear green, one touch of red. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, labels, muzzle flash, bullets, real-world brand shapes, medical crosses, extra items.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "field kit",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/kit-v1-agy.jpg",
+      "role": "accessories",
+      "sha256": "0b7bba2b6b927791967eb567ae8a4074d569a08d2ea0d4917652ee3de62932f2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "99853f7098861226888158d5f824de4a9fb15dc3",
+    "branch": "codex/field-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/cells-v1-agy.jpg",
+    "sha256": "77251126a5378caa42e4ff5941887024f6ae8b5979d872832cc9951168a767d6",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "250c0603-85c8-4653-abb1-94ce99061227",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/250c0603-85c8-4653-abb1-94ce99061227/equipment_carbine_stim_1798201211985.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/250c0603-85c8-4653-abb1-94ce99061227/equipment_carbine_stim_1798201211985.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

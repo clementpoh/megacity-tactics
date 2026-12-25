@@ -82,7 +82,7 @@ A patrol could carry its employer's open item from day 14, such as a Pax flash c
 - **Gag orders could make cover-ups too easy.** One order for each agent at most, and each costs 24 to 30 funds.
 - **The decoy speaker could empty a guarded room.** Guards who hold an objective should look towards it, not leave.
 - **Riot shields could slow missions down.** The aim penalty and the lost secondary slot are there to stop that.
-- **The equipment screen needs 18 new pictures.** All of them use [stand-ins](../../art/equipment/README.md#still-to-paint) until they are painted.
+- **The equipment screen needs 18 new pictures.** The first nine have [painted icons](../../art/equipment/README.md#the-equipment-screen). The nine for friends use vector stand-ins. The full-length figures still share poses.
 
 ## Order of building
 

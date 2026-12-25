@@ -6,6 +6,7 @@
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
 use crate::models::actors::has_creature_rig;
+use crate::models::motion::{hands, passenger};
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
@@ -871,6 +872,32 @@ pub fn publish_grid(
     grid.0 = sim.state().grid().clone();
 }
 
+/// Only appearance changes require a fresh rig. A retry with the same crew
+/// retains all its loaded attachments.
+#[derive(Component, PartialEq, Eq)]
+pub struct FieldDress {
+    identity: sim::soldiers::SoldierId,
+    armour: sim::equipment::Armour,
+    pack: sim::equipment::Backpack,
+}
+impl FieldDress {
+    fn for_unit(battle: &Battle, unit: &sim::battle::Unit) -> Option<Self> {
+        if unit.side() != Side::Squad {
+            return None;
+        }
+        let id = unit.id();
+        let identity = field_identity(battle, id)
+            .or_else(|| battle.objective().search().and_then(|_| founder(id)))
+            .unwrap_or(sim::soldiers::SoldierId(u64::from(id.0)));
+        let kit = unit.loadout().unwrap_or_default();
+        Some(Self {
+            identity,
+            armour: kit.armour,
+            pack: kit.backpack,
+        })
+    }
+}
+
 type UnitMotionParts = (
     Entity,
     &'static mut UnitMarker,
@@ -878,6 +905,7 @@ type UnitMotionParts = (
     Option<&'static mut WalkMotion>,
     Option<&'static mut UnitFall>,
     Has<WindowReveal>,
+    Option<&'static FieldDress>,
 );
 
 /// Keep one marker per unit, the dead included: a body lies where it fell. The marker keeps the exact simulation cell for
@@ -897,7 +925,7 @@ pub fn sync_units(
     }
     let battle = sim.battle();
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, transform, walk, mut fall, revealing) in &mut markers {
+    for (entity, mut marker, transform, walk, mut fall, revealing, dress) in &mut markers {
         let Some(unit) = battle.and_then(|battle| battle.unit(marker.0)) else {
             if assets.is_some()
                 && (sim
@@ -935,7 +963,7 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
-        if unit.carrier().is_some() {
+        if dress != battle.and_then(|b| FieldDress::for_unit(b, unit)).as_ref() {
             commands.entity(entity).despawn();
             continue;
         }
@@ -1004,7 +1032,6 @@ pub fn sync_units(
         for id in battle.unit_ids().into_iter().chain(bodies) {
             if !seen.contains(&id)
                 && let Some(unit) = battle.unit(id).or_else(|| battle.body(id))
-                && unit.carrier().is_none()
             {
                 let pending = steps.remove(&id);
                 let origin = pending.as_ref().map_or(unit.pos(), |steps| steps.origin);
@@ -1028,6 +1055,9 @@ pub fn sync_units(
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
+                if let Some(dress) = FieldDress::for_unit(battle, unit) {
+                    entity.insert(dress);
+                }
                 if unit.side() == Side::Squad && unit.weapon().is_some() {
                     entity.insert(CarbineEquipped);
                 } else if unit.weapon().is_some() {
@@ -1085,6 +1115,72 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
     }
 }
 
+/// The sim already places a passenger on the carrier's tile. For the
+/// pickup, reconstruct the original floor pose until the shoulder takes the load.
+fn lift_patient(
+    mut floor: Transform,
+    fall: &mut UnitFall,
+    shoulder: passenger::Shoulder,
+    id: UnitId,
+    playback: &CombatPlayback,
+    sim: &BattleSim,
+) -> Transform {
+    let mut amount = 1.;
+    if let Some((g, t)) = playback
+        .gesture(id)
+        .filter(|(g, _)| g.task == hands::Task::Hoist)
+        && let Some(unit) = sim.battle().and_then(|b| b.unit(id))
+    {
+        floor.translation += sim.storey().centre(g.at) - sim.storey().centre(unit.pos());
+        amount = hands::lift(t);
+    }
+    shoulder.place(fall, floor, amount)
+}
+
+fn carry_agents(
+    sim: Res<BattleSim>,
+    playback: Res<CombatPlayback>,
+    mut figures: Query<(
+        &UnitMarker,
+        &mut Transform,
+        &mut UnitFall,
+        &WalkMotion,
+        Option<&Stance>,
+    )>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    for patient in battle.units() {
+        let lowering = playback.lowering(hands::Load::Agent(patient.id()));
+        let Some(id) = patient.carrier().or(lowering.map(|l| l.0)) else {
+            continue;
+        };
+        let Some((_, carrier, _, walk, stance)) = figures.iter().find(|(m, ..)| m.0 == id) else {
+            continue;
+        };
+        let shoulder = passenger::Shoulder::new(carrier, walk, stance);
+        if let Some((_, mut t, mut fall, ..)) =
+            figures.iter_mut().find(|(m, ..)| m.0 == patient.id())
+        {
+            *t = match lowering {
+                Some((_, blend)) => shoulder.place(&mut fall, *t, 1. - blend),
+                None => lift_patient(*t, &mut fall, shoulder, id, &playback, &sim),
+            };
+        }
+    }
+}
+
+type Carriers<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static UnitMarker,
+        &'static Transform,
+        &'static WalkMotion,
+        Option<&'static Stance>,
+    ),
+    Without<CivilianMarker>,
+>;
+
 /// Keep one marker per civilian on the map through its last step to an exit.
 fn sync_civilians(
     mut commands: Commands,
@@ -1092,7 +1188,8 @@ fn sync_civilians(
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
     mut markers: Query<CivilianMarkerParts>,
-    carriers: Query<(&UnitMarker, &Transform), Without<CivilianMarker>>,
+    playback: Res<CombatPlayback>,
+    carriers: Carriers,
 ) {
     let Some(battle) = sim.battle() else {
         for (entity, _, _, _, _, _, _) in &mut markers {
@@ -1171,22 +1268,35 @@ fn sync_civilians(
             continue;
         }
         if let Some(id) = c.carrier()
-            && let Some((_, carrier)) = carriers.iter().find(|(m, _)| m.0 == id)
+            && let Some((_, carrier, steps, stance)) = carriers.iter().find(|(m, ..)| m.0 == id)
         {
             *walk = WalkMotion::at(c.pos(), sim.generation, storey);
             *motion = CivilianMotion::default();
+            let heading = fall.heading(transform.rotation);
             fall.advance(time.delta_secs(), c.down().is_some(), false);
             if c.down().is_none() {
                 // Marched along in front of whoever has hold of them.
                 *transform = carrier.mul_transform(Transform::from_xyz(0.2, 0., 0.24));
                 continue;
             }
-            // Lie across the shoulders and follow the carrier's animated path.
-            *transform =
-                carrier.mul_transform(Transform::from_xyz(0.04, 0.27, -0.15).with_rotation(
-                    Quat::from_rotation_z(1.48)
-                        * Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-                ));
+            let ground = fall.transform(walk.translation(), heading);
+            *transform = lift_patient(
+                ground,
+                &mut fall,
+                passenger::Shoulder::new(carrier, steps, stance),
+                id,
+                &playback,
+                &sim,
+            );
+            continue;
+        }
+        if let Some((id, blend)) = playback.lowering(hands::Load::Civilian(c.id()))
+            && let Some((_, carrier, steps, stance)) = carriers.iter().find(|(m, ..)| m.0 == id)
+        {
+            *walk = WalkMotion::at(c.pos(), sim.generation, storey);
+            let shoulder = passenger::Shoulder::new(carrier, steps, stance);
+            let ground = fall.transform(walk.translation(), fall.heading(transform.rotation));
+            *transform = shoulder.place(&mut fall, ground, 1. - blend);
             continue;
         }
         let heading = fall.heading(transform.rotation);
@@ -1683,6 +1793,8 @@ impl Plugin for BattlePlugin {
                 (hud::menu::draw, hud::name_states).after(hud::render),
             )
             .add_systems(Startup, (hud::load_assets, unit_assets))
+            .add_observer(hands::bind)
+            .add_observer(passenger::bind)
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)
             .add_observer(crate::models::crews::bind)
@@ -1695,6 +1807,10 @@ impl Plugin for BattlePlugin {
                 (
                     crate::models::people::dye.run_if(resource_exists::<Assets<StandardMaterial>>),
                     apply_actor_finishes.run_if(resource_exists::<Assets<StandardMaterial>>),
+                    (hands::animate, passenger::animate)
+                        .chain()
+                        .after(bevy::app::AnimationSystems)
+                        .before(TransformSystems::Propagate),
                     pose_silt_bodies.before(TransformSystems::Propagate),
                 ),
             )
@@ -1728,6 +1844,8 @@ impl Plugin for BattlePlugin {
                         sync_civilians,
                         dropped::sync,
                         goods::sync,
+                        free_hands,
+                        carry_agents,
                         passage::gallery,
                         passage::sync,
                     ),
@@ -1903,7 +2021,7 @@ fn draw_pins(
             if *visibility != Visibility::Hidden
                 && battle
                     .unit(marker.0)
-                    .is_some_and(|unit| unit.side() == Side::Squad)
+                    .is_some_and(|unit| unit.side() == Side::Squad && unit.carrier().is_none())
                 && view
                     .as_ref()
                     .and_then(|v| v.0.focused_level())
@@ -1936,6 +2054,19 @@ fn guard_eye(pins: &mut Brush, face: Face, agent: Vec3) {
     pins.badge(face, c, &eye, gold);
     pins.dot(face, c, 0.058, INK.with_alpha(1.));
     pins.dot(face, c, 0.024, gold);
+}
+
+/// Anchor both the cross and its countdown in the same camera plane.
+fn patient_badge(
+    face: Face,
+    storey: crate::view::Storey,
+    at: GridPos,
+    carrier: Option<Vec3>,
+) -> Vec3 {
+    match carrier {
+        Some(root) => face.at(root + Vec3::Y * 0.67, 0.46, 0.),
+        None => storey.centre(at).with_y(storey.floor(at.z) + 0.68),
+    }
 }
 
 /// A pointer over a squad member. The active one is larger.
@@ -2217,10 +2348,16 @@ fn draw_highlights(
             } else {
                 hud::MINT
             };
-            let centre = storey
-                .centre(at)
-                .with_y(storey.floor(at.z) + if c.carrier().is_some() { 1.18 } else { 0.68 });
+            // Keep the patient badge beside the chevron as the carrier walks.
+            // Full-height corners would pass through the passenger's torso.
+            let carried = c.carrier().and_then(|id| {
+                markers
+                    .iter()
+                    .find(|(m, _, v)| m.0 == id && **v != Visibility::Hidden)
+                    .map(|(_, walk, _)| walk.translation())
+            });
             if let Some(face) = face {
+                let centre = patient_badge(face, storey, at, carried);
                 paint.marks.dot(face, centre, 0.17, INK.with_alpha(0.9));
                 for (x, y) in [(0.12, 0.042), (0.042, 0.12)] {
                     let bar = [(-x, y), (x, y), (x, -y), (-x, -y)];
@@ -2234,7 +2371,19 @@ fn draw_highlights(
                 ];
                 paint.marks.sign(face, centre, &heart, tint);
             }
-            targeting::brackets(&mut paint.marks, storey, at, tint);
+            if let Some(root) = carried {
+                let floor = root + Vec3::Y * (storey.floor(at.z) + 0.05 - storey.centre(at).y);
+                for x in [-Vec3::X, Vec3::X] {
+                    for z in [-Vec3::Z, Vec3::Z] {
+                        let corner = floor + (x + z) * 0.48;
+                        for axis in [x, z] {
+                            paint.marks.bar(corner, corner - axis * 0.2, 0.035, tint);
+                        }
+                    }
+                }
+            } else {
+                targeting::brackets(&mut paint.marks, storey, at, tint);
+            }
         }
     }
     for point in battle.objective().markers(battle) {
@@ -2552,7 +2701,6 @@ fn unit_assets(
         .collect();
     let kits = SQUAD_GEAR
         .into_iter()
-        .map(|slot| slot.standard)
         .chain(SERVICE_NUMBERS)
         .map(|name| (name, crate::models::scene(&server, name)))
         .collect();
@@ -2667,6 +2815,7 @@ type FigureModels<'w, 's> = Query<
         Has<CarbineEquipped>,
         Has<PistolEquipped>,
         Has<Holstered>,
+        Option<&'static FieldDress>,
     ),
     With<WalkMotion>,
 >;
@@ -2683,7 +2832,7 @@ fn start_figure_player(
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, look, marker, armed, pistol, holstered))) =
+    let (Some(assets), Ok((model, look, marker, armed, pistol, holstered, dress))) =
         (assets, models.get(entity))
     else {
         return;
@@ -2695,20 +2844,16 @@ fn start_figure_player(
     {
         locomotion.attach(entity, player, &mut commands);
     }
-    if matches!(look.0, Actor::Squad | Actor::Enemy)
-        && let Some(agent) = marker
-    {
+    if matches!(look.0, Actor::Squad | Actor::Enemy) && marker.is_some() {
         Stance::bind(
             &mut commands,
             entity,
-            (look.0 == Actor::Squad).then_some(agent.0),
+            dress.map(|d| d.identity),
             &children,
             &names,
         );
     }
-    if look.0 == Actor::Squad
-        && let Some(agent) = marker
-    {
+    if let (Some(dress), Some(agent)) = (dress, marker) {
         let mut mount = |socket: &str, model| {
             if let Some(part) = children
                 .iter_descendants(entity)
@@ -2717,15 +2862,23 @@ fn start_figure_player(
                 commands.entity(part).insert(KitMount(model));
             }
         };
-        for slot in SQUAD_GEAR {
-            mount(slot.socket, slot.standard);
-        }
+        let (helmet, pack) = crate::models::gear::uniform(dress.armour, dress.pack);
+        mount("helmet_socket", helmet);
+        mount("backpack", pack);
         let UnitId(id) = agent.0;
         if let Some(&number) = id
             .checked_sub(1)
             .and_then(|i| SERVICE_NUMBERS.get(usize::from(i)))
         {
             mount("vest", number);
+        }
+        for part in children.iter_descendants(entity) {
+            if names
+                .get(part)
+                .is_ok_and(|name| crate::models::gear::omit(dress.armour, name.as_str()))
+            {
+                commands.entity(part).insert(Visibility::Hidden);
+            }
         }
     }
     if armed
@@ -2799,6 +2952,24 @@ struct Holstered;
 /// A held gun and its muzzle in the gun's own space. Shots leave from there.
 #[derive(Component)]
 struct GunVisual(UnitId, Vec3);
+
+fn free_hands(
+    sim: Res<BattleSim>,
+    playback: Res<CombatPlayback>,
+    mut props: Query<(&GunVisual, &mut Visibility)>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    for (prop, mut visible) in &mut props {
+        let hidden = battle.carrying(prop.0)
+            || battle.unit(prop.0).is_some_and(|u| u.carrier().is_some())
+            || playback.gesture(prop.0).is_some();
+        visible.set_if_neq(if hidden {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+}
 
 /// A gun made of plain blocks, pointing along +Z from the hand.
 struct GunModel {
@@ -3010,6 +3181,9 @@ fn dress_markers(
                 && let Some(elapsed) = playback.defeat_time(marker.0).or(lying)
             {
                 let heading = fall.heading(transform.rotation);
+                if let Some(mut stance) = stance {
+                    stance.work(None, None);
+                }
                 fall.collapse(elapsed);
                 let offset = playback
                     .flight(marker.0, sim.storey())
@@ -3071,6 +3245,17 @@ fn dress_markers(
                     d.x.atan2(d.z)
                 }
             });
+            let gesture = playback
+                .gesture(marker.0)
+                .filter(|_| walk.segment().is_none() && !fall.is_occupied());
+            let yaw = gesture.map_or(yaw, |(g, _)| {
+                let offset = sim.storey().centre(g.at) - sim.storey().centre(unit.pos());
+                if offset.x == 0. && offset.z == 0. {
+                    yaw
+                } else {
+                    offset.x.atan2(offset.z)
+                }
+            });
             let yaw = playback
                 .shot()
                 .filter(|(shooter, shot, _)| *shooter == marker.0 && shot.from == marker.1)
@@ -3123,6 +3308,19 @@ fn dress_markers(
                     && active != Some(marker.0)
                     && targeting::beside_cover(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
+                let hold = if fall.is_occupied() || !battle.carrying(marker.0) {
+                    None
+                } else if battle.agent_passenger(marker.0).is_some()
+                    || battle
+                        .crowd()
+                        .passenger(marker.0)
+                        .is_some_and(|c| c.down().is_some())
+                {
+                    Some(hands::Task::Shoulder)
+                } else {
+                    Some(hands::Task::Carry)
+                };
+                stance.work(gesture, hold);
                 stance.kneel(resting && unit.kneeling(), time.delta_secs());
             }
             let offset = playback
