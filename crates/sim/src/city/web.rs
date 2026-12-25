@@ -7,6 +7,7 @@ use crate::makers;
 use crate::projects::{Briefing, CaseStudy, GRAFT_STANDING, Project, SIGNALS_DAYS, Track};
 use crate::prototype_map::BIOTECH_HOUSE;
 use crate::soldiers::{GRAFT_COST, SoldierId};
+use crate::staff::WEEK;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -21,6 +22,8 @@ pub(super) struct Web {
     /// What missions and trades added to the stores, less what missions lost. Only items
     /// with a fixed stock are counted.
     moved: BTreeMap<Item, i32>,
+    /// The last week in which the Ferrymen's restricted item was bought.
+    smuggled: Option<u64>,
 }
 
 impl Web {
@@ -403,19 +406,46 @@ impl Campaign {
         Ok(())
     }
 
+    /// Weeks since the Ferrymen first had restricted goods. `None` before that.
+    fn smuggling_week(&self) -> Option<u64> {
+        let days = self.day().checked_sub(makers::RESTRICTED_DAY)?;
+        Some(days / WEEK)
+    }
+
+    /// The one restricted item that the Ferrymen have this week, as the stores count it.
+    /// `None` once it is sold. Each campaign starts at its own place in the list.
+    pub fn restricted_goods(&self) -> Option<Item> {
+        let week = self.smuggling_week()?;
+        let count = makers::RESTRICTED.len() as u64;
+        let place = (self.city_seed % count + week) % count;
+        makers::RESTRICTED
+            .get(usize::try_from(place).ok()?)
+            .copied()
+            .filter(|_| self.web.smuggled != Some(week))
+    }
+
+    /// What the Ferrymen ask for one more `item` today, or `None` if they have none.
+    pub fn smuggled_price(&self, item: Item) -> Option<i32> {
+        if self.supply(item) == Supply::Unlimited {
+            return None;
+        }
+        let restricted = self.restricted_goods() == Some(item.stored());
+        makers::market_price(item).or(restricted.then_some(makers::RESTRICTED_PRICE))
+    }
+
     /// Whether the Ferrymen can supply one more `item` today, and what it costs. They ask
     /// nothing about standing, and give nobody a friend's price.
     pub fn can_smuggle(&self, item: Item) -> Result<i32, CityError> {
         self.office_available()?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
-        self.afford(makers::market_price(item).ok_or(CityError::NotForSale)?)
+        self.afford(self.smuggled_price(item).ok_or(CityError::NotForSale)?)
     }
 
     /// Buy one more from the Ferrymen, the way round a maker who refuses (ADR 0053).
     pub fn smuggle(&mut self, item: Item) -> Result<(), CityError> {
         let price = self.can_smuggle(item)?;
+        if makers::market_price(item).is_none() {
+            self.web.smuggled = self.smuggling_week();
+        }
         self.deliver(item, price);
         Ok(())
     }
