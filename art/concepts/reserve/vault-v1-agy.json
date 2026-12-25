@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T12:04:29+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/reserve/vault.txt",
+  "prompt_sha256": "502a1bd5479e2564bf19dae289c7ff38fc03c2c9d07915fa63f4e6519fe1aabb",
+  "prompt": "Use: Original architectural concept painting for a retrofuture civic bank.\nScene: Use Image 1 for the bank's style and brushwork. Down in the custody vault a vast circular steel door in a square recess with stepped brass concentric rings, a radial six-spoke bronze handwheel and a ring of bolt heads. Banks of numbered steel deposit drawers with glinting brass pulls frame the door. A low aisle with round gold rivets on dark blue steel paving. Warm amber lamps overhead. In the foreground on a low steel counter a small open claret lockbox with a cream lining. Inside are small ivory paper packets with vivid red wax seals tied with dark twine. Deep cool shadows, an almost ceremonial stillness.\nFinish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.\nExclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/reserve/banking-v1-agy.jpg",
+      "role": "bank appearance reference",
+      "sha256": "8b5de0d9f4bb06df6bada5b717fadefe9097bee290c3262b61eb1065f44c033a",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b1b2869433d37fc9228f538d8d898e79fda64fa6",
+    "branch": "codex/founders-reserve",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/reserve/vault-v1-agy.jpg",
+    "sha256": "8e5f3d56d03a4f23427804e79294d7174c467a6bffcd29f59de49efa41d3867b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "9d0beb9b-ac63-41dd-a856-9650d3b9efcd",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/9d0beb9b-ac63-41dd-a856-9650d3b9efcd/custody_vault_painting_1798200326532.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/9d0beb9b-ac63-41dd-a856-9650d3b9efcd/custody_vault_painting_1798200326532.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,5 @@
+Use: Original architectural concept painting for a retrofuture civic bank.
+Scene: Use Image 1 for the bank's style and brushwork. Down in the custody vault a vast circular steel door in a square recess with stepped brass concentric rings, a radial six-spoke bronze handwheel and a ring of bolt heads. Banks of numbered steel deposit drawers with glinting brass pulls frame the door. A low aisle with round gold rivets on dark blue steel paving. Warm amber lamps overhead. In the foreground on a low steel counter a small open claret lockbox with a cream lining. Inside are small ivory paper packets with vivid red wax seals tied with dark twine. Deep cool shadows, an almost ceremonial stillness.
+Finish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.
+Exclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.
+Output: One 16:9 landscape painting.
