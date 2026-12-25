@@ -403,7 +403,11 @@ fn step_toward(
         grid,
         from,
         goal,
-        |p| p != goal && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))),
+        |p| {
+            battle.bars(actor, p)
+                || (p != goal
+                    && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))))
+        },
         |p| {
             if is_hazard(grid, actor, p) {
                 HAZARD_DETOUR

@@ -1965,6 +1965,7 @@ struct ChargeCache {
 }
 
 const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
+const CHALK: Color = Color::srgb(0.96, 0.92, 0.82);
 
 #[expect(
     clippy::too_many_arguments,
@@ -1996,6 +1997,34 @@ fn draw_highlights(
     for charge in battle.charges() {
         if view.as_ref().is_none_or(|v| v.0.shows(charge.at.z)) && !cut.hides(charge.at) {
             targeting::brackets(&mut paint.marks, storey, charge.at, CHARGE);
+        }
+    }
+    let shown = |at: GridPos| view.as_ref().is_none_or(|v| v.0.shows(at.z)) && !cut.hides(at);
+    for (at, _) in battle.chalked().filter(|&(at, _)| shown(at)) {
+        let centre = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        for (more, tint) in [(0.05, INK), (0., CHALK)] {
+            paint.marks.ring(centre, 0.4, 0.07 + more, tint);
+            for z in [-0.24, 0.24] {
+                let arm = Vec3::new(0.24, 0., z);
+                paint
+                    .marks
+                    .strip(centre - arm, centre + arm, 0.07 + more, tint);
+            }
+        }
+    }
+    for (_, at) in battle.drones().filter(|&(_, at)| shown(at)) {
+        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
+        if let Some(face) = face {
+            let body = ground + Vec3::Y * 1.7;
+            for x in [-0.27, 0.27] {
+                let rotor = face.at(body, x, 0.08);
+                paint.pins.hoop(face, rotor, 0.15, 0.09, INK);
+                paint.pins.hoop(face, rotor, 0.15, 0.05, hud::MINT);
+            }
+            paint.pins.dot(face, body, 0.2, INK);
+            paint.pins.dot(face, body, 0.15, hud::MINT);
+            paint.pins.dot(face, body, 0.06, INK);
         }
     }
     let revision = Some((sim.generation(), sim.version()));

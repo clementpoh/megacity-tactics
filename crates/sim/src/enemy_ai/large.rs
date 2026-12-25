@@ -85,7 +85,7 @@ fn route(
                 let Some(part) = grid.get(q) else {
                     return false;
                 };
-                if !actor.occupies(q) && !battle.grid_free(q) {
+                if !actor.occupies(q) && (!battle.grid_free(q) || battle.bars(actor, q)) {
                     return false;
                 }
                 if Square.cells(from).any(|p| p == q) {

@@ -217,6 +217,9 @@ impl Pending {
                 | Event::Reloaded { .. }
                 | Event::Dosed { .. }
                 | Event::WoreOff { .. }
+                | Event::Gagged { .. }
+                | Event::Flew { .. }
+                | Event::Chalked { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
@@ -264,6 +267,11 @@ impl Pending {
                         })
                         .destinations
                         .push(to);
+                }
+                Event::Darted { target, .. } => {
+                    destination = before
+                        .actor(target)
+                        .map(|u| (u.pos(), ShotEnd::Unit(u.kind())));
                 }
                 Event::Killed { unit } => defeated.push(unit),
                 Event::Stabilised { .. }

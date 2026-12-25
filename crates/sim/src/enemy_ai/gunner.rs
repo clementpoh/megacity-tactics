@@ -29,9 +29,7 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     if adjacent_enemy(grid, battle, id, me.side()).is_some() {
         return None;
     }
-    let targets: Vec<(UnitId, GridPos, bool)> = visible_enemies(grid, battle, id, me.side())
-        .map(|u| (u.id(), u.pos(), u.kneeling()))
-        .collect();
+    let targets: Vec<&Unit> = visible_enemies(grid, battle, id, me.side()).collect();
     let shot = ShotMode::Standard.ap_units(weapon);
     let budget = battle.ap_units(id);
     let mut best: Option<(i32, GridPos, UnitId, GridPos)> = None;
@@ -54,13 +52,13 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         // Facing after a walk is wherever the last step pointed. Budget the turn as well.
         if moved
             && (cost + TURN_UNITS + shot > budget
-                || targets.iter().any(|(_, t, _)| in_melee_reach(grid, at, *t)))
+                || targets.iter().any(|t| in_melee_reach(grid, at, t.pos())))
         {
             continue;
         }
         let Some((chance, target, to)) = targets
             .iter()
-            .filter_map(|&(t, to, low)| Some((chance_from(grid, &weapon, at, to, low)?, t, to)))
+            .filter_map(|t| Some((chance_from(grid, &weapon, at, t)?, t.id(), t.pos())))
             .filter(|(chance, _, _)| *chance >= MIN_SHOT)
             .max_by_key(|&(chance, t, _)| (chance, std::cmp::Reverse(t)))
         else {
@@ -68,7 +66,7 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         };
         let cover = targets
             .iter()
-            .map(|(_, t, _)| cover_against(grid, at, *t).penalty())
+            .map(|t| cover_against(grid, at, t.pos()).penalty())
             .min()
             .unwrap_or(Cover::None.penalty());
         let worth = i32::from(chance) + i32::from(cover) - i32::from(cost) * STEP_WORTH;

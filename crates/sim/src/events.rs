@@ -237,7 +237,7 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
-    /// A foam canister, flash canister or decoy speaker landed on `at` and went off.
+    /// A canister or decoy speaker landed on `at` and went off.
     Tossed {
         unit: UnitId,
         at: GridPos,
@@ -263,6 +263,27 @@ pub enum Event {
     WoreOff {
         unit: UnitId,
         hp: u16,
+    },
+    /// The witness at `at` was served a gag order.
+    Gagged {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// A sedative dart hit. Armour stops it, and most creatures sleep through nothing.
+    Darted {
+        attacker: UnitId,
+        target: UnitId,
+        asleep: bool,
+    },
+    /// A spotter drone took off and hovers over `to`.
+    Flew {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// The doorway at `at` was marked against horrors.
+    Chalked {
+        unit: UnitId,
+        at: GridPos,
     },
     PlacedCharge {
         unit: UnitId,

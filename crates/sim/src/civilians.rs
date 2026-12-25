@@ -220,6 +220,8 @@ pub struct Civilian {
     armed: bool,
     /// Was hurt and then treated from a field medical pack.
     treated: bool,
+    /// Served with a gag order: they saw it, and nobody will hear about it (ADR 0058).
+    gagged: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -243,6 +245,7 @@ impl Civilian {
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
             treated: false,
+            gagged: false,
             armed: false,
         }
     }
@@ -317,13 +320,25 @@ impl Civilian {
     }
 
     /// How many witnesses this civilian counts as once it has seen a horror: 1, or
-    /// `PRESS_WEIGHT` for the press. 0 while it is unaware.
+    /// `PRESS_WEIGHT` for the press. 0 while it is unaware, or once it is gagged.
     pub fn witness_weight(&self) -> u32 {
+        if self.gagged {
+            return 0;
+        }
         match (self.awareness, self.role) {
             (Awareness::Unaware, _) => 0,
             (Awareness::Witness, Role::Bystander) => 1,
             (Awareness::Witness, Role::Press) => PRESS_WEIGHT,
         }
+    }
+
+    pub fn is_gagged(&self) -> bool {
+        self.gagged
+    }
+
+    /// Whether there is something they could tell, and they are awake to be told not to.
+    pub fn can_be_gagged(&self) -> bool {
+        self.awareness == Awareness::Witness && !self.gagged && self.down().is_none()
     }
 
     pub fn movement(&self) -> Movement {
@@ -492,13 +507,24 @@ impl Crowd {
             .count()
     }
 
-    /// Every civilian, on the map or not, who has seen a horror event.
+    /// Every civilian, on the map or not, who has seen a horror event and can say so.
     pub fn witnesses(&self) -> impl Iterator<Item = &Civilian> + '_ {
+        self.onlookers().filter(|c| !c.gagged)
+    }
+
+    /// `witnesses`, with whoever was served a gag order.
+    pub(crate) fn onlookers(&self) -> impl Iterator<Item = &Civilian> + '_ {
         self.present
             .iter()
             .chain(&self.evacuated)
             .chain(&self.dead)
             .filter(|c| c.awareness == Awareness::Witness)
+    }
+
+    pub(crate) fn gag(&mut self, id: CivilianId) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id) {
+            c.gagged = true;
+        }
     }
 
     pub fn get(&self, id: CivilianId) -> Option<&Civilian> {

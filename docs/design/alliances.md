@@ -27,7 +27,7 @@ What friends give today stays: they always invite you, forgive more damage and a
 - **If a licence lapses, its gear leaves the stores** apart from what you bought or recovered. A letter says so.
 - **The limit works both ways.** Raiding a faction already at −20 costs no more standing.
 
-The Wellspring and Panorama have no offer of their own yet. Theirs are [items for friends](gear-range.md), which are agreed but not built. Until then those two give only the friendly price on what they sell.
+The Wellspring and Panorama have no offer of their own yet. Theirs are [items for friends](gear-range.md#the-nine-for-friends-in-play): the gas canister and the spotter drone.
 
 ## Friendly
 

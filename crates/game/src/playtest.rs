@@ -29,9 +29,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 49;
+const VERSION: u8 = 51;
 /// The first version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 49;
+/// The first version with the items for friends (ADR 0058).
+const FRIENDS_RANGE: u8 = 51;
 /// The first version whose Ferrymen come for a crate.
 const GOODS: u8 = 48;
 /// The first version that counts deeds towards the third set of knacks.
@@ -1080,6 +1082,30 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
     },
+    Gag {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
+    PlaceShaped {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    Fly {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Chalk {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
 }
 
 /// A belt item is recorded by the fixed name it has in the first slot.
@@ -1724,7 +1750,9 @@ fn read_recording(
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
                         let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
-                        if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range()) {
+                        if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range())
+                            || version < FRIENDS_RANGE && items.iter().any(|i| i.is_for_friends())
+                        {
                             return Err(invalid());
                         }
                         let kit = Loadout::from_items(&items).filter(|_| items.len() == slots);
@@ -2571,6 +2599,22 @@ mod targeting_recordings {
             Command::Hail { unit },
             Command::Reload { unit },
             Command::Dose { unit },
+            Command::Gag {
+                unit,
+                civilian: CivilianId(1),
+            },
+            Command::PlaceShaped {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Fly {
+                unit,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Chalk {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),

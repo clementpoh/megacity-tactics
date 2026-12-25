@@ -118,7 +118,9 @@ pub(in crate::city) fn give(
         }
         match c.equip(id, item) {
             Ok(()) => given.orders.push(item),
-            Err(CityError::OutOfStock | CityError::NotInvented) => given.short.push(item),
+            Err(CityError::OutOfStock | CityError::NotInvented | CityError::NoRoom) => {
+                given.short.push(item);
+            }
             Err(error) => return Err(error),
         }
     }

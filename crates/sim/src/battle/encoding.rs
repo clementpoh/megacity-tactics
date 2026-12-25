@@ -344,6 +344,8 @@ impl Battle {
             h.write_u64(0x524553435545);
         }
         self.encode_charges(h);
+        self.encode_chalk(h);
+        self.encode_drones(h);
         self.encode_salvage(h);
     }
 }

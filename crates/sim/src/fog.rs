@@ -114,7 +114,7 @@ pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
         && has_line_of_sight(grid, from, to)
 }
 
-/// Every cell the squad can see: the union of what each living squad unit sees.
+/// Every cell the squad can see: the union of what each living squad unit and each drone sees.
 pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     let mut seen = BTreeSet::new();
     for unit in battle
@@ -126,6 +126,10 @@ pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
                 seen.insert(cell);
             }
         }
+    }
+    // A spotter drone looks every way at once.
+    for (_, at) in battle.drones() {
+        seen.extend(grid.iter().map(|(p, _)| p).filter(|&p| sees(grid, at, p)));
     }
     seen
 }

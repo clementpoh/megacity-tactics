@@ -76,6 +76,24 @@ impl Unit {
         }
     }
 
+    pub fn has_shield(&self) -> bool {
+        self.loadout
+            .is_some_and(|l| l.secondary == Secondary::RiotShield)
+    }
+
+    /// Whether a riot shield is between this unit and a shooter at `from`: full cover, at any
+    /// range, as long as its bearer stands and faces that way (ADR 0058).
+    pub fn shielded_from(&self, from: GridPos) -> bool {
+        let fallen = self
+            .conditions
+            .iter()
+            .any(|c| matches!(c.status, Status::KnockedDown | Status::Prone));
+        self.has_shield()
+            && self.down.is_none()
+            && !fallen
+            && crate::fog::in_front_arc(self.pos, from, self.facing)
+    }
+
     /// How close a horror has to be to notice this unit, in tiles (ADR 0058).
     pub fn notice_radius(&self) -> u16 {
         if self.suit() == Armour::WatchersCoat {
@@ -102,12 +120,12 @@ impl Unit {
         self.loadout.map_or(self.worn, |l| l.armour)
     }
 
-    /// Muscle grafts carry the weight of a bulky suit (research H6).
+    /// Muscle grafts carry the weight of a bulky suit or gun (research H6).
     pub(super) fn bulk(&self) -> u16 {
         if self.grafted() {
             0
         } else {
-            self.suit().bulk()
+            self.suit().bulk() + self.loadout.map_or(0, |l| l.main.bulk())
         }
     }
 

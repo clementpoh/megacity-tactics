@@ -196,7 +196,7 @@ fn what_is_on_the_back_is_part_of_the_state() {
     all.push(state_hash(&s));
     all.sort_unstable();
     all.dedup();
-    assert_eq!(all.len(), 5);
+    assert_eq!(all.len(), 6);
 }
 
 #[test]

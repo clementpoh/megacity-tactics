@@ -1,6 +1,6 @@
 # 0058: More gear from every faction
 
-- Status: accepted 2026-12-25. The nine items that anyone can buy are built. The nine for friends are not
+- Status: accepted 2026-12-25. All eighteen items are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -29,6 +29,17 @@ Details that Claude chose while building. Clement has not confirmed them:
 - **Watcher's coat.** It hides the wearer from horrors only, hidden Windows included. People see as usual.
 - **Trading a finding for gear.** A faction offers its open item only if it makes nothing better.
 
+- **Gag order.** 1 AP, on a conscious witness beside the agent, news crews included. It lasts for the mission, and the order is spent for good. Someone who sees a second horror stays quiet too.
+- **Riot shield.** It covers the front half and only while standing. It works at any range, and nothing wears it down. It hides nobody: enemies still see the bearer, and prefer another target. Melee with it is an unarmed strike.
+- **Gas canister.** The cloud behaves like any leak. It goes off at once if it reaches fire or live water, and the order asks for a second click if that would hit civilians. Civilians walk out of it. Enemies don't avoid it.
+- **Water canister.** It makes ordinary flood water, so Silt can cross it too.
+- **Shaped charge.** The same cost, timing and noise as a breaching charge. It works like one set by a Breacher.
+- **Sedative pistol.** It works on people and Vatborn. Any armour left stops the dart, and other creatures ignore it. A miss harms nothing. It adds no scrutiny.
+- **Spotter drone.** 2 AP, as often as you like, through open cells on the agent's level. It sees all round. Nobody can shoot at what only the drone sees, and nobody shoots it down.
+- **Warding chalk.** A doorway is a door, or a gap with a wall on both sides. Horrors can't walk through, but can be thrown or pushed through. Each mark adds 1 spread to the district at the debrief.
+- **Heavy gun.** The numbers and limits already in [Equipment](../design/equipment.md#choosing-a-gun). Its ammunition fills Belt 2, so what was there goes back to the stores, or to the floor in a fight.
+- **Findings don't buy friends-only items.** A faction never offers one in a trade for research.
+
 ## Options considered
 
 - **More of the same guns with better numbers.** Simple, but it gives no reason to deal with a particular faction.
@@ -38,7 +49,8 @@ Details that Claude chose while building. Clement has not confirmed them:
 ## Consequences
 
 - Every faction's price now matters from the first day.
-- An agent has more choices for the same two belt slots. The belt page shows up to nine cards, so low windows leave the description to the line below.
-- Campaigns saved before version 59 load as before, and can buy the new items once they go on.
+- An agent has more choices for the same two belt slots. The belt page shows up to 14 cards, in rows of five, and leaves the description to the line below.
+- Campaigns saved before version 59 load as before, and can buy the new items once they go on. The items for friends came in version 63.
+- The equipment screen lists the items for friends from the first day, with the standing they need, so the player knows what a friendship is worth.
 - Scripted campaigns never buy gear, so nothing here is measured for balance.
 - The pictures are stand-ins until they are [painted](../../art/equipment/README.md#still-to-paint).

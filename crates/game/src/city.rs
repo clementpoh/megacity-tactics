@@ -1467,6 +1467,13 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             c.headquarters()
                 .price(sim::headquarters::Order::Restore(room))
         ),
+        CityEvent::ChalkSpread {
+            district: id,
+            amount,
+        } => format!(
+            "Warding chalk left marks in {}. Spread +{amount}.",
+            district(id)
+        ),
         CityEvent::GearRecovered { item, count } => {
             format!(
                 "New in the stores · {}",
@@ -1841,6 +1848,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
+        CityError::NoRoom => "no room on this agent's belt",
         CityError::OutOfStock => "none left in the stores",
         CityError::NotForSale => "the Bureau cannot buy this",
         CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",

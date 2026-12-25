@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Equipment today](equipment.md#what-you-can-play) · [Friends and allies](alliances.md) · [Makers and sellers](equipment.md#makers-and-sellers)
 
-**Agreed by Clement on 2026-12-25. The nine items that anyone can buy are playable, and the nine for friends are not built.** He asked for more gear so that friendly prices and offers have something to work on. The numbers are placeholders. [ADR 0058](../decisions/0058-more-gear-from-every-faction.md) lists the details that Claude chose while building.
+**Agreed by Clement on 2026-12-25. All eighteen items are playable.** He asked for more gear so that friendly prices and offers have something to work on. The numbers are placeholders. [ADR 0058](../decisions/0058-more-gear-from-every-faction.md) lists the details that Claude chose while building.
 
 ## The problem
 
@@ -42,6 +42,20 @@ Buy them on the [equipment screen](equipment.md#what-you-can-play). In a fight, 
 - **Tonic.** No AP to take. It needs room for both extra AP. The 2 HP come off when the turn ends, armour doesn't help, and it can put the agent down.
 - **Watcher's coat.** It works on horrors only, including Windows that still look like people.
 
+## The nine for friends in play
+
+They are on the equipment screen from the first day. Until their maker is friendly (+6 [standing](factions.md#how-relationships-work)), the card says "Friends only" and the line below it says how far off you are.
+
+- **Gag order.** 1 AP, on a witness beside the agent, news crews too. Each agent carries one at most, and a used one is gone for good.
+- **Riot shield.** Full cover against shots from the front half, while standing. Your own shots lose 20. Enemies go for someone else if they can.
+- **Gas canister.** The gas lasts 2 rounds and does 3 damage where it burns. Civilians walk out of it, and any flame sets it off. If fire is already there, it goes off at once.
+- **Water canister.** The puddle also puts out ordinary fire. Silt can cross it.
+- **Shaped charge.** It costs 1 AP and goes off next turn, like a breaching charge. Nobody beside it is hurt.
+- **Sedative pistol.** 2 AP, 70%, best within 3 tiles and out of range past 5. The target sleeps for three turns, so somebody still has to restrain them. Armour stops the dart.
+- **Spotter drone.** 2 AP. Click any tile within 8 steps, including one you only remember. It shows the squad what it sees until its owner's next turn. Nobody can shoot from it.
+- **Warding chalk.** 1 AP, on a doorway beside the agent or under them. People still walk through.
+- **Heavy gun.** 3 AP, 65%, best within 5 tiles and out of range past 8. It can't fire at anyone beside the agent, each step costs a quarter AP more, and it fills Belt 2.
+
 ## Prices
 
 | | Full price | Friendly | Allied |
@@ -68,10 +82,10 @@ A patrol could carry its employer's open item from day 14, such as a Pax flash c
 - **Gag orders could make cover-ups too easy.** One order for each agent at most, and each costs 24 to 30 funds.
 - **The decoy speaker could empty a guarded room.** Guards who hold an objective should look towards it, not leave.
 - **Riot shields could slow missions down.** The aim penalty and the lost secondary slot are there to stop that.
-- **The equipment screen needs 18 new pictures.** The first nine use [stand-ins](../../art/equipment/README.md#still-to-paint) until they are painted.
+- **The equipment screen needs 18 new pictures.** All of them use [stand-ins](../../art/equipment/README.md#still-to-paint) until they are painted.
 
 ## Order of building
 
 1. **The nine open items.** Built.
-2. **The nine for friends.**
+2. **The nine for friends.** Built.
 3. **Alliances, favours and secret technology,** as [already agreed](alliances.md#order-of-building).

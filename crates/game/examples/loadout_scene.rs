@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|range|market|battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|range|market|battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -124,13 +124,56 @@ fn gadgets() -> SimState {
     SimState::mission(prototype_map(), 3, battle, 0)
 }
 
+/// The doorway closest to the middle of the street scene, and a free tile on this side.
+fn doorway() -> (GridPos, GridPos) {
+    let map = prototype_map();
+    let from = at(10, 13);
+    let far = |p: GridPos| p.x.abs_diff(from.x) + p.y.abs_diff(from.y);
+    let cells = (0..24).flat_map(|x| (0..24).map(move |y| at(x, y)));
+    let door = cells
+        .filter(|&p| map.is_doorway(p) && sim::path::is_standable(&map, p))
+        .min_by_key(|&p| far(p))
+        .expect("a doorway");
+    let beside = sim::grid::neighbours_on_level(door)
+        .filter(|&p| sim::path::is_standable(&map, p))
+        .min_by_key(|&p| far(p))
+        .expect("a way in");
+    (door, beside)
+}
+
+/// An agent with a drone, chalk and a gas canister beside a doorway, and one with a dart gun.
+fn friends() -> SimState {
+    let (_, lead) = doorway();
+    let kit = |secondary, belt, backpack| Loadout {
+        main: MainWeapon::Carbine,
+        secondary,
+        armour: Armour::Vest,
+        belt,
+        backpack,
+    };
+    let units = vec![
+        Unit::with_facing(UnitId(1), Side::Squad, lead, 10, 20, Facing::All).with_loadout(kit(
+            Secondary::SedativePistol,
+            [Belt::GasCanister, Belt::WardingChalk],
+            Backpack::SpotterDrone,
+        )),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(12, 13), 12, 5, Facing::West)
+            .with_weapon(sim::ranged::PISTOL),
+        Unit::with_facing(UnitId(12), Side::Enemy, at(22, 1), 8, 4, Facing::West),
+    ];
+    let public = sim::civilians::Affiliation::Public;
+    let people = vec![Civilian::new(CivilianId(1), at(10, 14), public)];
+    let battle = Battle::with_civilians(units, people);
+    SimState::mission(prototype_map(), 3, battle, 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
     let city = matches!(
         mode.as_str(),
-        "city" | "packs" | "kits" | "range" | "market"
+        "city" | "friends" | "packs" | "kits" | "range" | "market"
     );
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
@@ -151,8 +194,9 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" | "kits" | "range" | "market" => prototype_state(),
+            "city" | "friends" | "packs" | "kits" | "range" | "market" => prototype_state(),
             "gadgets" => gadgets(),
+            "friends-battle" => friends(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
@@ -167,7 +211,14 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        if mode == "kits" {
+        if mode == "friends" {
+            app.add_systems(
+                PreUpdate,
+                drive_friends
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "kits" {
             app.add_systems(
                 PreUpdate,
                 drive_kits
@@ -214,6 +265,13 @@ fn main() {
         app.add_systems(
             PreUpdate,
             drive_drop
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode == "friends-battle" {
+        app.add_systems(
+            PreUpdate,
+            drive_friends_battle
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -558,7 +616,7 @@ fn drive_range(
 
 /// The menus and forecasts for the items that an agent uses in the field.
 #[allow(clippy::too_many_arguments)]
-fn drive_gadgets(
+fn drive_friends_battle(
     mut frame: Local<u32>,
     mut commands: Commands,
     (canvas, out): (Res<Canvas>, Res<Out>),
@@ -567,6 +625,133 @@ fn drive_gadgets(
     mut sim: ResMut<BattleSim>,
     mut windows: Query<&mut Window>,
     cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    let (door, lead) = doorway();
+    let unit = UnitId(1);
+    // Fly to the furthest tile the drone can reach.
+    if *frame == 180 {
+        let grid = sim.state().grid();
+        let reach = sim.battle().unwrap().drone_reach(grid, unit);
+        let far = |p: &GridPos| p.x.abs_diff(lead.x) + p.y.abs_diff(lead.y);
+        let to = reach.into_iter().max_by_key(far).unwrap();
+        sim.send(Command::Fly { unit, to });
+    } else if *frame == 181 {
+        sim.send(Command::Chalk { unit, at: door });
+    }
+    let steps = [
+        (KeyY, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("1-door-menu")),
+        (ArrowUp, Some("2-last-order")),
+        (ArrowUp, Some("3-order-above")),
+        (Escape, None),
+        (F24, None),
+        (F24, Some("4-drone-and-chalk")),
+        (Tab, Some("5-dart")),
+    ];
+    let point = sim.storey().centre(door);
+    window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
+    mouse.reset_all();
+    if *frame == 112 {
+        mouse.press(MouseButton::Right);
+    }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The items for friends, after two clean missions for the Founders' Reserve and the Senate.
+fn drive_friends(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<megacity_tactics::city::CityLayer>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    if *frame == 1 {
+        for faction in [sim::sites::RESERVE, sim::sites::SENATE] {
+            let c = &mut city.campaign;
+            let mut open = c.districts().iter().map(|d| d.id);
+            let district = open.find(|&d| c.incident(d).is_some()).unwrap();
+            let plan = c.launch(district).unwrap();
+            let mut report = sim::results::mission_report(&plan.start(), plan.context);
+            report.outcome = Some(sim::battle::Outcome::SquadWon);
+            report.standing.faction = faction;
+            report.standing.from_outcome = 10;
+            let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+            report.soldiers = squad
+                .map(|agent| sim::soldiers::Service::returned(agent, 0, false))
+                .collect();
+            c.debrief(&report).unwrap();
+        }
+    }
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, None),
+        (Enter, None),
+        (ArrowDown, None),
+        (ArrowRight, Some("1-heavy-gun")),
+        (KeyP, None),
+        (Enter, None),
+        (Escape, Some("2-worn")),
+        (ArrowDown, None),
+        (Enter, None),
+        (ArrowDown, None),
+        (ArrowDown, Some("3-shield")),
+        (Escape, None),
+        (ArrowDown, None),
+        (ArrowDown, None),
+        (Enter, None),
+        (ArrowDown, None),
+        (ArrowRight, None),
+        (ArrowRight, None),
+        (ArrowRight, None),
+        (ArrowRight, Some("4-gag-order")),
+        (ArrowDown, Some("5-belt")),
+        (Escape, None),
+        (ArrowDown, Some("6-belt-two")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+type Eyes<'w, 's> = Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera3d>>;
+
+fn drive_gadgets(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    (mut keys, mut mouse): (
+        ResMut<ButtonInput<KeyCode>>,
+        ResMut<ButtonInput<MouseButton>>,
+    ),
+    mut sim: ResMut<BattleSim>,
+    (mut windows, cameras): (Query<&mut Window>, Eyes),
     mut exit: MessageWriter<AppExit>,
 ) {
     use KeyCode::*;

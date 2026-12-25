@@ -2,7 +2,6 @@
 //! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
-use crate::equipment::Belt;
 use crate::grid::CHARGE_BLAST;
 use crate::soldiers::Down;
 
@@ -22,7 +21,8 @@ pub struct Charge {
     pub at: GridPos,
     /// The round it was placed in. It goes off in the next one.
     pub round: u32,
-    /// Set by a Breacher: it breaks the part it is on and spares whoever is beside it.
+    /// Caisson's shaped charge, or any charge set by a Breacher: it breaks the part it is on
+    /// and spares whoever is beside it.
     pub shaped: bool,
     initiative: u8,
 }
@@ -78,7 +78,9 @@ impl Battle {
             && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
         {
             *slot = Belt::None;
-            self.note_used(item);
+            if !item.is_spent() {
+                self.note_used(item);
+            }
         }
     }
 
@@ -130,7 +132,7 @@ impl Battle {
         }
     }
 
-    /// Fix a breaching charge to an adjacent wall or prop, or to a raised floor beside or
+    /// Fix a breaching or shaped charge to an adjacent wall or prop, or to a raised floor beside or
     /// under the agent.
     pub(super) fn place(
         &mut self,
@@ -138,11 +140,11 @@ impl Battle {
         e: &mut ActionEffects,
         id: UnitId,
         at: GridPos,
+        item: Belt,
     ) -> Result<(), BattleError> {
-        let item = Belt::BreachingCharge;
         let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
         let (from, initiative) = (unit.pos, unit.initiative);
-        let shaped = unit.has_knack(Knack::Breacher);
+        let shaped = item == Belt::ShapedCharge || unit.has_knack(Knack::Breacher);
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
