@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: accepted 2026-12-25. Not built
+- Status: accepted 2026-12-25. Discounts, licences, most friendly offers and the standing limit are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.

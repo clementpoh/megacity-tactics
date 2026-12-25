@@ -851,7 +851,7 @@ impl Layout {
     }
 
     fn vatborn_project(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
-        use sim::city::{Research, STUDY_COST, STUDY_DAYS};
+        use sim::city::{Research, STUDY_DAYS};
         match c.vatborn_research() {
             Research::Missing => return,
             Research::Recovered(source) => {
@@ -872,7 +872,10 @@ impl Layout {
                         self.button(
                             p,
                             Action::StudyVatborn,
-                            format!("Study Vatborn tissue / {STUDY_COST} funds / {STUDY_DAYS}d"),
+                            format!(
+                                "Study Vatborn tissue / {} funds / {STUDY_DAYS}d",
+                                c.study_cost()
+                            ),
                         );
                     }
                     Err(e) => {
@@ -908,7 +911,7 @@ impl Layout {
     }
 
     fn heat_project(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
-        use sim::city::{HeatResearch, STUDY_COST, STUDY_DAYS};
+        use sim::city::{HeatResearch, STUDY_DAYS};
         match c.heat_research() {
             HeatResearch::Missing => return,
             HeatResearch::Recovered(source) => {
@@ -929,12 +932,15 @@ impl Layout {
                         self.button(
                             p,
                             Action::StudyHeatOrgan,
-                            format!("Study heat organ  /  {STUDY_COST} funds  /  {STUDY_DAYS}d"),
+                            format!(
+                                "Study heat organ  /  {} funds  /  {STUDY_DAYS}d",
+                                c.study_cost()
+                            ),
                         );
                     }
                     Err(sim::city::CityError::InsufficientFunds) => {
                         p.spawn(self.label(
-                            format!("Study requires {STUDY_COST} funds."),
+                            format!("Study requires {} funds.", c.study_cost()),
                             14.,
                             SEAL,
                             true,
@@ -1330,6 +1336,9 @@ impl Layout {
             Some(FindingSoldOn { .. }) => (desk("Field intelligence"), "LEAKED"),
             Some(LicencePaid { .. }) => (desk("Licences"), "PAID"),
             Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),
+            Some(FriendMade(faction)) => (house(*faction), "FRIENDLY"),
+            Some(FriendLost(faction)) => (house(*faction), "COOLED"),
+            Some(PatternWithdrawn { maker, .. }) => (house(*maker), "WITHDRAWN"),
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(GraftsKnown { .. }) => (house(sim::prototype_map::BIOTECH_HOUSE), "OBJECTION"),
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
