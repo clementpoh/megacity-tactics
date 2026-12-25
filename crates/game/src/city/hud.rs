@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
+pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Goal, Incident},
@@ -60,14 +60,24 @@ pub(super) enum Errand {
 
 impl OfficePage {
     /// The knacks listed on this page. Seven rows are all a small window can hold.
-    pub(super) fn knacks(self) -> Option<[sim::soldiers::Knack; 7]> {
+    pub(super) fn knacks(self) -> Option<&'static [sim::soldiers::Knack]> {
         use sim::soldiers::Knack::*;
         match self {
-            Self::Knacks => Some([
+            Self::Knacks => Some(&[
                 Quickdraw, Deadeye, Sentinel, Steady, Spotter, Knifework, Anatomist,
             ]),
-            Self::Fieldwork => Some([
+            Self::Fieldwork => Some(&[
                 Medic, Bearer, Usher, Breacher, QuietHands, Bouncer, Breakfall,
+            ]),
+            Self::Streetcraft => Some(&[
+                Guardian,
+                AfterYou,
+                Scrambler,
+                Judo,
+                LoadBearer,
+                Discretion,
+                PressLiaison,
+                BorrowedEyes,
             ]),
             _ => None,
         }
@@ -78,10 +88,13 @@ impl OfficePage {
 pub(super) enum OfficePage {
     #[default]
     Roster,
+    Directory,
     Returnees,
     Knacks,
     /// The second page of knacks.
     Fieldwork,
+    /// The third, which ends with the uncanny one.
+    Streetcraft,
     Rooms(usize),
     Laboratory,
     Research(Shelf),
@@ -97,8 +110,10 @@ pub(super) enum OfficePage {
     },
     Captives(usize),
     Statements(usize),
+    Lender,
     Memorial(usize),
     Inspectors,
+    Senate,
     Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -168,6 +183,7 @@ pub(super) enum Action {
     Deploy,
     Memorial,
     Inspectors,
+    Senate,
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
@@ -177,6 +193,7 @@ pub(super) enum Action {
     Equip(sim::equipment::Item),
     Buy(sim::equipment::Item),
     Roster,
+    Directory,
     Rooms,
     Visit,
     Laboratory,
@@ -207,6 +224,10 @@ pub(super) enum Action {
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Question(sim::city::CaptiveId),
     Statements,
+    Lender,
+    Borrow,
+    Repay,
+    Expose(sim::city::LenderVerdict),
     UseStatement(sim::city::StatementId, sim::city::StatementUse),
     Returnees,
     ScreenPatients,
@@ -392,6 +413,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
+            Action::Senate => Some(self.keys.key(Bind::Two).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
@@ -536,7 +558,7 @@ impl Layout {
                 }
                 for (action, label) in [
                     (Action::Playtests, "Playtests"),
-                    (Action::Office, "HQ"),
+                    (Action::Office, if c.on_probation() { "HQ !" } else { "HQ" }),
                     (Action::Mail, "Mail"),
                     (Action::Landmarks, "Landmarks"),
                     (Action::Wait, "Wait a day"),
@@ -1484,6 +1506,13 @@ pub(super) fn show_city(
                         if !choosing {
                             let changes = standing::forecast(&names, &city.campaign, &after, report.standing.faction);
                             ui.tally(p, Symbol::Standing, changes, 13., WHITE, false);
+                            let bonus = report.outcome.map_or(0, |outcome| city.campaign.board_standing(plan.task,plan.context.stance,outcome));
+                            if bonus > 0 {
+                                p.spawn(ui.label(format!("Includes +{bonus} for requested {}",plan.task.name()),13.,MINT,false));
+                            }
+                            for note in events.iter().filter_map(|e| standing::consequence(&after, e)) {
+                                p.spawn(ui.label(note,13.,GOLD,false));
+                            }
                         }
                         for event in &events {
                             if let CityEvent::SupportSettled { support, saved } = *event {
@@ -1563,6 +1592,10 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if selection.office == OfficePage::Directory {
+            ui.directory(&mut commands, &city);
+            return;
+        }
         if let OfficePage::Rooms(index) = selection.office {
             ui.rooms(&mut commands, &city.campaign, index);
             return;
@@ -1604,10 +1637,18 @@ pub(super) fn show_city(
             ui.statements(&mut commands, &city.campaign, &names, index);
             return;
         }
+        if selection.office == OfficePage::Lender {
+            ui.lender(&mut commands, &city, &names);
+            return;
+        }
         if selection.office == OfficePage::Returnees
             && let Some(account) = city.campaign.returnees()
         {
             ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
+        if selection.office == OfficePage::Senate {
+            ui.senate(&mut commands, &city.campaign);
             return;
         }
         if selection.office == OfficePage::Inspectors {

@@ -53,7 +53,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 | --- | --- | --- | --- |
 | Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
 | Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
-| Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
+| Day 90, then quarterly | **Senate budget vote** | [Service, Senate standing, secrecy, debt and outbreaks](../campaign.md#senate-review) | The forecast and probation are playable. Budget changes and eventual loss of the charter remain proposals. |
 | Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only natural window to reach Station Zero (Skyward forces a second one in act 3; see [Station Zero](story.md#station-zero)) |
 
 - **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.

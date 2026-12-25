@@ -223,6 +223,10 @@ impl Pending {
                 | Event::Watching { .. }
                 | Event::ArmourHit { .. }
                 | Event::Knelt { .. }
+                | Event::Swapped { .. }
+                | Event::Climbed { .. }
+                | Event::Sheltering { .. }
+                | Event::PressFollows { .. }
                 | Event::Rose { .. }
                 | Event::WalkedOut { .. }
                 | Event::Sabotage { .. }

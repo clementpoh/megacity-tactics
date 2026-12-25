@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A floor on the column that holds it up. -->
+  <path stroke-width="3" d="M2.4 5H21.6"/>
+  <path d="M8.6 9.2H15.4M8.6 18.4H15.4"/>
+  <path stroke-width="3.6" d="M12 10V17.6"/>
+  <path stroke-width="1.9" d="M4.4 21.8H19.6"/>
+  <path stroke-width="1.9" d="M4.2 14.4V9.4M2.4 11L4.2 9.2L6 11M19.8 14.4V9.4M18 11L19.8 9.2L21.6 11"/>
+</svg>

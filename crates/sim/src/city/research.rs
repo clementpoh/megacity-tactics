@@ -242,9 +242,7 @@ impl Campaign {
     }
 
     fn commission(&mut self, project: Research, cost: i32) -> Result<Research, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let Research::Recovered(source) = project else {
             return Err(CityError::NoSample);
         };
@@ -276,12 +274,59 @@ impl Campaign {
             (&mut self.heat_research, CityEvent::HeatOrganCatalogued),
             (&mut self.vatborn_research, CityEvent::VatbornCatalogued),
         ] {
-            if let Research::Studying { source, ready_day } = *project
-                && day >= ready_day
-            {
-                *project = Research::Complete(source);
-                events.push(event);
+            if let Research::Studying { source, ready_day } = project {
+                if self.headquarters.wrecked(Room::Laboratory) {
+                    *ready_day = ready_day.saturating_add(1);
+                } else if day >= *ready_day {
+                    *project = Research::Complete(*source);
+                    events.push(event);
+                }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn evidence_studies_wait_through_lab_damage_and_repair() {
+        let (mut c, _) = Campaign::prototype();
+        c.funding = 500;
+        for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
+            c.restore(room).unwrap();
+            for _ in 0..room.days() {
+                c.wait().unwrap();
+            }
+        }
+        let source = Building::Caisson.district();
+        let id = CaptiveId(1);
+        c.vatborn_research = Research::Complete(source);
+        c.captives.push(Held {
+            id,
+            kind: crate::battle::UnitKind::Vatborn,
+            large: false,
+            owner: None,
+            crew: None,
+            host: crate::sites::CAISSON,
+            district: source,
+            sample: false,
+            day: c.day(),
+            talked: false,
+        });
+        c.question(id).unwrap();
+        c.assessment = Research::Recovered(source);
+        c.assess_exposure().unwrap();
+        c.headquarters.wreck(Room::Laboratory);
+        c.wait().unwrap();
+        c.restore(Room::Laboratory).unwrap();
+        c.wait().unwrap();
+        assert!(
+            matches!(c.assessment(),Research::Studying {ready_day,..} if ready_day == c.day()+1)
+        );
+        assert_eq!(c.questioning(id), Some(1));
+        c.wait().unwrap();
+        assert!(c.learned(LiveFinding::Vatborn));
+        assert_eq!(c.assessment(), Research::Complete(source));
     }
 }

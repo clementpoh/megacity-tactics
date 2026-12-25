@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T08:07:50+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/wellspring/meter.txt",
+  "prompt_sha256": "f9e1269f85a0bde6970243fdf2beab2065c6cda3474a80093b463cd83d10a292",
+  "prompt": "Use: Original architectural key painting for a hopeful mid-century retrofuture city.\nScene: Use Image 1 for the colour, brushwork and place. An intimate close view of one unattended meter desk in the high gallery, from slightly above. A large upright half-circle of ivory enamel in a brass frame with black graduations, facing the viewer. A crisp red needle points slightly right. A second hand, a wavering graphite line drawn directly on the ivory face, points to the left from the same central brass hub. Below it a bank of six cream piano keys on a sloping slate console. A short yellow pencil lies across a narrow blank shift slip. The gallery beyond dissolves into bright morning haze.\nFinish: Luminous traditional gouache on warm ivory paper. Broad quiet shapes, delicate brush edges on machinery, amber and dark slate. Beauty in ordinary public service, a hint of unease.\nExclude: words, letters, numbers, watermarks, captions, logos, neon, photorealism, interfaces, collage or borders.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/wellspring/control-v1-agy.jpg",
+      "role": "gallery appearance reference",
+      "sha256": "1d249f4ad1a0d1981ac5c47c5e622840f41a939eb341aac78c56e17afd247c0b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "9ae4f14104e0eb74a4d11d37b9926e7634abc4db",
+    "branch": "codex/wellspring-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/wellspring/meter-v1-agy.jpg",
+    "sha256": "0470a5c2be0fed9f233b694cd49a7a8c3fac3a6c897e9afe1bfe1d6329b051b1",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "4edb993c-0ad3-49b9-bac8-004b7a845079",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/4edb993c-0ad3-49b9-bac8-004b7a845079/wellspring_meter_desk_1798186119943.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/4edb993c-0ad3-49b9-bac8-004b7a845079/wellspring_meter_desk_1798186119943.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

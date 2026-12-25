@@ -131,6 +131,8 @@ pub const PRESS_FIRST_ID: u16 = 1000;
 /// How far, in tiles on the same level, the press keeps back from the chaos. It approaches
 /// to this gap and holds it, never closer (ADR 0012, provisional).
 pub const PRESS_STANDOFF: u16 = 4;
+/// How close the press comes to an agent it has agreed to follow.
+pub const PRESS_FOLLOW: u16 = 2;
 /// How many witnesses one press witness counts as: their footage reaches everyone.
 pub const PRESS_WEIGHT: u32 = 2;
 
@@ -186,6 +188,9 @@ pub enum Movement {
     /// Running from fire, flooding, a horror it saw, or violence and noise, on its own
     /// (ADR 0008, ADR 0025).
     Fleeing,
+    /// Told to stay out of sight (the Discretion knack). Violence and panic do not move
+    /// them, but a hazard or a horror they see does.
+    Sheltering,
 }
 
 /// One civilian. Fields are private: a civilian starts unaware and staying, and only
@@ -338,6 +343,10 @@ impl Civilian {
     /// A staying bystander starts fleeing from `from`. The press never flee, and an
     /// evacuating or already fleeing civilian keeps its course.
     fn take_fright(&mut self, from: GridPos) {
+        // Whoever scares someone out of their shelter has got past what the agent said.
+        if self.movement == Movement::Sheltering {
+            self.movement = Movement::Staying;
+        }
         if self.down().is_none()
             && self.role == Role::Bystander
             && self.movement == Movement::Staying
@@ -393,6 +402,8 @@ pub struct Crowd {
     injured_before_turning: usize,
     // Charge the deliberate increment once, even after evacuation or turning.
     deliberate: std::collections::BTreeSet<CivilianId>,
+    // The agent the news crew agreed to follow (the Press Liaison knack).
+    led_by: Option<UnitId>,
 }
 
 impl Crowd {
@@ -455,6 +466,7 @@ impl Crowd {
             legacy_injuries: false,
             injured_before_turning: 0,
             deliberate: Default::default(),
+            led_by: None,
         }
     }
 
@@ -497,7 +509,22 @@ impl Crowd {
         self.present.iter().any(|c| c.pos == pos)
     }
 
+    /// The agent the news crew has agreed to follow.
+    pub fn led_by(&self) -> Option<UnitId> {
+        self.led_by
+    }
+
+    pub(crate) fn follow_agent(&mut self, unit: Option<UnitId>) {
+        self.led_by = unit;
+    }
+
     pub(crate) fn order_evacuation(&mut self, id: CivilianId) -> Result<(), EvacuateError> {
+        self.orderable(id)?.movement = Movement::Evacuating;
+        Ok(())
+    }
+
+    /// Someone who will do as the squad says.
+    fn orderable(&mut self, id: CivilianId) -> Result<&mut Civilian, EvacuateError> {
         let c = self
             .present
             .iter_mut()
@@ -512,8 +539,7 @@ impl Crowd {
         if c.movement == Movement::Evacuating {
             return Err(EvacuateError::AlreadyEvacuating);
         }
-        c.movement = Movement::Evacuating;
-        Ok(())
+        Ok(c)
     }
 
     /// Every civilian on the map who can see a horror event, within sight range
@@ -634,11 +660,11 @@ impl Crowd {
     /// The civilian phase: civilians near a hazard start fleeing, then every fleeing or
     /// evacuating civilian walks toward the nearest exit and leaves from it, the press
     /// walks toward the chaos, and idle shoppers keep to their stalls. `units` are the
-    /// cells units stand on.
+    /// cells units stand on, and `guide` is where the agent leading the press stands.
     pub(crate) fn civilian_phase(
         &mut self,
         grid: &mut TileGrid,
-        units: &[GridPos],
+        (units, guide): (&[GridPos], Option<GridPos>),
         reserved: Option<GridPos>,
         alarmed: bool,
     ) {
@@ -655,7 +681,8 @@ impl Crowd {
             })
             .collect();
         self.run_fleeing_and_evacuation(grid, &unit_at);
-        self.run_press(grid, units, reserved);
+        self.run_shelter(grid, &unit_at);
+        self.run_press(grid, units, guide, reserved);
         self.run_routines(grid, &unit_at);
         self.spread_panic(
             grid,
@@ -695,7 +722,8 @@ impl Crowd {
             .filter(|p| is_hazard(grid, *p))
             .collect();
         for c in &mut self.present {
-            if c.role != Role::Bystander || c.movement != Movement::Staying || c.carrier.is_some() {
+            let idle = matches!(c.movement, Movement::Staying | Movement::Sheltering);
+            if c.role != Role::Bystander || !idle || c.carrier.is_some() {
                 continue;
             }
             let nearest = hazards
@@ -710,14 +738,19 @@ impl Crowd {
 
     /// The press walks up to `CIVILIAN_STEPS` tiles toward the nearest chaos and stops
     /// within `PRESS_STANDOFF` of it (ADR 0012). It never enters a hazard or an occupied
-    /// cell.
-    fn run_press(&mut self, grid: &mut TileGrid, units: &[GridPos], reserved: Option<GridPos>) {
-        let chaos = chaos(grid, units);
-        let near_chaos = |q: GridPos| {
-            chaos
-                .iter()
-                .any(|c| c.z == q.z && distance(*c, q) <= PRESS_STANDOFF)
+    /// cell. With a `guide`, it walks up to that agent instead.
+    fn run_press(
+        &mut self,
+        grid: &mut TileGrid,
+        units: &[GridPos],
+        guide: Option<GridPos>,
+        reserved: Option<GridPos>,
+    ) {
+        let (chaos, gap) = match guide {
+            Some(at) => (vec![at], PRESS_FOLLOW),
+            None => (chaos(grid, units), PRESS_STANDOFF),
         };
+        let near_chaos = |q: GridPos| chaos.iter().any(|c| c.z == q.z && distance(*c, q) <= gap);
         let ids: Vec<CivilianId> = self
             .present
             .iter()
@@ -879,7 +912,8 @@ impl Crowd {
             .present
             .iter()
             .filter(|c| {
-                (self.legacy_injuries || c.can_act(grid)) && c.movement != Movement::Staying
+                (self.legacy_injuries || c.can_act(grid))
+                    && !matches!(c.movement, Movement::Staying | Movement::Sheltering)
             })
             .map(|c| c.id)
             .collect();

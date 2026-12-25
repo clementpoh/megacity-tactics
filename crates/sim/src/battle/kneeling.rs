@@ -49,6 +49,9 @@ impl Battle {
     /// Orders that need both feet. A walk stands the agent up as part of its cost.
     pub(super) fn check_posture(&self, command: Command) -> Result<(), BattleError> {
         let (Command::Shove { unit, .. }
+        | Command::Judo { unit, .. }
+        | Command::Swap { unit, .. }
+        | Command::Climb { unit, .. }
         | Command::Drop { unit, .. }
         | Command::PullCivilian { unit, .. }
         | Command::CarryCivilian { unit, .. }

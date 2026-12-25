@@ -215,6 +215,8 @@ enum Runner {
     Conveyor,
     Gauge,
     Drain,
+    Meter,
+    Conduits,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
@@ -222,6 +224,8 @@ fn runner(area: Area) -> (Runner, u32) {
         Garden if area == Area::Hospital => Runner::Twin,
         Arcade if area == Area::Market => Runner::Mosaic,
         Works if area == Area::Factory => Runner::Conveyor,
+        Works if area == Area::Control => Runner::Meter,
+        Works if area == Area::Substation => Runner::Conduits,
         Works if area == Area::Reservoir => Runner::Gauge,
         Works if area == Area::Treatment => Runner::Drain,
         Works => Runner::Industrial,
@@ -248,7 +252,7 @@ impl Floors {
                 models.insert((style, key), meshes.add(m.mesh()));
             }
         }
-        // Slabs for Orchard Row, the reservoir and the filter hall.
+        // Plain slabs under the machinery in the works buildings.
         for (key, stone) in [
             (20, 0xb8ac92),
             (21, 0xc2b698),
@@ -256,6 +260,10 @@ impl Floors {
             (25, 0xebe2ce),
             (26, 0x8eb5a5),
             (27, 0x9cbfaf),
+            (28, 0xe8d4a9),
+            (29, 0xf3e4bf),
+            (30, 0x51616b),
+            (31, 0x485663),
         ] {
             let mut m = Batch::enamel();
             m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., NAVY);
@@ -288,7 +296,9 @@ impl Floors {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                if matches!(key.0, Runner::Gauge | Runner::Drain) {
+                if matches!(key.0, Runner::Meter | Runner::Conduits) {
+                    wellspring::lane(&mut m, area);
+                } else if matches!(key.0, Runner::Gauge | Runner::Drain) {
                     waterworks::lane(&mut m, area);
                 } else if key.0 == Runner::Conveyor {
                     factory::paving(&mut m, factory::BLUE, true);
@@ -432,6 +442,8 @@ impl Floors {
                 Area::Factory => 22,
                 Area::Reservoir => 24,
                 Area::Treatment => 26,
+                Area::Control => 28,
+                Area::Substation => 30,
                 _ => 0,
             };
             base + ((p.x + p.y) % 2) as u8

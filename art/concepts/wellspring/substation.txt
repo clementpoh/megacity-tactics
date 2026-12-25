@@ -1,0 +1,5 @@
+Use: Original architectural key painting for a hopeful mid-century retrofuture city.
+Scene: Use Image 1 for the civic architecture and brushwork. Descend below the city to a vaulted substation strung with three parallel copper conduits. Low three-quarter view with strong depth. Tall banks of dark slate transformer fins and repeating stacks of ribbed ivory porcelain insulators under rows of amber work lamps. In front a single waist-high spool bound with thick copper cable stands upright on the floor. Its broad amber flanges are punched with six dark circular holes. A short strip of ivory paper with a scarlet seal bridges the rim and the first winding. Long bands of copper run along the dark charcoal floor. One tiny distant maintenance worker.
+Finish: Luminous traditional gouache on warm ivory paper. Broad quiet shapes, delicate brush edges on machinery, amber and dark slate. Beauty in ordinary public service, a hint of unease.
+Exclude: words, letters, numbers, watermarks, captions, logos, neon, photorealism, interfaces, collage or borders.
+Output: One 16:9 landscape painting.

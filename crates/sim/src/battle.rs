@@ -44,11 +44,13 @@ pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
 mod spotting;
 mod stoker;
+mod streetcraft;
 pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
     large_stoker_study, stoker_study,
 };
+pub use streetcraft::{BRIEF_PRESS_AP, CLIMB_AP, SHELTER_AP, SWAP_AP};
 mod collapse;
 mod collector;
 pub mod early_ward;
@@ -673,6 +675,37 @@ pub enum Command {
         unit: UnitId,
         civilian: CivilianId,
     },
+    /// After You: delay, but act straight after `after` instead of last.
+    DelayAfter {
+        unit: UnitId,
+        after: UnitId,
+    },
+    /// Guardian: change places with an adjacent teammate.
+    Swap {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Judo: a shove that sends its target to `to` instead of straight back.
+    Judo {
+        unit: UnitId,
+        at: GridPos,
+        to: GridPos,
+    },
+    /// Scrambler: climb onto the floor above.
+    Climb {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// Discretion: send an adjacent civilian behind cover.
+    Shelter {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    /// Press Liaison: have the news crew follow the agent for a round.
+    LeadPress {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
     /// Throw a foam canister, flash canister or decoy speaker from the belt (ADR 0058).
     Toss {
         unit: UnitId,
@@ -737,6 +770,8 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
+    /// The order needs a knack this agent has not earned.
+    Untrained,
     /// Legacy missions restricted Silt to flood water (ADR 0020).
     NeedsWater,
 }
@@ -1375,7 +1410,7 @@ impl Battle {
         command: Command,
     ) -> Option<(u8, Option<GridPos>)> {
         match command {
-            Command::Shove { unit, at } => {
+            Command::Shove { unit, at } | Command::Judo { unit, at, .. } => {
                 let actor = self.unit(unit)?;
                 if let Some(u) = self.occupant(at) {
                     Some((hit_chance(actor.pos(), at, u.facing()), None))
@@ -1424,6 +1459,7 @@ impl Battle {
         // A deliberate drop can itself incapacitate its actor before the
         // hazard queue runs. Ordinary end-turn commands have already advanced.
         let initial = self.active();
+        let start = self.before();
         self.check_hands(grid, command)?;
         self.check_posture(command)?;
         self.apply_command(grid, &mut effects, command, roll)?;
@@ -1436,6 +1472,7 @@ impl Battle {
                 | Command::Drop { .. }
                 | Command::Interact { .. }
                 | Command::Shove { .. }
+                | Command::Judo { .. }
                 | Command::Extract { .. }
                 | Command::Trial { .. }
         ) {
@@ -1514,14 +1551,22 @@ impl Battle {
                 self.stand_if_ready(id, &mut effects);
             }
         }
-        if let Command::Move { unit, .. }
-        | Command::PullCivilian { unit, .. }
-        | Command::Interact { unit, .. }
-        | Command::Drop { unit, .. } = command
-            && let Some(actor) = self
+        let arrived = match command {
+            Command::Move { unit, .. }
+            | Command::PullCivilian { unit, .. }
+            | Command::Interact { unit, .. }
+            | Command::Climb { unit, .. }
+            | Command::Drop { unit, .. } => [Some(unit), None],
+            Command::Swap { unit, target } => [Some(unit), Some(target)],
+            _ => [None, None],
+        };
+        for unit in arrived.into_iter().flatten() {
+            let Some(actor) = self
                 .unit(unit)
                 .filter(|u| u.side() == Side::Squad && u.down.is_none())
-        {
+            else {
+                continue;
+            };
             let at = actor.pos();
             self.objective.visit(unit, at);
             if let Some(search) = &mut self.objective.search {
@@ -1556,6 +1601,7 @@ impl Battle {
         self.scout(grid, initial);
         self.observe_organ(grid);
         self.record_sightings(grid);
+        self.credit_streetcraft(grid, &effects, &start, command != Command::EndTurn);
         Ok(effects)
     }
 
@@ -1576,7 +1622,10 @@ impl Battle {
             Command::Secure { unit } => self.close_operation(unit, true),
             Command::Abandon { unit } => self.close_operation(unit, false),
             Command::Shove { unit, at } => {
-                self.shove(grid, effects, unit, at, roll == AttackRoll::Hit)
+                self.shove(grid, effects, unit, (at, None), roll == AttackRoll::Hit)
+            }
+            Command::Judo { unit, at, to } => {
+                self.judo(grid, effects, unit, (at, to), roll == AttackRoll::Hit)
             }
             Command::Drop { unit, to } => self.drop_from(grid, effects, unit, to),
             Command::BreakRail { unit, deck, to } => self.break_rail(grid, effects, unit, deck, to),
@@ -1696,6 +1745,11 @@ impl Battle {
                 self.attack_part_recording(grid, effects, unit, at)
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
+            Command::DelayAfter { unit, after } => self.delay_after(grid, effects, unit, after),
+            Command::Swap { unit, target } => self.swap(grid, effects, unit, target),
+            Command::Climb { unit, to } => self.climb(grid, effects, unit, to),
+            Command::Shelter { unit, civilian } => self.shelter(grid, effects, unit, civilian),
+            Command::LeadPress { unit, civilian } => self.lead_press(grid, effects, unit, civilian),
             Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::PullCivilian { unit, civilian } => self.pull(grid, effects, unit, civilian),
             Command::CarryCivilian { unit, civilian } => {
@@ -2618,9 +2672,10 @@ impl Battle {
         self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units().flat_map(Unit::cells).collect();
         let previous_exits = self.crowd.evacuated().len();
+        let guide = self.press_guide();
         self.crowd.civilian_phase(
             grid,
-            &units,
+            (&units, guide),
             self.reserved_exit(),
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),

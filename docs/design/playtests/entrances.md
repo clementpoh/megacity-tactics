@@ -16,6 +16,8 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **North Intake follow-up.** [Both wings of each site](../fittings.md#north-intake-visual-study) now have different counters. At deployment the round dial and four copper caps are visible even with movement previews covering much of the aisle. Turning towards the lift reveals the arches or the filter banks. The scratch and matching labels need the close camera.
 
+**Wellspring follow-up.** Compare [04 and 05](../fittings.md#wellspring-visual-study) with the HUD on. At both entrances the brass loops on ivory paving and three copper lines on slate are visible beside the movement preview. The meter is nearly edge-on from deployment. Reverse the camera to see its face or use Page Up to compare the wall dials with the porcelain stacks. The pencil line and wax seal need a closer look.
+
 **Pump Street follow-up.** The [front junction](../fittings.md#pump-street-visual-study) now shows striped canvas and crates on the edges of the deployment view. Orange slices in the paving lead away from the squad. Turn back to see the hanging balance. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
 
 **Proposals.** The nave already has tall columns and rows of pews, so it can wait.

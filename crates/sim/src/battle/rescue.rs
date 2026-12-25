@@ -64,6 +64,9 @@ impl Battle {
             Command::Move { .. }
             | Command::Turn { .. }
             | Command::Delay { .. }
+            | Command::DelayAfter { .. }
+            | Command::Shelter { .. }
+            | Command::LeadPress { .. }
             | Command::EndTurn
             | Command::Ignite { .. }
             | Command::KnockDown { .. }

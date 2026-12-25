@@ -73,6 +73,7 @@ pub(super) fn orders(sim: &BattleSim, b: &Battle, s: Shift) -> Vec<(String, Colo
             let status = match c.movement() {
                 Movement::Staying => "Das · “I can come up when the morning shift gets here.”",
                 Movement::Evacuating => "Das is heading to an exit.",
+                Movement::Sheltering => "Das is out of sight.",
                 Movement::Fleeing => "Das is fleeing.",
             };
             lines.push((status.into(), WHITE));

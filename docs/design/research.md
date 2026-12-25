@@ -38,7 +38,7 @@
 - **Linked sights** lets an agent shoot someone behind them or beyond steam if a teammate sees the target, the bullet has a clear path and the gun reaches. Reaction shots never use it.
 - **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
 
-Every creature in the game now has a study and a technology. Angering an owner by copying its gear, evidence missions and the archive are not built. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
+Every creature in the game now has a study and a technology. The Bureau can [raid for evidence](campaign.md#raids). The archive is still sealed. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
 
 ### Muscle grafts
 
@@ -81,7 +81,8 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 
 - The answer, in plain words about what happened and who did it. Beside it stand two signed accounts of what it means and one fact that fits neither. They stay on file for the rest of the campaign.
 - Investigation and Containment wins clear 3 more spread for each finished board, up to 9.
-- The next act's board. Nothing else in the city waits for an act yet.
+- Starting with the next mission, each requested win in the matching contract earns +2 standing with the host. The Source covers Rescue, Wellspring covers Containment and Outside covers Investigation. All three rewards last. A loss, raid or uninvited visit earns no bonus.
+- The next act’s board, if one remains.
 
 The questions and evidence are written in `city/hud/files/board.rs`. [Scripted campaigns](playtests/campaign-results.md#case-boards-on-2026-12-24) show how long the boards take.
 

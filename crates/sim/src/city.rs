@@ -29,6 +29,10 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod senate;
+pub use senate::{
+    CASES_PER_WIN, FORECAST_LEAD, QUARTER_DAYS, Quarter, SenateReview, SenateVote, Verdict,
+};
 mod bureau;
 pub use bureau::Bench;
 mod captives;
@@ -49,6 +53,8 @@ pub use service::{
 };
 mod questioning;
 pub use questioning::*;
+mod lender;
+pub use lender::*;
 mod sharing;
 pub use sharing::*;
 mod raids;
@@ -96,7 +102,7 @@ pub fn invitation(standing: i32) -> Option<Stance> {
 /// Funding the agency starts with.
 pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
-pub const DAILY_GRANT: i32 = 5;
+pub const DAILY_GRANT: i32 = 10;
 pub const VICTORY_PAYMENT: i32 = 20;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
@@ -280,6 +286,8 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    SenateForecast(SenateReview),
+    SenateVote(SenateVote),
     /// Enemies taken alive reached headquarters.
     CaptivesTaken {
         count: u32,
@@ -294,6 +302,21 @@ pub enum CityEvent {
         accused: FactionId,
         recipient: FactionId,
     },
+    /// The Bureau paid back what it borrowed.
+    LoanRepaid {
+        amount: i32,
+    },
+    /// The Bureau could not pay on the day. The loan is what it owes now.
+    LoanMissed {
+        loan: Loan,
+        /// Whether the Tallymen will come about it.
+        collectors: bool,
+    },
+    /// Something points from Evenhand to the Tallymen.
+    LenderTrace(Trace),
+    LenderProven,
+    /// The city learned that the Bureau knew and said nothing.
+    LenderSecretOut,
     /// Watching a live creature gave the second finding of its study.
     LiveFindingFiled(LiveFinding),
     /// Items the stores count that did not come back from a mission.
@@ -472,6 +495,10 @@ pub enum CityError {
     NoCell,
     /// No such captive, or that choice is not open for it.
     NoCaptive,
+    /// Evenhand has nothing to offer, or the Bureau owes it nothing.
+    NoLoan,
+    /// The lender's link to the Tallymen is not proven, or has been dealt with.
+    NoVerdict,
     /// Someone has already given us everything this captive could.
     NothingToLearn,
     /// A creature is watched only once its body has been studied.
@@ -668,6 +695,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    senate: senate::Senate,
     next_ward: u64,
     next_shift: u64,
     next_lead: u64,
@@ -698,6 +726,7 @@ pub struct Campaign {
     captives: Vec<Held>,
     raids: raids::Raids,
     questions: questioning::Questions,
+    lender: lender::Lender,
     next_captive: u32,
     creatures: crate::catalogue::Files,
     milestones: BTreeMap<Milestone, u64>,
@@ -747,6 +776,7 @@ impl Campaign {
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
             next_ward: 0,
+            senate: senate::Senate::default(),
             next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
@@ -775,6 +805,7 @@ impl Campaign {
             captives: Vec::new(),
             raids: raids::Raids::default(),
             questions: questioning::Questions::default(),
+            lender: lender::Lender::default(),
             next_captive: 0,
             creatures: Default::default(),
             milestones: BTreeMap::new(),
@@ -850,10 +881,17 @@ impl Campaign {
             .ok_or(CityError::RoomUnavailable)?;
         self.commission_works(Order::Build { depth, bay, room })
     }
-    fn crew_free(&self) -> Result<(), CityError> {
+    /// All ordinary HQ orders pause at the door. Dispatch and standing aside
+    /// have their own checks so the player can always resolve the raid.
+    fn office_available(&self) -> Result<(), CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()
+    }
+
+    fn crew_free(&self) -> Result<(), CityError> {
+        self.office_available()?;
         if self.headquarters.busy() {
             return Err(CityError::CrewBusy);
         }
@@ -913,9 +951,7 @@ impl Campaign {
     }
 
     fn hire(&mut self, offer: Option<Soldier>, introduce: bool) -> Result<Soldier, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let candidate = offer.ok_or(CityError::RosterFull)?;
         if self.aid_available() {
             self.pressure.aid_due = true;
@@ -992,23 +1028,18 @@ impl Campaign {
 
     /// Let a day pass without a mission.
     pub fn wait(&mut self) -> Result<Vec<CityEvent>, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        self.door_clear()?;
+        self.office_available()?;
         self.cells_ready()?;
         Ok(self.pass_day(true))
     }
     /// Old journal entries keep their original grant and incident sequence.
     pub fn wait_legacy(&mut self) -> Result<Vec<CityEvent>, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         Ok(self.pass_day(false))
     }
 
     fn pass_day(&mut self, modern: bool) -> Vec<CityEvent> {
-        let events = self.end_day(HOURS_PER_DAY, modern);
+        let events = self.end_day(HOURS_PER_DAY, modern, None);
         self.remember(&events);
         events
     }
@@ -1241,7 +1272,7 @@ impl Campaign {
         } else {
             plan.issue = self.issue_for(plan);
             plan.crew = self.employer(plan).and_then(|client| {
-                Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
+                self.hire_against(client, plan.context.district_owner, plan.seed)
             });
         }
         plan.salvage = true;
@@ -1309,6 +1340,16 @@ impl Campaign {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         if let Some(lineup) = plan.lineup {
             plan.lineup = Some(lineup.pre_fieldcraft().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the fourteen knacks that journals v52 to v55 counted.
+    /// Call it before the mission starts.
+    pub fn recall_streetcraft(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_streetcraft().ok_or(CityError::WrongSquad)?);
         }
         Ok(*plan)
     }
@@ -1422,7 +1463,6 @@ impl Campaign {
             return Err(CityError::WrongSquad);
         }
         let mut events = Vec::new();
-        self.treat_wounded(&mut events);
         if let Some(gear) = report.gear.as_ref().filter(|_| plan.salvage) {
             self.restock(gear, &mut events);
         }
@@ -1433,8 +1473,9 @@ impl Campaign {
         if let Some(defence) = plan.raid {
             // Nobody outside owns the office or files a report on it, so there is no fee,
             // no cover-up and no standing to settle.
+            self.treat_wounded(&mut events);
             self.settle_raid(defence, report, &mut events);
-            events.extend(self.end_day(MISSION_HOURS, true));
+            events.extend(self.end_day(MISSION_HOURS, true, None));
             self.take_in(plan, report, None, false, &[], &mut events);
             self.remember(&events);
             return Ok(events);
@@ -1458,6 +1499,7 @@ impl Campaign {
             Vec::new()
         };
         self.collect_clue(plan, outcome, &mut events);
+        self.read_lender(plan, report, &mut events);
         // Consume yesterday's offer only after all refusal paths. Queue today's
         // separately so a Senate brief can never shield its own filing.
         let previous = self.support.take();
@@ -1502,6 +1544,9 @@ impl Campaign {
         } else {
             0
         };
+        // The clinic's disclosure affects tomorrow's fee and hearings.
+        // Resolve the dispatch terms first, before any treatment leaks.
+        self.treat_wounded(&mut events);
         match raid {
             Some(raid) if outcome == crate::battle::Outcome::SquadWon => {
                 self.collect_haul(plan, raid, &mut events);
@@ -1520,6 +1565,7 @@ impl Campaign {
         let change = report.standing;
         let standing = change
             .total()
+            .saturating_add(self.board_standing(plan.task, plan.context.stance, outcome))
             .saturating_add(ward.map_or(0, |r| r.standing()))
             .saturating_add(custody.map_or(0, SpecimenChoice::standing));
         let delta = route
@@ -1576,9 +1622,15 @@ impl Campaign {
                         district: plan.district,
                         funding_cut: cut,
                     });
+                    self.secret_out(&mut events);
                 }
                 Fallout::Inquiry => {
                     self.closed.insert(plan.district, INQUIRY_DAYS);
+                    // A raid leaves the local case on the map. Close it via the
+                    // usual expiry path, even with Signals and a nearby lease.
+                    if let Some(case) = self.incidents.get_mut(&plan.district) {
+                        case.days_left = 0;
+                    }
                     events.push(CityEvent::InquiryOpened {
                         district: plan.district,
                         days: INQUIRY_DAYS,
@@ -1610,7 +1662,7 @@ impl Campaign {
                 file.encounter = Some(t);
                 self.next_lead = self.day().saturating_add(2);
             }
-            events.extend(self.end_day(MISSION_HOURS, modern));
+            events.extend(self.end_day(MISSION_HOURS, modern, raid.is_none().then_some(outcome)));
         }
         self.take_in(plan, report, custody, organ, &studies, &mut events);
         self.remember(&events);
@@ -1619,7 +1671,12 @@ impl Campaign {
 
     /// Run the clock forward `hours` and settle the day: heat decays, the grant is paid,
     /// inquiries count down, stale incidents go to their owners, and new cases open.
-    fn end_day(&mut self, hours: u64, modern: bool) -> Vec<CityEvent> {
+    fn end_day(
+        &mut self,
+        hours: u64,
+        modern: bool,
+        case: Option<crate::battle::Outcome>,
+    ) -> Vec<CityEvent> {
         let mut events = Vec::new();
         let surge =
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
@@ -1629,6 +1686,8 @@ impl Campaign {
             events.push(CityEvent::PatrolsEquipped(grade));
         }
         self.advance_research(&mut events);
+        // Postpone even work due this morning before checking for completion.
+        self.hold_up_work();
         self.advance_web(&mut events);
         self.advance_sharing(&mut events);
         self.advance_questions(&mut events);
@@ -1713,8 +1772,8 @@ impl Campaign {
         }
 
         self.settle_accounts(&mut events);
+        self.collect_loan(&mut events);
         self.advance_friends(&mut events);
-        self.hold_up_work();
         self.advance_raids(&mut events);
 
         let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;
@@ -1746,6 +1805,7 @@ impl Campaign {
         if surge {
             self.open_incident(&mut events);
         }
+        self.review_day(case, &mut events);
         events
     }
 

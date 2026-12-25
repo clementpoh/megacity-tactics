@@ -2,6 +2,7 @@
 #[path = "../support/defence.rs"]
 mod defence;
 mod orders;
+mod senate;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Goal, Pacing, Payment, prototype_districts},
@@ -20,6 +21,7 @@ use sim::{
 enum Policy {
     Passive,
     Aggressive,
+    LoudPublish,
     Discreet,
     Transparent,
     Political,
@@ -69,6 +71,7 @@ impl Policy {
             }
         };
         match self {
+            Self::LoudPublish => Ok(routed(Route::Publish)),
             Self::Routed(route) => Ok(routed(route)),
             Self::Transparent => Ok(Publish.into()),
             Self::Political | Self::Selective => Ok(Selective.into()),
@@ -138,6 +141,8 @@ enum Variant {
     RaidWeekly,
     /// Two agents wear the field medical packs the Bureau starts with.
     Packs,
+    /// Take every loan that Evenhand offers.
+    Loans,
 }
 
 impl Variant {
@@ -211,6 +216,10 @@ struct Metrics {
     witness_credit: i64,
     senate_cover: i64,
     stipends: i64,
+    loans: u32,
+    missed: u32,
+    /// The day the lender was tied to the Tallymen, or 0.
+    proven: u32,
     construction: i64,
     research: i64,
     /// Signing fees, deposits, wages and rent.
@@ -450,6 +459,19 @@ fn trial(
     pacing: Pacing,
     variant: Variant,
 ) -> Result<(Campaign, Metrics), String> {
+    simulate(seed, days, policy, pacing, variant, |_, _, _, policy| {
+        policy
+    })
+}
+
+fn simulate(
+    seed: u64,
+    days: u32,
+    mut policy: Policy,
+    pacing: Pacing,
+    variant: Variant,
+    mut after_day: impl FnMut(u32, &Campaign, &Metrics, Policy) -> Policy,
+) -> Result<(Campaign, Metrics), String> {
     let (mut city, _) = Campaign::with_pacing(prototype_districts(), seed, pacing);
     if variant == Variant::PreEscape {
         city.preserve_escape_from(u64::from(days) + 2);
@@ -463,7 +485,12 @@ fn trial(
     }
     let mut m = Metrics::default();
     for day in 1..=days {
-        while policy != Policy::Passive
+        if variant == Variant::Loans && policy != Policy::Passive && city.borrow().is_ok() {
+            m.loans += 1;
+            m.traded += i64::from(sim::city::LOAN);
+        }
+        while city.raid_today().is_none()
+            && policy != Policy::Passive
             && city.roster().members().len() < sim::soldiers::STARTING_AGENTS
             && (city.funding() >= sim::soldiers::RECRUIT_COST || city.aid_available())
         {
@@ -599,6 +626,7 @@ fn trial(
                 | Variant::RaidPapers
                 | Variant::RaidWeekly
                 | Variant::Packs
+                | Variant::Loans
                 | Variant::PreIssue
                 | Variant::PreSpread
                 | Variant::PreCollapse
@@ -619,9 +647,10 @@ fn trial(
                 plan,
                 start,
                 orders::Strategy {
-                    loud: policy == Policy::Aggressive,
+                    loud: matches!(policy, Policy::Aggressive | Policy::LoudPublish),
                     first_out: variant == Variant::FirstOut,
                     continuous: false,
+                    capture: false,
                 },
                 format_args!("policy={policy:?} day={day} pacing={pacing:?} variant={variant:?}"),
             )? {
@@ -716,6 +745,9 @@ fn trial(
                 CityEvent::RoomWrecked(_) => m.rooms_wrecked += 1,
                 CityEvent::FindingSoldOn { .. } => m.resold += 1,
                 CityEvent::LicencePaid { amount, .. } => m.traded += i64::from(amount),
+                CityEvent::LoanRepaid { amount } => m.traded -= i64::from(amount),
+                CityEvent::LoanMissed { .. } => m.missed += 1,
+                CityEvent::LenderProven => m.proven = day,
                 _ => {}
             }
         }
@@ -724,6 +756,7 @@ fn trial(
             m.peak_spread = m.peak_spread.max(city.conditions(d.id).spread);
             m.peak_heat = m.peak_heat.max(city.heat(d.id))
         }
+        policy = after_day(day, &city, &m, policy);
     }
     let expected = i64::from(sim::city::START_FUNDING)
         + i64::from(days) * i64::from(sim::city::DAILY_GRANT)
@@ -745,8 +778,11 @@ fn trial(
 }
 
 fn main() -> Result<(), String> {
-    let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|a group such as quiet-hours] [filings|recipients]";
+    let mut args = std::env::args().skip(1).peekable();
+    if args.peek().map(String::as_str) == Some("senate") {
+        return senate::run(args.skip(1));
+    }
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -791,6 +827,7 @@ fn main() -> Result<(), String> {
         "raid-papers" => Variant::RaidPapers,
         "raid-weekly" => Variant::RaidWeekly,
         "packs" => Variant::Packs,
+        "loans" => Variant::Loans,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -940,6 +977,9 @@ fn main() -> Result<(), String> {
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),
+                ("loans", m.loans.to_string()),
+                ("missed", m.missed.to_string()),
+                ("proven", m.proven.to_string()),
                 ("staff_killed", m.staff_killed.to_string()),
                 ("rooms_wrecked", m.rooms_wrecked.to_string()),
                 ("forays", m.forays.to_string()),
@@ -1080,7 +1120,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (7, 3, 7)
+            (7, 4, 7)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;

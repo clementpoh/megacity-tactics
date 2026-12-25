@@ -491,7 +491,7 @@ fn reputation_changes_future_invitations_at_the_property_owner() {
 }
 
 #[test]
-fn restoring_the_office_on_grants_alone_takes_twenty_five_days() {
+fn restoring_the_office_on_grants_alone_takes_thirteen_days() {
     use sim::headquarters::{Room::*, RoomStatus};
     let (mut c, _) = Campaign::prototype();
     let day = c.day();
@@ -499,15 +499,15 @@ fn restoring_the_office_on_grants_alone_takes_twenty_five_days() {
         c.restore(room).expect("funded work");
         c.wait().expect("construction day");
     }
-    for _ in 0..20 {
+    for _ in 0..8 {
         c.wait().expect("saving up");
     }
     assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
-    c.wait().expect("twenty-fourth grant");
+    c.wait().expect("twelfth grant");
     c.restore(Containment).expect("last room");
     assert_eq!(c.funding(), 0);
     c.wait().expect("completion day");
-    assert_eq!(c.day() - day, 25);
+    assert_eq!(c.day() - day, 13);
     assert_eq!(
         c.headquarters().status(Containment, c.day()),
         RoomStatus::Open
@@ -1102,7 +1102,7 @@ mod testimony {
                 ..
             }
         )));
-        assert_eq!(c.funding(), START_FUNDING + 20 + 10 - 15 - 60 + 5);
+        assert_eq!(c.funding(), START_FUNDING + 20 + 10 - 15 - 60 + DAILY_GRANT);
         let mut next = witness(&mut c, EXPOSE_AT);
         let mut quiet = c.clone();
         let events = c.debrief_with(&next, Testimony(Suppress)).unwrap();
@@ -1128,4 +1128,125 @@ mod testimony {
         }));
         assert_eq!(quiet.support(), None);
     }
+}
+
+#[test]
+fn senate_probation_extends_without_ending_play_and_a_good_quarter_clears_it() {
+    use sim::city::{FORECAST_LEAD, QUARTER_DAYS, Verdict};
+    // This seed ignores 134 calls yet has not alienated the Senate on day 90.
+    let (mut city, _) = Campaign::new(prototype_districts(), 4);
+    let mut expired = 0;
+    for day in 1..=QUARTER_DAYS * 2 {
+        let events = city.wait().expect("waiting remains legal");
+        expired += events
+            .iter()
+            .filter(|e| matches!(e, CityEvent::IncidentIgnored { .. }))
+            .count() as u32;
+        let briefing = events.iter().find_map(|e| match e {
+            CityEvent::SenateForecast(r) => Some(*r),
+            _ => None,
+        });
+        assert_eq!(
+            briefing.is_some(),
+            day % QUARTER_DAYS == QUARTER_DAYS - FORECAST_LEAD
+        );
+        if let Some(r) = briefing {
+            assert_eq!(r, city.senate_review());
+            assert_eq!(r.vote_day, day + FORECAST_LEAD);
+            assert!(r.neglect());
+        }
+        if day % QUARTER_DAYS == 0 {
+            let vote = city.last_vote().expect("completed vote");
+            assert!(events.contains(&CityEvent::SenateVote(vote)));
+            assert_eq!(vote.review.quarter.expired, expired);
+            assert_eq!(vote.review.vote_day, day);
+            assert_eq!(vote.review.quarter.days, QUARTER_DAYS);
+            if day == QUARTER_DAYS {
+                assert!(vote.review.standing > sim::city::HOSTILE);
+                assert_eq!(vote.verdict, Verdict::Probation);
+            } else {
+                assert_eq!(vote.verdict, Verdict::Extended);
+            }
+            assert_eq!(city.senate_review().quarter, Default::default());
+            assert_eq!(city.senate_review().vote_day, day + QUARTER_DAYS);
+            expired = 0;
+        }
+        assert_eq!(city.on_probation(), day >= QUARTER_DAYS);
+        assert_eq!(city.funding(), START_FUNDING + day as i32 * DAILY_GRANT);
+    }
+    for _ in 0..QUARTER_DAYS {
+        let plan = city
+            .launch(open(&city))
+            .expect("probation permits dispatch");
+        city.debrief(&report(&plan, 0, 0)).expect("successful case");
+    }
+    let vote = city.last_vote().expect("third vote");
+    assert_eq!(vote.review.quarter.wins, QUARTER_DAYS as u32);
+    assert_eq!(vote.verdict, Verdict::Cleared);
+    assert!(!city.on_probation());
+}
+
+#[test]
+fn senate_counts_closed_cases_and_settled_balances_once() {
+    let (mut city, _) = Campaign::prototype();
+    let plan = city.launch(open(&city)).expect("first call");
+    let mut loss = report(&plan, 0, 500);
+    loss.outcome = Some(Outcome::EnemyWon);
+    city.debrief(&loss).expect("defeat");
+    let first = city.senate_review().quarter;
+    assert_eq!((first.wins, first.defeats, first.debt_days), (0, 1, 1));
+    assert!(city.debrief(&loss).is_err());
+    assert_eq!(city.senate_review().quarter, first);
+    let plan = city.launch(open(&city)).expect("next case");
+    let events = city.debrief(&report(&plan, 0, 0)).expect("victory");
+    let second = city.senate_review().quarter;
+    assert_eq!((second.wins, second.defeats, second.debt_days), (1, 1, 2));
+    assert_eq!(
+        second.expired,
+        first.expired
+            + events
+                .iter()
+                .filter(|e| matches!(e, CityEvent::IncidentIgnored { .. }))
+                .count() as u32
+    );
+}
+
+#[test]
+fn senate_needs_a_shortfall_hostility_and_another_concern_or_complete_neglect() {
+    use sim::city::{HOSTILE, Quarter, SenateReview};
+    let mut r = SenateReview {
+        vote_day: 90,
+        standing: HOSTILE,
+        secrecy: 100,
+        quarter: Quarter {
+            days: 60,
+            wins: 10,
+            defeats: 10,
+            expired: 10,
+            debt_days: 30,
+        },
+        outbreaks: 2,
+        districts: 4,
+    };
+    assert_eq!(r.quarter.wins_needed(), 0);
+    r.quarter.expired += 1;
+    assert!(!r.adverse());
+    assert_eq!(r.quarter.wins_needed(), 1);
+    r.quarter.expired += 2;
+    assert_eq!(r.quarter.wins_needed(), 2);
+    r.quarter.debt_days += 1;
+    assert!(r.adverse());
+    r.quarter.debt_days = 0;
+    r.outbreaks = 3;
+    assert!(r.adverse());
+    r.outbreaks = 0;
+    r.secrecy = sim::pressure::PANIC_LEVEL;
+    assert!(r.adverse());
+    r.standing += 1;
+    assert!(!r.adverse());
+    r.standing = HOSTILE;
+    r.quarter.wins += r.quarter.wins_needed();
+    assert!(!r.adverse());
+    r.quarter = Quarter::default();
+    assert!(!r.adverse());
 }

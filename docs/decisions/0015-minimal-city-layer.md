@@ -26,7 +26,7 @@ The original prototype sent every district to Pump Street. [ADR 0033](0033-city-
 
 **Incidents and triage.** Two incidents are open at the start. A seeded draw assigns each new case to an open district with no active incident. An incident is either requested by the owner (more damage tolerated, ADR 0008) or uninvited. It waits 2 days; left that long, the owner deals with it its own way and the agency loses 3 standing with them.
 
-**The clock.** Days pass on the player's command, not in real time: Space waits a day, and a mission takes a day. Each day heat decays by 1 (ADR 0012), the senate pays a grant of 5, inquiries count down, stale incidents go to their owners and the city attempts to open a new incident. On even-numbered days it attempts a second one under [ADR 0038](0038-campaign-pressure.md). Both take the usual two days to expire. The clock still counts city ticks (hours), so a pausable real-time clock can drive the same day later without changing the rules.
+**The clock.** Days pass on the player's command, not in real time: Space waits a day, and a mission takes a day. Each day heat decays by 1 (ADR 0012), the senate pays a grant of 10, inquiries count down, stale incidents go to their owners and the city attempts to open a new incident. On even-numbered days it attempts a second one under [ADR 0038](0038-campaign-pressure.md). Both take the usual two days to expire. The clock still counts city ticks (hours), so a pausable real-time clock can drive the same day later without changing the rules.
 
 **Debrief.** Apply host standing, outside compensation, disclosure and heat before advancing the day. [ADR 0035](0035-mission-consequences.md) sets the three prices and the host invitation thresholds.
 

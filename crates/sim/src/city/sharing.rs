@@ -294,9 +294,7 @@ impl Campaign {
         faction: FactionId,
         payment: Payment,
     ) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.finished(finding) {
             return Err(CityError::NoProject);
         }

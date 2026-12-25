@@ -195,6 +195,7 @@ impl Battle {
         self.use_up(id, item, left);
         face_target(&mut self.units, id, from, at);
         if matches!(down, Some(Down::Bleeding(_))) {
+            self.credit_guardian(grid, id, target);
             self.credit_save(id, target);
         }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {

@@ -144,7 +144,7 @@ impl Campaign {
             let turn = self.city_seed.wrapping_add(day) << 32;
             Some(Raiders {
                 target: Target::Papers(project),
-                crew: Crew::hired(client, nobody, day, turn)?,
+                crew: Crew::hired(client, nobody, day, turn, self.tallymen_backing())?,
                 client,
                 arrives,
             })

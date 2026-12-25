@@ -197,9 +197,7 @@ impl Campaign {
 
     /// Whether a captive has anything left to give, and what stands in the way of it.
     pub fn can_question(&self, id: CaptiveId) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         let held = self.captive(id).ok_or(CityError::NoCaptive)?;
         let asked = |f: &dyn Fn(Held) -> bool| {
             let asking = self.questions.asking.keys();
@@ -253,6 +251,14 @@ impl Campaign {
 
     pub(super) fn advance_questions(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
+        // Live observations use the laboratory. Interviews can still proceed.
+        if self.headquarters.wrecked(Room::Laboratory) {
+            for held in self.captives.iter().filter(|held| held.kind.is_horror()) {
+                if let Some(ready) = self.questions.asking.get_mut(&held.id) {
+                    *ready = ready.saturating_add(1);
+                }
+            }
+        }
         let done: Vec<_> = self
             .questions
             .asking
@@ -279,6 +285,9 @@ impl Campaign {
                     accused,
                     recipient: held.host,
                 });
+                if held.crew == Some(Crew::Tallymen) {
+                    self.lender_trace(Trace::Statement, events);
+                }
             }
         }
     }
@@ -313,9 +322,7 @@ impl Campaign {
 
     /// Use a statement up. It happens at once and cannot be undone.
     pub fn use_statement(&mut self, id: StatementId, how: StatementUse) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
+        self.office_available()?;
         if !self.statement_uses(id).contains(&how) {
             return Err(CityError::NoStatement);
         }

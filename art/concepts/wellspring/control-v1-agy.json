@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-25T08:04:43+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/wellspring/control.txt",
+  "prompt_sha256": "8da82693538c2b283e3b03f3733960edceb89d8871a7effe110f6ed9b8923b82",
+  "prompt": "Use: Original architectural key painting for a hopeful mid-century retrofuture city.\nScene: A temple to the public power supply in a sky garden city. High in a slender spire of ivory limestone, a sunlit metering gallery recedes at an angle to the right. Repeated colossal upright half-round ivory dials with fine black ticks, a single vermilion hand and amber brass bezels sit on dark petrol slate plinths between fluted columns. Below each dial stands a long slate console with ivory keys. Afternoon light through narrow windows. In the foreground a waist-high desk with a brass fan-shaped meter stands beside a dark band of paving patterned with golden arcs. Two distant attendants in pale work coats show the scale.\nFinish: Luminous traditional gouache on warm ivory paper. Broad quiet shapes, delicate brush edges on machinery, amber and dark slate. Beauty in ordinary public service, a hint of unease.\nExclude: words, letters, numbers, watermarks, captions, logos, neon, photorealism, interfaces, collage or borders.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "9ae4f14104e0eb74a4d11d37b9926e7634abc4db",
+    "branch": "codex/wellspring-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/wellspring/control-v1-agy.jpg",
+    "sha256": "1d249f4ad1a0d1981ac5c47c5e622840f41a939eb341aac78c56e17afd247c0b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "a948e417-43d1-45b8-bded-7a7e02daec97",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/a948e417-43d1-45b8-bded-7a7e02daec97/temple_public_power_supply_1798185946913.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/a948e417-43d1-45b8-bded-7a7e02daec97/temple_public_power_supply_1798185946913.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

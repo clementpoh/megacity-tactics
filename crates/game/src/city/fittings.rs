@@ -31,6 +31,7 @@ pub(crate) mod traces;
 mod vertical;
 mod ward;
 mod waterworks;
+mod wellspring;
 mod work;
 use std::collections::BTreeMap;
 
@@ -89,6 +90,8 @@ catalogue! {
     Baking => (work::TOP, Timber),
     Cloth => (work::TOP, Timber),
     Kitchen => (work::TOP, Timber),
+    ShiftMeter => (wellspring::TOP, Chips),
+    SealedReel => (wellspring::FLANGE, Metal),
     WaterGauge => (waterworks::FACE, Metal),
     SampleRack => (waterworks::TRAY, Glass),
     Dial => (work::TOP + 0.076, Chips),
@@ -159,6 +162,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         Citrus | CitrusCart => orchard::citrus(&mut m, kind == CitrusCart),
         DutyDesk => orchard::radio(&mut m),
         Tea => work::bench(&mut m, work::Top::Tea, OAK),
+        ShiftMeter => wellspring::meter(&mut m, &mut moving),
+        SealedReel => wellspring::reel(&mut m),
         WaterGauge => waterworks::gauge(&mut m, &mut moving),
         SampleRack => waterworks::samples(&mut m),
         Dial => work::bench(&mut m, work::Top::Dial, work::OCHRE),
@@ -1096,6 +1101,12 @@ mod tests {
                     match site.area() {
                         Area::Factory => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)))
+                        }
+                        Area::Control => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(ShiftMeter)))
+                        }
+                        Area::Substation => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(SealedReel)))
                         }
                         Area::Reservoir => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(WaterGauge)))

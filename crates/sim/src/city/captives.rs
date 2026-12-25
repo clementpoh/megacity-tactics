@@ -172,10 +172,7 @@ impl Campaign {
 
     /// Decide what becomes of a captive. It happens at once and cannot be undone.
     pub fn settle_captive(&mut self, id: CaptiveId, fate: Fate) -> Result<(), CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        self.door_clear()?;
+        self.office_available()?;
         let index = self
             .captives
             .iter()

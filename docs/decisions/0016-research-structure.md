@@ -97,6 +97,7 @@ Clement agreed to build the boards. [Case boards](../design/research.md#case-boa
 - **A false lead costs 1 lab exposure and 5 spread** in the district the evidence came from. The spread is the price that matters today, because exposure has no effect of its own yet.
 - **Every 30th day the post brings a missing document.** This stands in for the calendar anchors, which are not built.
 - **A finished board begins the next act and makes later wins count for more.** Investigation and Containment wins clear 3 more spread for each finished board. No enemy, case or project waits for an act yet.
+- **Host recognition, agreed 2026-12-25.** Let an act matter to the people asking for help. From the next mission onward, add 2 host standing on each requested win matching a completed board. The Source recognises Rescue, Wellspring recognises Containment and Outside recognises Investigation. Check the invitation recorded for the case. Apply the award once alongside ordinary standing, whatever the filing. A link completed that night cannot change the report just filed. Other contracts, defeats, raids and uninvited interventions earn nothing extra. The award persists across later acts. Tune `BOARD_STANDING` in `boards.rs`.
 - **The screen never hints that the right evidence is already on file.**
 - **A finished board shows two signed accounts and one fact that fits neither,** following [ADR 0051](0051-unexplained-horror.md). The act 2 board stops at the Wellspring. What the dome is for stays with the archive.
 

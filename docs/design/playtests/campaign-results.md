@@ -1,10 +1,10 @@
 # Campaign trial results
 
-[Design guide](../README.md) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
+[Design guide](../README.md) · [Connected city](#connected-city-on-2026-12-25) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Friendly prices](#friendly-prices-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
@@ -27,6 +27,90 @@ The `research` and `bureau` scripts ran before and after friendly discounts, Uni
 **The discounts are worth little to a script.** It is usually in debt, buys no gear and leases only two rooms. The limit takes away standing that nobody was using.
 
 **What the script cannot show.** It never buys a licence, a gun or a sealed suit, so the offers themselves are untested.
+
+## Senate votes on 2026-12-25
+
+[Method, proposals and scripts](senate.md) · [Calendar proposal](../narrative/campaign-structure.md#calendar-anchors)
+
+The [campaign simulator](campaign-balance.md) ran 16 seeds × 10 policies × 180 days = 28,800 campaign days on the simulation from `92f54e6`. The 160 runs include three deliberate changes of course per seed. The same records support every vote comparison. No playable rule changed.
+
+**A vote on standing and secrecy alone closed ten of the sixteen strongest teams and let every idle office continue.** The aggressive teams published and won 164–180 cases each across 180 days. All sixteen finished at zero secrecy. Including service in the vote protected all sixteen.
+
+Each row covers 16 campaigns. The middle columns use the one-third proposal. Each probation on day 90 ends in recovery or revocation on day 180. A first failure on day 180 starts a new probation. The final column reruns both votes on politics alone.
+
+| Fixed policy | Probation at 90 | Recovered | Revoked | New probation at 180 | Revoked on politics alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ignore every call | 15 | 0 | 15 | 1 | 0 |
+| Suppress | 10 | 1 | 9 | 6 | 0 |
+| Publish | 7 | 1 | 6 | 4 | 15 |
+| Brief the Senate | 1 | 0 | 1 | 0 | 1 |
+| Maximise cash | 4 | 0 | 4 | 6 | 13 |
+| Maximise cash, skip every fourth day | 14 | 0 | 14 | 2 | 16 |
+| Aggressive squad, publish | 0 | 0 | 0 | 0 | 10 |
+
+**A second quarter can change the result.** Of the seven publishing teams on probation, one recovered by staying the course. Keeping publication and switching to aggressive play saved all seven, six more than the matched controls. Changing only the recipient to the Senate saved none. All seven still faced hostile standing at the second vote. After waiting through the first quarter, 12 of 15 offices on probation recovered by answering calls and briefing the Senate.
+
+**Two ways the trial can mislead.** In seed 4 the idle office let 134 cases expire by day 90 and had outbreaks in all four districts. Standing was −3, short of the −6 hostility threshold. Counting complete neglect as a failed vote closed all 16 idle offices after two quarters, up from 15. It changed no other revocation count. In the opposite direction, six offices briefing the Senate from the start won fewer than a third of closed cases in both quarters and still kept their charters. Senate support could be too powerful.
+
+**The threshold matters.** With a minimum of one quarter, one third or two fifths of closed cases won, the skip-every-fourth-day script lost 4, 14 or 15 charters respectively. The same thresholds cost ordinary publishing teams 2, 6 or 7 charters. The scripts stalled 408 times across all 160 runs, including repeated first quarters. A stalled attempt costs a day and can push a close result across a threshold.
+
+**Keep the forecast visible.** Of 51 first failures on day 90 across the seven fixed policies, 13 had no warning on day 60. One of 68 adverse votes on day 180 had no warning on day 150. The whole quarter of probation gives the player time to act even if the forecast changes late. Test whether players understand what can save the charter and how much political support should offset poor results before adopting a rule.
+
+## Replacement squads on 2026-12-25
+
+[Method, scripts and caveats](replacements.md) · [Personnel](../relationships.md#playtest-the-replacement-squad)
+
+**A new team can finish late cases. The harder problem is paying for four agents at once after a loss.** These trials used seeds 1–48 with the simulation from `93b2324`. They measure two scripted approaches in a high-pressure city. They do not estimate a human player’s chances of losing a squad.
+
+### Experience on the same case
+
+48 seeds × 2 cases × 2 scripts × 4 lineups = 768 deployments. Each row covers 48 attempts, on days 15–42. Each team starts with four agents. Objective counts completion even if nobody gets home. Dead and missing count people. The median final round includes defeats. The one deadline withdrawal, a quiet veteran investigation, counted as a win under the normal rules.
+
+| Script | Case | Team | Objective | Wins | Median round | Dead | Missing |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | Rescue | Veteran | 46 | 46 | 11 | 8 | 11 |
+| Quiet | Rescue | Mixed | 46 | 46 | 11 | 15 | 11 |
+| Quiet | Rescue | New | 47 | 45 | 11 | 16 | 15 |
+| Quiet | Investigation | Veteran | 48 | 47 | 19 | 34 | 21 |
+| Quiet | Investigation | Mixed | 48 | 44 | 19 | 48 | 22 |
+| Quiet | Investigation | New | 45 | 36 | 16 | 53 | 46 |
+| Loud | Rescue | Veteran | 47 | 47 | 11.5 | 1 | 4 |
+| Loud | Rescue | Mixed | 47 | 47 | 11.5 | 3 | 3 |
+| Loud | Rescue | New | 47 | 47 | 12 | 5 | 2 |
+| Loud | Investigation | Veteran | 48 | 48 | 14 | 1 | 2 |
+| Loud | Investigation | Mixed | 48 | 48 | 14 | 4 | 2 |
+| Loud | Investigation | New | 48 | 48 | 15 | 8 | 4 |
+
+On quiet investigations, veterans won 11 cases the new team lost. The reverse never happened. In 45 − 36 = 9 cases, the new team met the objective but lost all four agents to death or disappearance. The loud script closed the win gap. New hires still lost 8 + 4 = 12 people on those investigations compared with 1 + 2 = 3 for veterans. The results give no reason to require a veteran on a case.
+
+**Training doctrine helped survivors grow.** The fourth lineup repeated New without S6. Outcomes, round counts and losses matched in all 48 × 2 × 2 = 192 pairs. Quiet returnees gained 322 + 186 = 508 Toughness points across the runs with S6, against 161 + 93 = 254 without it. Neither quiet group gained Aim. Loud returnees gained 184 + 505 = 689 Aim against 91 + 261 = 352 and 370 + 360 = 730 Toughness against 185 + 180 = 365. These are first-debrief totals. The comparison ends before anyone deploys with those gains.
+
+### Fourteen days after the loss
+
+48 seeds × 6 office budgets or loss conditions × 2 scripts = 576 campaigns. Across 576 × 14 = 8,064 days there were 7,937 deployments, including 56 deadline closures. Every campaign deployed on the first morning and won at least once. Median time to first win was zero elapsed days in every group. In Keep, 38 of 48 quiet teams and 46 of 48 loud teams won on that first morning.
+
+Each row covers 48 campaigns. Four ready counts campaigns that fielded at least four ready agents on a decision morning. Days is the median delay among those that did. End counts four ready after the last settlement, before another hire. Someone can finish recovery overnight. Repeat aid counts campaigns using Senate aid more than once. Debt and median funds are measured at the end.
+
+| Script | Office | Start | Four ready | Days | End | Repeat aid | Debt | Median funds | Missed cases | Deadline closures |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quiet | Keep | 30 | 1 | 12 | 1 | 46 | 42 | −70 | 304 | 7 |
+| Quiet | Dismiss | 30 | 1 | 12 | 1 | 46 | 41 | −65 | 304 | 7 |
+| Quiet | No hire | 75 | 7 | 8 | 1 | 36 | 38 | −65 | 302 | 5 |
+| Quiet | Defer Workshop | 100 | 18 | 2 | 3 | 27 | 35 | −37.5 | 289 | 4 |
+| Quiet | Reserve | 195 | 48 | 0 | 15 | 14 | 13 | 20 | 290 | 0 |
+| Quiet | Missing | 30 | 2 | 7.5 | 2 | 44 | 39 | −62.5 | 323 | 5 |
+| Loud | Keep | 30 | 3 | 12 | 2 | 39 | 23 | 0 | 291 | 7 |
+| Loud | Dismiss | 30 | 4 | 12 | 3 | 39 | 22 | 5 | 291 | 7 |
+| Loud | No hire | 75 | 6 | 10.5 | 4 | 22 | 21 | 10 | 293 | 4 |
+| Loud | Defer Workshop | 100 | 20 | 2 | 17 | 15 | 19 | 12.5 | 296 | 4 |
+| Loud | Reserve | 195 | 48 | 0 | 42 | 0 | 4 | 85 | 282 | 2 |
+| Loud | Missing | 30 | 13 | 12 | 15 | 29 | 21 | 2.5 | 288 | 4 |
+
+**The first morning matters.** Keep starts with 200 + 3 × 5 − 50 for Quarters − 70 for the Workshop − 20 for S6 − 45 for the engineer = 30. Senate aid supplies one agent. Dismissing the engineer then saves just 240 ÷ 48 = 5 in wages per campaign over the fortnight. Skipping the initial signing fee leaves 75, enough for one paid hire. Deferring the Workshop leaves 100, enough for two paid hires. Under each script, 18 seeds reached four only with the deferral and one reached four only with Keep. Reserve can pay 4 × 40 = 160 immediately, but only 15 quiet teams and 42 loud teams still had four ready at the end.
+
+**Exposés were expensive under this filing policy.** Across the 48 quiet Keep runs, net case settlements brought in 5,010 and grants another 48 × 14 × 5 = 3,360. Exposés cost 12,780. The closing total reconciles to 48 × 30 + 5,010 + 3,360 − 12,780 − 18 × 40 for paid hires − 240 in wages = −3,930. The 304 missed cases separately cost 304 × 3 = 912 standing across hosts. The 256 aid hires cost 256 × 3 = 768 Senate standing. An outstanding aid obligation also takes the next victory fee. The script publishes whenever it faces a bill, so these costs depend on its filing choices.
+
+**Next comparison.** Replay Keep with the same seeds and alternative filing choices before changing recruit prices or aid. Measure how often a second paid recruit becomes affordable, repeat aid, four ready by day 14, secrecy and standing. Deferring the Workshop has an opportunity cost that this study cannot value because it commissions no further work. A human trial should check whether players can predict the staffing cost of the construction decision.
 
 ## Oil, gas leaks and sprinklers on 2026-12-25
 
@@ -77,6 +161,46 @@ Each campaign ran for 25 days with the current pacing, for the four policies tha
 **Raids are not a free shop.** Two successful weekly raids bring home about 2 × 30 = 60 funds' worth of gear, and cost 100 funds and 58 standing over the campaign. Raiding every day turns nearly every faction hostile.
 
 **What the script cannot show.** It never wears or uses what it takes, so the gear's value in a fight is missing. It never spends the statements it finds either, although each could be sold or shown. A person who raids once for something they need may well come out ahead.
+
+## Connected city on 2026-12-25
+
+**Merge retest with faction benefits.** The [same 24 campaigns](first-act.md#connected-city-trial) on top of `b0572c67` use the new friendly prices for eligible projects, studies and leases. Vary only the daily grant.
+
+| Grant | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Empty roster on day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | 21 | −200.5 | 22 | −710 | 13 |
+| 10 | 19 | −150.5 | 19 | −430 | 12 |
+
+At day 60, 20 of 24 matched campaigns held more cash with the higher grant. The median improved by 710 − 430 = 280. Both groups reached zero secrecy in all 24 campaigns. The higher grant still helps with cash, but empty rosters remain common. Across 1,440 end-of-day observations, the roster was empty 541 times with 10 and 532 times with 5.
+
+**Original comparison before faction benefits.** These runs used `92f54e66` plus the campaign changes.
+
+[Method and reproduction](first-act.md#connected-city-trial). Each line uses the same eight seeds and three filing policies, giving 8 × 3 = 24 campaigns. Read two checkpoints in each run. Change one number at a time. Debt means a negative balance at that checkpoint.
+
+| Change from baseline | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Ever hired staff by day 60 | All boards by day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline, grant 5 | 22 | −203 | 19 | −685.5 | 9 | 0 |
+| Scientist signs for 30 instead of 60 | 21 | −172 | 22 | −653.5 | 20 | 1 |
+| Start with 300 instead of 200 | 22 | −213 | 22 | −761.5 | 24 | 2 |
+| Base victory fee 30 instead of 20 | 20 | −176.5 | 19 | −700 | 11 | 1 |
+| Daily grant 8 | 19 | −169 | 16 | −486 | 10 | 0 |
+| **Daily grant 10, adopted** | **16** | **−164.5** | **16** | **−415** | **10** | **1** |
+
+The higher grant reduced early debt by 22 − 16 = 6 campaigns. Reducing the hire fee brought staff within reach but left more runs in debt by day 60. The higher victory fee raised the median number of completed projects from 1.5 to 3 by day 60 without reducing the number in debt. With a grant of 10, waiting alone pays for all four rooms in (320 − 200) / 10 + 1 = 13 days with Workshop first. The old route took 25 days. Cases still expire during the wait.
+
+| Filing with grant 10 | Day 30 in debt | Median funds | Day 60 in debt | Median funds | Median hostile factions at day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pax | 7/8 | −337 | 8/8 | −916.5 | 5.5 |
+| Senate | 5/8 | −164.5 | 8/8 | −415 | 5.5 |
+| Allies | 4/8 | 1.5 | 0/8 | 32.5 | 7.5 |
+
+Allies picks among five routes and uses money to break ties. It often stayed solvent despite ending up with more enemies. By day 60 all 24 campaigns had zero secrecy under both grants.
+
+**Cash and survival diverged.** The grant of 10 improved balances for 21 of 24 matched campaigns at each checkpoint. Six moved out of debt at day 30 and three at day 60. None moved into debt relative to the baseline at either checkpoint. At day 60, however, 11 campaigns had an empty field roster, up from 8. Across 24 × 60 = 1,440 end-of-day observations the roster was empty 550 times, up from 542. The next morning can bring a recruit or Senate assistance. These counts measure losses before hiring. They cannot establish a permanent stall. Keep the increase for affordability and test recovery and secrecy separately.
+
+The 24 runs earned 72 / 2 = 36 board awards. They included 86 Bureau raids, 6 evictions and 2 statements used. Thirteen campaigns brought back captives. None ordered questioning, defended HQ, completed screening or received a volunteer offer. Those paths need targeted scenarios. This small trial cannot establish the best filing policy for a human player.
+
+**Human pacing check.** In a three-choice chat walkthrough using the original grant and seed 1, the player hired a fourth agent, named the witness to bring Pax to friendly, then sent three agents to follow the lift signal. They wanted hiring left at HQ. Keep direct dispatch available and put hiring in the Personnel section of the directory. This checks the sequence of decisions. Timing, screen readability and finding the missing worker still need hands-on play.
 
 ## Raids on the office on 2026-12-24
 
@@ -208,6 +332,23 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 | `research`, gear can be lost or captured | 1,679 | 257 | 257 / 1,936 = 13.3% | 174 |
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
+
+## Evenhand loans on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#a-respectable-front-evenhand-household-credit)
+
+Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way. `loans` takes every loan offered. Everything else is the same as `team`.
+
+| | Defeat rate | Loans | Missed days | Days in debt per campaign | Mean final funds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `team` | 283 / 2,344 = 12.1% | 0 | 0 | 17.1 | −258 |
+| `loans` | 231 / 2,344 = 9.9% | 106 | 271 | 15.6 | −232 |
+
+**A loan helps, probably by paying for another agent.** The gap is about 2.4 standard errors if every mission is independent, which they are not, so treat it as likely and not proven.
+
+**The script is a poor borrower.** It never holds money back for the day, so each loan is missed 2.6 times on average. The figures say little about someone who plans to repay.
+
+**The link proves itself early when nobody stops the collectors.** In `team`, 54 of 96 campaigns had two pieces of evidence, by day 10 at the median. The script never questions a Tallyman and never rescues the person they take, so a player will find different evidence at a different pace. None of the three choices has been measured.
 
 ## Sumpers on 2026-12-25
 

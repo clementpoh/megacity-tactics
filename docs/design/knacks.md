@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Progression](soldiers.md) · [Playable knacks](#playable) · [Early ideas](#early-ideas)
 
-There are fourteen knacks. Open **B → Knacks** at headquarters to see each agent’s progress on two pages: combat first, then fieldwork. Returning agents keep the first three knacks they earn. Each takes effect automatically on the next deployment. See [soldier progression](soldiers.md#knacks-phase-4b) for credit, restarts and the last slot.
+There are twenty-two knacks. Open **B → Knacks** at headquarters to see each agent’s progress on three pages: combat, fieldwork, then streetcraft. Returning agents keep the first three knacks they earn, and [one uncanny knack](#how-many-each-agent-keeps) beside them. Each takes effect automatically on the next deployment. See [soldier progression](soldiers.md#knacks-phase-4b) for credit, restarts and the last slot.
 
 ## Playable
 
@@ -30,13 +30,32 @@ There are fourteen knacks. Open **B → Knacks** at headquarters to see each age
 | Bouncer | 4 enemies shoved | A shove that lands also leaves the enemy prone. |
 | Breakfall | 3 times knocked over or down | Land as if from one storey fewer, in damage as well as posture. A push or blast that leaves others prone leaves them standing, and one that knocks others down leaves them prone. A shock from live water still knocks them down. |
 
-Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye an Aimed target over cover, Anatomist a heart with a pulse, Steady an agent aiming from one knee, Knifework a knife, Bearer an agent with someone in their arms, Breacher a blast through a wall, Quiet hands an open hand, Bouncer someone pushed off their feet and Breakfall a fall that ends in a crouch.
+### Streetcraft
+
+Clement’s shortlist of 2026-12-25. Six of these add an order to the context menu (right-click or **Enter** on a tile), which only an agent with the knack sees.
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Guardian | 3 colleagues stabilised or picked up in an enemy’s sight | Swap places with an adjacent colleague for 1 AP, even one who has already acted. |
+| After You | 3 steps of the mission’s task done after delaying | When delaying, choose who to act straight after. |
+| Scrambler | 5 deliberate drops | Climb onto an adjacent floor one level up for 2 AP, without stairs. |
+| Judo | 3 enemies shoved into something or off a ledge | Shove to either side or diagonally ahead, as well as straight. The cost and hit chance stay the same. |
+| Load Bearer | 3 collapses seen | See what holds up the floors in view, without aiming at it. |
+| Discretion | 3 missions won against a horror with no witnesses | Send an adjacent civilian into shelter for 1 AP. |
+| Press Liaison | 3 missions won with a news crew present and unhurt | Ask an adjacent news crew to follow the agent for one round, for 1 AP. They still report what they see. |
+| Borrowed Eyes (uncanny) | 3 missions in which a turned Window watched the agent | While a Window watches the agent, glimpse where its friends are. |
+
+### How many each agent keeps
+
+The first three ordinary knacks stay permanent, so a career shapes the agent. A fourth slot takes one uncanny knack, something the horror taught, earned separately. Knacks are never swapped. Ordinary slots can fill early, which is accepted for now. Borrowed Eyes is the only uncanny knack so far. The [unsettling veterans](#unsettling-veterans) ideas would share its slot.
+
+Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye an Aimed target over cover, Anatomist a heart with a pulse, Steady an agent aiming from one knee, Knifework a knife, Bearer an agent with someone in their arms, Breacher a blast through a wall, Quiet hands an open hand, Bouncer someone pushed off their feet and Breakfall a fall that ends in a crouch. Guardian is a shield around two arrows, After You a figure with two arrows, Scrambler someone climbing onto a ledge, Judo a push that turns aside, Load Bearer a column under a floor, Discretion someone behind a wall with an eye on the far side, Press Liaison a camera and an arrow, and Borrowed Eyes an eye within an eye.
 
 An exposed organ counts once, including when the hit defeats the Stoker. The same hit also counts toward Deadeye if a slot remains. If both milestones would fill the last slot, Anatomist takes it. [Research](research.md#heat-organ-study) gives everyone early discovery. Each agent still earns Anatomist individually.
 
 A spotting assist goes to the first agent who sees an enemy if a teammate damages it by the end of the next round. Each enemy counts once. The mark expires when the scout next activates in a later round. Try it in the [Stoker study](enemies.md#stoker-field-study).
 
-[ADR 0037](../decisions/0037-campaign-soldiers.md) records the rules. The thresholds of the second seven (Steady, Knifework, Bearer, Breacher, Quiet hands, Bouncer and Breakfall) are first guesses that no playtest has tested. The simulation defines the [milestones and slot limit](../../crates/sim/src/soldiers/knacks.rs).
+[ADR 0037](../decisions/0037-campaign-soldiers.md) records the rules. The thresholds of the second seven (Steady, Knifework, Bearer, Breacher, Quiet hands, Bouncer and Breakfall) and of all eight streetcraft knacks are first guesses that no playtest has tested. The simulation defines the [milestones and slot limit](../../crates/sim/src/soldiers/knacks.rs).
 
 ### How the second seven work
 
@@ -47,26 +66,24 @@ A spotting assist goes to the first agent who sees an enemy if a teammate damage
 - **Bouncer.** The shove still has to be possible: [heavy bodies and heavy armour](tactical.md) resist it as before.
 - **Breakfall.** The agent earns it by going down, so a rough mission teaches it.
 
+### How streetcraft works
+
+- **Guardian.** Both people must be on their feet, side by side on one floor. The colleague keeps their turn and AP, but stands up if they were kneeling. Both can be shot at by anyone on Guard as they move.
+- **After You.** Delaying normally sends someone to the end of the round. This agent can pick any unit still waiting, enemies included. A step is an enemy down on a combat contract, a person brought out or sent to an exit on a rescue or evacuation, and a stage of the work on the others.
+- **Scrambler.** The space above the agent has to be open, and the floor beside it free. A rail is no obstacle. It does not work while carrying someone.
+- **Judo.** Never back towards the agent. Whatever stops an ordinary shove stops this one, and it counts towards Bouncer too. If a shove into something would fill the last slot with either, the agent learns Judo.
+- **Load Bearer.** Orange corners mark a support the floor above falls without. Blue corners mark one that shares the load. Only parts in view are marked, and floors nobody has seen are left out.
+- **Discretion.** The civilian moves out of sight of the nearest enemy the squad can see and stays calm there, whatever happens nearby. They ignore the order if they are down, already leaving or with the press. The deed only counts on missions where the squad met a horror, so a quiet case teaches nothing.
+- **Press Liaison.** The crew comes to within two tiles, then goes back to its own business after the round. A crew already following cannot be asked again.
+- **Borrowed Eyes.** The marks show where enemies stand. They give no sight, so nobody can shoot by them. Nothing in the game explains why it happens ([ADR 0051](../decisions/0051-unexplained-horror.md)).
+
+Every deed counts for the agent who did it. Collapses, being watched and the two mission-long deeds count for everyone they apply to.
+
 The [Morning Shift](opening-chapter.md) keeps its original rules, so its deeds count only towards the first seven.
 
 ## Early ideas
 
-Clement sent the ideas below on 2026-12-25. None is built, and every milestone is provisional. They aim at movement, teamwork, the environment and the strange things veterans learn about the horror, because shooting is well covered. A good one makes a player think “I really wish I’d brought Mara on this mission.”
-
-### Next batch
-
-Clement’s shortlist, in their order of priority.
-
-| Knack | Earned by | Ability | Why | Settle first |
-| --- | --- | --- | --- | --- |
-| Borrowed Eyes | Survive 3 missions in which a turned Window saw you | While a Window sees you, glimpse the positions of enemies receiving its shared sight. | Distinctively Daymark. Being seen becomes an interesting decision. | Nothing explains how it works ([ADR 0051](../decisions/0051-unexplained-horror.md)). |
-| After You | Delay and complete an objective action 3 times | Choose exactly where to rejoin the initiative queue when delaying. | Opens up the initiative system. | |
-| Guardian | Rescue 3 colleagues under enemy observation | Swap places with an adjacent ally, including someone who has already acted. | Memorable rescues and positioning. | |
-| Judo | Shove 5 enemies | Choose a sideways displacement instead of pushing directly backwards. | Makes the environment more useful. | Bouncer already counts shoves, so one deed would fill two slots. |
-| Load Bearer | Witness 3 structural collapses | Preview which floors will collapse if a visible support is destroyed. | Rewards understanding destruction. | Every agent’s aim already previews this, so it needs another effect. |
-| Discretion | Complete 3 missions with no new witnesses | Order civilians to shelter behind nearby opaque cover. | Gives secrecy a tactical identity. | |
-| Scrambler | Make 5 deliberate drops | Climb onto an adjacent raised floor without stairs. | Changes how one agent crosses a whole map. | |
-| Press Liaison | Complete 3 missions with journalists present and unharmed | Ask a press crew to follow the agent for one round. They still report everything they see. | Connects positioning to politics. | |
+Clement sent these ideas on 2026-12-25 with the eight that became [streetcraft](#streetcraft). None below is built, and every milestone is provisional. They aim at movement, teamwork, the environment and the strange things veterans learn about the horror, because shooting is well covered. A good one makes a player think “I really wish I’d brought Mara on this mission.”
 
 ### Movement and positioning
 
@@ -127,7 +144,7 @@ Introduce these gradually. The player should wonder what their agents have becom
 | Knack | Earned by | Ability | Settle first |
 | --- | --- | --- | --- |
 | Water Reader | Survive 3 encounters with Silt | See ripples on the flooded tiles unseen Silt moved through last round. | |
-| Cold Reader | Witness 3 Windows turn | Recognise when a visible civilian has witnessed enough to turn at round end. | [ADR 0021](../decisions/0021-windows-turning-and-shared-sight.md) hides who is a Window. This would be a deliberate exception. |
+| Cold Reader | Witness 3 Windows turn | Recognise when a visible civilian has witnessed enough to turn at round end. | [ADR 0021](../decisions/0021-windows-turning-and-shared-sight.md) hides who is a Window until the [autopsy](research.md) reveals it. This knack would give one agent part of that early. |
 | Heat Sense | Survive 3 Stoker encounters | See the silhouette of a Stoker through its own steam. | |
 | Matador | Escape 3 marked Vatborn haymakers | When the haymaker resolves, step into the space the Vatborn vacated. | |
 | Undertow | Strand 3 Silt on dry ground | Identify the nearest water route each visible stranded Silt is likely to take. | |
@@ -145,7 +162,3 @@ Two particular agents earn these together, building on [shared service memories]
 | I Owe You | Each saving the other’s life | When one goes down, the other may immediately spend banked AP moving towards them. |
 | Double Act | Restraining 3 captives together | One can restrain an eligible enemy the other is grappling. |
 | Without a Word | Completing 3 infiltrations together | Signal the other to operate an adjacent control, spending the partner’s AP. |
-
-### How many each agent keeps
-
-**Agreed on 2026-12-25, not built.** The first three ordinary knacks stay permanent, so a career shapes the agent. A fourth slot takes one uncanny knack from the [unsettling veterans](#unsettling-veterans) list or Borrowed Eyes, earned separately. Knacks are never swapped. Ordinary slots can still fill early, which is accepted for now.

@@ -133,6 +133,8 @@ enum Who {
     Civilian(CivilianId),
     /// Water where a Silt waits out of sight (research U5).
     Pool(GridPos),
+    /// An enemy out of sight, while a Window watches a Borrowed Eyes agent.
+    Glimpse(GridPos),
 }
 
 #[derive(Component)]
@@ -234,7 +236,11 @@ pub(super) fn show(
                 wanted.insert(Who::Civilian(marker.0), (vitals, at));
             }
         }
-        for p in battle.silt_pools(grid) {
+        let pools = battle.silt_pools(grid).into_iter();
+        let pools = pools.map(|p| (p, Who::Pool(p), Symbol::Silt));
+        let glimpses = battle.borrowed_eyes(grid).into_iter();
+        let glimpses = glimpses.map(|p| (p, Who::Glimpse(p), Symbol::Marked));
+        for (p, who, symbol) in pools.chain(glimpses) {
             let seen = units.iter().any(|(marker, .., visibility)| {
                 *visibility != Visibility::Hidden
                     && battle.unit(marker.0).is_some_and(|u| u.pos() == p)
@@ -246,7 +252,7 @@ pub(super) fn show(
                 continue;
             }
             if let Ok(at) = camera.world_to_viewport(&eye, sim.storey().centre(p)) {
-                wanted.insert(Who::Pool(p), (Some(tell(Symbol::Silt)), at));
+                wanted.insert(who, (Some(tell(symbol)), at));
             }
         }
     }

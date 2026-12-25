@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 
 mod knacks;
 mod personnel;
-pub use knacks::{KNACK_CAP, Knack, Knacks};
+pub use knacks::{KNACK_CAP, Knack, Knacks, UNCANNY_CAP};
 pub use personnel::{Biography, Career};
 
 /// Starter identities are part of the campaign journal, independent of dispatch capacity.
@@ -216,7 +216,8 @@ impl Soldier {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What deeds an attempt counts, oldest rules first. Each stage keeps what came before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Growth {
     Original,
     Proficiency,
@@ -224,6 +225,7 @@ enum Growth {
     Spotting,
     Specialists,
     Fieldcraft,
+    Streetcraft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,7 +294,7 @@ impl Lineup {
         }
         Some(Self {
             slots,
-            growth: Growth::Fieldcraft,
+            growth: Growth::Streetcraft,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -353,33 +355,53 @@ impl Lineup {
         self.pre_loadouts()
     }
     pub fn tracks_knacks(self) -> bool {
-        matches!(
-            self.growth,
-            Growth::Knacks | Growth::Spotting | Growth::Specialists | Growth::Fieldcraft
-        )
+        self.growth >= Growth::Knacks
     }
     pub fn tracks_spotting(self) -> bool {
-        matches!(
-            self.growth,
-            Growth::Spotting | Growth::Specialists | Growth::Fieldcraft
-        )
+        self.growth >= Growth::Spotting
     }
     pub fn tracks_specialists(self) -> bool {
-        matches!(self.growth, Growth::Specialists | Growth::Fieldcraft)
+        self.growth >= Growth::Specialists
     }
     /// Whether deeds count towards `Knack::FIELDCRAFT`.
     pub fn tracks_fieldcraft(self) -> bool {
-        self.growth == Growth::Fieldcraft
+        self.growth >= Growth::Fieldcraft
     }
-    /// Attempts from before the second set of knacks. Those with older rules stay as they are.
-    pub fn pre_fieldcraft(mut self) -> Option<Self> {
-        let practised = |s: Soldier| Knack::FIELDCRAFT.iter().any(|&k| s.knacks.count(k) != 0);
-        if self.members().any(practised) {
+    /// Whether deeds count towards `Knack::STREETCRAFT`.
+    pub fn tracks_streetcraft(self) -> bool {
+        self.growth >= Growth::Streetcraft
+    }
+    /// Whether this attempt counts deeds towards `k` at all.
+    pub fn counts(self, k: Knack) -> bool {
+        match k {
+            Knack::Quickdraw | Knack::Sentinel | Knack::Medic | Knack::Usher => {
+                self.tracks_knacks()
+            }
+            Knack::Spotter => self.tracks_spotting(),
+            Knack::Deadeye | Knack::Anatomist => self.tracks_specialists(),
+            _ if Knack::FIELDCRAFT.contains(&k) => self.tracks_fieldcraft(),
+            _ => self.tracks_streetcraft(),
+        }
+    }
+    fn practised(self, set: &[Knack]) -> bool {
+        self.members()
+            .any(|s| set.iter().any(|&k| s.knacks.count(k) != 0))
+    }
+    /// Attempts from before the third set of knacks. Those with older rules stay as they are.
+    pub fn pre_streetcraft(mut self) -> Option<Self> {
+        if self.practised(&Knack::STREETCRAFT) {
             return None;
         }
-        if self.growth == Growth::Fieldcraft {
-            self.growth = Growth::Specialists;
+        self.growth = self.growth.min(Growth::Fieldcraft);
+        Some(self)
+    }
+    /// The same for the second set.
+    pub fn pre_fieldcraft(mut self) -> Option<Self> {
+        self = self.pre_streetcraft()?;
+        if self.practised(&Knack::FIELDCRAFT) {
+            return None;
         }
+        self.growth = self.growth.min(Growth::Specialists);
         Some(self)
     }
     pub fn pre_specialists(mut self) -> Option<Self> {
@@ -719,6 +741,9 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
                     );
                     if let Some(after) = &mut service.after {
                         after.knacks = u.pending_knacks();
+                        for k in b.closing_deeds() {
+                            after.knacks.record(k);
+                        }
                     }
                     service
                 }

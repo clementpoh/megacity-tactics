@@ -63,9 +63,9 @@ Apply the matching bonus alongside Aim before the 5–95% limit. An agent with A
 
 ## Knacks (Phase 4B)
 
-Open **B → Knacks** or press **Right** at headquarters to see progress. Combat knacks come first and **Right** again shows fieldwork. **Left** goes back towards the roster. Each agent keeps the first three knacks they earn. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and uses it automatically on their next deployment.
+Open **B → Knacks** or press **Right** at headquarters to see progress. Combat knacks come first and **Right** again shows fieldwork, then streetcraft. **Left** goes back towards the roster. Each agent keeps the first three knacks they earn, and one [uncanny knack](knacks.md#how-many-each-agent-keeps) in a slot of its own. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and can use it on their next deployment.
 
-The [knack catalogue](knacks.md) lists all fourteen playable abilities with their milestones and effects, followed by early ideas.
+The [knack catalogue](knacks.md) lists all twenty-two playable abilities with their milestones and effects, followed by early ideas.
 
 Deeds keep counting beyond the mode proficiency limits. If an agent starts a mission with three Quick hits and scores three more, they reach 3 + 3 = 6 for Quickdraw while gaining at most two Quick percentage points. Strays and independent evacuations give no knack credit. A restart discards pending deeds.
 

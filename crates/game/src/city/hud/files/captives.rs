@@ -482,7 +482,7 @@ pub(super) fn changes(
     let mut parts = Vec::new();
     let funds = after.funding() - c.funding();
     if funds != 0 {
-        parts.push(format!("+{funds} funds"));
+        parts.push(format!("{} funds", signed(funds)));
     }
     for &party in parties {
         let (old, new) = (c.standing(party), after.standing(party));

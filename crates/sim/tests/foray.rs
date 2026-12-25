@@ -118,6 +118,8 @@ fn a_raid_leaves_the_case_in_its_district_open_and_the_clock_running() {
         .unwrap();
     let before = c.incident(site.district()).unwrap();
     raid(&mut c, site, Goal::Gear, Outcome::SquadWon);
+    let q = c.senate_review().quarter;
+    assert_eq!((q.days, q.wins, q.defeats), (1, 0, 0));
     let after = c.incident(site.district()).unwrap();
     assert_eq!(after.location, before.location);
     assert_eq!(after.days_left, before.days_left - 1);
@@ -305,4 +307,37 @@ proptest! {
             prop_assert_eq!(a, b);
         }
     }
+}
+
+#[test]
+fn an_inquiry_expires_even_a_four_day_case_once() {
+    use sim::{outposts::Outpost, projects::Project};
+    let mut c = Campaign::prototype().0;
+    c.lease(Outpost::Workshop).unwrap();
+    c.research(Project::Signals).unwrap();
+    let d = Outpost::Workshop.district();
+    for _ in 0..60 {
+        if c.incident(d).is_some_and(|case| case.days_left == 4) {
+            let site = Building::all()
+                .find(|&b| b.district() == d && c.can_raid(b, Goal::Gear).is_ok())
+                .unwrap();
+            let plan = c.raid(site, Goal::Gear, &SQUAD).unwrap();
+            let mut filed = report(&c, plan, Outcome::SquadWon);
+            filed.heat_added = sim::heat::INQUIRY_AT;
+            let news = c.debrief(&filed).unwrap();
+            assert!(c.closed_for(d).is_some());
+            assert_eq!(c.incident(d), None);
+            assert_eq!(
+                news.iter()
+                    .filter(
+                        |e| matches!(e,CityEvent::IncidentIgnored{district,..} if *district == d)
+                    )
+                    .count(),
+                1
+            );
+            return;
+        }
+        c.wait().unwrap();
+    }
+    panic!("no extended case");
 }

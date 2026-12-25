@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen and the Sumpers built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen and the Sumpers built, and the lender
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -75,6 +75,14 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **The Bureau does not pay for what a gunman breaks on purpose** (proposed). A separate tally holds it, and the report shows it. The scrutiny from a burst main stays, because the public does not ask who did it.
 - **Only deliberate blows are separated.** Stray shots by gunmen and walls smashed by creatures stay on the Bureau's bill. Both are in older recordings, so moving them would need a new recording version as well as a decision.
 - **No new save version.** The separate tally enters the state hash only when it is not empty, and before this no gunman ever attacked a wall.
+
+## Evenhand built (2026-12-25)
+
+- **The Bureau can borrow, prove the link with two of three pieces of evidence, and then publish it, take it to the Reserve or keep quiet.** That is the agreed outline made exact. Every name, price and number is Claude's pick, and the full rules are in [the design](../design/armed-groups.md#a-respectable-front-evenhand-household-credit).
+- **A missed day changes who comes, not how many.** The Tallymen replace whichever group would have been hired, so a debt never adds a gunman. They still do not raid the Reserve.
+- **"Leave one case alone" became a truce of 14 days** in which other groups are hired instead. A case with no enemies would break its own objectives.
+- **Knowing is worth something only until it comes out.** A kept secret ends at the next exposé, by the ordinary heat rules.
+- **Campaign journal 57** records loans, repayments and the choice. Evidence is worked out from the missions already in a journal, so an older save may open with some of it found. Tactical recordings do not change.
 
 ## Consequences
 

@@ -45,11 +45,10 @@ impl Unit {
 }
 
 impl Battle {
-    /// Credit a deed from the second set of knacks, unless this attempt began before them.
+    /// Credit a deed from a later set of knacks, unless this attempt began before it.
     /// An agent who has already left the field still gets it.
     pub(super) fn practise(&mut self, id: UnitId, k: Knack) {
-        debug_assert!(Knack::FIELDCRAFT.contains(&k));
-        if !self.lineup.is_some_and(|l| l.tracks_fieldcraft()) {
+        if !self.lineup.is_some_and(|l| l.counts(k)) {
             return;
         }
         if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {

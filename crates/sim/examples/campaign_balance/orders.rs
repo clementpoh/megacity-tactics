@@ -31,6 +31,8 @@ fn story(grid: &TileGrid, b: &Battle, unit: sim::turn::UnitId) -> Command {
             Passage::Walking(_) => Some(bay(LAST)),
             _ => None,
         }
+    } else if let Some(ward) = b.early_ward() {
+        (!ward.checked).then_some(sim::battle::early_ward::DESK)
     } else {
         b.third_shift()
             .filter(|s| s.roll == Roll::AtClock)
@@ -58,6 +60,7 @@ fn story(grid: &TileGrid, b: &Battle, unit: sim::turn::UnitId) -> Command {
 }
 
 struct Memory {
+    capture: bool,
     first_out: bool,
     map: TileGrid,
     seen: BTreeSet<GridPos>,
@@ -115,6 +118,23 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     let from = actor.pos();
     let task = b.objective().task();
     let legal = |c| b.check(grid, c).is_ok();
+    if memory.capture && actor.has_baton() {
+        // Only attempt detention when the agent can act on a visible enemy.
+        for enemy in b
+            .units()
+            .filter(|u| u.side() == Side::Enemy && visible(u.pos()))
+        {
+            let target = enemy.id();
+            let cmd = if enemy.down().is_some() {
+                Command::Restrain { unit, target }
+            } else {
+                Command::Subdue { unit, target }
+            };
+            if legal(cmd) {
+                return cmd;
+            }
+        }
+    }
     let returning =
         b.extraction_enabled() && (b.primary_complete() || b.objective().unattainable(b));
     if returning {
@@ -180,8 +200,9 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         return Command::Extract { unit };
     }
     let enemies = || {
-        b.units()
-            .filter(|u| u.side() == Side::Enemy && visible(u.pos()))
+        b.units().filter(|u| {
+            u.side() == Side::Enemy && visible(u.pos()) && (!memory.capture || u.down().is_none())
+        })
     };
     let shoot = || {
         enemies()
@@ -562,6 +583,7 @@ pub(super) struct Strategy {
     pub first_out: bool,
     /// Play the extension for real, then withdraw instead of scoring a wait.
     pub continuous: bool,
+    pub capture: bool,
 }
 
 pub(super) fn run(
@@ -570,15 +592,28 @@ pub(super) fn run(
     strategy: Strategy,
     context: impl std::fmt::Display,
 ) -> Result<Option<(MissionReport, bool)>, String> {
+    Ok(run_with_rounds(plan, initial, strategy, context)?
+        .map(|(report, withdrew, _)| (report, withdrew)))
+}
+
+/// Include the terminal round for comparisons of matched deployments.
+pub(super) fn run_with_rounds(
+    plan: MissionPlan,
+    initial: replay::SimState,
+    strategy: Strategy,
+    context: impl std::fmt::Display,
+) -> Result<Option<(MissionReport, bool, u32)>, String> {
     let Strategy {
         loud,
         first_out,
         continuous,
+        capture,
     } = strategy;
     let mut withdrew = false;
     let mut state = initial.clone();
 
     let mut memory = Memory {
+        capture,
         first_out,
         map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
@@ -614,8 +649,17 @@ pub(super) fn run(
                 .active()
                 .filter(|&id| b.unit(id).is_some_and(|u| u.side() == Side::Squad))
             {
-                let command = replay::Command::Battle(Command::Abandon { unit });
-                apply(&mut state, &command).map_err(|e| format!("withdrawal refused: {e:?}"))?;
+                // A captured last enemy can leave an unfinished objective on
+                // a held map. The UI closes that site with Secure, not Abandon.
+                let close = if b.holds_field() {
+                    Command::Secure { unit }
+                } else {
+                    Command::Abandon { unit }
+                };
+                let command = replay::Command::Battle(close);
+                apply(&mut state, &command).map_err(|e| {
+                    format!("{context} {} closure refused: {e:?}", plan.location.key())
+                })?;
                 log.push(command);
                 withdrew = true;
                 continue;
@@ -645,7 +689,7 @@ pub(super) fn run(
                 if report != mission_report(&rebuilt, plan.context) {
                     return Err(format!("report diverged on replay: {plan:?}"));
                 }
-                return Ok(Some((report, withdrew)));
+                return Ok(Some((report, withdrew, b.round_number())));
             }
             stall = Some(describe_stall(plan, &rebuilt, &log, &memory)?);
         }
@@ -660,7 +704,10 @@ pub(super) fn run(
             Side::Faction(_) => return Err("unresolved automatic turn".into()),
             Side::Enemy => plan_turn(state.grid(), b),
             Side::Squad
-                if plan.is_opening() || plan.two_taps.is_some() || plan.third_shift.is_some() =>
+                if plan.is_opening()
+                    || plan.two_taps.is_some()
+                    || plan.third_shift.is_some()
+                    || plan.early_ward.is_some() =>
             {
                 vec![story(state.grid(), b, id)]
             }
