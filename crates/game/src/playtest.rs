@@ -189,6 +189,9 @@ pub(crate) struct Layout {
     /// People run out through a hazard, and a fleeing crowd draws scrutiny (ADR 0028).
     #[serde(default)]
     counts_unrest: bool,
+    /// People wait behind others leaving by the same exit (ADR 0025).
+    #[serde(default)]
+    queues_at_exits: bool,
     /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
     #[serde(default)]
     even_rescue: bool,
@@ -262,6 +265,11 @@ impl Layout {
         } else {
             state.without_unrest()
         };
+        let state = if self.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
         let state = if self.even_rescue {
             state
         } else {
@@ -325,6 +333,7 @@ impl Layout {
             persistent_exits: start.persistent_exits(),
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
+            queues_at_exits: start.battle().is_some_and(|b| b.queues_at_exits()),
             even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
@@ -1108,6 +1117,8 @@ pub(crate) struct TrialStart {
     pub uses_cover: bool,
     /// People run out through a hazard, and who fled draws scrutiny (ADR 0028).
     pub counts_unrest: bool,
+    /// People wait behind others leaving by the same exit (ADR 0025).
+    pub queues_at_exits: bool,
     /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
     pub even_rescue: bool,
     pub health: bool,
@@ -1121,6 +1132,7 @@ impl TrialStart {
             commands: vec![],
             uses_cover: true,
             counts_unrest: true,
+            queues_at_exits: true,
             even_rescue: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
@@ -1150,6 +1162,7 @@ pub(crate) fn trial_commands(
         commands,
         uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
         counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
+        queues_at_exits: state.battle().is_some_and(|b| b.queues_at_exits()),
         even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
@@ -1901,13 +1914,34 @@ mod targeting_recordings {
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }
     #[test]
+    fn attempts_from_before_exit_queues_keep_their_crowd_rules() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().queues_at_exits());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("queues_at_exits");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.queues_at_exits());
+        // The rules from the day before still apply to it.
+        assert!(battle.counts_unrest());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
     fn orchard_attempts_from_before_the_shared_crowd_rules_keep_theirs() {
         for study in [Study::Orchard, Study::OrchardSearch, Study::Founders] {
             let start = study.start();
             let battle = start.battle().unwrap();
             assert!(start.persistent_exits() && battle.uses_cover() && battle.counts_unrest());
             let mut json = serde_json::to_value(Layout::capture(0, &start)).unwrap();
-            for key in ["persistent_exits", "uses_cover", "counts_unrest"] {
+            for key in [
+                "persistent_exits",
+                "uses_cover",
+                "counts_unrest",
+                "queues_at_exits",
+            ] {
                 json.as_object_mut().unwrap().remove(key);
             }
             let old: Layout = serde_json::from_value(json).unwrap();
@@ -1915,6 +1949,7 @@ mod targeting_recordings {
             let battle = restored.battle().unwrap();
             assert!(!restored.persistent_exits());
             assert!(!battle.uses_cover() && !battle.counts_unrest());
+            assert!(!battle.queues_at_exits());
             assert!(old == Layout::capture(0, &restored));
         }
     }

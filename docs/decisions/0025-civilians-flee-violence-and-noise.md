@@ -120,9 +120,25 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 
 Clement asked that the rules agree with each other. Orchard Row, the map of The Morning Shift, still had the crowd rules from before 2026-12-21, so people there behaved differently from everyone the player meets later. It now uses the same rules: a frightened person keeps to one exit, hides when there is no way out, runs out through a hazard, and draws scrutiny by fleeing. Attempts and recordings from before the change keep the old ones.
 
-Scripted runs of the four-agent search (400 per setting, with some turns skipped at random) all still win. With a squad that shoots back, runs that lose an agent go from 29% to 31% with 5% of turns skipped, and from 13% to 15% with 20%. A squad that never shoots loses someone much more often than before at 5% (22% to 82%). With the shooting squad, about half to one fewer bystander gets out per run.
+Scripted runs of the four-agent search (400 per setting, with some turns skipped at random and a squad that shoots back) all win. With the waiting rule below in place, more bystanders get out than under the old rules and about as many or fewer runs lose an agent:
 
-Known flaw in the shared rule: someone whose exit is blocked for a moment by another evacuee turns round and commits to the far one.
+| Turns skipped | Bystanders out, old rules | New rules | Runs losing an agent, old rules | New rules |
+| --- | --- | --- | --- | --- |
+| 5% | 4.88 | 5.85 | 21 | 24 |
+| 10% | 4.63 | 5.12 | 33 | 24 |
+| 20% | 4.06 | 4.48 | 38 | 21 |
+
+## Waiting for an exit (2026-12-24)
+
+"Keep the destination" gave up an exit whenever its path was blocked, even by another person on the way out through it. Someone one step behind in a corridor turned round and committed to the far exit.
+
+A fleeing or evacuating civilian now waits, or closes up, while the only thing in the way is people leaving by the same exit. Everyone in such a line is nearer to the exit than the person behind, so it always moves. These still make a person choose again:
+
+- a unit, a hazard or a broken path;
+- someone heading for a different exit, staying put, or unable to move;
+- standing in a hazard, where nobody waits.
+
+In 2,326 scripted missions played both ways, 7,118 civilians got out against 6,228 before. The squad won 1,961 against 1,967. Attempts and recordings without the layout flag `queues_at_exits` keep the old choice.
 
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
