@@ -75,6 +75,7 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
         faction_witnesses: BTreeMap::from([(WATER_MONOPOLY, 1)]),
         evacuated: 2,
         teams: Vec::new(),
+        raid: None,
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,

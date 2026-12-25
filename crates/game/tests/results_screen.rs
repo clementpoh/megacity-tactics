@@ -31,6 +31,7 @@ fn report(damage: u32) -> MissionReport {
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
         teams: Vec::new(),
+        raid: None,
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,

@@ -170,6 +170,7 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()?;
         let index = self
             .captives
             .iter()
@@ -249,11 +250,14 @@ impl Campaign {
         studies: &[Project],
         events: &mut Vec<CityEvent>,
     ) {
-        let host = plan.context.district_owner;
         // The gear in the field came from whoever hired them that day.
         let employer = plan
             .issue
             .map_or_else(|| self.employer(plan), |i| Some(i.employer));
+        // Raiders caught in the office itself have no victim to be sold to but their client.
+        let host = employer
+            .filter(|_| plan.raid.is_some())
+            .unwrap_or(plan.context.district_owner);
         let mut count = 0_u32;
         for captive in &report.captives {
             let vatborn = captive.kind == UnitKind::Vatborn;

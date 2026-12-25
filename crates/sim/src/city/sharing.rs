@@ -242,6 +242,9 @@ impl Campaign {
 
     /// Who would pay for a finding: anyone who deals with the Bureau and lacks it.
     pub fn takers(&self, finding: Knowledge) -> Vec<FactionId> {
+        if matches!(finding, Knowledge::Project(p) if self.papers_stolen(p)) {
+            return Vec::new();
+        }
         TEAMS
             .into_iter()
             .filter(|&f| self.deals(f) && !self.knows(f, finding))

@@ -6,6 +6,7 @@ expression: "mission_report(&end, mission(Stance::Uninvited))"
 MissionReport {
     field: None,
     soldiers: [],
+    raid: None,
     assistance: [],
     gear: None,
     captives: [],

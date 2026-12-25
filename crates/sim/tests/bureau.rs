@@ -298,6 +298,9 @@ fn an_angry_landlord_evicts_the_bureau_and_the_work_is_lost() {
             }
         }
         warned |= c.on_notice(Outpost::Workshop);
+        if c.raid_today().is_some() {
+            c.stand_aside().unwrap();
+        }
         let before = c.clone();
         let news = c.wait().unwrap();
         let Some(CityEvent::Evicted { work, .. }) =

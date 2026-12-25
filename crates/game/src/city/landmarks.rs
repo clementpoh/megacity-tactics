@@ -489,7 +489,7 @@ pub(super) fn address(building: Building) -> Landmark {
                 on_rim: lot.outer(),
             }
         }
-        Building::Plaza => Landmark {
+        Building::Plaza | Building::Office => Landmark {
             focus: up(3.8),
             offset: Vec3::new(0., 5.8, 13.),
             on_rim: false,

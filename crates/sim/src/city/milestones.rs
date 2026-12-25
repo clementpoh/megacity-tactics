@@ -44,6 +44,13 @@ impl Milestone {
             CityEvent::MissionDebriefed { .. }
             | CityEvent::ScreeningFiled
             | CityEvent::PatrolsEquipped(_)
+            | CityEvent::RaidWarning(_)
+            | CityEvent::RaidCalledOff
+            | CityEvent::RaidersArrived(_)
+            | CityEvent::RaidOver { .. }
+            | CityEvent::StaffKilled(_)
+            | CityEvent::StaffWounded(_)
+            | CityEvent::RoomWrecked(_)
             | CityEvent::GearLost { .. }
             | CityEvent::GearRecovered { .. }
             | CityEvent::Reissued { .. }

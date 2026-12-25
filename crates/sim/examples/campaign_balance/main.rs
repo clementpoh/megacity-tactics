@@ -1,11 +1,13 @@
 //! Deterministic campaign comparison. One CSV row per seed and policy.
+#[path = "../support/defence.rs"]
+mod defence;
 mod orders;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Pacing, Payment, prototype_districts},
     disclosure::{Filing, Route, Support},
     equipment::{Armour, Item},
-    headquarters::{Room, RoomStatus},
+    headquarters::{Order, Room, RoomStatus},
     heat::DistrictId,
     projects::Project,
     prototype_map::WATER_MONOPOLY,
@@ -114,6 +116,11 @@ enum Variant {
     Bureau,
     /// Research, and sell every finding the day it is filed.
     Sharing,
+    /// Restore the whole office first, then spend like `Bureau`. Hold a prisoner in the cells
+    /// whenever there is room, though nobody comes for them.
+    Captives,
+    /// `Captives`, with raids on the office. Every other variant leaves them out.
+    Raids,
     /// The same, but license whatever the Bureau invented.
     Licensing,
 }
@@ -125,6 +132,11 @@ impl Variant {
             self,
             Self::PreGuns | Self::PreEscape | Self::PreCover | Self::PreTeams
         )
+    }
+
+    /// Whether it hires people and leases rooms.
+    fn staffed(self) -> bool {
+        matches!(self, Self::Bureau | Self::Captives | Self::Raids)
     }
 
     /// Rules from before agents chose their equipment.
@@ -176,6 +188,10 @@ struct Metrics {
     traded: i64,
     resold: u32,
     projects: u32,
+    raids: u32,
+    raids_held: u32,
+    staff_killed: u32,
+    rooms_wrecked: u32,
     conflicts: u32,
     alarm_wins: u32,
     peak_spread: u8,
@@ -334,6 +350,39 @@ fn sell_findings(city: &mut Campaign, license: bool) -> Result<i64, String> {
     Ok(earned)
 }
 
+const PRISONER: sim::battle::Captive = sim::battle::Captive {
+    unit: sim::turn::UnitId(10),
+    kind: sim::battle::UnitKind::Standard,
+    large: false,
+};
+
+/// Defend the office with whoever is fit, or stand aside. Standing aside takes no time.
+fn answer_raid(city: &mut Campaign, m: &mut Metrics) -> Result<Option<Vec<CityEvent>>, String> {
+    m.raids += 1;
+    let mut attempt = city.clone();
+    if city.roster().lineup(city.day()).is_some() {
+        let door = sim::sites::Location::OFFICE.building().district();
+        let plan = attempt.launch(door).map_err(|e| format!("{e:?}"))?;
+        let mut state = attempt.start_operation(plan);
+        defence::play(&mut state, defence::Policy::Hold, |_| {});
+        let report = sim::results::mission_report(&state, plan.context);
+        if report.outcome.is_some() {
+            let events = attempt
+                .debrief_with(&report, Disclosure::Suppress)
+                .map_err(|e| format!("{e:?}"))?;
+            m.raids_held += u32::from(
+                events
+                    .iter()
+                    .any(|e| matches!(e, CityEvent::RaidOver { taken: false, .. })),
+            );
+            *city = attempt;
+            return Ok(Some(events));
+        }
+    }
+    city.stand_aside().map_err(|e| format!("{e:?}"))?;
+    Ok(None)
+}
+
 fn trial(
     seed: u64,
     days: u32,
@@ -348,6 +397,9 @@ fn trial(
         city.preserve_pre_contract_days(u64::from(days));
     } else if variant == Variant::PreTeams {
         city.preserve_pre_team_days(u64::from(days));
+    }
+    if variant != Variant::Raids {
+        city.preserve_raids_from(u64::from(days) + 2);
     }
     let mut m = Metrics::default();
     for day in 1..=days {
@@ -367,19 +419,31 @@ fn trial(
                 Room::Containment,
             ]
             .into_iter()
-            .find(|&r| city.headquarters().status(r, city.day()) == RoomStatus::Available)
-            && city.funding() >= room.price()
+            .find(|&r| {
+                let status = city.headquarters().status(r, city.day());
+                matches!(status, RoomStatus::Available | RoomStatus::Wrecked)
+            })
+            && let price = city.headquarters().price(Order::Restore(room))
+            && city.raid_today().is_none()
+            && city.funding() >= price
         {
             city.restore(room).map_err(|e| format!("{e:?}"))?;
-            m.construction += i64::from(room.price());
+            m.construction += i64::from(price);
         }
-        if variant == Variant::Bureau {
+        // The cells come before anything else that costs money.
+        let saving = matches!(variant, Variant::Captives | Variant::Raids)
+            && Room::ALL.into_iter().any(|r| {
+                let status = city.headquarters().status(r, city.day());
+                !matches!(status, RoomStatus::Open | RoomStatus::Wrecked)
+            });
+        if variant.staffed() && !saving {
             m.upkeep += expand(&mut city)?;
         }
-        if matches!(
+        let studies = matches!(
             variant,
-            Variant::Research | Variant::Sharing | Variant::Bureau | Variant::Licensing
-        ) {
+            Variant::Research | Variant::Sharing | Variant::Licensing
+        );
+        if (variant.staffed() && !saving) || studies {
             m.research += study_and_equip(&mut city)?;
         }
         if matches!(variant, Variant::Sharing | Variant::Licensing) {
@@ -396,7 +460,12 @@ fn trial(
             m.conflicts += 1;
         }
         let mut settled = None;
-        if city.roster().lineup(city.day()).is_none() {
+        if city.raid_today().is_some() {
+            settled = answer_raid(&mut city, &mut m)?;
+        }
+        if settled.is_some() {
+            // The raid was the day's work.
+        } else if city.roster().lineup(city.day()).is_none() {
             m.grounded += 1
         } else if variant == Variant::SkipFourth && day % 4 == 0 && policy.district(&city).is_some()
         {
@@ -441,6 +510,8 @@ fn trial(
                 | Variant::SkipFourth
                 | Variant::Research
                 | Variant::Bureau
+                | Variant::Captives
+                | Variant::Raids
                 | Variant::Sharing
                 | Variant::Licensing
                 | Variant::PreIssue
@@ -453,7 +524,7 @@ fn trial(
             } else {
                 start
             };
-            if let Some((report, _)) = orders::run(
+            if let Some((mut report, _)) = orders::run(
                 plan,
                 start,
                 orders::Strategy {
@@ -466,7 +537,12 @@ fn trial(
                 m.record_field(&report, plan.team == Some(sim::sites::PAX))?;
                 if report.outcome == Some(Outcome::SquadWon) {
                     m.alarm_wins += u32::from(city.secrecy() <= sim::pressure::PANIC_LEVEL);
-                    m.wins += 1
+                    m.wins += 1;
+                    let (used, places) = attempt.containment();
+                    if matches!(variant, Variant::Captives | Variant::Raids) && used < places {
+                        // The script never restrains anyone.
+                        report.captives.push(PRISONER);
+                    }
                 } else {
                     m.losses += 1
                 }
@@ -537,6 +613,8 @@ fn trial(
                 CityEvent::ResearchFiled(_) => m.projects += 1,
                 CityEvent::Payday { wages, rent, .. } => m.upkeep += i64::from(wages + rent),
                 CityEvent::Evicted { .. } => m.evictions += 1,
+                CityEvent::StaffKilled(_) => m.staff_killed += 1,
+                CityEvent::RoomWrecked(_) => m.rooms_wrecked += 1,
                 CityEvent::FindingSoldOn { .. } => m.resold += 1,
                 CityEvent::LicencePaid { amount, .. } => m.traded += i64::from(amount),
                 _ => {}
@@ -569,7 +647,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|research|sharing|licensing|bureau|captives|raids] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -605,6 +683,8 @@ fn main() -> Result<(), String> {
         "pre-collapse" => Variant::PreCollapse,
         "research" => Variant::Research,
         "bureau" => Variant::Bureau,
+        "captives" => Variant::Captives,
+        "raids" => Variant::Raids,
         "sharing" => Variant::Sharing,
         "licensing" => Variant::Licensing,
         _ => return Err(usage.into()),
@@ -747,6 +827,10 @@ fn main() -> Result<(), String> {
                 ("projects", m.projects.to_string()),
                 ("upkeep", m.upkeep.to_string()),
                 ("evictions", m.evictions.to_string()),
+                ("raids", m.raids.to_string()),
+                ("raids_held", m.raids_held.to_string()),
+                ("staff_killed", m.staff_killed.to_string()),
+                ("rooms_wrecked", m.rooms_wrecked.to_string()),
             ];
             if matches!(policies[0], Policy::Routed(_)) {
                 row.extend([
