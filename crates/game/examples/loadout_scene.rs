@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|range|battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|range|market|battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
@@ -123,7 +123,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
-    let city = matches!(mode.as_str(), "city" | "packs" | "range");
+    let city = matches!(mode.as_str(), "city" | "packs" | "range" | "market");
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -143,7 +143,7 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" | "range" => prototype_state(),
+            "city" | "packs" | "range" | "market" => prototype_state(),
             "gadgets" => gadgets(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
@@ -159,7 +159,9 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        if mode == "packs" {
+        if mode == "market" {
+            app.add_systems(PreUpdate, drive_market.after(bevy::input::InputSystems));
+        } else if mode == "packs" {
             app.add_systems(PreUpdate, drive_packs.after(bevy::input::InputSystems));
         } else if mode == "range" {
             app.add_systems(PreUpdate, drive_range.after(bevy::input::InputSystems));
@@ -280,6 +282,52 @@ fn drive_city(
         (KeyP, None),
         (KeyP, None),
         (KeyP, Some("11-no-funds")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// A rifle that its maker will not sell, so the Ferrymen offer one.
+fn drive_market(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<megacity_tactics::city::CityLayer>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    if *frame == 40 {
+        let c = &mut city.campaign;
+        let ids: Vec<_> = c.districts().iter().map(|d| d.id).collect();
+        let open = ids.into_iter().find(|&d| c.incident(d).is_some());
+        let plan = c.launch(open.expect("a case")).expect("a mission");
+        let mut report = sim::results::mission_report(&plan.start(), plan.context);
+        report.outcome = Some(sim::battle::Outcome::EnemyWon);
+        report.standing.faction = sim::sites::RESERVE;
+        report.standing.from_collateral = -40;
+        let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+        report.soldiers = squad
+            .map(|agent| sim::soldiers::Service::returned(agent, 0, false))
+            .collect();
+        c.debrief(&report).expect("a filed report");
+    }
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, None),
+        (Enter, None),
+        (ArrowRight, Some("market-1-refused")),
+        (KeyP, Some("market-2-bought")),
     ];
     if play(
         *frame,

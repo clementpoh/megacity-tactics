@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 59;
+pub const VERSION: u8 = 60;
+/// First version in which the Ferrymen sell to the Bureau (ADR 0053).
+const MARKET: u8 = 60;
 /// First version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 59;
 /// First version in which the Ferrymen come for a crate (ADR 0053).
@@ -515,6 +517,8 @@ enum Decision {
     Buy(String),
     /// One more item for the stores, by its key.
     Purchase(String),
+    /// The same from the Ferrymen, by its key.
+    Smuggle(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
     /// A maker's pattern used on licence, by its project's number.
@@ -889,6 +893,15 @@ impl Journal {
                         .map_err(|_| invalid("invalid purchase"))?;
                     continue;
                 }
+                Decision::Smuggle(item) => {
+                    let item = sim::equipment::Item::from_key(item)
+                        .filter(|_| self.version >= MARKET)
+                        .ok_or_else(|| invalid("unknown purchase"))?;
+                    city.campaign
+                        .smuggle(item)
+                        .map_err(|_| invalid("invalid purchase"))?;
+                    continue;
+                }
                 Decision::Research(code) => {
                     let project = sim::projects::Project::from_code(code)
                         .filter(|_| self.version >= RESEARCH)
@@ -1105,6 +1118,10 @@ impl Slot {
     pub fn buy(&mut self, item: sim::equipment::Item) {
         let key = item.key().into();
         self.journal.history.push(Decision::Purchase(key));
+    }
+    pub fn smuggle(&mut self, item: sim::equipment::Item) {
+        let key = item.key().into();
+        self.journal.history.push(Decision::Smuggle(key));
     }
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();

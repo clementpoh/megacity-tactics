@@ -361,6 +361,22 @@ fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
     Some((offer_line(c, maker, price, refused), refused.is_none()))
 }
 
+/// Whether the buying line for `item` goes to the Ferrymen today, because its maker refuses.
+/// They cost more, so they are not mentioned while the maker still sells.
+pub(in crate::city) fn from_ferrymen(c: &Campaign, item: Item) -> bool {
+    c.can_buy(item) == Err(CityError::SupplierRefuses) && sim::makers::market_price(item).is_some()
+}
+
+/// Their line under the maker's refusal, and whether the Bureau can pay.
+fn market(c: &Campaign, item: Item) -> Option<(String, bool)> {
+    let price = sim::makers::market_price(item).filter(|_| from_ferrymen(c, item))?;
+    let line = format!("Buy from the Ferrymen · {price} funds · No questions");
+    Some(match c.can_smuggle(item) {
+        Ok(_) => (line, true),
+        Err(error) => (format!("{line} · {}", explain(error)), false),
+    })
+}
+
 fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
     let friend = maker.faction().is_some_and(|f| c.is_friend(f));
     let rate = if friend { " · Friend’s price" } else { "" };
@@ -687,16 +703,17 @@ impl Layout {
             if let Some(note) = note {
                 p.spawn(self.label(note, 14., INK, false));
             }
-            if let Some(card) = rack.card
-                && let Some((text, open)) = offer(&city.campaign, card)
-            {
+            let Some(card) = rack.card else { return };
+            let maker = offer(&city.campaign, card).map(|line| (line, Action::Buy(card)));
+            let ferrymen = market(&city.campaign, card).map(|line| (line, Action::Smuggle(card)));
+            for ((text, open), action) in [maker, ferrymen].into_iter().flatten() {
                 p.spawn(row(12.)).with_children(|p| {
                     if !open {
                         p.spawn(self.label(text, 14., SEAL, true));
                         return;
                     }
                     let key = self.keys.key(Bind::Buy).into();
-                    self.control(p, Action::Buy(card), text, Some(key));
+                    self.control(p, action, text, Some(key));
                     let funds = format!("{} funds left", city.campaign.funding());
                     p.spawn(self.label(funds, 14., INK, false));
                 });
@@ -853,6 +870,38 @@ mod tests {
             "Pax Mutual refuses to sell · Standing 0"
         );
         assert!(offer(&c, Item::Main(MainWeapon::Carbine)).is_none());
+    }
+
+    #[test]
+    fn the_ferrymen_are_offered_once_the_maker_refuses() {
+        use sim::{battle::Outcome, results::mission_report, sites::RESERVE};
+        let (mut c, _) = Campaign::prototype();
+        let rifle = Item::Main(MainWeapon::MarksmanRifle);
+        assert_eq!(market(&c, rifle), None, "the maker is cheaper");
+        let open = c.districts().iter().map(|d| d.id);
+        let district = open.into_iter().find(|&d| c.incident(d).is_some());
+        let plan = c.launch(district.unwrap()).unwrap();
+        let mut report = mission_report(&plan.start(), plan.context);
+        report.outcome = Some(Outcome::EnemyWon);
+        report.standing.faction = RESERVE;
+        report.standing.from_collateral = -40;
+        let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+        report.soldiers = squad
+            .map(|agent| sim::soldiers::Service::returned(agent, 0, false))
+            .collect();
+        c.debrief(&report).unwrap();
+        let (refused, sells) = offer(&c, rifle).unwrap();
+        assert!(!sells && refused.starts_with("Greaves Ordnance refuses"));
+        let line = "Buy from the Ferrymen · 25 funds · No questions";
+        assert_eq!(market(&c, rifle), Some((line.into(), true)));
+        while c.can_smuggle(rifle).is_ok() {
+            c.smuggle(rifle).unwrap();
+        }
+        let (short, sells) = market(&c, rifle).unwrap();
+        assert!(!sells && short.ends_with(explain(CityError::InsufficientFunds)));
+        // They have no ordinary carbines, and nothing from makers who still sell.
+        assert_eq!(market(&c, Item::Main(MainWeapon::Carbine)), None);
+        assert_eq!(market(&c, Item::Armour(Armour::Plate)), None);
     }
 
     #[test]

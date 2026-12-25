@@ -403,6 +403,23 @@ impl Campaign {
         Ok(())
     }
 
+    /// Whether the Ferrymen can supply one more `item` today, and what it costs. They ask
+    /// nothing about standing, and give nobody a friend's price.
+    pub fn can_smuggle(&self, item: Item) -> Result<i32, CityError> {
+        self.office_available()?;
+        if self.supply(item) == Supply::Unlimited {
+            return Err(CityError::NotForSale);
+        }
+        self.afford(makers::market_price(item).ok_or(CityError::NotForSale)?)
+    }
+
+    /// Buy one more from the Ferrymen, the way round a maker who refuses (ADR 0053).
+    pub fn smuggle(&mut self, item: Item) -> Result<(), CityError> {
+        let price = self.can_smuggle(item)?;
+        self.deliver(item, price);
+        Ok(())
+    }
+
     /// Replay a belt item bought before makers could refuse.
     pub fn buy_pre_makers(&mut self, kind: Belt) -> Result<(), CityError> {
         let item = Item::Belt(Pouch::First, kind);

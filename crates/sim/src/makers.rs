@@ -7,6 +7,8 @@ use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 /// The one item that each faction sells to anybody costs the same (ADR 0058).
 pub const PRICE: i32 = 15;
+/// Funds for the same thing from the Ferrymen, who never refuse anyone (ADR 0053).
+pub const MARKET_PRICE: i32 = 25;
 /// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
 /// Funds for a cell carbine. Its price includes the licence to charge it.
@@ -131,4 +133,16 @@ pub fn price(item: Item) -> Option<i32> {
         _ => PRICE,
     };
     (sold && item.stock().is_some()).then_some(price)
+}
+
+/// Funds for one more from the Ferrymen, who deal in scarce guns and plate, or `None` for
+/// anything else.
+pub fn market_price(item: Item) -> Option<i32> {
+    matches!(
+        item,
+        Item::Main(MainWeapon::MarksmanRifle | MainWeapon::Shotgun)
+            | Item::Secondary(Secondary::SuppressedPistol)
+            | Item::Armour(Armour::Plate)
+    )
+    .then_some(MARKET_PRICE)
 }

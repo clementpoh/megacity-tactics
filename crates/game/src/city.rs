@@ -341,10 +341,12 @@ fn city_keys(
             _ => card.filter(|_| confirm),
         };
         let buy = match (click, card) {
-            (Some(Action::Buy(item)), _) => Some(item),
+            (Some(Action::Buy(item) | Action::Smuggle(item)), _) => Some(item),
             (_, Some(item)) if pressed(Bind::Buy) => Some(item),
             _ => None,
         };
+        // One key for whoever is selling. The card says who that is.
+        let smuggled = buy.is_some_and(|item| hud::from_ferrymen(&city.campaign, item));
         if (back && card.is_some()) || click == Some(Action::Slots) {
             selection.rack.card = None;
             city.refusal = None;
@@ -369,11 +371,20 @@ fn city_keys(
             selection.rack.card = None;
             city.refusal = None;
         } else if let Some(item) = buy {
-            city.refusal = city.campaign.buy(item).err();
+            let bought = if smuggled {
+                city.campaign.smuggle(item)
+            } else {
+                city.campaign.buy(item)
+            };
+            city.refusal = bought.err();
             if city.refusal.is_none()
                 && let Some(save) = save.as_mut()
             {
-                save.buy(item);
+                if smuggled {
+                    save.smuggle(item);
+                } else {
+                    save.buy(item);
+                }
             }
         } else if let Some(item) = item {
             selection.rack = Rack::open(item.slot(), item);
@@ -4067,6 +4078,37 @@ mod tests {
         let again = campaign(&load());
         assert_eq!(again, campaign(&app));
         assert_eq!(again.supply(rifle), Supply::Unlimited);
+    }
+
+    #[test]
+    fn a_purchase_from_the_ferrymen_survives_a_reload() {
+        use sim::equipment::{Item, MainWeapon};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("market.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).map(|()| {
+                app.update();
+                app
+            })
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let rifle = Item::Main(MainWeapon::MarksmanRifle);
+        let mut app = load().unwrap();
+        let mut expected = campaign(&app);
+        expected.smuggle(rifle).unwrap();
+        app.world_mut()
+            .resource_mut::<crate::saves::Slot>()
+            .smuggle(rifle);
+        click(&mut app, Action::Wait);
+        expected.wait().unwrap();
+        assert_eq!(campaign(&load().unwrap()), expected);
+        // They did not sell to anyone before.
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 59.into();
+        std::fs::write(&path, old.to_string()).unwrap();
+        assert!(load().is_err());
     }
 
     #[test]

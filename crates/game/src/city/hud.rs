@@ -15,7 +15,7 @@ pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
+pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
 pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -192,6 +192,8 @@ pub(super) enum Action {
     Slots,
     Equip(sim::equipment::Item),
     Buy(sim::equipment::Item),
+    /// Buy it from the Ferrymen instead.
+    Smuggle(sim::equipment::Item),
     Roster,
     Directory,
     Rooms,
