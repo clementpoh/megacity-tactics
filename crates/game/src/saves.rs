@@ -22,9 +22,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 68;
+pub const VERSION: u8 = 69;
 /// First version in which a Borer can come with a patrol (ADR 0059).
-const BORER: u8 = 68;
+const BORER: u8 = 69;
+/// First journal that can commission civilian suppression therapy.
+const SUPPRESSION: u8 = 66;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
 const RESTRICTED: u8 = 65;
 /// First version with the items that each faction sells only to its friends (ADR 0058).
@@ -551,6 +553,7 @@ impl Deal {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    SuppressLink,
     ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
@@ -833,6 +836,12 @@ impl Journal {
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
+                Decision::SuppressLink => {
+                    if self.version < SUPPRESSION || city.campaign.suppress_link().is_err() {
+                        return Err(invalid("invalid suppression therapy"));
+                    }
+                    continue;
+                }
                 Decision::ScreenPatients => {
                     if self.version < 28 || city.campaign.screen_patients().is_err() {
                         return Err(invalid("invalid diagnostic screening"));
@@ -1231,6 +1240,9 @@ impl Slot {
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
+    }
+    pub fn suppress_link(&mut self) {
+        self.journal.history.push(Decision::SuppressLink);
     }
     pub fn screen_patients(&mut self) {
         self.journal.history.push(Decision::ScreenPatients);

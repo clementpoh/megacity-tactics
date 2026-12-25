@@ -61,3 +61,12 @@ Both are visual proposals for the [draft roster](../../../docs/design/enemies.md
 **[Afterimage](../afterimages-v1-agy.jpg)** · [brief](../afterimages.txt). A dark commuter remains at the tram stop. The raised hand and the paving crossing the coat work at portrait size. The copper offset is hard to see and the bystander looking away could be anyone. Try one displaced shoulder and heel against a bright floor, then compare with a civilian and a Window from above.
 
 **[Murmuration](../murmurations-v1-agy.jpg)** · [brief](../murmurations.txt). The garden bird's crest and sea-green wings survive the change. From above the broken ribbon over the terraces reads more clearly than a single bird. Check a small flock over a busy walkway before choosing its scale. Keep the ground and neighbouring units visible between wing beats.
+
+### Distance review
+
+Compare each subject as a crop at 82, 44 and 24 pixels high. These are painting studies. Gameplay camera tests still need approval of a silhouette.
+
+- At 44 pixels the Afterimage’s raised hand still reads. At 24 pixels the offset vanishes and it resembles an ordinary passenger in shadow. Try displacing the shoulder and heel before modelling.
+- The full Murmuration has a strong sweep at illustration size. Against the terraces at 24 pixels the individual wings disappear. A single bird retains its forked outline. Try a prominent lead bird with an intermittent trail and compare it with the original flock over a busy street.
+
+Neither silhouette is approved for a model yet.

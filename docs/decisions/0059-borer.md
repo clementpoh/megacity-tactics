@@ -49,6 +49,6 @@ Clement wants every creature to give something. The [Gut stone study (U7) and th
 - A closed room is no longer safe, and thick walls, doors left open and water pipes become ways to steer it.
 - Carbine fire at a Borer on its feet is slow work. Knocking it down first matters more than aiming.
 - In [scripted campaigns](../design/playtests/campaign-results.md#a-borer-in-one-case-out-of-four) defeats rose from 6.5% to 7.5%, within what chance can explain.
-- Campaign saves from version 68 and recordings from version 55 say whether a mission had one. Older ones never do.
+- Campaign saves from version 69 and recordings from version 55 say whether a mission had one. Older ones never do.
 - `cargo run -- --section borer` starts a standalone study with a conduit and a water tank in the wall.
 - [scripts/model_borer.py](../../scripts/model_borer.py) builds the model, because it has no Sculta scene. It uses the same joint names as the other creatures.

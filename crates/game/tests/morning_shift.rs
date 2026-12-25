@@ -1200,6 +1200,67 @@ fn early_ward_and_screening(dir: &tempfile::TempDir, mut app: App) {
             .sum::<usize>(),
         report.recovered()
     );
+    suppression_therapy(dir, reviewed);
+}
+
+fn suppression_therapy(dir: &tempfile::TempDir, mut app: App) {
+    use sim::{
+        boards::Clue,
+        city::{CityEvent, Diagnosis, PatientCare, Suppression, THERAPY_COST},
+    };
+    let id = campaign(&app).linked_patient().unwrap();
+    let before = campaign(&app).clone();
+    assert_eq!(count(&mut app, "Suppression therapy"), 1);
+    assert_eq!(count(&mut app, "Amarant care"), 1);
+    if lost_tomas(&app) {
+        tap(&mut app, KeyCode::Enter);
+    } else {
+        click_hq(&mut app, "Suppression therapy");
+    }
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(campaign(&app).funding(), before.funding() - THERAPY_COST);
+    assert_eq!(count(&mut app, "Suppression underway"), 1);
+    let mut resumed = game(dir, true);
+    assert_eq!(campaign(&app), campaign(&resumed));
+    let path = dir.path().join("campaign.json");
+    let mut invalid: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(
+        invalid["history"].as_array().unwrap().last().unwrap(),
+        "SuppressLink"
+    );
+    invalid["version"] = 65.into();
+    let premature = dir.path().join("premature-therapy.json");
+    std::fs::write(&premature, invalid.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install_opening(&mut App::new(), premature).is_err());
+    tap(&mut resumed, KeyCode::Space);
+    assert!(
+        resumed
+            .world()
+            .resource::<megacity_tactics::city::CityLayer>()
+            .news
+            .contains(&CityEvent::PatientStabilised(id))
+    );
+    let mut reviewed = game(dir, true);
+    assert_eq!(campaign(&reviewed), campaign(&resumed));
+    let c = campaign(&reviewed);
+    assert_eq!(
+        c.patient_care(id),
+        Some(PatientCare::Isolation(Suppression::Stable))
+    );
+    assert_eq!(c.diagnosis(id), Some(Diagnosis::ActiveLink));
+    assert_eq!(c.opening_file(), before.opening_file());
+    assert!(
+        c.evidence()
+            .iter()
+            .any(|&(clue, _)| clue == Clue::WardAccount)
+    );
+    tap(&mut reviewed, KeyCode::KeyB);
+    tap(&mut reviewed, KeyCode::Digit1);
+    assert_eq!(count(&mut reviewed, "Stable under suppression"), 1);
+    assert_eq!(count(&mut reviewed, "Suppression therapy"), 0);
+    tap(&mut reviewed, KeyCode::Enter);
+    assert_eq!(campaign(&reviewed), campaign(&resumed));
 }
 
 #[test]

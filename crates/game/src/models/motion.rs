@@ -55,6 +55,7 @@ pub(crate) enum ShotEnd {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShotCue {
+    pub(crate) sidearm: bool,
     pub(crate) wait_for: Option<UnitId>,
     pub(crate) from: GridPos,
     pub(crate) to: GridPos,
@@ -657,6 +658,11 @@ pub(crate) fn play_locomotion(
             );
             stance.settle(&mut transforms);
             stance.raise(&mut transforms, sidearm.map_or(0., sidearm_raise));
+            if let Some((marker, ..)) = unit
+                && let Some((kind, time)) = combat.pose(marker.0)
+            {
+                stance.follow_through(&mut transforms, kind, time, standing_weight);
+            }
         }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
@@ -943,6 +949,7 @@ mod tests {
             swing: Some(shooter),
             recoil: Some((target, 10)),
             shot: Some(ShotCue {
+                sidearm: false,
                 wait_for: None,
                 from: at(1, 1),
                 to: at(4, 1),
