@@ -82,6 +82,8 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
 
+**Proposed:** [two more items from each faction](gear-range.md), one for anyone and one for friends.
+
 ## The equipment screen
 
 **Playable.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals he has not confirmed. Clement expects equipment to have its own art, because gear comes out of research, and asked for it to be painted with Antigravity on 2026-12-24.
