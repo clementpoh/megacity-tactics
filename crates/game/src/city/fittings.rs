@@ -30,6 +30,7 @@ mod tiles;
 pub(crate) mod traces;
 mod vertical;
 mod ward;
+mod waterworks;
 mod work;
 use std::collections::BTreeMap;
 
@@ -88,6 +89,8 @@ catalogue! {
     Baking => (work::TOP, Timber),
     Cloth => (work::TOP, Timber),
     Kitchen => (work::TOP, Timber),
+    WaterGauge => (waterworks::FACE, Metal),
+    SampleRack => (waterworks::TRAY, Glass),
     Dial => (work::TOP + 0.076, Chips),
     Orrery => (work::TOP + 0.076, Chips),
     Bonds => (work::TOP, Chips),
@@ -156,6 +159,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         Citrus | CitrusCart => orchard::citrus(&mut m, kind == CitrusCart),
         DutyDesk => orchard::radio(&mut m),
         Tea => work::bench(&mut m, work::Top::Tea, OAK),
+        WaterGauge => waterworks::gauge(&mut m, &mut moving),
+        SampleRack => waterworks::samples(&mut m),
         Dial => work::bench(&mut m, work::Top::Dial, work::OCHRE),
         Orrery => work::bench(&mut m, work::Top::Orrery, OAK),
         Bonds => work::bench(&mut m, work::Top::Bonds, BRASS),
@@ -503,9 +508,9 @@ impl Fittings {
                 Fitting::Furniture(
                     Partition | Counter | Stacks | Pallet | Ledger | Kitchen | Seat,
                 ) => self.palette.piece(Skin::Oak),
-                Fitting::Furniture(Ward | Theatre | LaboratoryBench | Dispensary | Planter) => {
-                    self.palette.piece(Skin::Porcelain)
-                }
+                Fitting::Furniture(
+                    Ward | Theatre | LaboratoryBench | Dispensary | Planter | SampleRack,
+                ) => self.palette.piece(Skin::Porcelain),
                 _ => match identity::finish(site) {
                     identity::Finish::Plain => self.finish.clone(),
                     identity::Finish::Inlaid => self.polished.clone(),
@@ -1080,10 +1085,18 @@ mod tests {
                         .is_none()
                 );
                 if p == desk {
-                    if site.area() == Area::Factory {
-                        assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)));
+                    match site.area() {
+                        Area::Factory => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)))
+                        }
+                        Area::Reservoir => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(WaterGauge)))
+                        }
+                        Area::Treatment => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(SampleRack)))
+                        }
+                        _ => assert!(fitting().is_some()),
                     }
-                    assert!(fitting().is_some());
                     continue;
                 }
                 if let Some(model) = work::prop(site, p, grid) {

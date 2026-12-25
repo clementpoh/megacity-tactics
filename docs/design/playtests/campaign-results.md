@@ -159,6 +159,24 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Sumpers on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#sumpers)
+
+The same seeds, days and policies as the Tallymen below, on the same build plus the Sumpers' own behaviour.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from the Sumpers (`sumpers`) | 1,947 | 354 | 354 / 2,301 = 15.4% | 212 | 67 |
+| The mix a real campaign meets (`team`) | 2,061 | 283 | 283 / 2,344 = 12.1% | 202 | 39 |
+
+**About as hard as an ordinary patrol.** The gap of 1.6 points is about one and a half standard errors, so it could be chance. The mix has not moved from the 12.1% measured with the Tallymen.
+
+**They burst a main in 1,374 of 2,301 decided missions (59.7%).** The script never tries to stop them. This count came from a temporary line in the script.
+
+**More missions ran past the 30 round limit,** 67 against 43, mostly infiltrations (31 against 13). Left to run on, 45 of the 67 were won, so the script gets slower and is not shut in. Nobody has worked out why.
+
 ## Tallymen on 2026-12-25
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#tallymen)

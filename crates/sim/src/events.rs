@@ -82,6 +82,12 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
+    /// An enemy struck the water main at `at`, and it may have burst.
+    Sabotage {
+        unit: UnitId,
+        at: GridPos,
+        burst: bool,
+    },
     /// An enemy took hold of a member of the public and means to leave with them.
     TookHold {
         unit: UnitId,

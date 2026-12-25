@@ -101,6 +101,11 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Bleeding { unit } => (Over::Unit(unit), "Bleeding out", Tone::Harm, Out),
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
         Event::WalkedOut { unit } => (Over::Unit(unit), "Walked out", Tone::Plain, Gone),
+        Event::Sabotage {
+            at, burst: false, ..
+        } => (Over::Cell(at), "Breaking in", Tone::Hazard, Note),
+        // The map says "Main burst".
+        Event::Sabotage { .. } => return None,
         Event::TookHold { unit, .. } => (Over::Unit(unit), "Took hold", Tone::Harm, Note),
         Event::Freed { at } => (Over::Cell(at), "Freed", Tone::Help, Note),
         Event::TakenAway { unit } => (Over::Unit(unit), "Taken away", Tone::Harm, Gone),

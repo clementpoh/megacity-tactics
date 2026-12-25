@@ -197,6 +197,8 @@ pub struct MissionReport {
     pub outcome: Option<Outcome>,
     /// Value of destroyed property, per owning faction.
     pub collateral: BTreeMap<FactionId, u32>,
+    /// What hired gunmen broke on purpose, which costs the Bureau nothing (ADR 0053).
+    pub sabotage: BTreeMap<FactionId, u32>,
     /// Ordinary citizens who saw a horror event: a cost to citywide secrecy. Press
     /// witnesses are counted apart, in `press_witnesses`.
     pub public_witnesses: u32,
@@ -383,6 +385,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             .unwrap_or_default(),
         outcome,
         collateral: state.collateral().clone(),
+        sabotage: state.sabotage().clone(),
         public_witnesses,
         press_witnesses,
         faction_witnesses,

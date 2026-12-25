@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T05:35:59+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/waterworks/reading.txt",
+  "prompt_sha256": "a63ff2f6126f9ef1f30bf5f439237689ff5c05c6b6284c1e48ee160a6b9c612b",
+  "prompt": "Use: Close still life from the water conservancy in the supplied architectural painting. A meter reader has just walked away. Preserve the hand-painted world and palette.\nScene: A magnificent round water gauge the width of a desk, resting horizontally on its blue fluted column at the edge of the reservoir. The wide ivory face has a navy enamel bezel, a brass rim and a single brass pivot. Twenty-four clean radial tick marks in navy with one red mark at the start. A single tapered vermilion needle points one tick above that red zero. Under the pointer someone scratched a tiny, uneven looping mark into the ivory with a key. A little sunlit dust caught in the scratches. A thin ring of blue enamel inside the graduations. Reflections of tall marble arches in gently rippling water behind it.\nComposition: Look down over the rim at a three-quarter angle, dial large and sharply legible, in the middle two-thirds of the frame. A quiet shadow falls diagonally over one edge. Distant architecture suggested by broad strokes of cool light. A quiet domestic mystery inside an enormous civic building.\nFinish: Original luminous architectural gouache on ivory paper. Midcentury confidence, sharp thin highlights on the brass, economical shapes in inky navy, pale blue, warm white and one vermilion accent.\nExclude: Readable lettering, numbers, clock numerals, words, logos, signatures, watermarks, people, borders, collage, interface, photography.\nOutput: One landscape painting in 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/waterworks/reservoir-v1-agy.jpg",
+      "role": "appearance reference for the waterworks and gouache technique",
+      "sha256": "dfc951ee17437ebbe1a7157b4d204ed887cdb50d7510809e7694109f14b53fda",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3c5649d60cbb4e99d7fa932384247e70a2bbd65",
+    "branch": "codex/waterworks-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/waterworks/reading-v1-agy.jpg",
+    "sha256": "917aa67d3017c44a11bd66d093a321b08d834be4760ec24d42e34b17862eff50",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "d894b87b-cfbc-4381-bcf7-7befb6abea89",
+    "denied_actions": null,
+    "reply": "Waiting for the generated image path.\n/Users/cpoh/.gemini/antigravity-cli/brain/d894b87b-cfbc-4381-bcf7-7befb6abea89/water_gauge_still_life_1798177018253.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/d894b87b-cfbc-4381-bcf7-7befb6abea89/water_gauge_still_life_1798177018253.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

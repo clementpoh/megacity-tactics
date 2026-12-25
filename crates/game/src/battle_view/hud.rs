@@ -1618,6 +1618,9 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) = super::sabotage_line(sim.state()) {
+                    p.spawn(f.label(line, 13., GOLD, false));
+                }
                 if let Some(line) = super::harm_line(sim.state(), &report) {
                     p.spawn(f.label(line, 13., CORAL, true));
                 }

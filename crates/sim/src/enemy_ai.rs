@@ -32,7 +32,9 @@
 //!    runs for the street (`battle/raid.rs`, ADR 0017).
 //! 10. A collector takes hold of the nearest member of the public, unless an
 //!     agent is beside it, and walks them to an exit (`collector`, ADR 0053).
-//! 11. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 11. A Sumper without a gun walks to the nearest water main and breaks it, unless an agent
+//!     is beside it (`wrecker`, ADR 0053).
+//! 12. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -40,6 +42,7 @@ mod collector;
 mod guards;
 mod gunner;
 mod large;
+mod wrecker;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
     ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, UnitKind, in_melee_reach,
@@ -120,7 +123,9 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     }
 
-    while let Some(order) = collector::next_order(grid, &work, me_id) {
+    while let Some(order) = collector::next_order(grid, &work, me_id)
+        .or_else(|| wrecker::next_order(grid, &work, me_id))
+    {
         if !take(&mut work, &mut plan, order) {
             if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
                 take(&mut work, &mut plan, Command::EndTurn);

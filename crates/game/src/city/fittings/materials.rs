@@ -33,6 +33,8 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         (Reserve, true) if site.floor() < 0 => (Marble, 0xada3ae),
         (Reserve, true) => (Marble, 0x817986),
         (Wellspring, _) => (Steel, 0xffe3b2),
+        (Palace, false) if site.area() == Area::Reservoir => (Marble, WHITE),
+        (Palace, false) if site.area() == Area::Treatment => (Porcelain, WHITE),
         (Palace, _) => (Porcelain, 0x9deaf6),
         (Amarant, _) => (Porcelain, 0xedffcb),
         (Pax, _) => (Concrete, 0xaac4d4),

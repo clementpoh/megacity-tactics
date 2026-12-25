@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours and the Tallymen built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen and the Sumpers built
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -69,8 +69,14 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **The collector is an enemy carrying a civilian,** under the rules agents already use for casualties: the same command, the same double movement cost and full hands. The person is awake, but cannot act until they are let go.
 - **No new save version.** Enemy orders are already recorded. The list of people taken enters the state hash only when somebody is on it, so older recordings hash as before.
 
+## Sumpers built (2026-12-25)
+
+- **One of them breaks the water mains and the ordinary flooding rules do the rest.** That is the behaviour in the agreed list, made exact. The full rules are in [Sumpers](../design/armed-groups.md#sumpers).
+- **The Bureau does not pay for what a gunman breaks on purpose** (proposed). A separate tally holds it, and the report shows it. The scrutiny from a burst main stays, because the public does not ask who did it.
+- **Only deliberate blows are separated.** Stray shots by gunmen and walls smashed by creatures stay on the Bureau's bill. Both are in older recordings, so moving them would need a new recording version as well as a decision.
+- **No new save version.** The separate tally enters the state hash only when it is not empty, and before this no gunman ever attacked a wall.
+
 ## Consequences
 
 - Five behaviours is a judgement, not a measured limit. Better equipped patrols already raised defeats, so each behaviour needs its own trial.
-- Sumpers need the collateral tally to know who broke a part.
 - "A private security firm" leaves the shortlist of minor organizations.

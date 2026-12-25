@@ -33,6 +33,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
             .collect(),
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::new(),
+        sabotage: BTreeMap::new(),
         public_witnesses: 0,
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),

@@ -1493,6 +1493,12 @@ fn fled_line(state: &SimState) -> Option<String> {
     })
 }
 
+/// Tells the player that a burst main they may not have seen is not theirs to pay for, though
+/// the noise still draws scrutiny (ADR 0053).
+fn sabotage_line(state: &SimState) -> Option<String> {
+    (!state.sabotage().is_empty()).then(|| "Main sabotaged · not our bill".to_owned())
+}
+
 /// People harmed so far, for the mission panel. Harm the squad meant costs the most, so it is
 /// named apart (ADR 0027). Someone in a gang's hands comes first, even out of sight: people
 /// shout, and there is still time to stop it (ADR 0053).
@@ -3998,6 +4004,55 @@ mod tests {
                 let said = sim.pending.callouts.iter().any(|c| c.word == word);
                 assert_eq!(said, watching, "{word}");
             }
+        }
+    }
+
+    #[test]
+    fn a_sumper_is_seen_at_the_main_and_the_panel_says_who_pays() {
+        use sim::prototype_map::WATER_MAIN_AT as MAIN;
+        use sim::{crews::Crew, fog::Facing};
+        let post = GridPos { y: 12, ..MAIN };
+        for watching in [true, false] {
+            let facing = if watching { Facing::All } else { Facing::South };
+            let unit = |id, side, at, initiative, facing| {
+                Unit::with_facing(UnitId(id), side, at, 10, initiative, facing)
+            };
+            let battle = Battle::new(vec![
+                unit(11, Side::Enemy, post, 9, Facing::All),
+                unit(1, Side::Squad, GridPos { y: 15, ..MAIN }, 1, facing),
+            ])
+            .with_crew(Crew::Sumpers);
+            let grid = sim::prototype_map::prototype_map();
+            let mut sim = BattleSim::new(SimState::mission(grid, 3, battle, 0));
+            let hover = |sim: &BattleSim| {
+                let mut memory = FogMemory::default();
+                memory.visible.insert(post);
+                let mut aim = ShotHover::default();
+                inspection::describe(sim, &memory, &prototype_faction_names(), post, &mut aim);
+                aim.text.unwrap()
+            };
+            assert!(hover(&sim).contains("Here for the water"));
+            assert_eq!(sabotage_line(sim.state()), None);
+            for _ in 0..10 {
+                if !sim.state().sabotage().is_empty() {
+                    break;
+                }
+                let b = sim.battle().unwrap();
+                let hit = Command::AttackPart {
+                    unit: UnitId(11),
+                    at: MAIN,
+                };
+                let able = b.check(sim.state().grid(), hit).is_ok();
+                sim.send(if able { hit } else { Command::EndTurn });
+                assert_eq!(sim.refusal(), None);
+            }
+            assert!(sabotage_line(sim.state()).unwrap().contains("not our bill"));
+            let log = sim.combat_log.all().join("\n");
+            for line in ["E11 is breaking the pipes", "E11 burst the pipes"] {
+                assert_eq!(log.contains(line), watching, "{log}");
+            }
+            let said = sim.pending.callouts.iter().any(|c| c.word == "Breaking in");
+            assert_eq!(said, watching);
         }
     }
 
