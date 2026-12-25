@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|range|market|battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|range|market|restricted|battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -130,7 +130,7 @@ fn main() {
     let mode = args.next().unwrap_or_else(|| "city".into());
     let city = matches!(
         mode.as_str(),
-        "city" | "packs" | "kits" | "range" | "market"
+        "city" | "packs" | "kits" | "range" | "market" | "restricted"
     );
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
@@ -151,7 +151,7 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" | "kits" | "range" | "market" => prototype_state(),
+            "city" | "packs" | "kits" | "range" | "market" | "restricted" => prototype_state(),
             "gadgets" => gadgets(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
@@ -178,6 +178,13 @@ fn main() {
             app.add_systems(
                 PreUpdate,
                 drive_market
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "restricted" {
+            app.add_systems(
+                PreUpdate,
+                drive_restricted
                     .after(bevy::input::InputSystems)
                     .before(bevy::ui::UiSystems::Focus),
             );
@@ -388,6 +395,51 @@ fn drive_market(
         (Enter, None),
         (ArrowRight, Some("market-1-refused")),
         (KeyP, Some("market-2-bought")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The Ferrymen's one restricted item in a week when it is the sealed suit: the notice, the
+/// card and the purchase.
+fn drive_restricted(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<megacity_tactics::city::CityLayer>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    if *frame == 40 {
+        let c = &mut city.campaign;
+        let suit = sim::equipment::Item::Armour(sim::equipment::Armour::SealedSuit);
+        c.preserve_escape_from(10_000);
+        while c.restricted_goods() != Some(suit) || c.can_smuggle(suit).is_err() {
+            c.wait().expect("a quiet day");
+        }
+    }
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, Some("restricted-1-notice")),
+        (KeyE, None),
+        (ArrowDown, None),
+        (ArrowDown, None),
+        (ArrowDown, Some("restricted-2-belt")),
+        (ArrowUp, None),
+        (Enter, None),
+        (ArrowRight, None),
+        (ArrowRight, Some("restricted-3-offer")),
+        (KeyP, Some("restricted-4-bought")),
     ];
     if play(
         *frame,

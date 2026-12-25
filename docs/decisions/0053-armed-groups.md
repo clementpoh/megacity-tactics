@@ -96,7 +96,8 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 
 - **Scarce guns and plate at 25 funds, to anyone.** It is the way round a maker who refuses, at two thirds more than the maker's 15.
 - **It costs only money** (Claude's pick). A hidden price in standing or secrecy would make a safety net into a second penalty for having angered somebody.
-- **Restricted technology comes later.** Clement asked on 2026-12-25 to restrict some technology, then to let the Ferrymen have it after two or three weeks in scarce numbers. Not built. The [proposed details](../design/armed-groups.md#between-missions) are Claude's.
+- **Restricted technology comes late and one at a time.** Clement asked on 2026-12-25 to restrict some technology, then to let the Ferrymen have it after two or three weeks in scarce numbers. Built as one item a week from day 15 at 50 funds. The day, the number, the price and [the list](../design/armed-groups.md#between-missions) are Claude's picks.
+- **The week's item follows from the campaign's seed and the day.** Nothing is rolled, so it survives a reload and never changes what else happens. Campaign journal 64 records a purchase.
 - **Shown only when it is useful.** The card names the Ferrymen once the maker refuses, because until then the maker is always cheaper.
 - **The Bureau cannot sell to them yet.**
 - **Campaign journal 60** records what was bought from them.

@@ -1,5 +1,5 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
-use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
+use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Pouch, Secondary};
 use crate::grid::FactionId;
 use crate::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
 use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
@@ -9,6 +9,20 @@ use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
 pub const PRICE: i32 = 15;
 /// Funds for the same thing from the Ferrymen, who never refuse anyone (ADR 0053).
 pub const MARKET_PRICE: i32 = 25;
+/// Funds for restricted goods from the Ferrymen: the same markup on what a maker asks.
+pub const RESTRICTED_PRICE: i32 = 50;
+/// The first day on which the Ferrymen have restricted goods, after two full weeks.
+pub const RESTRICTED_DAY: u64 = 15;
+/// What their one restricted item can be, a different one each week. Factions make all of
+/// these. Nothing the Bureau invents and nothing made from a creature belongs here.
+pub const RESTRICTED: [Item; 6] = [
+    Item::Armour(Armour::SealedSuit),
+    Item::Main(MainWeapon::CellCarbine),
+    Item::Belt(Pouch::First, Belt::BreachingCharge),
+    Item::Backpack(Backpack::Jammer),
+    Item::Belt(Pouch::First, Belt::FieldStim),
+    Item::Backpack(Backpack::MedicalPack),
+];
 /// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
 /// Funds for a cell carbine. Its price includes the licence to charge it.

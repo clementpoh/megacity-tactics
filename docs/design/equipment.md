@@ -91,7 +91,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 - **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
 - **Buying adds one to the stores at once,** between missions. It can be lost in the field like the rest, and buying is how you replace what a mission cost you.
 - **A friendly maker charges a fifth less.** At +6 standing the price is 12, not 15, and some makers sell a licence. See [Friends and allies](alliances.md).
-- **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works, and the [Ferrymen](armed-groups.md#between-missions) sell the scarce guns and plate at 25 funds to anyone. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
+- **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works, and the [Ferrymen](armed-groups.md#between-missions) sell the scarce guns and plate at 25 funds to anyone, and from day 15 one restricted item a week at 50. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
 
