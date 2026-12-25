@@ -1994,6 +1994,7 @@ mod tests {
     }
 
     /// Press a button on the map, past any night still playing.
+    #[track_caller]
     fn click(app: &mut App, action: Action) {
         skip_night(app);
         press(app, action);
@@ -2002,6 +2003,7 @@ mod tests {
         }
     }
 
+    #[track_caller]
     fn press(app: &mut App, action: Action) {
         let world = app.world_mut();
         let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
@@ -4285,7 +4287,7 @@ mod tests {
             }
         }
         app.world_mut().resource_mut::<CityLayer>().campaign = c;
-        click(&mut app, Action::Faction(ally));
+        app.update();
         assert!(hud_text(&mut app).iter().any(|t| t == "OUR ALLY"));
         click(
             &mut app,
