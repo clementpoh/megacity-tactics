@@ -194,6 +194,7 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    License(sim::projects::Project),
     Staff,
     Outposts,
     Employ(sim::staff::Profession),

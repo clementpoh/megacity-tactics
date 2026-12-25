@@ -4,10 +4,7 @@
 mod orders;
 use sim::{
     battle::Outcome,
-    city::{
-        Campaign, CityError, CityEvent, MissionPlan, Research, STUDY_COST, SpecimenChoice,
-        invitation,
-    },
+    city::{Campaign, CityError, CityEvent, MissionPlan, Research, SpecimenChoice, invitation},
     disclosure::{Filing, Route},
     headquarters::{Room, RoomStatus},
     prototype_map::BIOTECH_HOUSE,
@@ -42,7 +39,7 @@ fn prepare(c: &mut Campaign) -> Result<(), String> {
             (c.assessment(), Campaign::assess_exposure),
             (c.heat_research(), Campaign::study_heat_organ),
         ] {
-            if matches!(sample, Research::Recovered(_)) && c.funding() >= STUDY_COST {
+            if matches!(sample, Research::Recovered(_)) && c.funding() >= c.study_cost() {
                 accepted(commission(c))?;
             }
         }

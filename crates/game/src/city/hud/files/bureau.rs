@@ -338,7 +338,7 @@ impl Layout {
                 let line = format!("Standing {}", signed(standing));
                 self.tally(p, Symbol::Standing, line, 14., tone, true);
                 if c.leased(outpost) {
-                    let rent = format!("{} a week", outpost.weekly_rent());
+                    let rent = format!("{} a week", c.weekly_rent(outpost));
                     p.spawn(self.label(rent, 14., INK, true));
                     if c.on_notice(outpost) {
                         p.spawn(self.label("The lease is in danger", 14., SEAL, true));
@@ -350,8 +350,8 @@ impl Layout {
                 }
                 let terms = format!(
                     "{} funds, then {} a week",
-                    outpost.deposit(),
-                    outpost.weekly_rent()
+                    c.deposit(outpost),
+                    c.weekly_rent(outpost)
                 );
                 p.spawn(self.label(terms, 14., INK, true));
                 match c.can_lease(outpost) {

@@ -149,7 +149,7 @@ impl Campaign {
         if self.standing(outpost.landlord()) < 0 {
             return Err(CityError::LandlordRefuses);
         }
-        if self.funding < outpost.deposit() {
+        if self.funding < self.deposit(outpost) {
             return Err(CityError::InsufficientFunds);
         }
         Ok(())
@@ -157,7 +157,7 @@ impl Campaign {
 
     pub fn lease(&mut self, outpost: Outpost) -> Result<(), CityError> {
         self.can_lease(outpost)?;
-        self.funding -= outpost.deposit();
+        self.funding -= self.deposit(outpost);
         self.bureau.leases.insert(outpost);
         Ok(())
     }
@@ -180,7 +180,7 @@ impl Campaign {
     /// Wages and rent for a full week at today's numbers.
     pub fn weekly_bill(&self) -> i32 {
         let pay: i32 = self.staff().iter().map(|e| e.profession.weekly_pay()).sum();
-        let rent: i32 = self.leases().map(Outpost::weekly_rent).sum();
+        let rent: i32 = self.leases().map(|o| self.weekly_rent(o)).sum();
         pay.saturating_add(rent)
     }
 
@@ -188,7 +188,7 @@ impl Campaign {
     pub fn payday(&self) -> (u64, i32) {
         let left = WEEK - self.day().saturating_sub(1) % WEEK;
         let pay: i32 = self.staff().iter().map(|e| e.profession.weekly_pay()).sum();
-        let rent: i32 = self.leases().map(Outpost::weekly_rent).sum();
+        let rent: i32 = self.leases().map(|o| self.weekly_rent(o)).sum();
         let days = i32::try_from(left).unwrap_or(week());
         let due = |owed: i32, weekly: i32| (owed + weekly * days) / week();
         let bill = due(self.bureau.wages_due, pay) + due(self.bureau.rent_due, rent);
@@ -204,6 +204,7 @@ impl Campaign {
             .iter()
             .filter(|e| e.profession.works_on(track) && self.at_work(e.id));
         let saved = u64::try_from(hands.count()).unwrap_or(u64::MAX);
+        let saved = saved.saturating_add(self.university_help(project));
         project.days().saturating_sub(saved).max(1)
     }
 
@@ -304,7 +305,7 @@ impl Campaign {
     /// landlord has had enough.
     pub(super) fn settle_accounts(&mut self, events: &mut Vec<CityEvent>) {
         let pay: i32 = self.staff().iter().map(|e| e.profession.weekly_pay()).sum();
-        let rent: i32 = self.leases().map(Outpost::weekly_rent).sum();
+        let rent: i32 = self.leases().map(|o| self.weekly_rent(o)).sum();
         self.bureau.wages_due += pay;
         self.bureau.rent_due += rent;
         if self.day().saturating_sub(1).is_multiple_of(WEEK) {
