@@ -86,6 +86,11 @@ impl Campaign {
     pub fn price(&self, item: Item) -> Option<(makers::Maker, i32)> {
         let conservancy = makers::Maker::Conservancy;
         let (seller, full) = match makers::price(item) {
+            Some(_)
+                if item.is_for_friends() && !self.is_friend(makers::maker(item)?.faction()?) =>
+            {
+                return None;
+            }
             Some(full) => (makers::maker(item)?, full),
             // The Conservancy sells its suit to friends, until the Bureau makes its own.
             None if item == SEALED
@@ -335,6 +340,62 @@ mod tests {
             let copied = pattern.track() == Track::Conventional;
             assert_eq!(Campaign::licensor(pattern).is_some(), copied);
         }
+    }
+
+    #[test]
+    fn every_faction_keeps_one_item_for_its_friends() {
+        let first = |item: &Item| !matches!(item, Item::Belt(Pouch::Second, _));
+        let range: Vec<_> = Item::all()
+            .filter(|i| i.is_for_friends() && first(i))
+            .collect();
+        let sellers: BTreeSet<_> = range
+            .iter()
+            .map(|&item| makers::maker(item).unwrap().faction().unwrap())
+            .collect();
+        assert_eq!(sellers, crate::factions::TEAMS.into_iter().collect());
+        assert_eq!(range.len(), sellers.len());
+
+        for item in range {
+            let maker = makers::maker(item).unwrap();
+            let faction = maker.faction().unwrap();
+            let (before, mut c) = befriend(faction);
+            assert_eq!(item.stock(), Some(0), "{item:?}");
+            assert_eq!(before.can_buy(item), Err(CityError::NotForSale), "{item:?}");
+            assert_ne!(before.spare(faction), Some(item), "{item:?}");
+            assert_eq!(c.price(item), Some((maker, 24)), "{item:?}");
+            c.buy(item).unwrap();
+            // What is bought stays ours when the friendship cools.
+            c.add_standing(faction, -FRIENDLY);
+            overnight(&mut c);
+            assert_eq!(c.can_buy(item), Err(CityError::NotForSale));
+            assert_eq!(c.supply(item), Supply::Limited { free: 1, owned: 1 });
+            c.equip(SoldierId(1), item).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_heavy_gunner_has_no_room_for_a_second_belt_item() {
+        let (_, mut c) = befriend(RESERVE);
+        let gun = Item::Main(MainWeapon::HeavyGun);
+        let second = Item::Belt(Pouch::Second, Belt::BreachingCharge);
+        c.equip(SoldierId(1), second).unwrap();
+        c.buy(gun).unwrap();
+        c.equip(SoldierId(1), gun).unwrap();
+        assert_eq!(c.supply(second), Supply::Limited { free: 2, owned: 2 });
+        assert_eq!(c.equip(SoldierId(1), second), Err(CityError::NoRoom));
+        c.equip(SoldierId(1), Item::Belt(Pouch::Second, Belt::None))
+            .unwrap();
+    }
+
+    #[test]
+    fn each_agent_carries_one_gag_order_at_most() {
+        let (_, mut c) = befriend(SENATE);
+        let [first, second] = Pouch::ALL.map(|pouch| Item::Belt(pouch, Belt::GagOrder));
+        c.buy(first).unwrap();
+        c.buy(first).unwrap();
+        c.equip(SoldierId(1), first).unwrap();
+        assert_eq!(c.equip(SoldierId(1), second), Err(CityError::NoRoom));
+        c.equip(SoldierId(2), second).unwrap();
     }
 
     #[test]

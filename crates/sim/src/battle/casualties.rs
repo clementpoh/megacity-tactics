@@ -197,9 +197,12 @@ impl Battle {
             .ap_of(unit)
             .spend(STABILISE_AP * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
+        let at = patient.pos();
+        let urgent = patient.care_deadline(grid) == Some(Down::Bleeding(1));
         if !self.crowd.stabilise(civilian) {
             return Err(BattleError::Unavailable);
         }
+        self.assisted_recovery(grid, unit, at, urgent);
         self.set_ap(unit, ap);
         Ok(())
     }
@@ -223,12 +226,15 @@ impl Battle {
         if patient.carrier != Some(unit) && !in_melee_reach(grid, actor.pos, patient.pos) {
             return Err(BattleError::NotAdjacent);
         }
+        let at = patient.pos;
+        let urgent = self.care_deadline(grid, target) == Some(Down::Bleeding(1));
         let medic = self.medic_revives(unit, target);
         let ap = self
             .ap_of(unit)
             .spend(STABILISE_AP * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(unit, ap);
+        self.assisted_recovery(grid, unit, at, urgent);
         self.credit_guardian(grid, unit, target);
         self.credit_save(unit, target);
         effects.events.push(Event::Stabilised { unit, target });
@@ -273,6 +279,11 @@ impl Battle {
         id: UnitId,
         effects: &mut ActionEffects,
     ) -> bool {
+        let supported = self.unit(id).is_some_and(|p| {
+            p.side == Side::Squad
+                && matches!(p.down, Some(Down::Bleeding(_)))
+                && self.keeping_alive(grid, p.pos)
+        });
         let blocked = self.unit(id).is_some_and(|p| {
             p.down == Some(Down::Unconscious(1))
                 && self.units().any(|other| {
@@ -291,6 +302,7 @@ impl Battle {
                 self.round.finish_turn();
                 return true;
             }
+            Some(Down::Bleeding(_)) if supported => {}
             Some(Down::Bleeding(1)) => {
                 self.remove(id, effects);
                 return true;

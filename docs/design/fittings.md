@@ -251,6 +251,25 @@ cargo run --example calyx_landmarks_check -- /tmp/control 1440 810 control
 cargo run --example calyx_landmarks_check -- /tmp/substation 1440 810 substation
 ```
 
+### Founders Reserve visual study
+
+At the [Founders’ Reserve](../../art/concepts/reserve/README.md), the public queue, the typing pool and the custody vaults occupy three different parts of the tower. Each [counter](../../crates/game/src/city/fittings/reserve.rs) keeps its original inspection line. The stamp, carriage and middle packet stop in fog memory and disappear with the desk. The [galleries](../../crates/game/src/city/fittings/reserve/galleries.rs) sit beyond the playable cells. The near wall and its lights cut away together, leaving the low sills.
+
+| Location | Front and service sections | From the lift | At the desk |
+| --- | --- | --- | --- |
+| Banking hall, F15–19 | East counters and Cashier lobby | Winged diamonds run down a black marble strip. A fan of brass bars crowns each teller window. | A stamp keeps cancelling bonds beside a brass bell. |
+| Administrative floor, F62–66 | Records wing and Intake corridor | A green carpet crosses the parquet. Green shades stand out against walnut and ribbed glass. | The carriage advances one key at a time. A cup ring stains tomorrow’s post. |
+| Vaults, B11–7 | Index stacks and Transfer lobby | Two rows of brass studs lead towards steel doors and numbered drawers. | One of three sealed packets rattles in an open box. |
+
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) shows deployment, a half turn and Page Up with the HUD and normal fog. Each section starts ten frames after the previous one, in table order, front then service. The [detail views](../../crates/game/examples/calyx_landmarks_check/works.rs) end with the intact desk and then rubble on the display copy. Add `-line` to a detail mode for an 11-second tracking shot at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/reserve 1440 810 reserve-live
+cargo run --example calyx_landmarks_check -- /tmp/bank 1440 810 banking
+cargo run --example calyx_landmarks_check -- /tmp/post 1440 810 offices
+cargo run --example calyx_landmarks_check -- /tmp/custody 1440 810 vault
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -303,6 +322,9 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Baking | 0.7640 | 0.5925 | Timber |
 | Cloth | 0.9825 | 0.5925 | Timber |
 | Kitchen | 0.9005 | 0.5925 | Timber |
+| BondPress | 0.9650 | 0.5350 | Chips |
+| Typewriter | 0.9890 | 0.5350 | Timber |
+| CustodyBox | 0.9965 | 0.5350 | Metal |
 | ShiftMeter | 0.9540 | 0.5380 | Chips |
 | SealedReel | 0.8660 | 0.8190 | Metal |
 | WaterGauge | 0.7500 | 0.6740 | Metal |

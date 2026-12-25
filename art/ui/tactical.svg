@@ -371,4 +371,20 @@
     <path stroke="none" fill="white" d="M5.8 14.2H12.2V19.6H5.8Z"/>
     <path stroke-width="2.4" d="M19.2 4.6V11.4M15.8 8H22.6"/>
   </g>
+  <g id="GagOrder" transform="translate(90 442) scale(1.66666667)">
+    <path stroke-width="2.2" d="M4 2.6H13.6L18 7V11M9.4 21.4H4V2.6"/>
+    <path stroke-width="2.1" d="M7.6 8.4H13.4M7.6 12.4H11.6"/>
+    <circle cx="16.4" cy="16.8" r="5" stroke-width="2.2"/>
+    <path stroke-width="2.2" d="M13.2 20L19.6 13.6"/>
+  </g>
+  <g id="FlyDrone" transform="translate(134 442) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 5.6H9M15 5.6H22M5.4 6V9.4L9 12M18.6 6V9.4L15 12"/>
+    <circle cx="12" cy="14" r="4.6" fill="white" stroke="none"/>
+    <path stroke-width="2.1" d="M8.4 18L6.6 21.6M15.6 18L17.4 21.6"/>
+  </g>
+  <g id="ChalkDoor" transform="translate(178 442) scale(1.66666667)">
+    <path stroke-width="2.4" d="M4 21.6V2.6H20V21.6"/>
+    <path stroke-width="2.4" d="M8 20.8Q10 17.6 12 20.8T16 20.8"/>
+    <path stroke-width="2.4" d="M8.6 7.4L15.4 14.2M15.4 7.4L8.6 14.2"/>
+  </g>
 </svg>

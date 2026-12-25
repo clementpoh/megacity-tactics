@@ -1,0 +1,26 @@
+Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly nine separate pieces of field kit, one per cell of an even grid of three columns and three rows. They belong with the kit in Image 1 (guns) and Image 2 (field kit). Image 3 is a rough layout with the right items in the right cells: keep its order and paint each one properly.
+
+Subject, top row from left to right:
+1. A heavy squad gun: long blue-grey barrel with cooling slots and a dark muzzle block, ivory enamel body, a carrying handle on top, a brick red ammunition box below and a folded steel bipod.
+2. A riot shield: a tall curved sky blue panel in a dark frame, a clear viewing slot near the top, an ivory band across the middle with a plain steel shield shape, and four rivets.
+3. A sedative pistol: a small ivory enamel body, a slim blue-grey barrel, a dark ribbed grip, and a glass vial of green liquid lying along the top.
+Subject, middle row from left to right:
+4. A gag order: one sheet of ivory paper with a folded corner, two solid black bars, faint grey lines that are not letters, and a brick red wax seal with a short blue ribbon.
+5. A gas canister: a rounded ochre cylinder with an ivory band showing one plain flame shape, a ring pull and a lever.
+6. A water canister: a straight sky blue cylinder with steel bands and an ivory disc showing one plain drop shape, a ring pull and a lever.
+Subject, bottom row from left to right:
+7. A shaped charge: a blue-grey steel cone, wide end up, standing on three short legs, with an ochre collar and a red wire.
+8. Warding chalk: a thick stick of ivory chalk in a dark holder with ochre rings, tilted, with a short wavy chalk line beneath its tip.
+9. A spotter drone: a small ivory body with one large round blue lens, two rotors on arms and two landing skids.
+
+Composition: strict side view for the two guns, pointing right and lying level. Front view for the rest. Each piece is centred in its cell, fills most of its width, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.
+
+Finish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.
+
+Light and palette: even front light. Warm ivory, blue-grey, dark navy, steel, ochre, brick red, sky blue, green. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, muzzle flash, bullets in flight, real-world brand shapes, extra items.
+
+Output: one wide image, 4:3.

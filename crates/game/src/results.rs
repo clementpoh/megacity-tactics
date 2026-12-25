@@ -786,6 +786,7 @@ mod tests {
             civilians_dead: 0,
             civilians_taken: 0,
             goods: false,
+            chalk: 0,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,

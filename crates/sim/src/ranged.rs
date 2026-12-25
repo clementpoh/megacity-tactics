@@ -42,6 +42,10 @@ pub struct Weapon {
     pub electric: bool,
     /// Its shot spreads: hard up close, and weak beyond `CLOSE_RANGE` (ADR 0058).
     pub scatter: bool,
+    /// Bulky, as loud as a blast and too long for a target beside the shooter (ADR 0024).
+    pub heavy: bool,
+    /// Fires a dart that puts someone to sleep and breaks nothing (ADR 0058).
+    pub sedative: bool,
 }
 
 impl Weapon {
@@ -63,8 +67,15 @@ impl Weapon {
         }
     }
 
+    /// Whether a target this near is inside the muzzle.
+    pub fn too_close(self, range: u16) -> bool {
+        self.heavy && range <= 1
+    }
+
     pub fn noise(self) -> Noise {
-        if self.suppressed {
+        if self.heavy {
+            Noise::Explosion
+        } else if self.suppressed {
             Noise::Muffled
         } else {
             Noise::Gunfire
@@ -72,7 +83,9 @@ impl Weapon {
     }
 
     pub fn scrutiny(self) -> u32 {
-        if self.suppressed {
+        if self.heavy {
+            crate::scrutiny::EXPLOSION_ROUND
+        } else if self.suppressed {
             0
         } else {
             crate::scrutiny::GUNFIRE_ROUND
@@ -90,6 +103,8 @@ pub const CARBINE: Weapon = Weapon {
     suppressed: false,
     electric: false,
     scatter: false,
+    heavy: false,
+    sedative: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -102,6 +117,8 @@ pub const PISTOL: Weapon = Weapon {
     suppressed: false,
     electric: false,
     scatter: false,
+    heavy: false,
+    sedative: false,
 };
 
 /// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
@@ -114,6 +131,8 @@ pub const MARKSMAN_RIFLE: Weapon = Weapon {
     suppressed: false,
     electric: false,
     scatter: false,
+    heavy: false,
+    sedative: false,
 };
 
 /// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
@@ -126,6 +145,8 @@ pub const SUPPRESSED_PISTOL: Weapon = Weapon {
     suppressed: true,
     electric: false,
     scatter: false,
+    heavy: false,
+    sedative: false,
 };
 
 /// How close a shotgun has to be to do its full damage and push.
@@ -144,6 +165,26 @@ pub const SHOTGUN: Weapon = Weapon {
     suppressed: false,
     electric: false,
     scatter: true,
+    heavy: false,
+    sedative: false,
+};
+
+/// Kills in one hit and tears cover away, for a squad that does not mind being heard
+/// (ADR 0024, "Choosing a gun").
+pub const HEAVY_GUN: Weapon = Weapon {
+    ap: 3,
+    damage: 12,
+    accuracy: 65,
+    heavy: true,
+    ..CARBINE
+};
+
+/// Takes captives from across a room (ADR 0058). Armour stops the dart.
+pub const SEDATIVE_PISTOL: Weapon = Weapon {
+    damage: 0,
+    optimal_range: 3,
+    sedative: true,
+    ..SUPPRESSED_PISTOL
 };
 
 /// Shots in a Pax cell carbine's cell. A spare cell on the belt fills it again.
@@ -291,9 +332,14 @@ fn modifiers(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: boo
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AimError {
     Unarmed,
-    Range { distance: u16, limit: u16 },
+    Range {
+        distance: u16,
+        limit: u16,
+    },
     Facing,
     Blocked(Obstruction),
+    /// A heavy gun cannot be brought to bear on someone beside it.
+    TooClose,
 }
 
 /// What a target on one knee costs a shooter this far away.
@@ -332,11 +378,23 @@ pub fn sight_with(
     if distance > limit {
         return Err(AimError::Range { distance, limit });
     }
+    if weapon.too_close(distance) {
+        return Err(AimError::TooClose);
+    }
     if !in_front_arc(from, to, attacker.facing()) {
         return Err(AimError::Facing);
     }
     trace(grid, from, to).map_err(AimError::Blocked)?;
     Ok(weapon)
+}
+
+/// Whether any part of `target` is too near for the gun that `mode` fires.
+fn crowds(attacker: &Unit, target: &Unit, mode: ShotMode) -> bool {
+    attacker.gun(mode).is_some_and(|gun| {
+        target
+            .cells()
+            .any(|p| p.z == attacker.pos().z && gun.too_close(distance(attacker.pos(), p)))
+    })
 }
 
 /// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
@@ -349,6 +407,9 @@ pub fn aim_at(
     target: &Unit,
     mode: ShotMode,
 ) -> Result<Weapon, AimError> {
+    if crowds(attacker, target, mode) {
+        return Err(AimError::TooClose);
+    }
     let to = target_cell(grid, attacker, target);
     let own = sight_with(grid, attacker, to, mode);
     if !matches!(
@@ -409,7 +470,16 @@ pub fn shot_details(
     let from = attacker.pos();
     let to = target_cell(grid, attacker, target);
     let range = distance(from, to);
-    let (cover, at) = cover_source(grid, to, from);
+    let (cover, at) = match cover_source(grid, to, from) {
+        // A dart that misses breaks nothing.
+        (cover, _) if weapon.sedative => (cover, None),
+        found => found,
+    };
+    let (cover, at) = if cover != Cover::Full && target.shielded_from(from) {
+        (Cover::Full, None)
+    } else {
+        (cover, at)
+    };
     let mut parts = modifiers(&weapon, range, cover, false, from.z > to.z);
     parts.kneeling = steady(attacker);
     parts.low_target = low_target(target.kneeling(), range);
@@ -441,22 +511,32 @@ pub(crate) fn chance_from(
     grid: &TileGrid,
     weapon: &Weapon,
     from: GridPos,
-    to: GridPos,
-    kneeling: bool,
+    target: &Unit,
 ) -> Option<u8> {
+    let to = target.pos();
     let range = distance(from, to);
     if range > weapon.max_range.min(SIGHT_RADIUS) || trace(grid, from, to).is_err() {
         return None;
     }
-    let cover = cover_against(grid, to, from);
+    if weapon.too_close(range) {
+        return None;
+    }
+    let cover = if target.shielded_from(from) {
+        Cover::Full
+    } else {
+        cover_against(grid, to, from)
+    };
     let mut parts = modifiers(weapon, range, cover, false, from.z > to.z);
-    parts.low_target = low_target(kneeling, range);
+    parts.low_target = low_target(target.kneeling(), range);
     Some(parts.chance())
 }
 
 /// A watch shot is prepaid. Apply the penalty before clamping.
 pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPreview> {
     if !watcher.watching() || mover.down().is_some() || !watcher.side().hostile_to(mover.side()) {
+        return None;
+    }
+    if crowds(watcher, mover, ShotMode::Standard) {
         return None;
     }
     sight(grid, watcher, target_cell(grid, watcher, mover)).ok()?;
@@ -698,8 +778,10 @@ fn rank(c: Cover) -> u8 {
 
 /// Standard terrain shot, with the acting agent's aim and no unit cover.
 pub fn terrain_chance(actor: &Unit, at: GridPos) -> Option<u8> {
+    let mut weapon = actor.weapon()?;
+    weapon.accuracy = weapon.accuracy.saturating_sub(actor.aim_penalty());
     let mut m = modifiers(
-        &actor.weapon()?,
+        &weapon,
         distance(actor.pos(), at),
         Cover::None,
         false,

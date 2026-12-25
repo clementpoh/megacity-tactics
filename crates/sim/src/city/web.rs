@@ -485,15 +485,16 @@ impl Campaign {
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.
     pub fn equip(&mut self, id: SoldierId, item: Item) -> Result<(), CityError> {
         self.office_available()?;
-        let carried = self
-            .roster
-            .members()
-            .iter()
-            .any(|m| m.soldier.id == id && m.loadout.carries(item));
+        let mut members = self.roster.members().iter();
+        let worn = members.find(|m| m.soldier.id == id).map(|m| m.loadout);
+        let carried = worn.is_some_and(|l| l.carries(item));
         match self.supply(item) {
             Supply::Locked(_) => return Err(CityError::NotInvented),
             Supply::Limited { free: 0, .. } if !carried => return Err(CityError::OutOfStock),
             Supply::Limited { .. } | Supply::Unlimited => {}
+        }
+        if worn.is_some_and(|l| !l.has_room(item)) {
+            return Err(CityError::NoRoom);
         }
         if self.roster.equip(id, item) {
             Ok(())

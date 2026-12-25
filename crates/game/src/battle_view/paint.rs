@@ -57,7 +57,7 @@ impl Face {
             up: camera.up().as_vec3(),
         }
     }
-    fn at(self, centre: Vec3, x: f32, y: f32) -> Vec3 {
+    pub(super) fn at(self, centre: Vec3, x: f32, y: f32) -> Vec3 {
         centre + self.right * x + self.up * y
     }
 }

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-25T11:54:44+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/reserve/banking.txt",
+  "prompt_sha256": "e7cb3f8f70b16caf0540fedff066418b2baffab0f169790013c61b6b548851e0",
+  "prompt": "Use: Original architectural concept painting for a retrofuture civic bank.\nScene: A monumental public banking hall in a hopeful mid-century city. View from a queue, looking along a row of black marble teller counters, brass sunburst grilles fanning over small arched transaction windows. Amber queue numerals glow above each window on black enamel tablets. An open window with a green light, all others shut. In the foreground one dark marble counter with an open brass stamp press, red ink and a fan of cancelled cream bond certificates, a small brass service bell. Winged gold lozenges inlaid down a warm ivory marble aisle. Afternoon sunlight from tall windows glances off the brass. Two distant clerks for scale.\nFinish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.\nExclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b1b2869433d37fc9228f538d8d898e79fda64fa6",
+    "branch": "codex/founders-reserve",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/reserve/banking-v1-agy.jpg",
+    "sha256": "8b5de0d9f4bb06df6bada5b717fadefe9097bee290c3262b61eb1065f44c033a",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "0e209e5f-ba6c-4c40-a104-e35e2312538d",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/0e209e5f-ba6c-4c40-a104-e35e2312538d/retrofuture_civic_bank_1798199742403.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/0e209e5f-ba6c-4c40-a104-e35e2312538d/retrofuture_civic_bank_1798199742403.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

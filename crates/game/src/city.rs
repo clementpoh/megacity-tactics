@@ -703,6 +703,7 @@ fn city_keys(
                     | OfficePage::Knacks
                     | OfficePage::Fieldwork
                     | OfficePage::Streetcraft
+                    | OfficePage::Talents(_)
                     | OfficePage::Directory
             ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
@@ -916,6 +917,7 @@ fn city_keys(
                         | OfficePage::Knacks
                         | OfficePage::Fieldwork
                         | OfficePage::Streetcraft
+                        | OfficePage::Talents(_)
                         | OfficePage::Laboratory
                         | OfficePage::Directory
                 )
@@ -973,10 +975,18 @@ fn city_keys(
                     OfficePage::Fieldwork if previous => OfficePage::Knacks,
                     OfficePage::Fieldwork => OfficePage::Streetcraft,
                     OfficePage::Streetcraft if previous => OfficePage::Fieldwork,
-                    OfficePage::Streetcraft if city.campaign.roster().losses() > 0 => {
+                    OfficePage::Streetcraft => OfficePage::Talents(0),
+                    OfficePage::Talents(0) if previous => OfficePage::Streetcraft,
+                    OfficePage::Talents(i) if previous => OfficePage::Talents(i - 1),
+                    OfficePage::Talents(i)
+                        if i + 1 < 4 + city.campaign.roster().members().len().max(1) =>
+                    {
+                        OfficePage::Talents(i + 1)
+                    }
+                    OfficePage::Talents(_) if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
-                    page @ OfficePage::Streetcraft => page,
+                    page @ OfficePage::Talents(_) => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -1467,6 +1477,13 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             c.headquarters()
                 .price(sim::headquarters::Order::Restore(room))
         ),
+        CityEvent::ChalkSpread {
+            district: id,
+            amount,
+        } => format!(
+            "Warding chalk left marks in {}. Spread +{amount}.",
+            district(id)
+        ),
         CityEvent::GearRecovered { item, count } => {
             format!(
                 "New in the stores · {}",
@@ -1841,6 +1858,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
+        CityError::NoRoom => "no room on this agent's belt",
         CityError::OutOfStock => "none left in the stores",
         CityError::NotForSale => "the Bureau cannot buy this",
         CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",
@@ -2255,6 +2273,11 @@ mod tests {
             OfficePage::Knacks,
             OfficePage::Fieldwork,
             OfficePage::Streetcraft,
+            OfficePage::Talents(0),
+            OfficePage::Talents(1),
+            OfficePage::Talents(2),
+            OfficePage::Talents(3),
+            OfficePage::Talents(4),
         ];
         let listed = |page: OfficePage| page.knacks().unwrap();
         let mut every: Vec<_> = pages.into_iter().flat_map(listed).copied().collect();
@@ -2291,9 +2314,14 @@ mod tests {
                 .iter(world)
                 .filter(|t| t.as_str() == progress)
                 .count();
-            assert_eq!(shown, shared * before.roster().members().len());
+            assert_eq!(
+                shown,
+                shared * (before.roster().members().len() - usize::from(knack.shared()))
+            );
         }
-        // There is no fourth page while nobody has been lost.
+        for _ in 0..5 {
+            click(&mut app, Action::Previous);
+        }
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
@@ -3152,6 +3180,7 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("talents");
                 fields.remove("streetcraft");
                 fields.remove("goods");
                 fields.remove("breach");
@@ -4223,7 +4252,7 @@ mod tests {
         assert_eq!(campaign(&load().unwrap()), expected);
         let mut old: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        old["version"] = 62.into();
+        old["version"] = 64.into();
         std::fs::write(&path, old.to_string()).unwrap();
         assert!(load().is_err());
     }
