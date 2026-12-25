@@ -6,7 +6,7 @@ use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
     crews::Crew,
-    equipment::{Armour, Belt, Item, MainWeapon, Secondary},
+    equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
     makers::Maker,
@@ -151,6 +151,9 @@ sheet! {
         SteamCanister,
         BreachingCharge,
         FieldStim,
+        EmptyBackpack,
+        MedicalPack,
+        Jammer,
     }
 }
 
@@ -174,6 +177,9 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::SteamCanister) => Self::SteamCanister,
             Item::Belt(_, Belt::BreachingCharge) => Self::BreachingCharge,
             Item::Belt(_, Belt::FieldStim) => Self::FieldStim,
+            Item::Backpack(Backpack::None) => Self::EmptyBackpack,
+            Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
+            Item::Backpack(Backpack::Jammer) => Self::Jammer,
         }
     }
 }
@@ -327,6 +333,9 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Belt(_, Belt::SteamCanister) => "Steam canister",
         Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
         Item::Belt(_, Belt::FieldStim) => "Field stim",
+        Item::Backpack(Backpack::None) => "Empty",
+        Item::Backpack(Backpack::MedicalPack) => "Medical pack",
+        Item::Backpack(Backpack::Jammer) => "Jammer",
     }
 }
 

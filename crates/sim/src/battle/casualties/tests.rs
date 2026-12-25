@@ -139,7 +139,7 @@ fn down_window_cannot_witness_or_turn_while_unconscious() {
             [Civilian::new(STAFF, PATIENT, Affiliation::Public).with_nature(Nature::Window)],
         );
     b.crowd.injure(&[PATIENT], PATIENT, 4);
-    b.crowd.notice(&g, &[cell(3, 1)]);
+    b.crowd.notice(&g, &[cell(3, 1)], &[]);
     assert_eq!(patient(&b).awareness(), Awareness::Unaware);
     assert!(b.apply(&mut g, SAVE).is_ok());
     for _ in 0..WAKE_TURNS {
@@ -152,7 +152,7 @@ fn down_window_cannot_witness_or_turn_while_unconscious() {
         Crowd::new(
             [Civilian::new(STAFF, PATIENT, Affiliation::Public).with_nature(Nature::Window)],
         );
-    b.crowd.notice(&g, &[cell(3, 1)]);
+    b.crowd.notice(&g, &[cell(3, 1)], &[]);
     assert_eq!(patient(&b).awareness(), Awareness::Witness);
     b.crowd.injure(&[PATIENT], PATIENT, 4);
     assert!(b.apply(&mut g, SAVE).is_ok());
@@ -541,7 +541,7 @@ fn the_end_of_a_round_runs_in_one_fixed_order() {
     // The next round end holds one event for each step. Both people are a step or two from
     // the exit, and a fire beside it is about to spread.
     let exit = cell(2, 0);
-    b.crowd.notice(&g, &[cell(4, 1)]);
+    b.crowd.notice(&g, &[cell(4, 1)], &[]);
     g.hit(cell(1, 0), Element::Fire);
     assert_eq!(patient(&b).down(), Some(Down::Unconscious(1)));
     assert_eq!(b.crowd.get(WINDOW).unwrap().awareness(), Awareness::Witness);

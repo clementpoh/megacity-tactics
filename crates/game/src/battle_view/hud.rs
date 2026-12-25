@@ -18,6 +18,7 @@ use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
+use sim::equipment::Backpack;
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
@@ -1724,6 +1725,17 @@ impl Layout<'_> {
                         if let Some(shots) = unit.charge() {
                             let tint = if shots > 0 { WHITE } else { GOLD };
                             p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                        }
+                        match unit.backpack() {
+                            Backpack::MedicalPack => {
+                                let uses = unit.pack_uses();
+                                let tint = if uses > 0 { WHITE } else { MUTED };
+                                p.spawn(f.label(format!("Medical pack {uses}"), 13., tint, true));
+                            }
+                            Backpack::Jammer => {
+                                p.spawn(f.label("Jammer", 13., WHITE, true));
+                            }
+                            Backpack::None => {}
                         }
                         let load = if unit.grafted() { "" } else { " · 2× move" };
                         if let Some(patient) = battle.agent_passenger(unit.id()) {

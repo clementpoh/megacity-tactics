@@ -213,6 +213,8 @@ pub struct Civilian {
     burning: u8,
     /// Carries a pistol. A civilian never fires it (ADR 0021).
     armed: bool,
+    /// Was hurt and then treated from a field medical pack.
+    treated: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -235,6 +237,7 @@ impl Civilian {
             carrier: None,
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
+            treated: false,
             armed: false,
         }
     }
@@ -516,9 +519,14 @@ impl Crowd {
     /// Every civilian on the map who can see a horror event, within sight range
     /// (`fog::sees`), becomes a witness. A bystander who was staying put starts fleeing
     /// to an exit (ADR 0008, review); the press stays to film.
-    pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos]) {
+    /// A camera near one of `jammers` films nothing, so its crew are not witnesses yet
+    /// (ADR 0024).
+    pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos], jammers: &[GridPos]) {
         for c in &mut self.present {
             if c.down().is_some() || c.awareness != Awareness::Unaware {
+                continue;
+            }
+            if c.role == Role::Press && crate::battle::is_jammed(jammers, c.pos) {
                 continue;
             }
             if let Some(h) = horrors.iter().find(|h| sees(grid, c.pos, **h)) {

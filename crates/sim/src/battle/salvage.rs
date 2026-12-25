@@ -13,7 +13,8 @@ pub struct Dropped {
     pub at: GridPos,
     /// As the stores count it (`Item::stored`).
     pub item: Item,
-    /// What a suit still stops, or the shots left in a cell carbine. Zero for the rest.
+    /// What a suit still stops, the shots left in a cell carbine or the
+    /// treatments left in a medical pack. Zero for the rest.
     pub points: u16,
 }
 
@@ -60,6 +61,7 @@ impl Unit {
             .map(|item| match item {
                 Item::Armour(_) => (item, self.armour),
                 Item::Main(_) => (item, self.charge.map_or(0, u16::from)),
+                Item::Backpack(_) => (item, self.pack_uses.into()),
                 _ => (item.stored(), 0),
             })
             .collect()
@@ -87,6 +89,10 @@ impl Unit {
             Item::Belt(pouch, kind) => {
                 self.belt[pouch as usize] = kind;
                 0
+            }
+            Item::Backpack(_) => {
+                let uses = u8::try_from(points).unwrap_or(u8::MAX);
+                std::mem::replace(&mut self.pack_uses, uses).into()
             }
         };
         self.loadout = Some(kit);

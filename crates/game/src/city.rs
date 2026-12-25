@@ -126,7 +126,10 @@ impl Plugin for CityPlugin {
             app.add_systems(Startup, view::build)
                 .add_systems(
                     Update,
-                    (office::update, office::activity::animate, view::dusk),
+                    (
+                        (office::update, office::activity::animate).chain(),
+                        view::dusk,
+                    ),
                 )
                 .add_systems(Update, wards::dress.run_if(day::settled))
                 .add_systems(
@@ -613,7 +616,7 @@ fn city_keys(
                         }
                     }
                 } else if next || previous {
-                    let count = office::VIEWS;
+                    let count = office::views(&city.campaign);
                     selection.office =
                         OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
                 }
@@ -1893,7 +1896,7 @@ mod tests {
             let before = app.world().resource::<CityLayer>().campaign.clone();
             click(&mut app, Action::Office);
             click(&mut app, Action::Rooms);
-            for _ in 0..office::VIEWS {
+            for _ in 0..office::views(&before) {
                 if hud_text(&mut app).iter().any(|text| text.starts_with(room)) {
                     break;
                 }
@@ -2574,7 +2577,8 @@ mod tests {
         click(&mut app, Action::Rooms);
         assert!(drawn(&mut app).is_empty(), "the overview is no one room");
         let mut tour = Vec::new();
-        for _ in 1..office::VIEWS {
+        let views = office::views(&app.world().resource::<CityLayer>().campaign);
+        for _ in 1..views {
             click(&mut app, Action::Next);
             let shown = drawn(&mut app);
             assert_eq!(shown.len(), 1, "{shown:?}");
@@ -2584,7 +2588,7 @@ mod tests {
         tour.sort();
         assert_eq!(ledger, tour);
         tour.dedup();
-        assert_eq!(tour.len(), office::VIEWS - 1);
+        assert_eq!(tour.len(), views - 1);
     }
 
     #[test]
@@ -4069,6 +4073,38 @@ mod tests {
         assert_eq!(city.campaign.headquarters().bay(1, 0), Some(Workshop));
         let mut restored = city_app();
         crate::saves::install(&mut restored, path).unwrap();
+        assert_eq!(
+            restored.world().resource::<CityLayer>().campaign,
+            city.campaign
+        );
+
+        restored.update();
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Rooms);
+        click(&mut restored, Action::Previous);
+        assert!(
+            hud_text(&mut restored)
+                .iter()
+                .any(|t| t.contains("Bay 3   ·   Empty"))
+        );
+        click(&mut restored, Action::Next);
+        assert_eq!(
+            restored.world().resource::<Selection>().office,
+            OfficePage::Rooms(0)
+        );
+        for _ in 0..3 {
+            click(&mut restored, Action::Previous);
+        }
+        assert!(
+            hud_text(&mut restored)
+                .iter()
+                .any(|t| t.contains("Bay 1   ·   Workshop"))
+        );
+        click(&mut restored, Action::Visit);
+        assert_eq!(
+            restored.world().resource::<Selection>().office,
+            OfficePage::Roster
+        );
         assert_eq!(
             restored.world().resource::<CityLayer>().campaign,
             city.campaign
