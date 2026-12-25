@@ -78,3 +78,9 @@ After filing B42, deliver one [ward report](../design/opening-chapter.md#the-ret
 Offer [the hospital evacuation](../design/opening-chapter.md#the-early-ward) after the ward report regardless of laboratory progress. Use a confirmed returnee or the separate porter. Let the nurse count towards the evacuation. Preserve each patient's outcome, the door record and custody independently of success. Amarant gains custody only by a visit to its desk. Award +2 standing once if any patients actually reach safety. Keep Tomas outside this incident.
 
 Journal 28 defers the call until after earlier recorded dispatches and records screening. Tactical recording 27 stores the ward patient and replays movement and station visits through battle commands.
+
+## Civilian care
+
+After screening, start ordinary care for trauma, monitoring for exposure and isolation for an active link. Only a linked evacuee can receive [suppression therapy](../design/research.md#suppression-therapy). Leave care with the chosen custodian. Patients are outside the captive system. Neither screening nor therapy resolves the [changed worker](0054-changed-worker.md) or applies to agents.
+
+For the prototype, one HQ order pays 10 funds for care. After one city day the patient stabilises under continuing supervision. Staff maintain therapy without repeat orders. The original diagnosis, custody and isolation persist. Permanent reclamation remains future work. Campaign journal 66 records the order. The tactical recording format is unchanged.

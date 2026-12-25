@@ -43,12 +43,16 @@ pub(crate) fn outcome(r: Report) -> String {
     )
 }
 
-pub(crate) fn record(r: Report) -> String {
-    let log = if r.ward.checked {
+pub(crate) fn door_log(r: Report) -> &'static str {
+    if r.ward.checked {
         "06:42 · Call from inside"
     } else {
         "Door unchecked"
-    };
+    }
+}
+
+pub(crate) fn record(r: Report) -> String {
+    let log = door_log(r);
     let care = if r.recovered() == 0 {
         "No patients for screening".into()
     } else if r.ward.transfer {

@@ -130,6 +130,8 @@ pub enum Clue {
     VatbornTissue,
     /// The Early Ward's patients.
     Screening,
+    /// A patient describes the sound beyond the sealed door.
+    WardAccount,
     /// The founding-era records stack below the house.
     RecordsStack,
 }
@@ -141,7 +143,7 @@ impl Clue {
     }
 
     /// Evidence that the campaign's other files already hold. Nothing here is stored twice.
-    pub const FILED: [Self; 8] = [
+    pub const FILED: [Self; 9] = [
         Self::Study(Project::WindowAutopsy),
         Self::Study(Project::SiltSample),
         Self::Study(Project::PlateGraft),
@@ -149,6 +151,7 @@ impl Clue {
         Self::LiveStoker,
         Self::VatbornTissue,
         Self::Screening,
+        Self::WardAccount,
         Self::RecordsStack,
     ];
 
@@ -162,6 +165,7 @@ impl Clue {
                 Thread::Hunger
             }
             Self::LiveStoker => Thread::Demand,
+            Self::WardAccount => Thread::Sound,
             Self::RecordsStack => Thread::Term,
             Self::Study(_) => return None,
         })
@@ -177,6 +181,7 @@ impl Clue {
             Self::LiveStoker => "live-stoker".into(),
             Self::VatbornTissue => "vatborn-tissue".into(),
             Self::Screening => "screening".into(),
+            Self::WardAccount => "ward-account".into(),
             Self::RecordsStack => "records-stack".into(),
         }
     }
