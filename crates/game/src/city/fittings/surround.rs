@@ -103,6 +103,8 @@ pub(crate) fn show_surround(
     let mat = match site.area().architecture() {
         Works if site.area() == Area::Tunnels => palette.vault(),
         Civic if site.floor() < 0 => palette.vault(),
+        Works if site.area() == Area::Reservoir => palette.piece(Skin::Marble),
+        Works if site.area() == Area::Treatment => palette.piece(Skin::Porcelain),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
         Garden | Arcade if matches!(site.area(), Area::Hospital | Area::Market) => {
@@ -497,7 +499,7 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
     if matches!(
         site.area(),
-        Area::Residence | Area::Hospital | Area::Factory
+        Area::Residence | Area::Hospital | Area::Factory | Area::Reservoir | Area::Treatment
     ) {
         residence::skyline(high);
     } else if site.area() == Area::Market {
@@ -556,6 +558,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if matches!(site.area(), Area::Reservoir | Area::Treatment) {
+                waterworks::bay(base, high, p, site.area());
             } else if site.area() == Area::Factory {
                 factory::bay(base, high, p, j);
             } else if site.area() == Area::Hospital {

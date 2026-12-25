@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T05:34:37+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/waterworks/treatment.txt",
+  "prompt_sha256": "8963a2f4471806008b884684ca8bbba54c9b13e0ff20452cdd59c4b108f3b751",
+  "prompt": "Use: A companion painting to the supplied water conservancy scene, in the filtration hall on a higher floor. Keep the same world, light and gouache technique.\nScene: At the working end of the conservancy the rhythm is vertical. Slim ribbed teal filter vessels in groups of three, with dark green tapering shoulders, ivory collars and copper pipes that rise to a common horizontal header. Each group stands under a square bay of tall frosted windows. A green glazed tile floor has a long dark emerald drain with two narrow copper borders. Open water channels in parallel rows. A high narrow iron gallery with brass handrails crosses the far end of the room. In the near foreground a compact enamel tray holds exactly four matching sea-green sample bottles with paper labels and copper-coloured caps. White paper seals across their caps. A single attendant far away, barely visible behind the tall drums.\nComposition: Slightly elevated three-quarter view across the tray and down the repeating banks of three towers. A pool of warm window light isolates the samples from the rhythm of the filters. Symmetry just disturbed by one unattended bicycle beside a distant lift.\nFinish: A single hand-painted architectural gouache illustration. Quiet midcentury industrial optimism. Broad shapes in blue-green, copper rust, cream and inky navy. Fine highlights along glazed edges. The room is square and functional with a flat roof.\nExclude: Arches, big dials, letters, words, digits, logos, hazard signs, signatures, watermarks, interface, borders, collage, photographic rendering.\nOutput: One wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/waterworks/reservoir-v1-agy.jpg",
+      "role": "appearance reference for the waterworks and gouache technique",
+      "sha256": "dfc951ee17437ebbe1a7157b4d204ed887cdb50d7510809e7694109f14b53fda",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3c5649d60cbb4e99d7fa932384247e70a2bbd65",
+    "branch": "codex/waterworks-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/waterworks/treatment-v1-agy.jpg",
+    "sha256": "ce3f8f6051e0cbe9cb2517568b557b2a5f7d6bda1250531696a84dc65737eb41",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "80274f0e-23a8-492c-be91-8e9b48fba21f",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/80274f0e-23a8-492c-be91-8e9b48fba21f/filtration_hall_v1_1798176919189.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/80274f0e-23a8-492c-be91-8e9b48fba21f/filtration_hall_v1_1798176919189.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

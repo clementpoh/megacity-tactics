@@ -27,6 +27,8 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `waterworks-live` for all four wings, `reservoir` or `treatment` for details.
+//! Append `-line` to either detail mode for a short film.
 //! Use `factory-live` for both wings, `factory` for fixed views or `factory-line` for the film.
 //! Use `ward` for East Ward close views, `ward-live` for the rescue and `ward-rounds` for the film.
 //! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
@@ -48,8 +50,6 @@ mod caisson;
 mod catalogue;
 #[path = "calyx_landmarks_check/exhibits.rs"]
 mod exhibits;
-#[path = "calyx_landmarks_check/factory.rs"]
-mod factory;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
 #[path = "calyx_landmarks_check/market.rs"]
@@ -68,6 +68,8 @@ mod vigil;
 mod ward;
 #[path = "calyx_landmarks_check/wards.rs"]
 mod wards;
+#[path = "calyx_landmarks_check/works.rs"]
+mod works;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -123,8 +125,8 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
-    if matches!(mode.as_deref(), Some("factory" | "factory-line")) {
-        factory::setup(&mut app, mode.as_deref() == Some("factory-line"));
+    if let Some((area, film)) = mode.as_deref().and_then(works::study) {
+        works::setup(&mut app, area, film);
         app.run();
         return;
     }
@@ -231,6 +233,7 @@ fn main() {
         Some(
             "pax"
                 | "factory-live"
+                | "waterworks-live"
                 | "caisson-live"
                 | "market-live"
                 | "residence-live"
@@ -251,15 +254,8 @@ fn main() {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
         let finishes = mode.as_deref() == Some("finishes");
-        let plans = if mode.as_deref() == Some("factory-live") {
-            let plan = factory::plan();
-            plan.location
-                .building()
-                .locations()
-                .filter(|site| site.area() == plan.location.area())
-                .map(|location| sim::city::MissionPlan { location, ..plan })
-                .collect()
-        } else if finishes {
+        let works = matches!(mode.as_deref(), Some("factory-live" | "waterworks-live"));
+        let plans = if finishes {
             use sim::sites::Area::*;
             megacity_tactics::playtest::areas()
                 .filter(|p| {
@@ -281,8 +277,16 @@ fn main() {
                     )
                 })
                 .collect()
-        } else if floors || readability {
+        } else if floors || readability || works {
             megacity_tactics::playtest::areas()
+                .filter(|p| match mode.as_deref() {
+                    Some("factory-live") => p.location.area() == sim::sites::Area::Factory,
+                    Some("waterworks-live") => matches!(
+                        p.location.area(),
+                        sim::sites::Area::Reservoir | sim::sites::Area::Treatment
+                    ),
+                    _ => true,
+                })
                 .flat_map(|plan| {
                     plan.location
                         .building()
@@ -333,7 +337,7 @@ fn main() {
             plans,
             finishes,
             floors,
-            cutaways: readability || matches!(mode.as_deref(), Some("cutaways" | "factory-live")),
+            cutaways: readability || works || mode.as_deref() == Some("cutaways"),
         });
         app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
             .add_systems(
