@@ -17,7 +17,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has five drawers: creatures, the field manual, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has seven drawers: creatures, the field manual, weapons, armour and kit, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -37,7 +37,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 | Drawer | Articles | Live line |
 | --- | --- | --- |
-| Field manual | Action points · Shooting and cover · Bystanders (beside the carbine and hazard cards) | None |
+| Field manual | Action points · Shooting and cover · Bystanders (beside the hazard cards) | None |
 | The Bureau | Assurance · Agents and wounds · Contracts · Filing a report · Standing · Heat, secrecy and spread | Funds and secrecy today |
 | Factions | All nine, each with its crest | Standing with the Bureau, and whether they ask it in |
 | The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
@@ -46,12 +46,21 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 - **Prose has no digits,** like the cards. Numbers sit in the lines below it, built from the constants the rules use.
 - **Accounts disagree.** Many pages end with two short quotes from named people who do not agree, following [Accounts that disagree](../narrative/story.md#accounts-that-disagree). The page never says which to believe. They are only about people, places and what a creature is. None is about a rule, a number or how to fight something. The quotes are drafts for Clement to review.
 
+## Equipment
+
+**Built 2026-12-25.** Every item has a page, 26 in all: 10 weapons in one drawer, and 16 pieces of armour and kit in the other.
+
+- **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle.
+- **The page says what the equipment screen says:** the same numbers, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
+- **An item that waits for research has no page** and is not hinted at. When it arrives it is marked as new, here and on its equipment card, and looking at either one clears both marks. If the Bureau loses its only captured suit before it can make one, the page goes with the card.
+- **Empty slots have no page.**
+
 ## Pictures
 
-Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, and a test fails if one is missing, shared or unused.
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) use their equipment picture. A test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
-- The carbine and the seven hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. [Pictures still to paint](../../../art/catalogue/README.md) lists them, and a test keeps that list complete.
+- The seven hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. [Pictures still to paint](../../../art/catalogue/README.md) lists them, and a test keeps that list complete.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears

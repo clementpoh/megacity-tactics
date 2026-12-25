@@ -8,7 +8,6 @@ To replace one, paint and pick it as described in [Making one](../concepts/READM
 
 | Page | Stand-in | What the painting should show |
 | --- | --- | --- |
-| Carbine | `carbine.jpg` | The issued carbine in side view, ivory enamel over blue-grey housing |
 | Water | `water.jpg` | A burst main spreading across pale paving |
 | Live water | `live-water.jpg` | The same flood with a cut cable in it, clearly dangerous at a glance |
 | Fire | `fire.jpg` | A gas line burning beside timber stalls |
@@ -21,7 +20,7 @@ To replace one, paint and pick it as described in [Making one](../concepts/READM
 
 ## Borrowed painting
 
-These have art, but it was painted for something else. They matter less than the eight above.
+These have art, but it was painted for something else. They matter less than the seven above.
 
 | Page | Borrows | A better subject |
 | --- | --- | --- |

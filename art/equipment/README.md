@@ -8,7 +8,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 
 | Painting | Holds |
 | --- | --- |
-| [Guns](guns-v1-agy.jpg) | Carbine, marksman rifle, pistol, suppressed pistol. The carbine follows [its model in the game](../catalogue/carbine.jpg) |
+| [Guns](guns-v1-agy.jpg) | Carbine, marksman rifle, pistol, suppressed pistol. The carbine follows [its model in the game](carbine-model.jpg) |
 | [Kit](kit-v1-agy.jpg) | Knife, stun baton, and the steam canister and breaching charge for the belt. Its four guns were replaced, because they looked like real ones |
 | [Cell carbine and field stim](cells-v1-local.png) | Stand-ins. The carbine painting with a cell in place of its magazine, and an injector drawn to match. Not painted |
 | [The open range](range-v1-local.png) | Stand-ins for the [nine items that every faction sells](../../docs/design/gear-range.md): shotgun, hammer, loudhailer, coat, foam, flash, decoy, spare cell and tonic. Drawn as [vectors](range-v1-local.svg), not painted |
@@ -22,7 +22,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 
 ## Daybook pages
 
-A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). No item but the carbine has a page yet. To use one, add its square to `CROPS` in `scripts/crop_catalogue.py` in the same change as its page, because a test refuses a picture that no page shows.
+A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). **Not used yet.** Every item has a page since 2026-12-25, and it shows the picture from the equipment screen, so an item looks the same everywhere. Only 9 of the 26 items have a square here, because the work shirt has no page. To change to these, paint the rest first, then add the squares to `CROPS` in `scripts/crop_catalogue.py` and name them in `Topic::picture`.
 
 | Painting | Top row | Bottom row |
 | --- | --- | --- |
@@ -35,5 +35,5 @@ The free plan's image quota ran out on 2026-12-24. The prompts are ready to run.
 
 - **[Cell carbine and field stim](cells.txt),** with [the guns](guns-v1-agy.jpg) and [the kit](kit-v1-agy.jpg) as references. Replace `cells-v1-local.png` in the script with the new sheet. The figures show the plain carbine for both guns until it has figures of its own.
 - **[The open range](range.txt),** with [the guns](guns-v1-agy.jpg) and [the kit](kit-v1-agy.jpg) as references and [the stand-ins](range-v1-local.png) for the layout. Replace `range-v1-local.png` in the script. The shotgun and the coat also need figures of their own: the shotgun borrows the carbine's row.
-- **[Four guns for the Daybook](daybook-guns.txt),** with [the guns](guns-v1-agy.jpg) as the appearance reference and [the Pump Street scale](../concepts/pump-street/scale-v1-agy.jpg) as the painting style. The first one replaces the [carbine's stand-in](../catalogue/README.md#no-painting).
+- **[Four guns for the Daybook](daybook-guns.txt),** with [the guns](guns-v1-agy.jpg) as the appearance reference and [the Pump Street scale](../concepts/pump-street/scale-v1-agy.jpg) as the painting style.
 - **[The carbine figures again](figures-carbine.txt),** with [the first try](figures-v1-agy.jpg) as the sheet to edit and [the cropped carbine](carbine-crop-v1-local.png) as the gun. The vest, plate and bulwark figures hold a carbine with a telescope that the real one does not have. Put the new sheet first in `FIGURES` in the script.

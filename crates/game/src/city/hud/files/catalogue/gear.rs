@@ -1,0 +1,188 @@
+//! The Daybook's pages about equipment. A page shows the picture, the maker and the numbers
+//! that the equipment screen shows. Only the sentence is written here.
+use super::super::loadout::{cell_shots, effect, facts};
+use super::*;
+use sim::{
+    city::Supply,
+    equipment::{Armour, Backpack, Belt, MainWeapon, Pouch, Secondary},
+};
+
+/// Every item with a page of its own. The carbine has a card, and an empty slot has nothing
+/// to say. A belt item fits either pouch, so the first stands for both.
+pub(super) fn all() -> impl Iterator<Item = Item> {
+    Item::all().filter(|&item| {
+        !item.is_empty()
+            && item != Item::Main(MainWeapon::Carbine)
+            && !matches!(item, Item::Belt(Pouch::Second, _))
+    })
+}
+
+/// The pages the campaign has. An item that waits for research is not hinted at.
+pub(super) fn listed(c: &Campaign) -> impl Iterator<Item = Item> {
+    all().filter(|&item| !matches!(c.supply(item), Supply::Locked(_)))
+}
+
+pub(super) fn drawer(item: Item) -> Drawer {
+    match item {
+        Item::Main(_) | Item::Secondary(_) => Drawer::Weapons,
+        Item::Armour(_) | Item::Belt(..) | Item::Backpack(_) => Drawer::Kit,
+    }
+}
+
+/// No digits: every number comes from the rules.
+pub(super) fn description(item: Item) -> &'static str {
+    match item {
+        Item::Main(MainWeapon::Carbine) => super::description(Card::Carbine),
+        Item::Main(MainWeapon::MarksmanRifle) => {
+            "For whoever has the long view and the patience. It is no help in a stairwell."
+        }
+        Item::Main(MainWeapon::CellCarbine) => {
+            "It puts current where the bullet goes. Look at the floor before you fire."
+        }
+        Item::Main(MainWeapon::Shotgun) => {
+            "Made for one room at a time. Close up, it moves people."
+        }
+        Item::Secondary(Secondary::Knife) => {
+            "Quiet, cheap and issued to everyone. You have to be standing next to them."
+        }
+        Item::Secondary(Secondary::Baton) => "For people you would rather ask questions of.",
+        Item::Secondary(Secondary::Pistol) => {
+            "Something to fall back on when the main weapon is wrong for the room."
+        }
+        Item::Secondary(Secondary::SuppressedPistol) => {
+            "The street outside does not hear it. The next room still might."
+        }
+        Item::Secondary(Secondary::Hammer) => {
+            "Caisson crews open walls with it. People are not what it is for."
+        }
+        Item::Secondary(Secondary::Loudhailer) => {
+            "Senate issue, for crowd safety. People walk to an exit when they are told firmly. Everyone else hears it too."
+        }
+        Item::Armour(Armour::None) | Item::Belt(_, Belt::None) | Item::Backpack(Backpack::None) => {
+            ""
+        }
+        Item::Armour(Armour::Vest) => "Ivory plates over blue cloth. Every agent has one.",
+        Item::Armour(Armour::Plate) => {
+            "It stops more and it weighs more. Allow extra time to get anywhere."
+        }
+        Item::Armour(Armour::Composite) => {
+            "Our own work. It stops more than the vest and slows nobody down."
+        }
+        Item::Armour(Armour::SealedSuit) => {
+            "For flooded floors with a cable in them. Check the seals before you go in, not after."
+        }
+        Item::Armour(Armour::BulwarkPlate) => {
+            "Cut to the pattern of the plates we took off a Bulwark. It is lighter than it has any right to be."
+        }
+        Item::Armour(Armour::WatchersCoat) => {
+            "Skyward makes them for the night watch. Some things are slower to notice whoever is wearing one."
+        }
+        Item::Belt(_, Belt::SteamCanister) => {
+            "A white wall when you need one. It hides both sides."
+        }
+        Item::Belt(_, Belt::BreachingCharge) => {
+            "Set it, step back and wait. It does not care who is on the other side."
+        }
+        Item::Belt(_, Belt::FieldStim) => {
+            "It puts a fallen agent back on their feet. It does nothing about why they fell."
+        }
+        Item::Belt(_, Belt::FoamCanister) => {
+            "Watershed’s answer to a fire, in a size you can throw."
+        }
+        Item::Belt(_, Belt::FlashCanister) => {
+            "Whoever throws it looks away. Tell the others to do the same."
+        }
+        Item::Belt(_, Belt::DecoySpeaker) => {
+            "It plays gunfire from somewhere you are not. A guard with a post will look, and stay."
+        }
+        Item::Belt(_, Belt::SpareCell) => "It fits the cell carbine and nothing else.",
+        Item::Belt(_, Belt::Tonic) => {
+            "House Amarant calls it a restorative. The bill comes when the turn ends."
+        }
+        Item::Backpack(Backpack::MedicalPack) => {
+            "For anyone hurt and still standing. The injury stays in the report."
+        }
+        Item::Backpack(Backpack::Jammer) => {
+            "Panorama sells the cameras, and also this. The crew films again once you walk away."
+        }
+    }
+}
+
+/// What it does, then who makes it and how many the Bureau has.
+pub(super) fn lines(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
+    let mut lines = match item {
+        Item::Main(main) if main.weapon().electric => {
+            let mut lines = facts(item);
+            lines.push(("Its cell", cell_shots(c)));
+            lines
+        }
+        Item::Main(_)
+        | Item::Armour(_)
+        | Item::Secondary(Secondary::Knife | Secondary::Pistol | Secondary::SuppressedPistol) => {
+            facts(item)
+        }
+        // These do a job of their own, which a table of damage and range leaves out.
+        Item::Secondary(_) | Item::Belt(..) | Item::Backpack(_) => {
+            vec![("In use", effect(c, item))]
+        }
+    };
+    lines.extend(stock(c, item));
+    lines
+}
+
+/// The maker, and what is left to issue today.
+pub(super) fn stock(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
+    let maker = c.maker(item).map(|maker| ("Made by", maker.name().into()));
+    let stores = match c.supply(item) {
+        Supply::Locked(_) => None,
+        Supply::Unlimited => Some("As many as we need".to_owned()),
+        Supply::Limited { owned: 0, .. } => Some("None yet".into()),
+        Supply::Limited { free, owned } => Some(format!("{free} of {owned}")),
+    };
+    let stores = stores.map(|text| ("In stores", text));
+    maker.into_iter().chain(stores).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_item_has_a_page_with_its_maker_and_its_stock() {
+        let (c, _) = Campaign::prototype();
+        let pages: Vec<_> = all().map(Topic::Item).collect();
+        for item in Item::all().filter(|item| !item.is_empty()) {
+            assert!(!description(item).is_empty(), "{item:?}");
+            let paged = item == Item::Main(MainWeapon::Carbine)
+                || pages
+                    .iter()
+                    .any(|page| page.item().map(Item::stored) == Some(item.stored()));
+            assert!(paged, "{item:?}");
+        }
+        assert_eq!(
+            Topic::Card(Card::Carbine).item(),
+            Some(Item::Main(MainWeapon::Carbine))
+        );
+        let vest = lines(&c, Item::Armour(Armour::Vest));
+        assert!(vest.contains(&("In stores", "As many as we need".into())));
+        let plate = lines(&c, Item::Armour(Armour::Plate));
+        assert!(plate.contains(&("In stores", "1 of 1".into())));
+        let coat = lines(&c, Item::Armour(Armour::WatchersCoat));
+        assert!(coat.contains(&("In stores", "None yet".into())));
+        assert!(plate.contains(&("Made by", "Caisson Syndicate".into())));
+    }
+
+    #[test]
+    fn an_item_that_waits_for_research_has_no_page() {
+        let (c, _) = Campaign::prototype();
+        let waiting: Vec<_> = all()
+            .filter(|item| !listed(&c).any(|i| i == *item))
+            .collect();
+        let invented = [Armour::Composite, Armour::SealedSuit, Armour::BulwarkPlate];
+        assert_eq!(waiting, invented.map(Item::Armour));
+        // One mark for both places: looking at the card reads the page.
+        let mut looked = Bookmarks::default();
+        looked.look_at(waiting[0]);
+        assert!(looked.0.contains_key(&Topic::Item(waiting[0]).key()));
+    }
+}

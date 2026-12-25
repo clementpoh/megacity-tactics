@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the Catalogue's pictures from the reviewed concept paintings (Pillow).
 
-The carbine and the hazards have no painting yet. Their stills in art/catalogue come from
+The hazards have no painting yet. Their stills in art/catalogue come from
 `cargo run --example calyx_landmarks_check -- <dir> 1000 1000 exhibits`, and with `spills`
 in its place for fire, steam, oil, gas and foam. vigil.png there is the VIGIL mark from
 art/ui/crests.svg.
@@ -22,7 +22,6 @@ CROPS = [
     ("stoker", "concepts/creatures/stoker-states-v1-agy.jpg", 0.008, 0.115, 0.335),
     ("bulwark", "concepts/creatures/bulwark-gold-v1-local.png", 0.07, 0.015, 0.545),
     ("vatborn", "concepts/creatures/vatborn-v1-agy.jpg", 0.635, 0.095, 0.415),
-    ("carbine", "catalogue/carbine.jpg", 0.11, 0.02, 0.76),
     ("water", "catalogue/water.jpg", 0.0, 0.15, 0.85),
     ("live-water", "catalogue/live-water.jpg", 0.10, 0.20, 0.80),
     ("fire", "catalogue/fire.jpg", 0.05, 0.15, 0.85),

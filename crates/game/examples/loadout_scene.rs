@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|range|market|battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|daybook|range|market|battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -130,7 +130,7 @@ fn main() {
     let mode = args.next().unwrap_or_else(|| "city".into());
     let city = matches!(
         mode.as_str(),
-        "city" | "packs" | "kits" | "range" | "market"
+        "city" | "packs" | "kits" | "daybook" | "range" | "market"
     );
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
@@ -151,7 +151,7 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" | "kits" | "range" | "market" => prototype_state(),
+            "city" | "packs" | "kits" | "daybook" | "range" | "market" => prototype_state(),
             "gadgets" => gadgets(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
@@ -167,7 +167,14 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        if mode == "kits" {
+        if mode == "daybook" {
+            app.add_systems(
+                PreUpdate,
+                drive_daybook
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "kits" {
             app.add_systems(
                 PreUpdate,
                 drive_kits
@@ -605,6 +612,44 @@ fn drive_gadgets(
     if *frame == 65 {
         mouse.press(MouseButton::Right);
     }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The Daybook's pages about equipment, from the end of the kit back to the carbine.
+fn drive_daybook(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    time: Res<Time<Real>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    // The map flies in first, in real time.
+    if time.elapsed_secs() < 8. {
+        return;
+    }
+    *frame += 1;
+    // Headquarters, its last room, and the book on the desk there.
+    let mut steps = vec![
+        (KeyB, None),
+        (Enter, None),
+        (ArrowLeft, Some("0-desk")),
+        (Enter, Some("0-open")),
+    ];
+    const PAGES: [&str; 23] = [
+        "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10", "p11", "p12", "p13",
+        "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23",
+    ];
+    steps.extend(PAGES.map(|page| (ArrowLeft, Some(page))));
     if play(
         *frame,
         &steps,
