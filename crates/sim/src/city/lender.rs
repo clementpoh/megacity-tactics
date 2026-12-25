@@ -54,7 +54,7 @@ impl Trace {
 
 /// What the Bureau did with the proof. It is final.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Verdict {
+pub enum LenderVerdict {
     Publish,
     /// Let the Founders' Reserve close the collections desk quietly.
     Reserve,
@@ -62,7 +62,7 @@ pub enum Verdict {
     Keep,
 }
 
-impl Verdict {
+impl LenderVerdict {
     pub const ALL: [Self; 3] = [Self::Publish, Self::Reserve, Self::Keep];
 
     /// A fixed name for saves.
@@ -83,7 +83,7 @@ impl Verdict {
 pub(super) struct Lender {
     loan: Option<Loan>,
     traces: BTreeSet<Trace>,
-    verdict: Option<Verdict>,
+    verdict: Option<LenderVerdict>,
     /// Whether a kept secret has come out.
     out: bool,
     /// Whether the Tallymen are coming to the next case about a missed day.
@@ -106,7 +106,7 @@ impl Campaign {
         self.lender.traces.len() >= PROOF
     }
 
-    pub fn lender_verdict(&self) -> Option<Verdict> {
+    pub fn lender_verdict(&self) -> Option<LenderVerdict> {
         self.lender.verdict
     }
 
@@ -131,7 +131,7 @@ impl Campaign {
 
     /// Whether Evenhand still does business with the Bureau.
     pub fn lender_open(&self) -> bool {
-        matches!(self.lender.verdict, None | Some(Verdict::Reserve))
+        matches!(self.lender.verdict, None | Some(LenderVerdict::Reserve))
     }
 
     pub fn can_borrow(&self) -> Result<(), CityError> {
@@ -170,7 +170,7 @@ impl Campaign {
     }
 
     /// Use the proof. It happens at once and cannot be undone.
-    pub fn settle_lender(&mut self, verdict: Verdict) -> Result<(), CityError> {
+    pub fn settle_lender(&mut self, verdict: LenderVerdict) -> Result<(), CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
@@ -180,7 +180,7 @@ impl Campaign {
         self.lender.verdict = Some(verdict);
         self.lender.calling = false;
         match verdict {
-            Verdict::Publish => {
+            LenderVerdict::Publish => {
                 // The Reserve winds the lender up, and calls in what is owed to it.
                 if let Some(loan) = self.lender.loan.take() {
                     self.funding = self.funding.saturating_sub(loan.owed);
@@ -189,11 +189,11 @@ impl Campaign {
                 self.add_standing(CAISSON, PUBLISHED_STANDING);
                 self.add_standing(RESERVE, BLAMED_STANDING);
             }
-            Verdict::Reserve => {
+            LenderVerdict::Reserve => {
                 self.funding = self.funding.saturating_add(HUSH_FUNDS);
                 self.add_standing(RESERVE, HUSH_STANDING);
             }
-            Verdict::Keep => {
+            LenderVerdict::Keep => {
                 self.lender.loan = None;
                 self.lender.truce = self.day().saturating_add(TRUCE_DAYS);
             }
@@ -205,9 +205,9 @@ impl Campaign {
     /// Who pays the Tallymen today, which decides how often they turn up.
     pub(super) fn tallymen_backing(&self) -> Backing {
         match self.lender.verdict {
-            Some(Verdict::Publish) => Backing::Broke,
-            Some(Verdict::Keep) if self.lender.out => Backing::Broke,
-            Some(Verdict::Reserve) => Backing::Nobody,
+            Some(LenderVerdict::Publish) => Backing::Broke,
+            Some(LenderVerdict::Keep) if self.lender.out => Backing::Broke,
+            Some(LenderVerdict::Reserve) => Backing::Nobody,
             _ if self.truce_days().is_some() => Backing::Truce,
             _ => Backing::Lender,
         }
@@ -290,7 +290,7 @@ impl Campaign {
 
     /// An exposé brings out what the Bureau kept to itself.
     pub(super) fn secret_out(&mut self, events: &mut Vec<CityEvent>) {
-        if self.lender.verdict != Some(Verdict::Keep) || self.lender.out {
+        if self.lender.verdict != Some(LenderVerdict::Keep) || self.lender.out {
             return;
         }
         self.lender.out = true;
@@ -318,7 +318,10 @@ mod tests {
         c.lender_trace(Trace::Ledger, &mut news);
         c.lender_trace(Trace::Ledger, &mut news);
         assert!(!c.lender_proven());
-        assert_eq!(c.settle_lender(Verdict::Keep), Err(CityError::NoVerdict));
+        assert_eq!(
+            c.settle_lender(LenderVerdict::Keep),
+            Err(CityError::NoVerdict)
+        );
         c.lender_trace(Trace::Family, &mut news);
         assert_eq!(
             news,
@@ -411,7 +414,7 @@ mod tests {
         };
         let moved = |a: &Campaign, f| a.standing(f) - c.standing(f);
 
-        let published = after(Verdict::Publish);
+        let published = after(LenderVerdict::Publish);
         assert_eq!(published.funding(), c.funding() - REPAYMENT);
         assert_eq!(published.loan(), None);
         assert_eq!(moved(&published, PANORAMA), PUBLISHED_STANDING);
@@ -419,7 +422,7 @@ mod tests {
         assert_eq!(moved(&published, RESERVE), BLAMED_STANDING);
         assert_eq!(published.tallymen_backing(), Backing::Broke);
 
-        let quiet = after(Verdict::Reserve);
+        let quiet = after(LenderVerdict::Reserve);
         assert_eq!(quiet.funding(), c.funding() + HUSH_FUNDS);
         assert_eq!(quiet.loan(), c.loan(), "the loan still stands");
         assert_eq!(moved(&quiet, RESERVE), HUSH_STANDING);
@@ -436,7 +439,7 @@ mod tests {
         )));
         assert!(!late.debt_called_in());
 
-        let kept = after(Verdict::Keep);
+        let kept = after(LenderVerdict::Keep);
         assert_eq!((kept.funding(), kept.loan()), (c.funding(), None));
         assert_eq!(kept.truce_days(), Some(TRUCE_DAYS));
         assert_eq!(kept.tallymen_backing(), Backing::Truce);
@@ -449,7 +452,7 @@ mod tests {
         let mut c = proven();
         c.secret_out(&mut news);
         assert!(news.is_empty(), "nothing was hidden");
-        c.settle_lender(Verdict::Keep).unwrap();
+        c.settle_lender(LenderVerdict::Keep).unwrap();
         let before = c.clone();
         c.secret_out(&mut news);
         c.secret_out(&mut news);

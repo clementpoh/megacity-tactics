@@ -423,7 +423,7 @@ enum SavedPayment {
 pub(crate) enum Deal {
     Borrow,
     Repay,
-    Settle(sim::city::Verdict),
+    Settle(sim::city::LenderVerdict),
 }
 
 impl Deal {
@@ -447,7 +447,7 @@ impl Deal {
         match key {
             "borrow" => Some(Self::Borrow),
             "repay" => Some(Self::Repay),
-            _ => sim::city::Verdict::from_key(key).map(Self::Settle),
+            _ => sim::city::LenderVerdict::from_key(key).map(Self::Settle),
         }
     }
 }
@@ -1478,7 +1478,7 @@ mod tests {
 
     #[test]
     fn every_deal_with_the_lender_has_its_own_name_in_a_journal() {
-        let verdicts = sim::city::Verdict::ALL.map(Deal::Settle);
+        let verdicts = sim::city::LenderVerdict::ALL.map(Deal::Settle);
         let deals = [Deal::Borrow, Deal::Repay].into_iter().chain(verdicts);
         let mut names = std::collections::BTreeSet::new();
         for deal in deals {

@@ -213,7 +213,7 @@ pub(super) enum Action {
     Lender,
     Borrow,
     Repay,
-    Expose(sim::city::Verdict),
+    Expose(sim::city::LenderVerdict),
     UseStatement(sim::city::StatementId, sim::city::StatementUse),
     Returnees,
     ScreenPatients,

@@ -3110,7 +3110,7 @@ mod tests {
 
     #[test]
     fn the_proof_against_the_lender_is_decided_once_with_every_price_shown() {
-        use sim::city::Verdict;
+        use sim::city::LenderVerdict;
         let mut app = city_app();
         let c = lender_proven();
         assert!(c.lender_proven());
@@ -3123,9 +3123,9 @@ mod tests {
         for part in ["PROVEN", "Publish it", "Keep it to ourselves", "+30 funds"] {
             assert!(text.contains(part), "{part}: {text}");
         }
-        click(&mut app, Action::Expose(Verdict::Publish));
+        click(&mut app, Action::Expose(LenderVerdict::Publish));
         let after = app.world().resource::<CityLayer>().campaign.clone();
-        assert_eq!(after.lender_verdict(), Some(Verdict::Publish));
+        assert_eq!(after.lender_verdict(), Some(LenderVerdict::Publish));
         let mut buttons = app.world_mut().query::<&Action>();
         let mut left = buttons.iter(app.world());
         assert!(!left.any(|a| matches!(a, Action::Expose(_))));

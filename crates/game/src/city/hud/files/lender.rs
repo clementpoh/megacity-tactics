@@ -3,8 +3,8 @@
 use super::captives::{changes, paired};
 use super::*;
 use sim::city::{
-    CityEvent, HIDDEN_STANDING, LATE_CHARGE, LATE_DAYS, LATE_STANDING, LOAN, LOAN_DAYS, PROOF,
-    REPAYMENT, SHORT_OF_FUNDS, TRUCE_DAYS, Trace, Verdict,
+    CityEvent, HIDDEN_STANDING, LATE_CHARGE, LATE_DAYS, LATE_STANDING, LOAN, LOAN_DAYS,
+    LenderVerdict, PROOF, REPAYMENT, SHORT_OF_FUNDS, TRUCE_DAYS, Trace,
 };
 use sim::crews::Crew;
 use sim::sites::{CAISSON, PANORAMA, RESERVE, SENATE};
@@ -213,24 +213,24 @@ impl Layout {
     }
 
     fn verdicts(&self, p: &mut ChildSpawnerCommands, c: &Campaign, names: &FactionNames) {
-        for verdict in Verdict::ALL {
+        for verdict in LenderVerdict::ALL {
             let mut after = c.clone();
             if after.settle_lender(verdict).is_err() {
                 continue;
             }
             let reserve = names.name(RESERVE);
             let (label, mark, note) = match verdict {
-                Verdict::Publish => (
+                LenderVerdict::Publish => (
                     "Publish it".into(),
                     Mark::of(PANORAMA),
                     "Evenhand closes. We meet the Tallymen half as often",
                 ),
-                Verdict::Reserve => (
+                LenderVerdict::Reserve => (
                     format!("Take it to {reserve}"),
                     Mark::of(RESERVE),
                     "Evenhand still lends, but nobody collects. The Tallymen look for other clients",
                 ),
-                Verdict::Keep => (
+                LenderVerdict::Keep => (
                     "Keep it to ourselves".into(),
                     None,
                     "An exposé would show that we knew",
@@ -238,16 +238,16 @@ impl Layout {
             };
             let mut effects = changes(c, &after, names, &[PANORAMA, CAISSON, RESERVE]);
             match verdict {
-                Verdict::Keep => {
+                LenderVerdict::Keep => {
                     if c.loan().is_some() {
                         effects.push("Our loan is forgiven".into());
                     }
                     effects.push(format!("No Tallymen for {TRUCE_DAYS} days"));
                 }
-                Verdict::Publish if c.loan().is_some() => {
+                LenderVerdict::Publish if c.loan().is_some() => {
                     effects.push("Our loan is called in".into());
                 }
-                Verdict::Publish | Verdict::Reserve => {}
+                LenderVerdict::Publish | LenderVerdict::Reserve => {}
             }
             let mut lines = paired(&effects);
             lines.push(note.into());
@@ -258,19 +258,19 @@ impl Layout {
     }
 }
 
-fn settled(c: &Campaign, names: &FactionNames, verdict: Verdict) -> String {
+fn settled(c: &Campaign, names: &FactionNames, verdict: LenderVerdict) -> String {
     match verdict {
-        Verdict::Publish => {
+        LenderVerdict::Publish => {
             "We published it. Evenhand has closed, and the Tallymen find less work.".into()
         }
-        Verdict::Reserve => format!(
+        LenderVerdict::Reserve => format!(
             "{} closed the collections desk. The Tallymen now work for anyone.",
             names.name(RESERVE)
         ),
-        Verdict::Keep if c.lender_out() => {
+        LenderVerdict::Keep if c.lender_out() => {
             "We kept it to ourselves, and an exposé found out. Evenhand has closed.".into()
         }
-        Verdict::Keep => match c.truce_days() {
+        LenderVerdict::Keep => match c.truce_days() {
             Some(days) => format!(
                 "We kept it to ourselves. The Tallymen leave us alone for {}.",
                 days_text(days)
