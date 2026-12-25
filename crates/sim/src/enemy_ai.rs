@@ -26,10 +26,15 @@
 //!    cover, and shoots from there (`gunner`). They fight hand to hand only when cornered.
 //!    A drilled one keeps its last shot for Guard, and holds its lane when it only hears
 //!    the squad (ADR 0022). A Window with a gun fires from where it stands (ADR 0021).
-//! 8. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 8. A hired guard stays near its post and never chases, and walks out when its group has
+//!    lost half its people (`guards`, ADR 0053).
+//! 9. A raider with nobody in sight goes after what the raid came for, and whoever has it
+//!    runs for the street (`battle/raid.rs`, ADR 0017).
+//! 10. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
+mod guards;
 mod gunner;
 mod large;
 use crate::ap::UNITS_PER_AP;
@@ -39,6 +44,7 @@ use crate::battle::{
 use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
 use crate::path::find_path_weighted;
+pub use guards::{REACH, ROOM};
 pub use gunner::MIN_SHOT;
 
 /// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
@@ -89,6 +95,25 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     };
 
     if work.outcome().is_some() {
+        return plan;
+    }
+
+    if battle.walking_out(me_id)
+        && let Some(steps) = guards::way_out(grid, battle, me_id)
+    {
+        for to in steps {
+            if work.check(grid, Command::Move { unit: me_id, to }).is_err() {
+                break;
+            }
+            if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
+                return plan;
+            }
+        }
+        if !take(&mut work, &mut plan, Command::Extract { unit: me_id })
+            && work.same_turn(battle.round_number(), me_id)
+        {
+            take(&mut work, &mut plan, Command::EndTurn);
+        }
         return plan;
     }
 
@@ -161,8 +186,10 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
+        let errand = work.errand(me_id);
+        let hurrying = errand.is_some_and(|(_, hurry)| hurry);
         // An armed enemy that can see a target settles the rest of its turn at once.
-        if let Some(orders) = gunner::orders(grid, &work, me_id) {
+        if !hurrying && let Some(orders) = gunner::orders(grid, &work, me_id) {
             for order in orders {
                 if !take(&mut work, &mut plan, order) {
                     return plan;
@@ -170,8 +197,18 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             }
             break;
         }
-        let seen = nearest_enemy(grid, &work, me_id, me_side);
-        let lead = work.lead(me_id);
+        let seen = nearest_enemy(grid, &work, me_id, me_side).filter(|_| !hurrying);
+        let lead = work.lead(me_id).filter(|_| errand.is_none());
+        if let Some(post) = work.guard_post(me_id)
+            && !seen.is_some_and(|at| guards::within_reach(post, at))
+        {
+            for order in guards::keep(grid, &work, me_id, post) {
+                if !take(&mut work, &mut plan, order) {
+                    return plan;
+                }
+            }
+            break;
+        }
         if seen.is_none()
             && let Some(orders) = gunner::hold(&work, me_id)
         {
@@ -198,7 +235,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             }
             break;
         }
-        let Some(goal) = seen.or(lead) else {
+        let Some(goal) = seen.or(lead).or(errand.map(|(p, _)| p)) else {
             if let Some(to) = patrol_step(grid, &work, me_id)
                 && !take(&mut work, &mut plan, Command::Move { unit: me_id, to })
             {
@@ -208,7 +245,8 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         };
         // Already within reach but short of AP for an attack: stepping closer gains
         // nothing, so it keeps the AP for its next turn.
-        if in_melee_reach(grid, pos, goal) {
+        let leaving = seen.is_none() && work.raid().is_some_and(|raid| goal == raid.way_out());
+        if pos == goal || (in_melee_reach(grid, pos, goal) && !leaving) {
             break;
         }
         let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {

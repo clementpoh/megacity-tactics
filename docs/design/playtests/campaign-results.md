@@ -4,8 +4,8 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25)
-- **2026-12-24** · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
@@ -25,6 +25,43 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 **No clear change.** Civilian deaths are 62 / 1,946 = 0.032 a mission against 60 / 1,946 = 0.031, with one standard error of about 0.004. The defeat rates differ by 0.6 points, with one standard error of about 1.2.
 
 The script never shoots a barrel, breaks a gas line or pulls a sprinkler on purpose, so this only measures stray shots. It cannot say how dangerous the hazards are to a player who uses them.
+
+## Raids on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#raids)
+
+Each campaign ran for 25 days with the current pacing, for the four policies that take cases. `raid-weekly` raids for gear on days 7, 14 and 21. `raid-gear` and `raid-papers` raid whenever they can and answer a case only when they cannot. Seeds 1–24 give 24 × 4 = 96 campaigns, and seeds 1–12 give 48. The changes are against `team` on the same seeds, and the ± is one standard error of the paired difference.
+
+| | Campaigns | Raids won | Change in funds | Change in total standing | Change in defeats | Cases ignored | Hostile factions at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No raids (`team`) | 96 | none | none | none | none | 10.8 | 2.1 |
+| One a week (`raid-weekly`) | 96 | 2.1 of 2.9 | -100 ± 23 | -58 ± 9 | +0.6 ± 0.4 | 13.7 | 2.6 |
+| Gear every day (`raid-gear`) | 48 | 16.9 of 23.3 | -455 ± 48 | -411 ± 15 | +2.0 ± 0.7 | 35.4 | 9.2 |
+| Papers every day (`raid-papers`) | 48 | 14.6 of 23.7 | -427 ± 54 | -426 ± 15 | +4.7 ± 0.8 | 35.2 | 8.7 |
+
+**Raids are not a free shop.** Two successful weekly raids bring home about 2 × 30 = 60 funds' worth of gear, and cost 100 funds and 58 standing over the campaign. Raiding every day turns nearly every faction hostile.
+
+**What the script cannot show.** It never wears or uses what it takes, so the gear's value in a fight is missing. It never spends the statements it finds either, although each could be sold or shown. A person who raids once for something they need may well come out ahead.
+
+## Raids on the office on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../headquarters-raid.md)
+
+Seeds 1–40 ran for 40 days each with the current pacing. Both groups restore the whole office first and are given a gunman to hold whenever Containment has room. `raids` lets the raiders come. Only Transparent ever earned enough to open Containment, so only its campaigns are compared. This ran before raiders broke the cells, so no Containment repairs are in it.
+
+| Transparent, 40 campaigns | `captives` | `raids` | Change a campaign |
+| --- | ---: | ---: | ---: |
+| Wins | 1,230 | 1,183 | -1.2 ± 0.4 |
+| Defeats | 308 | 332 | +0.6 ± 0.3 |
+| Agents killed | 239 | 252 | +0.3 ± 0.2 |
+| Cases ignored | 768 | 799 | +0.8 ± 0.2 |
+| Total final funds | 1,169 | 836 | -8 ± 4 |
+
+The ± is one standard error of the paired difference.
+
+**Raids set a campaign back, but do not sink it.** Raiders came 22 times in 15 of the 40 campaigns, and the squad held 11 of the 22. Those 15 campaigns won 3.1 ± 0.8 fewer missions each and ended 22 ± 10 funds lower. The other 25 were identical.
+
+**The script could not test the worst of it.** It can seldom pay for staff, so nobody was killed at a desk. Staff losses come from the [standalone trial](../headquarters-raid.md#how-hard-it-is) and scenario tests. The captives were handed to it, so this says nothing about how often a player will be raided.
 
 ## Collapse and easy breaking on 2026-12-24
 
@@ -136,6 +173,32 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 | `research`, gear can be lost or captured | 1,679 | 257 | 257 / 1,936 = 13.3% | 174 |
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
+
+## Quiet Hours on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. They include spaced starting pairs, falling floors, exit queues and office raids, and ran on 2026-12-25.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from Quiet Hours (`quiet-hours`) | 2,173 | 184 | 184 / 2,357 = 7.8% | 167 | 32 |
+| The mix a real campaign meets (`team`) | 1,966 | 362 | 362 / 2,328 = 15.5% | 210 | 40 |
+
+**Quiet Hours are clearly easier than an ordinary patrol,** by 9.2 points. The gap was 0.8 points when they were first built, and 4.1 once the squad started in spaced pairs. Nobody has worked out which later change widened it again. The mix is 1.5 points below a campaign of ordinary patrols, which could still be chance (one standard error is about 1).
+
+**Where they stand decides everything.** On 2026-12-24, before those changes, the same seeds compared how many of the three guard the objective. The versions that were dropped came from temporary switches in the code and cannot be run again.
+
+| Guards at the objective | Defeats | Defeat rate |
+| --- | ---: | ---: |
+| None | 33 | 33 / 2,337 = 1.4% |
+| One (kept) | 294 | 294 / 2,304 = 12.8% |
+| Two | 560 | 560 / 2,260 = 24.8% |
+| All three | 670 | 670 / 2,245 = 29.8% |
+| Ordinary patrol, for comparison | 315 | 315 / 2,309 = 13.6% |
+
+The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. A person who fights them at a distance should also find them easier than people who come looking.
 
 ## Better equipped patrols on 2026-12-24
 

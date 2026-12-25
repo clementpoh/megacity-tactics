@@ -16,10 +16,10 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, bureau, live_finding, research, sharing};
+pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
-    city::{Campaign, CityEvent, District, Incident},
+    city::{Campaign, CityEvent, District, Goal, Incident},
     disclosure::{
         Filing, PANORAMA_CREDIT, PAX_ASSISTANCE, Route, SENATE_PROTECTION, SENATE_STIPEND, Support,
     },
@@ -40,7 +40,7 @@ const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 pub(super) enum Screen {
     #[default]
     Map,
-    Squad(usize),
+    Squad(Errand),
     Playtests {
         failed: bool,
     },
@@ -48,6 +48,14 @@ pub(super) enum Screen {
     Mail(usize),
     Tour(usize),
     File(Building),
+}
+
+/// What the squad under review is being sent to do.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Errand {
+    /// The case in this district, by its place in the list.
+    Case(usize),
+    Raid(Building, Goal),
 }
 
 #[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
@@ -189,6 +197,8 @@ pub(super) enum Action {
     Specimen(sim::city::SpecimenChoice),
     ChangeSpecimen,
     Restore(sim::headquarters::Room),
+    /// Let raiders take what they came for.
+    StandAside,
     Dig,
     Build(u8, sim::headquarters::Room),
     File(Building),
@@ -197,6 +207,8 @@ pub(super) enum Action {
     Back,
     Wait,
     Launch(usize),
+    /// Choose a squad to raid the building on the open file.
+    Raid(Goal),
     News,
     Heat,
     Debrief(Disclosure),
@@ -352,6 +364,10 @@ impl Layout {
                 Some(self.keys.key(Bind::Two).into())
             }
             Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
+            Action::Raid(goal) => Goal::ALL
+                .iter()
+                .position(|&g| g == goal)
+                .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Recipient(route) => Route::RECIPIENTS
                 .iter()
                 .position(|&r| r == route)
@@ -612,8 +628,11 @@ impl Layout {
         selected: bool,
     ) {
         let incident = c.incident(d.id);
+        let raided = raid::at_door(c, d.id).is_some();
         let closed = c.closed_for(d.id);
-        let (status, tint) = if let Some(days) = closed {
+        let (status, tint) = if raided {
+            ("Raid today".to_owned(), CORAL)
+        } else if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
             if a.early_ward.is_some() {
@@ -761,6 +780,11 @@ impl Layout {
         commands.spawn(plate(panel)).with_children(|p| {
             if let Some(d) = c.districts().get(i) {
                 p.spawn(row(m)).with_children(|p| {
+                    if let Some(raid) = raid::at_door(c, d.id) {
+                        self.raid_details(p, city, raid);
+                        self.button(p, Action::File(Building::Office), "Go to the door");
+                        return;
+                    }
                     self.details(p, city, d, names);
                     if let Some(site) = c
                         .incident(d.id)
@@ -804,7 +828,7 @@ impl Layout {
         } else if let Some(a) = incident {
             let stance = match a.stance {
                 Stance::Requested => "Owner requested assistance",
-                Stance::Uninvited => "Uninvited intervention",
+                Stance::Uninvited | Stance::Raid(_) => "Uninvited intervention",
             };
             format!(
                 "{}   /   {} left",
@@ -870,7 +894,7 @@ impl Layout {
                 let conditions = c.conditions(d.id);
                 let relationship = match sim::city::invitation(standing) {
                     Some(Stance::Requested) => "Friendly",
-                    Some(Stance::Uninvited) => "Hostile",
+                    Some(Stance::Uninvited | Stance::Raid(_)) => "Hostile",
                     None => "Standing",
                 };
                 let owner_line = format!("{label}    /    {relationship} {}", signed(standing));
@@ -934,7 +958,7 @@ impl Layout {
                             a.stance.tolerance()
                         )
                     } else {
-                        "Select a district to review its incident.".into()
+                        "Click any building to open its file or raid it.".into()
                     };
                     p.spawn(self.label(line, 14., MUTED, false));
                 }
@@ -1220,6 +1244,25 @@ pub(super) fn show_city(
             .with_children(|p| {
                 if selection.recipients {
                     ui.button(p, Action::Back, "Back");
+                } else if plan.raid.is_some() {
+                    let mut after = city.campaign.clone();
+                    let events = after
+                        .file_report(report, Disclosure::Suppress, None)
+                        .unwrap_or_default();
+                    p.spawn(column(3.)).with_children(|p| {
+                        for event in &events {
+                            use CityEvent::*;
+                            if matches!(
+                                event,
+                                RaidOver { .. } | StaffKilled(_) | StaffWounded(_) | RoomWrecked(_)
+                            ) {
+                                let line = super::event_line(event, &after, &names);
+                                p.spawn(ui.label(line, 14., WHITE, false));
+                            }
+                        }
+                    });
+                    ui.button(p, Action::Debrief(Disclosure::Suppress), "Close the file");
+                    return;
                 } else if plan.recovers_vatborn(report) {
                     use sim::city::SpecimenChoice::*;
                     // Taken alive, it is a prisoner rather than a body.
@@ -1441,7 +1484,7 @@ pub(super) fn show_city(
         return;
     }
     if let Screen::Squad(i) = selection.screen {
-        ui.squad(&mut commands, &city, i, &selection.squad);
+        ui.squad(&mut commands, &city, &names, i, &selection.squad);
         return;
     }
     if let Screen::Playtests { failed } = selection.screen {

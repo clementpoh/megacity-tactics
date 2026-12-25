@@ -83,6 +83,12 @@ impl Crew {
         }
     }
 
+    /// Guards are paid to keep a place, so they never go hunting. They leave once the
+    /// contract costs more than it pays.
+    pub fn holds_ground(self) -> bool {
+        self == Self::QuietHours
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
     pub fn hired(client: FactionId, host: FactionId, day: u64, seed: u64) -> Option<Self> {
         let free = Self::ALL

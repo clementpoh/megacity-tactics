@@ -4,9 +4,11 @@ pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
+mod foray;
 mod laboratory;
 mod loadout;
 mod personnel;
+pub(in crate::city) mod raid;
 pub(in crate::city) mod research;
 mod returnees;
 pub(in crate::city) mod sharing;
@@ -152,6 +154,8 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
     use sim::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
     use sim::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
     match *event {
+        RaidWarning(target) => raid::warning(c, target),
+        RaidersArrived(target) => raid::arrival(c, target),
         IncidentOpened {
             location,
             district,
@@ -225,6 +229,24 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             "We have taken charge of {} ourselves. Your absence has been entered in our register. Standing {}.",
             location.title(),
             signed(standing)
+        ),
+        MissionDebriefed {
+            raid: Some(_),
+            location,
+            standing,
+            cover_up_paid,
+            compensation,
+            heat_added,
+            ..
+        } => format!(
+            "Armed people from your Bureau broke into {}. Nobody had asked for you. We have doubled the guard at every address we own. Standing {}. The night cost you {cover_up_paid} in cover-up costs, {compensation} in compensation and +{heat_added} district heat.",
+            location.title(),
+            signed(standing)
+        ),
+        PapersSeized { accused, recipient } => format!(
+            "The papers are genuine. {} has been paying people to work against {}. Open Statements at HQ to decide who sees them.",
+            names.name(accused),
+            names.name(recipient)
         ),
         MissionDebriefed {
             location,
@@ -329,6 +351,12 @@ impl Layout {
         else {
             return;
         };
+        if site == Building::Office {
+            if let Some(raid) = c.raid_today() {
+                self.raid_file(commands, city, i, raid);
+            }
+            return;
+        }
         let owner = site.owner(d.owner);
         let active = c.incident(d.id).filter(|a| a.location.building() == site);
         let m = self.margin;
@@ -419,6 +447,8 @@ impl Layout {
                     ("ATTEND", SEAL)
                 } else if c.closed_for(d.id).is_some() {
                     ("INQUIRY", SEAL)
+                } else if c.on_alert(owner).is_some() {
+                    ("ON ALERT", SEAL)
                 } else {
                     ("ON FILE", GREEN)
                 };
@@ -507,6 +537,9 @@ impl Layout {
                     );
                 } else {
                     p.spawn(self.label("No open incident here.", 15., INK, false));
+                }
+                if active.is_none() && site != Building::Office {
+                    self.raid_offer(p, city, site, owner);
                 }
                 if let Some(record) = c.record(site) {
                     let result = match record.outcome {
@@ -1111,16 +1144,27 @@ impl Layout {
                                     false,
                                 ));
                             }
-                            RoomStatus::Available => {
-                                let quote = format!("{}  /  {}d", room.price(), hq.duration(room));
-                                if !hq.busy() && c.funding() >= room.price() {
+                            RoomStatus::Available | RoomStatus::Wrecked => {
+                                let price = hq.price(sim::headquarters::Order::Restore(room));
+                                let verb = if state == RoomStatus::Wrecked {
+                                    "Repair"
+                                } else {
+                                    "Restore"
+                                };
+                                let quote = format!("{price}  /  {}d", hq.duration(room));
+                                if !hq.busy() && c.funding() >= price {
                                     self.button(
                                         p,
                                         Action::Restore(room),
-                                        format!("Restore  {quote}"),
+                                        format!("{verb}  {quote}"),
                                     );
                                 } else {
-                                    p.spawn(self.label(quote, 14., SEAL, true));
+                                    let text = if state == RoomStatus::Wrecked {
+                                        format!("Wrecked  ·  {quote}")
+                                    } else {
+                                        quote
+                                    };
+                                    p.spawn(self.label(text, 14., SEAL, true));
                                 }
                             }
                         }
@@ -1142,6 +1186,10 @@ impl Layout {
                         self.heat_project(p, c);
                     }
                 }
+                // Leave the advice out when orders need the room.
+                let crowded = [c.vatborn_research(), c.heat_research()]
+                    .iter()
+                    .any(|r| matches!(r, sim::city::Research::Recovered(_)));
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
                 } else if let Some((order, _)) = hq.order(c.day()) {
@@ -1158,8 +1206,13 @@ impl Layout {
                     "Prices show funding and days. The workshop cuts two-day jobs to one day."
                         .into()
                 };
-                p.spawn(self.label(message, 15., INK, false));
-                p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
+                if !crowded || city.refusal.is_some() {
+                    p.spawn(self.label(message, 15., INK, false));
+                }
+                if !crowded {
+                    let advice = "Waiting advances all incident deadlines.";
+                    p.spawn(self.label(advice, 14., SEAL, true));
+                }
                 p.spawn(Node {
                     flex_wrap: FlexWrap::Wrap,
                     row_gap: px(5),
@@ -1211,9 +1264,15 @@ impl Layout {
             Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
             Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
             Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
+            Some(PapersSeized { .. }) => (desk("Evidence office"), "SEIZED"),
             Some(CaptiveTalked { .. }) => (desk("Containment"), "STATEMENT"),
             Some(LiveFindingFiled(_)) => (desk("Laboratory"), "FILED"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
+            Some(MissionDebriefed {
+                faction,
+                raid: Some(_),
+                ..
+            }) => (house(*faction), "PROTEST"),
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),
@@ -1244,6 +1303,16 @@ impl Layout {
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
             Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),
             Some(FalseLead { .. }) => (desk("Evidence office"), "FALSE LEAD"),
+            Some(RaidWarning(_)) => (desk("Porter’s lodge"), "WARNING"),
+            Some(RaidersArrived(_)) => (desk("Porter’s lodge"), "AT THE DOOR"),
+            Some(RaidCalledOff) => (desk("Porter’s lodge"), "NOTED"),
+            Some(RaidOver { taken, .. }) => (
+                desk("Porter’s lodge"),
+                if *taken { "TAKEN" } else { "HELD" },
+            ),
+            Some(StaffKilled(_)) => (desk("Staff files"), "DECEASED"),
+            Some(StaffWounded(_)) => (desk("Staff files"), "ON LEAVE"),
+            Some(RoomWrecked(_)) => (desk("Office of Works"), "CLOSED"),
             Some(RoomOpened(_) | LevelDug(_) | BayBuilt { .. }) => {
                 (desk("Office of Works"), "COMPLETE")
             }
@@ -1326,6 +1395,9 @@ impl Layout {
                     ) = event
                     {
                         self.button(p, Action::File(location.building()), "Open file");
+                    }
+                    if matches!(event, Some(RaidersArrived(_))) && c.raid_today().is_some() {
+                        self.button(p, Action::File(Building::Office), "Go to the door");
                     }
                     self.button(p, Action::Back, "City map");
                 });

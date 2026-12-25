@@ -54,10 +54,21 @@ impl Layout {
         &self,
         commands: &mut Commands,
         city: &CityLayer,
-        index: usize,
+        names: &FactionNames,
+        errand: Errand,
         squad: &[SoldierId],
     ) {
         let c = &city.campaign;
+        let index = match errand {
+            Errand::Case(index) => index,
+            Errand::Raid(site, goal) => {
+                self.sheet(commands, |p| {
+                    self.raid_brief(p, c, names, site, goal);
+                    self.field_team(p, c, squad, None);
+                });
+                return;
+            }
+        };
         let Some(case) = c.districts().get(index).and_then(|d| c.incident(d.id)) else {
             return;
         };
@@ -195,92 +206,104 @@ impl Layout {
                     true,
                 ));
             }
-            rule(p);
-            let hint = if squad.len() == FIELD_SIZE {
-                "Remove an agent to keep them in reserve."
-            } else {
-                "Add ready agents in deployment order."
-            };
-            p.spawn(self.label(
-                format!("FIELD TEAM    {}/{FIELD_SIZE}    ·    {hint}", squad.len()),
-                14.,
-                GREEN,
-                true,
-            ));
-            let face = if self.small { 30. } else { 42. };
-            // Share tracks across the roster so changing a slot or button never
-            // shifts one agent's stats relative to the rest of the team.
-            p.spawn(Node {
-                display: Display::Grid,
-                grid_template_columns: vec![
-                    GridTrack::px(if self.small { 18. } else { 21. }),
-                    GridTrack::px(face),
-                    GridTrack::fr(1.7),
-                    RepeatedGridTrack::minmax(
-                        3,
-                        MinTrackSizingFunction::MaxContent,
-                        MaxTrackSizingFunction::Fraction(1.),
-                    ),
-                    GridTrack::minmax(
-                        MinTrackSizingFunction::Px(if self.small { 86. } else { 112. }),
-                        MaxTrackSizingFunction::MaxContent,
-                    ),
-                ],
-                grid_auto_rows: vec![GridTrack::fr(1.)],
-                row_gap: px(if self.small { 4. } else { 8. }),
-                ..row(if self.small { 6. } else { 14. })
-            })
-            .with_children(|p| {
-                for (i, member) in c.roster().members().iter().enumerate() {
-                    let s = member.soldier;
-                    let slot = squad.iter().position(|id| *id == s.id);
-                    let selected = slot.map_or_else(|| "—".to_string(), |n| format!("S{}", n + 1));
-                    let accent = case.contact.is_some_and(|contact| contact.agent == s.id);
-                    let color = if accent { SEAL } else { INK };
-                    p.spawn(self.label(selected, 17., color, true));
-                    p.spawn(self.portraits.agent(s.id, face));
-                    p.spawn(self.label(s.id.name(), 17., color, true));
-                    for (symbol, name, value) in [
-                        (Symbol::Aim, "Aim", s.aim),
-                        (Symbol::Reflex, "Reflex", s.reflex),
-                        (Symbol::Toughness, "HP", s.toughness),
-                    ] {
-                        self.tally(p, symbol, format!("{name} +{value}"), 15., GREEN, false);
-                    }
-                    let recovering = member.ready_day > c.day();
-                    if recovering || (slot.is_none() && squad.len() == FIELD_SIZE) {
-                        let (status, color) = if recovering {
-                            (format!("Back day {}", member.ready_day), SEAL)
-                        } else {
-                            ("Reserve".to_string(), INK)
-                        };
-                        p.spawn((
-                            self.label(status, 15., color, true),
-                            Node {
-                                justify_self: JustifySelf::Center,
-                                ..default()
-                            },
-                        ));
+            self.field_team(p, c, squad, case.contact.map(|contact| contact.agent));
+        });
+    }
+
+    /// Who goes, in deployment order, and the buttons below. `friend` knows the person to
+    /// be rescued.
+    fn field_team(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        squad: &[SoldierId],
+        friend: Option<SoldierId>,
+    ) {
+        rule(p);
+        let hint = if squad.len() == FIELD_SIZE {
+            "Remove an agent to keep them in reserve."
+        } else {
+            "Add ready agents in deployment order."
+        };
+        p.spawn(self.label(
+            format!("FIELD TEAM    {}/{FIELD_SIZE}    ·    {hint}", squad.len()),
+            14.,
+            GREEN,
+            true,
+        ));
+        let face = if self.small { 30. } else { 42. };
+        // Share tracks across the roster so changing a slot or button never
+        // shifts one agent's stats relative to the rest of the team.
+        p.spawn(Node {
+            display: Display::Grid,
+            grid_template_columns: vec![
+                GridTrack::px(if self.small { 18. } else { 21. }),
+                GridTrack::px(face),
+                GridTrack::fr(1.7),
+                RepeatedGridTrack::minmax(
+                    3,
+                    MinTrackSizingFunction::MaxContent,
+                    MaxTrackSizingFunction::Fraction(1.),
+                ),
+                GridTrack::minmax(
+                    MinTrackSizingFunction::Px(if self.small { 86. } else { 112. }),
+                    MaxTrackSizingFunction::MaxContent,
+                ),
+            ],
+            grid_auto_rows: vec![GridTrack::fr(1.)],
+            row_gap: px(if self.small { 4. } else { 8. }),
+            ..row(if self.small { 6. } else { 14. })
+        })
+        .with_children(|p| {
+            for (i, member) in c.roster().members().iter().enumerate() {
+                let s = member.soldier;
+                let slot = squad.iter().position(|id| *id == s.id);
+                let selected = slot.map_or_else(|| "—".to_string(), |n| format!("S{}", n + 1));
+                let accent = friend == Some(s.id);
+                let color = if accent { SEAL } else { INK };
+                p.spawn(self.label(selected, 17., color, true));
+                p.spawn(self.portraits.agent(s.id, face));
+                p.spawn(self.label(s.id.name(), 17., color, true));
+                for (symbol, name, value) in [
+                    (Symbol::Aim, "Aim", s.aim),
+                    (Symbol::Reflex, "Reflex", s.reflex),
+                    (Symbol::Toughness, "HP", s.toughness),
+                ] {
+                    self.tally(p, symbol, format!("{name} +{value}"), 15., GREEN, false);
+                }
+                let recovering = member.ready_day > c.day();
+                if recovering || (slot.is_none() && squad.len() == FIELD_SIZE) {
+                    let (status, color) = if recovering {
+                        (format!("Back day {}", member.ready_day), SEAL)
                     } else {
-                        let key = DISTRICTS.get(i).map(|&action| self.keys.key(action).into());
-                        let label = if slot.is_some() { "Remove" } else { "Add" };
-                        self.control(p, Action::Toggle(s.id), label, key);
-                    }
-                }
-            });
-            rule(p);
-            p.spawn(row(8.)).with_children(|p| {
-                self.button(p, Action::Back, "Cancel");
-                let first = c.roster().members().first().map(|m| m.soldier.id);
-                if let Some(id) = squad.first().copied().or(first) {
-                    self.button(p, Action::Loadout(id), "Equipment");
-                }
-                if !squad.is_empty() {
-                    self.button(p, Action::Deploy, format!("Deploy {}", squad.len()));
+                        ("Reserve".to_string(), INK)
+                    };
+                    p.spawn((
+                        self.label(status, 15., color, true),
+                        Node {
+                            justify_self: JustifySelf::Center,
+                            ..default()
+                        },
+                    ));
                 } else {
-                    p.spawn(self.label("Choose at least one ready agent.", 15., SEAL, true));
+                    let key = DISTRICTS.get(i).map(|&action| self.keys.key(action).into());
+                    let label = if slot.is_some() { "Remove" } else { "Add" };
+                    self.control(p, Action::Toggle(s.id), label, key);
                 }
-            });
+            }
+        });
+        rule(p);
+        p.spawn(row(8.)).with_children(|p| {
+            self.button(p, Action::Back, "Cancel");
+            let first = c.roster().members().first().map(|m| m.soldier.id);
+            if let Some(id) = squad.first().copied().or(first) {
+                self.button(p, Action::Loadout(id), "Equipment");
+            }
+            if !squad.is_empty() {
+                self.button(p, Action::Deploy, format!("Deploy {}", squad.len()));
+            } else {
+                p.spawn(self.label("Choose at least one ready agent.", 15., SEAL, true));
+            }
         });
     }
 

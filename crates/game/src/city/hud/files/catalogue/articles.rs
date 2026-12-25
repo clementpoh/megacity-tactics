@@ -84,7 +84,7 @@ fn signed(n: i32) -> String {
 fn standing(n: i32) -> String {
     let mood = match invitation(n) {
         Some(Stance::Requested) => "asks us in",
-        Some(Stance::Uninvited) => "will not invite us",
+        Some(Stance::Uninvited | Stance::Raid(_)) => "will not invite us",
         None => "undecided about us",
     };
     format!("{} · {mood}", if n == 0 { "0".into() } else { signed(n) })

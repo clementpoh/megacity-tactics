@@ -208,9 +208,15 @@ impl SimState {
             }
         }
     }
+    /// Raiders carry their employer's kit. Nobody among them has turned.
+    pub(crate) fn arm_raiders(&mut self, issue: Option<crate::issue::Issue>) {
+        if let Some(b) = &mut self.battle {
+            b.arm_patrol(issue);
+        }
+    }
     pub(crate) fn name_patrol(&mut self, crew: Option<crate::crews::Crew>) {
         if let Some(b) = &mut self.battle {
-            b.name_patrol(crew);
+            b.name_patrol(&self.grid, crew);
         }
     }
     pub(crate) fn count_gear(&mut self) {
@@ -636,7 +642,9 @@ pub(crate) fn apply_recording_effects(
 /// threshold is reached and the crew arrives as its round begins; a crew that found
 /// every exit taken tries again after the next command.
 fn call_press(state: &mut SimState) {
-    let Some(round) = state.battle.as_ref().map(Battle::round_number) else {
+    // Nobody outside hears about a raid on the office.
+    let public = state.battle.as_ref().filter(|b| b.raid().is_none());
+    let Some(round) = public.map(Battle::round_number) else {
         return;
     };
     if state.press_due.is_none() && scrutiny::total(state) >= state.press_threshold() {

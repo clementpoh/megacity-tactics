@@ -79,6 +79,24 @@ The next settled mission spends the offer, even on defeat or when it saves nothi
 
 See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) for settlement and [the comparison](playtests/campaign-results.md#campaign-recipients-on-2026-12-23) for the measured trade-offs. [The Glasshouse files](playtests/disclosure.md) preserve the earlier standalone experiment.
 
+## Raids
+
+You can raid any building in Daymark, unless an inquiry has closed its district. Click the building to open its file, then choose what the squad goes in for:
+
+- **Take gear.** Reach the strongroom and bring that agent to the marked exit. The file shows what the owner keeps there.
+- **Find evidence.** Search two places for papers. They give a [statement](#captives) against the owner and a clue.
+
+Nobody asked you to come, so a raid earns no fee. These are the costs, shown in the file before you choose:
+
+- **The owner's standing drops by 12,** whether the raid works or not. It drops by 6 if they are already hostile, or if you hold a statement against them. The raid uses that statement up.
+- **District heat rises by 4,** on top of damage and witnesses. If that brings an inquiry, any open case in the district is lost.
+- **Other cases keep counting down** while the squad is away.
+- **The owner is on alert for 7 days.** None of its buildings can be raided until then.
+
+The owner's own guards defend the building. They work for the owner directly, so a captured guard has nobody to name and going home earns you nothing.
+
+A building with an open case has to be answered instead. [ADR 0056](../decisions/0056-raids-the-bureau-starts.md) has the reasoning and lists which details are still proposals.
+
 ## Headquarters
 
 Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the captives, or the Catalogue when nobody is held. The archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
@@ -123,6 +141,10 @@ Open **Staff and outposts** from the ledger. Both are optional, and both send a 
 
 An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, as if we had traded it but without paying, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
 
+### Raids on the office
+
+Holding a gunman, or copying a hostile faction's design, can bring raiders to the office with a day's warning. On the day, defend it or stand aside before anything else can happen. [When they come to the office](headquarters-raid.md) has the rules and what a raid can cost.
+
 ### Captives
 
 Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:
@@ -158,4 +180,4 @@ The [Orchard Row study](opening-chapter.md) runs separately with the ordinary ev
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring labs, a workshop, quarters and containment rooms. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.
     - **Leased outposts** speed research, manufacturing or recovery, at the price of a landlord who sees the work.
     - **Individual staff.** [ADR 0048](../decisions/0048-bureau-personnel.md) replaces the original staff pools with individual employees. [Recruitment and training](recruitment.md) explores the cost of maintaining those posts.
-- **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.
+- **Seizing a suspect.** [Raids](#raids) take gear or evidence today. Taking a named person is a later goal.

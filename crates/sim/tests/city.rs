@@ -38,6 +38,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
         teams: Vec::new(),
+        raid: None,
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,
@@ -148,6 +149,7 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
     );
     assert_eq!(c.standing(owner), 10 - 4);
     assert!(events.contains(&CityEvent::MissionDebriefed {
+        raid: None,
         location: plan.location,
         district: d,
         heat_added: 2,

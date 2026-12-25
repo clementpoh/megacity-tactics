@@ -24,6 +24,8 @@ pub enum Building {
     Skyward,
     Caisson,
     Plaza,
+    /// The Bureau's own.
+    Office,
     Market,
     Street(Lot),
 }
@@ -199,7 +201,7 @@ impl Building {
     }
     pub fn district(self) -> DistrictId {
         DistrictId(match self {
-            Self::Senate | Self::Wellspring | Self::Reserve | Self::Plaza => 0,
+            Self::Senate | Self::Wellspring | Self::Reserve | Self::Plaza | Self::Office => 0,
             Self::Palace | Self::Pax => 1,
             Self::Amarant | Self::Panorama => 2,
             Self::Market | Self::Skyward | Self::Caisson => 3,
@@ -222,7 +224,7 @@ impl Building {
                 2 => BIOTECH_HOUSE,
                 _ => ward_owner,
             },
-            Self::Plaza | Self::Market => ward_owner,
+            Self::Plaza | Self::Market | Self::Office => ward_owner,
         }
     }
     pub fn name(self) -> String {
@@ -236,6 +238,7 @@ impl Building {
             Self::Panorama => "Panorama",
             Self::Skyward => "Skyward",
             Self::Caisson => "Caisson Syndicate",
+            Self::Office => "The Bureau’s office",
             Self::Plaza => "Hub plaza",
             Self::Market => "Market hall",
             Self::Street(l) => {
@@ -254,6 +257,7 @@ impl Building {
             Self::Senate => &[Assembly, Concourse, Archives],
             Self::Wellspring => &[Observatory, Control, Substation],
             Self::Reserve => &[Banking, Offices, Vault],
+            Self::Office => &[Offices],
             Self::Palace => &[Reservoir, Treatment, Aqueduct],
             Self::Amarant => &[Glasshouse, Laboratory, Beds],
             Self::Pax => &[Security, Detention],
@@ -294,6 +298,13 @@ pub struct Location {
     area: Area,
 }
 impl Location {
+    /// The Bureau's own building, which is no case until somebody raids it. Its map is
+    /// `office::house`, and `Building::all` leaves it out.
+    pub const OFFICE: Self = Self {
+        building: Building::Office,
+        area: Area::Offices,
+        wing: Wing::Front,
+    };
     pub const B42: Self = Self {
         building: Building::Caisson,
         area: Area::Excavation,
@@ -337,7 +348,7 @@ impl Location {
     pub fn neighbourhood(self) -> &'static str {
         use Building::*;
         match self.building {
-            Senate | Reserve | Wellspring | Building::Plaza => "Crown Circle",
+            Senate | Reserve | Wellspring | Building::Plaza | Building::Office => "Crown Circle",
             Palace => "North Intake",
             Pax => "Charter Steps",
             Amarant => "Orchard Row",
@@ -480,6 +491,9 @@ impl Location {
         names[usize::from(self.wing == Wing::Service)]
     }
     pub fn floor_label(self, level: u8) -> String {
+        if self.building == Building::Office {
+            return crate::office::floor_name(level);
+        }
         let floor = self.floor() + i16::from(level);
         if floor < 0 {
             format!("B{}", floor.abs())
@@ -488,6 +502,9 @@ impl Location {
         }
     }
     pub fn floor_range(self) -> String {
+        if self.building == Building::Office {
+            return "Street floor and two basements".into();
+        }
         let mut floors = self.floor_label(0);
         let last = self.levels() - 1;
         if last > 0 {
@@ -498,6 +515,9 @@ impl Location {
         floors
     }
     pub fn address(self) -> String {
+        if self.building == Building::Office {
+            return format!("{} · {}", self.neighbourhood(), self.floor_range());
+        }
         format!(
             "{} · {} · {}",
             self.neighbourhood(),
@@ -506,7 +526,7 @@ impl Location {
         )
     }
     pub fn title(self) -> String {
-        if matches!(self.building, Building::Street(_)) {
+        if matches!(self.building, Building::Street(_) | Building::Office) {
             self.building.name()
         } else {
             format!("{} / {}", self.building.name(), self.area.name())
@@ -515,6 +535,7 @@ impl Location {
     // Stable enum identifiers and lot coordinates, independent of localized names.
     pub fn key(self) -> String {
         let mut key = match self.building {
+            Building::Office => "Bureau".into(),
             Building::Street(l) => format!("lot-{}-{}-{:?}", l.ring, l.plot, self.area),
             _ => format!("{:?}", self.area),
         };
@@ -526,6 +547,7 @@ impl Location {
     pub fn from_key(key: &str) -> Option<Self> {
         Building::all()
             .flat_map(Building::locations)
+            .chain([Self::OFFICE])
             .find(|loc| loc.key() == key)
     }
     pub(crate) fn choose(district: DistrictId, roll: u64) -> Option<Self> {
