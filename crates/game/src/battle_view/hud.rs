@@ -1749,7 +1749,7 @@ impl Layout<'_> {
                                 let (state, tint) = if unit.pack_uses() > 0 {
                                     ("Spotter drone", WHITE)
                                 } else {
-                                    ("Spotter drone · shot down", MUTED)
+                                    ("Drone broken", MUTED)
                                 };
                                 p.spawn(f.label(state, 13., tint, true));
                             }
