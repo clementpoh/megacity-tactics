@@ -69,7 +69,7 @@ impl Knack {
         Self::Breakfall,
     ];
 
-    /// Counted since campaign journal v55. Earlier attempts never credit them.
+    /// Counted since campaign journal v56. Earlier attempts never credit them.
     pub const STREETCRAFT: [Self; 8] = [
         Self::BorrowedEyes,
         Self::AfterYou,

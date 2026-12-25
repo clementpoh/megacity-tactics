@@ -128,7 +128,7 @@ Journal v11 records whether the dispatch tracks specialists. Tactical recording 
 
 Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
 
-Journal v55 and recording v47 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
+Journal v56 and recording v47 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 

@@ -21,13 +21,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 55;
+const VERSION: u8 = 56;
 /// First version in which friendly factions give better terms (ADR 0057).
 const FRIENDS: u8 = 54;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
 /// The first version that counts deeds towards the third.
-const STREETCRAFT: u8 = 55;
+const STREETCRAFT: u8 = 56;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -119,7 +119,7 @@ struct Attempt {
     /// Whether deeds counted towards the second set of knacks. Since v52.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fieldcraft: bool,
-    /// The same for the third set. Since v55.
+    /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
     layout: Layout,
