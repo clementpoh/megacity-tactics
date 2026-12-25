@@ -122,6 +122,9 @@ impl SimState {
     }
     pub(crate) fn furnish(&mut self, site: crate::sites::Location, routed: bool) {
         self.grid.furnish(site, routed);
+        if routed {
+            self.grid.plumb(site);
+        }
         self.set_persistent_exits(routed);
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
@@ -164,6 +167,14 @@ impl SimState {
     pub fn without_collapse(mut self) -> Self {
         if self.tick == 0 {
             self.grid.forget_collapse();
+        }
+        self
+    }
+    /// Restore a map from before oil, gas leaks and sprinklers (ADR 0010, 0026). Only a
+    /// starting state can select old rules.
+    pub fn without_spills(mut self) -> Self {
+        if self.tick == 0 {
+            self.grid.forget_spills();
         }
         self
     }

@@ -12,8 +12,8 @@ use crate::battle::{
     STOKER_HP, STOKER_REGEN, UnitKind, VATBORN_HP, VATBORN_VALUE, VENT_INTERVAL,
 };
 use crate::grid::{
-    Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS, Surface,
-    VENT_STEAM_ROUNDS,
+    Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, FOAM_ROUNDS, GAS_FLASH, GAS_ROUNDS,
+    OIL_FACTOR, OIL_FIRE_ROUNDS, STEAM_ROUNDS, Surface, VENT_STEAM_ROUNDS,
 };
 use crate::projects::Project;
 use crate::ranged::{CARBINE, ShotMode};
@@ -49,6 +49,9 @@ cards! {
     LiveWater,
     Fire,
     Steam,
+    Oil,
+    Foam,
+    Gas,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -127,6 +130,14 @@ pub enum Fact {
     },
     DamagesFlammableParts(u16),
     BlocksSight,
+    StepFactor(u32),
+    LightsAllAtOnce,
+    BurnsFor(u8),
+    WaterLeavesItBurning,
+    PutsOutFire,
+    CoversLiveWater,
+    FlashDamage(u16),
+    HangsAfterLeak(u8),
 }
 
 /// What puts a line on the player's card. A study is never replaced by defeats, so killing
@@ -204,12 +215,15 @@ impl Card {
             Surface::Water => Self::Water,
             Surface::ElectrifiedWater { .. } => Self::LiveWater,
             Surface::Fire { .. } => Self::Fire,
+            Surface::Oil | Surface::BurningOil { .. } => Self::Oil,
+            Surface::Foam { .. } => Self::Foam,
         }
     }
 
     pub fn of_cloud(cloud: Cloud) -> Self {
         match cloud {
             Cloud::Steam { .. } => Self::Steam,
+            Cloud::Gas { .. } => Self::Gas,
         }
     }
 
@@ -219,7 +233,13 @@ impl Card {
             Self::Silt | Self::Window | Self::Stoker | Self::Bulwark | Self::Vatborn => {
                 Subject::Creature
             }
-            Self::Water | Self::LiveWater | Self::Fire | Self::Steam => Subject::Surface,
+            Self::Water
+            | Self::LiveWater
+            | Self::Fire
+            | Self::Steam
+            | Self::Oil
+            | Self::Foam
+            | Self::Gas => Subject::Surface,
         }
     }
 
@@ -232,7 +252,13 @@ impl Card {
             Self::Stoker => "0041",
             Self::Bulwark => "0046",
             Self::Vatborn => "0047",
-            Self::Water | Self::LiveWater | Self::Fire | Self::Steam => "0010",
+            Self::Water
+            | Self::LiveWater
+            | Self::Fire
+            | Self::Steam
+            | Self::Oil
+            | Self::Foam
+            | Self::Gas => "0010",
         }
     }
 
@@ -347,6 +373,22 @@ impl Card {
             Self::Steam => vec![
                 line(Issued, "0010.timed", Lasts(STEAM_ROUNDS)),
                 line(Issued, "0010.steam", BlocksSight),
+            ],
+            Self::Oil => vec![
+                line(Issued, "0010.oil", StepFactor(OIL_FACTOR)),
+                line(Issued, "0010.oil", LightsAllAtOnce),
+                line(Issued, "0010.oil", BurnsFor(OIL_FIRE_ROUNDS)),
+                line(Issued, "0010.oil", WaterLeavesItBurning),
+            ],
+            Self::Foam => vec![
+                line(Issued, "0010.foam", Lasts(FOAM_ROUNDS)),
+                line(Issued, "0010.foam", PutsOutFire),
+                line(Issued, "0010.foam", CoversLiveWater),
+            ],
+            Self::Gas => vec![
+                line(Issued, "0010.gas", FlashDamage(GAS_FLASH.unit_damage)),
+                line(Issued, "0010.gas", LightsAllAtOnce),
+                line(Issued, "0010.gas", HangsAfterLeak(GAS_ROUNDS)),
             ],
         }
     }

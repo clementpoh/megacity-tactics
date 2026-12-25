@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 42;
+const VARIANTS: usize = 44;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -74,6 +74,8 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Revived { .. } => (39, "Revived"),
         Event::WaterLive { .. } => (40, "WaterLive"),
         Event::Collapsed { .. } => (41, "Collapsed"),
+        Event::GasLeak { .. } => (42, "GasLeak"),
+        Event::Sprinkler { .. } => (43, "Sprinkler"),
     }
 }
 
@@ -127,6 +129,8 @@ fn samples() -> Vec<Event> {
             to: at(1, 2),
             kind: PartKind::Floor,
         },
+        Event::GasLeak { at: at(1, 2) },
+        Event::Sprinkler { at: at(1, 2) },
         Event::Slam {
             at: at(1, 2),
             damage: 2,
@@ -290,9 +294,11 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
     match event {
         Event::Displaced { from, to, .. } => !view.contains(from) || !view.contains(to),
         Event::Collapsed { at, to, .. } => !view.contains(at) && !view.contains(to),
-        Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
-            !view.contains(at)
-        }
+        Event::GasLeak { at }
+        | Event::Sprinkler { at }
+        | Event::Slam { at, .. }
+        | Event::StrayCivilian { at }
+        | Event::StrayUnit { at, .. } => !view.contains(at),
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
         Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
         Event::Hit {

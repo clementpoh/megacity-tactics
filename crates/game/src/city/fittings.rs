@@ -1060,6 +1060,12 @@ mod tests {
                 }
                 if part.embedded.is_some() {
                     assert!(fitting().is_none(), "{site:?} {p:?}");
+                    let broken = Look::Part(Shape::Heap, Shade::Rubble);
+                    let storey = crate::view::Storey::for_area(site.area());
+                    let visual = crate::Visual::resolve(Some(site), p, grid, broken, storey);
+                    if let crate::Model::Scene(scene) = visual.unwrap().model {
+                        scenes.insert(scene);
+                    }
                     continue;
                 }
                 if part.kind != PartKind::Prop {

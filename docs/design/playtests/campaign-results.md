@@ -4,11 +4,27 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
+- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25)
 - **2026-12-24** · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Oil, gas leaks and sprinklers on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../../decisions/0010-surfaces.md#built-oil-foam-and-gas-leaks-2026-12-25)
+
+Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaigns that took cases in each group. The question was whether the new hazards kill more bystanders.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Civilians dead | Civilians hurt | Civilians out safely | Property damage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dry maps (`pre-spills`) | 1,631 | 315 | 315 / 1,946 = 16.2% | 190 | 60 | 29 | 5,935 | 27,545 |
+| Oil, leaks and sprinklers (`team`) | 1,642 | 304 | 304 / 1,946 = 15.6% | 191 | 62 | 29 | 5,953 | 28,360 |
+
+**No clear change.** Civilian deaths are 62 / 1,946 = 0.032 a mission against 60 / 1,946 = 0.031, with one standard error of about 0.004. The defeat rates differ by 0.6 points, with one standard error of about 1.2.
+
+The script never shoots a barrel, breaks a gas line or pulls a sprinkler on purpose, so this only measures stray shots. It cannot say how dangerous the hazards are to a player who uses them.
 
 ## Collapse and easy breaking on 2026-12-24
 

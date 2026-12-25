@@ -26,12 +26,16 @@ pub enum Device {
     Shelf(GridPos),
     Drain,
     Address,
+    /// Sets off the sprinkler in the linked wall.
+    Sprinkler(GridPos),
 }
 impl Device {
     pub fn link(self) -> Option<GridPos> {
         use Device::*;
         match self {
-            Keypad(p) | Shutoff(p) | Hatch(p) | Bridge(p) | Load(p) | Shelf(p) => Some(p),
+            Keypad(p) | Shutoff(p) | Hatch(p) | Bridge(p) | Load(p) | Shelf(p) | Sprinkler(p) => {
+                Some(p)
+            }
             _ => None,
         }
     }
@@ -52,6 +56,7 @@ impl Device {
             Drain => 16,
             Address => 17,
             Barrel => 18,
+            Sprinkler(_) => 19,
         }
     }
 }
@@ -73,6 +78,15 @@ pub(super) struct Terrain {
     pub hung: BTreeSet<GridPos>,
     /// Material and hit points from before `soften`, for older recordings.
     pub before: BTreeMap<GridPos, (Material, u16)>,
+    /// Oil, gas leaks and foam are in play (`spills`).
+    pub spills: bool,
+    /// Leaking gas lines and containers, with the rounds of gas they have left.
+    pub leaks: BTreeMap<GridPos, u8>,
+    /// Lit gas that has yet to go off. Always empty between commands.
+    pub sparks: Vec<GridPos>,
+    /// What stood where `plumb` put its lines, barrels and controls.
+    pub before_spills: BTreeMap<GridPos, MapPart>,
+    pub spill_controls: Vec<GridPos>,
 }
 impl TileGridBuilder {
     pub fn device(&mut self, at: GridPos, d: Device) -> &mut Self {
@@ -149,6 +163,9 @@ impl TileGrid {
         };
         if part.blocks() {
             self.surfaces[i] = None;
+            if matches!(self.clouds[i], Some(Cloud::Gas { .. })) {
+                self.clouds[i] = None;
+            }
         }
         true
     }
@@ -184,6 +201,9 @@ impl TileGrid {
         match view.fixture(at) {
             Some(Fixture::Device(Device::Drain)) => view.drain(at),
             Some(Fixture::Device(Device::Hydrant)) => view.flood(at, HYDRANT_FLOOD_RADIUS),
+            Some(Fixture::Device(Device::Sprinkler(q))) => {
+                view.sprinkle(q);
+            }
             Some(Fixture::Vent) => view.vent(at),
             _ => return Vec::new(),
         }
@@ -300,8 +320,16 @@ impl TileGrid {
         }
         *p = to;
         self.cells.swap(a, b);
+        if let Some(rounds) = self.terrain.leaks.remove(&at) {
+            self.terrain.leaks.insert(to, rounds);
+        }
         true
     }
+}
+
+/// Where contracts send the squad, which stay clear of controls.
+pub(super) fn objective_cells(g: &TileGrid, site: crate::sites::Location) -> BTreeSet<GridPos> {
+    placement::Routes::new(g, site).goals()
 }
 
 // Use existing sockets and empty walls so the initial footprints, escape
@@ -310,7 +338,12 @@ impl TileGrid {
     fn socket(&mut self, p: GridPos, d: Device) {
         self.fixtures.push((p, Fixture::Device(d)));
     }
-    fn socket_free(&self, site: crate::sites::Location, p: GridPos, kind: PartKind) -> bool {
+    pub(super) fn socket_free(
+        &self,
+        site: crate::sites::Location,
+        p: GridPos,
+        kind: PartKind,
+    ) -> bool {
         let Some(part) = self.get(p) else {
             return false;
         };
@@ -330,7 +363,7 @@ impl TileGrid {
                 .iter()
                 .all(|(_, f)| !matches!(f,Fixture::Device(device) if device.link()==Some(p)))
     }
-    fn nearest(
+    pub(super) fn nearest(
         &self,
         site: crate::sites::Location,
         near: GridPos,

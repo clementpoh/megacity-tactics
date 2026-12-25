@@ -19,9 +19,11 @@ enum Kit {
     Open,
     Trolley,
     Drum,
+    OilDrum,
     Intercom,
     Switch,
     Off,
+    Pull,
     Keypad,
     Hydrant,
     Drain,
@@ -60,7 +62,14 @@ impl Detail {
                     Secure
                 })
             }
-            Some(Device::Barrel) => Some(Drum),
+            Some(Device::Barrel) => {
+                let oil = g
+                    .get(p)
+                    .and_then(|part| part.embedded)
+                    .is_some_and(|e| e.system == sim::grid::EmbeddedSystem::OilBarrel);
+                Some(if oil { OilDrum } else { Drum })
+            }
+            Some(Device::Sprinkler(q)) => Some(if g.sprinkler_ready(q) { Pull } else { Off }),
             Some(Device::Cart) => Some(Trolley),
             Some(Device::Address) => Some(Intercom),
             Some(Device::Shutoff(line)) => Some(if g.switched(line) { Off } else { Switch }),
@@ -126,7 +135,7 @@ impl Detail {
     pub fn replaces(self) -> bool {
         matches!(
             self.model,
-            Some(Door | Secure | Trolley | Drum | Hoist | Empty | Rack)
+            Some(Door | Secure | Trolley | Drum | OilDrum | Hoist | Empty | Rack)
         )
     }
 }
@@ -139,8 +148,10 @@ impl Hardware {
                 Secure,
                 Trolley,
                 Drum,
+                OilDrum,
                 Intercom,
                 Switch,
+                Pull,
                 Off,
                 Keypad,
                 Hydrant,
@@ -316,13 +327,13 @@ fn make(k: Kit) -> Mesh {
                 }
             }
         }
-        Drum | Hydrant => {
-            let (p, r, h) = if k == Drum {
+        Drum | OilDrum | Hydrant => {
+            let (p, r, h) = if k != Hydrant {
                 (up(0.16), 0.3, 0.58)
             } else {
                 (v(-0.33, 0.16, -0.3), 0.105, 0.41)
             };
-            m.disk(p, r, h, RED);
+            m.disk(p, r, h, if k == OilDrum { SHADE } else { RED });
             for y in [0.04, h * 0.5, h - 0.04] {
                 m.disk(p + up(y), r + 0.012, 0.024, BRASS);
             }
@@ -374,12 +385,12 @@ fn make(k: Kit) -> Mesh {
                 }
             }
         }
-        Intercom | Switch | Off | Keypad | Hatch | Bridge => {
+        Intercom | Switch | Off | Pull | Keypad | Hatch | Bridge => {
             let p = v(-0.32, 0., -0.33);
             m.disk(p + up(0.15), 0.145, 0.06, BRASS);
             m.block(p + up(0.42), v(0.068, 0.51, 0.074), 0., NAVY);
             let paint = match k {
-                Off => RED,
+                Off | Pull => RED,
                 Switch => BRASS,
                 Keypad => work::PLUM,
                 Bridge => COPPER,

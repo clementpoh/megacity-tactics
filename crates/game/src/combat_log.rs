@@ -42,6 +42,9 @@ pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
         EmbeddedSystem::GasLine => "gas line",
         EmbeddedSystem::GasTank => "gas tank",
         EmbeddedSystem::WaterTank => "water tank",
+        EmbeddedSystem::OilLine => "oil line",
+        EmbeddedSystem::Sprinkler => "sprinkler",
+        EmbeddedSystem::OilBarrel => "oil barrel",
     }
 }
 
@@ -65,6 +68,8 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
     match event {
         Event::Slam { damage, .. } => format!("Collision · {damage} damage"),
         Event::Rail { .. } => "Railing broken".into(),
+        Event::GasLeak { .. } => "Gas leaking · any flame sets it off".into(),
+        Event::Sprinkler { .. } => "Sprinkler sprayed foam".into(),
         Event::Collapsed { at, to, kind } => collapse_line(*kind, 1, at.z - to.z),
         Event::Displaced { from, to, damage } => {
             if from.z != to.z {

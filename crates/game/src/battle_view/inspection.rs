@@ -167,11 +167,26 @@ pub(super) fn describe(
             Surface::Water if g.permanent_pool(p) => "Pool · cushions falls".into(),
             Surface::Water => "Spill · can be drained".into(),
             Surface::Fire { rounds } => format!("Fire · {rounds} rounds"),
+            Surface::Oil => "Oil · steps cost double · burns all at once".into(),
+            Surface::BurningOil { rounds } => {
+                format!("Burning oil · {rounds} rounds · only foam puts it out")
+            }
+            Surface::Foam { rounds } => format!("Foam · safe to cross · {rounds} rounds"),
             Surface::ElectrifiedWater { rounds } => format!("Live water · {rounds} rounds"),
         });
     }
-    if let Some(Cloud::Steam { rounds }) = g.cloud(p) {
-        facts.push(format!("Steam blocks sight · {rounds} rounds"));
+    match g.cloud(p) {
+        Some(Cloud::Steam { rounds }) => {
+            facts.push(format!("Steam blocks sight · {rounds} rounds"));
+        }
+        Some(Cloud::Gas { rounds }) => facts.push(format!(
+            "Leaking gas · {rounds} rounds · {} damage if lit",
+            sim::grid::GAS_FLASH.unit_damage
+        )),
+        None => {}
+    }
+    if let Some(rounds) = g.leaking(p) {
+        facts.push(format!("Leaking · {rounds} rounds of gas left"));
     }
     if let Some(e) = part.embedded {
         facts.push(utility_name(e.system).to_owned());
@@ -299,7 +314,7 @@ pub(super) fn fixture(g: &TileGrid, memory: &FogMemory, p: GridPos, aim: &mut Sh
             text.push_str(&format!("Impact · {damage} damage · property loss"));
             overlay.sound(q, Noise::Crash);
         }
-        Fixture::Device(Drain | Hydrant) | Fixture::Vent => {
+        Fixture::Device(Drain | Hydrant | Sprinkler(_)) | Fixture::Vent => {
             let changed = g.affected_surfaces(p, &memory.visible);
             let n = changed.len();
             if f == Fixture::Device(Drain) {
@@ -307,10 +322,10 @@ pub(super) fn fixture(g: &TileGrid, memory: &FogMemory, p: GridPos, aim: &mut Sh
                 text.push_str(&format!("Clear {n} visible spill tiles · keep basins"));
             } else {
                 overlay.risks.extend(changed);
-                let effect = if f == Fixture::Vent {
-                    "Steam blocks sight"
-                } else {
-                    "Flood · may carry current"
+                let effect = match f {
+                    Fixture::Vent => "Steam blocks sight",
+                    Fixture::Device(Sprinkler(_)) => "Foam puts out fire and covers oil",
+                    _ => "Flood · may carry current",
                 };
                 text.push_str(&format!("{effect} · {n} visible tiles"));
             }

@@ -8,8 +8,9 @@
 use std::collections::VecDeque;
 
 use super::{
-    Cloud, Damage, EmbeddedSystem, FLOOD_RADIUS, GAS_TANK_BLAST, GridPos, PartKind, Surface,
-    TANK_FLOOD_RADIUS, TileGrid, neighbours_on_level,
+    Cloud, Damage, EmbeddedSystem, FLOOD_RADIUS, FOAM_ROUNDS, GAS_TANK_BLAST, GridPos,
+    OIL_BARREL_RADIUS, OIL_LINE_RADIUS, PartKind, Surface, TANK_FLOOD_RADIUS, TileGrid,
+    neighbours_on_level,
 };
 
 /// Rounds electrified water stays live before it goes back to water.
@@ -29,6 +30,8 @@ pub enum Element {
     Water,
     Electricity,
     Fire,
+    Oil,
+    Foam,
 }
 
 impl TileGrid {
@@ -65,6 +68,10 @@ impl TileGrid {
     /// | Fire        | water clears, steam rises          | refreshes it          | fire if flammable        |
     /// | Water       | no change                          | fire out, steam rises | water                    |
     ///
+    /// Fire or a spark on oil lights the whole slick, and on gas sets off the whole cloud.
+    /// Oil floats clear of water, joins a fire and slides off foam. Water leaves oil alone.
+    /// Foam replaces whatever is there, and nothing but foam changes foam.
+    ///
     /// Only cells that hold a surface (a floor, rubble or stairs, not a wall, prop or
     /// empty cell) take one. Steam can rise from any of them.
     pub(crate) fn hit(&mut self, p: GridPos, element: Element) {
@@ -78,7 +85,24 @@ impl TileGrid {
         let fire = Some(Surface::Fire {
             rounds: FIRE_ROUNDS,
         });
+        if matches!(element, Element::Electricity | Element::Fire) {
+            self.spark(p);
+        }
         match (element, self.surfaces[i]) {
+            (Element::Foam, _) => {
+                self.surfaces[i] = Some(Surface::Foam {
+                    rounds: FOAM_ROUNDS,
+                });
+            }
+            (
+                Element::Electricity | Element::Fire,
+                Some(Surface::Oil | Surface::BurningOil { .. }),
+            )
+            | (Element::Oil, Some(Surface::Fire { .. })) => {
+                self.surfaces[i] = Some(Surface::Oil);
+                self.light_slick(p);
+            }
+            (Element::Oil, None) => self.surfaces[i] = Some(Surface::Oil),
             (Element::Electricity, Some(Surface::Water | Surface::ElectrifiedWater { .. })) => {
                 self.electrify_body(p);
             }
@@ -157,6 +181,14 @@ impl TileGrid {
                 for q in wet {
                     self.hit(q, Element::Electricity);
                 }
+                // The spark reaches gas in the cell and oil or gas beside it.
+                self.spark(p);
+                for q in neighbours_on_level(p) {
+                    self.spark(q);
+                    if self.surface(q) == Some(Surface::Oil) {
+                        self.light_slick(q);
+                    }
+                }
             }
             // Gas burns whatever it is under: fire on the cell and its neighbours,
             // flammable or not, except where water turns it to steam.
@@ -165,6 +197,9 @@ impl TileGrid {
                     self.ignite_gas(q);
                 }
             }
+            EmbeddedSystem::OilLine => self.spill_oil(p, OIL_LINE_RADIUS),
+            EmbeddedSystem::OilBarrel => self.spill_oil(p, OIL_BARREL_RADIUS),
+            EmbeddedSystem::Sprinkler => self.spray_foam(p),
         }
     }
 
@@ -173,38 +208,45 @@ impl TileGrid {
     /// flammable neighbours. Returns every damage dealt and every explosion, so the caller
     /// can tally what was destroyed and who was caught.
     pub fn tick_surfaces(&mut self) -> Damage {
+        let mut out = Damage::default();
+        let leaks: Vec<GridPos> = self.terrain.leaks.keys().copied().collect();
+        self.trip_sprinklers(&mut out);
         let fires: Vec<GridPos> = self
             .iter()
             .map(|(p, _)| p)
-            .filter(|p| matches!(self.surface(*p), Some(Surface::Fire { .. })))
+            .filter(|p| self.surface(*p).is_some_and(Surface::burns))
             .collect();
-        let mut out = Damage::default();
-        // A gas tank cooks once a round however many fires touch it, so it always takes
+        // A gas tank or oil barrel cooks once a round however many fires touch it, so it always takes
         // two rounds (ADR 0026). Flammable parts burn once per fire beside them, as before.
         let mut cooked: Vec<GridPos> = Vec::new();
         for &f in &fires {
             for q in std::iter::once(f).chain(neighbours_on_level(f)) {
                 let Some(part) = self.get(q) else { continue };
-                let tank = part
-                    .embedded
-                    .is_some_and(|e| e.system == EmbeddedSystem::GasTank);
+                let tank = part.embedded.is_some_and(|e| {
+                    matches!(
+                        e.system,
+                        EmbeddedSystem::GasTank | EmbeddedSystem::OilBarrel
+                    )
+                });
                 let burns = part.material.flammable() && part.kind != PartKind::Rubble;
                 if tank && !cooked.contains(&q) {
                     cooked.push(q);
-                    self.damage_into(q, FIRE_PART_DAMAGE, &mut out);
+                    self.damage_into(q, FIRE_PART_DAMAGE, true, &mut out);
                 } else if burns && !tank {
-                    self.damage_into(q, FIRE_PART_DAMAGE, &mut out);
+                    self.damage_into(q, FIRE_PART_DAMAGE, true, &mut out);
                 }
             }
         }
         self.count_down();
         for &f in &fires {
             for q in neighbours_on_level(f) {
-                if self.surface(q).is_none() {
+                if matches!(self.surface(q), None | Some(Surface::Oil)) {
                     self.hit(q, Element::Fire);
                 }
             }
         }
+        self.feed_leaks(leaks, &mut out);
+        self.settle(&mut out);
         out
     }
 
@@ -219,6 +261,12 @@ impl TileGrid {
                     Some(Surface::Fire { rounds: rounds - 1 })
                 }
                 Some(Surface::Fire { .. }) => None,
+                Some(Surface::BurningOil { rounds }) => {
+                    (rounds > 1).then(|| Surface::BurningOil { rounds: rounds - 1 })
+                }
+                Some(Surface::Foam { rounds }) => {
+                    (rounds > 1).then(|| Surface::Foam { rounds: rounds - 1 })
+                }
                 other => other,
             };
         }
@@ -226,6 +274,9 @@ impl TileGrid {
             *cloud = match *cloud {
                 Some(Cloud::Steam { rounds }) if rounds > 1 => {
                     Some(Cloud::Steam { rounds: rounds - 1 })
+                }
+                Some(Cloud::Gas { rounds }) if rounds > 1 => {
+                    Some(Cloud::Gas { rounds: rounds - 1 })
                 }
                 _ => None,
             };
@@ -238,11 +289,18 @@ impl TileGrid {
             return;
         }
         match self.surfaces[i] {
-            Some(Surface::Water | Surface::ElectrifiedWater { .. }) => self.hit(p, Element::Fire),
+            Some(
+                Surface::Water
+                | Surface::ElectrifiedWater { .. }
+                | Surface::Oil
+                | Surface::BurningOil { .. }
+                | Surface::Foam { .. },
+            ) => self.hit(p, Element::Fire),
             _ => {
                 self.surfaces[i] = Some(Surface::Fire {
                     rounds: FIRE_ROUNDS,
                 });
+                self.spark(p);
             }
         }
     }
@@ -296,6 +354,7 @@ impl TileGrid {
     fn set_charge(&mut self, body: Vec<usize>, rounds: u8) {
         for i in body {
             self.surfaces[i] = Some(Surface::ElectrifiedWater { rounds });
+            self.spark(self.position(i));
         }
     }
 

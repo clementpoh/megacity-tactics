@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 47;
+const VERSION: u8 = 48;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
 const SPREAD: u8 = 46;
 /// First version whose opening takes nobody and casts a changed worker (ADR 0054).

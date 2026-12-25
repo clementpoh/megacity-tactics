@@ -13,12 +13,15 @@ To replace one, paint and pick it as described in [Making one](../concepts/READM
 | Live water | `live-water.jpg` | The same flood with a cut cable in it, clearly dangerous at a glance |
 | Fire | `fire.jpg` | A gas line burning beside timber stalls |
 | Steam | `steam.jpg` | A white bank of steam hiding a street |
+| Oil | `oil.jpg` | A black slick under a burst drum in a workshop, one edge alight |
+| Foam | `foam.jpg` | White foam across a hall floor, with a person crossing beside a dead cable |
+| Gas | `gas.jpg` | A yellow haze round a cracked gas main |
 
 `vigil.png` is the finished VIGIL mark from `art/ui/crests.svg`, so it needs no painting.
 
 ## Borrowed painting
 
-These have art, but it was painted for something else. They matter less than the five above.
+These have art, but it was painted for something else. They matter less than the eight above.
 
 | Page | Borrows | A better subject |
 | --- | --- | --- |

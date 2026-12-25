@@ -1,6 +1,6 @@
 //! Sculta palette and paving variants reuse the base scene, including its
 //! animated nodes. Only the named material on the instance changes.
-use super::scenery::Scenery;
+use super::scenery::{Scenery, Utility};
 use bevy::{
     gltf::GltfMaterialName, image::ImageLoaderSettings, prelude::*,
     world_serialization::WorldInstanceReady,
@@ -13,7 +13,7 @@ pub(crate) struct Variant(pub Scenery);
 impl Variant {
     fn slot(self) -> &'static str {
         match self.0.base() {
-            Scenery::Wall => "utility enamel",
+            Scenery::Wall | Scenery::Utility(_) | Scenery::BrokenUtility(_) => "utility enamel",
             Scenery::Stall => "dyed canvas",
             _ => "warm limestone paving",
         }
@@ -23,6 +23,12 @@ impl Variant {
         match self.0 {
             Scenery::WoodWall => material.base_color = Color::srgb(0.56, 0.36, 0.24),
             Scenery::StallTeal => material.base_color = Color::srgb(0.11, 0.61, 0.57),
+            Scenery::Utility(Utility::Oil) | Scenery::BrokenUtility(Utility::Oil) => {
+                material.base_color = Color::srgb(0.16, 0.11, 0.13);
+            }
+            Scenery::Utility(Utility::Foam) | Scenery::BrokenUtility(Utility::Foam) => {
+                material.base_color = Color::srgb(0.80, 0.13, 0.11);
+            }
             motif => {
                 let path = format!("models/{}", motif.name());
                 material.base_color_texture = Some(server.load(format!("{path}-color.png")));

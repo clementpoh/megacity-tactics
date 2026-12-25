@@ -132,3 +132,34 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | --- | --- | --- | --- |
 | Lasts | 2 rounds | Day one | 0010.timed |
 | Sight | Blocked | Day one | 0010.steam |
+
+### Oil
+
+[ADR 0010](../decisions/0010-surfaces.md)
+
+| Fact | Value | On the player's card | Rule |
+| --- | --- | --- | --- |
+| Steps onto it | 2× AP | Day one | 0010.oil |
+| Fire or a spark | Lights every joined cell at once | Day one | 0010.oil |
+| Once lit | Burns for 5 rounds | Day one | 0010.oil |
+| Water | Does not put it out. Foam does | Day one | 0010.oil |
+
+### Foam
+
+[ADR 0010](../decisions/0010-surfaces.md)
+
+| Fact | Value | On the player's card | Rule |
+| --- | --- | --- | --- |
+| Lasts | 3 rounds | Day one | 0010.foam |
+| Fire and oil | Smothers both, without steam | Day one | 0010.foam |
+| Live water | Safe to cross where foam covers it | Day one | 0010.foam |
+
+### Leaking gas
+
+[ADR 0010](../decisions/0010-surfaces.md)
+
+| Fact | Value | On the player's card | Rule |
+| --- | --- | --- | --- |
+| When lit | 3 damage to everyone in the cloud | Day one | 0010.gas |
+| Fire or a spark | Lights every joined cell at once | Day one | 0010.gas |
+| After the leak stops | Hangs for 2 rounds | Day one | 0010.gas |

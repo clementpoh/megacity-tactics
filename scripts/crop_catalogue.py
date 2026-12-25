@@ -2,7 +2,8 @@
 """Rebuild the Catalogue's pictures from the reviewed concept paintings (Pillow).
 
 The carbine and the hazards have no painting yet. Their stills in art/catalogue come from
-`cargo run --example calyx_landmarks_check -- <dir> 1000 1000 exhibits`. vigil.png there is
+`cargo run --example calyx_landmarks_check -- <dir> 1000 1000 exhibits`, and with `spills`
+in its place for oil, gas and foam. vigil.png there is
 the VIGIL mark from art/ui/crests.svg.
 """
 from pathlib import Path
@@ -26,6 +27,9 @@ CROPS = [
     ("live-water", "catalogue/live-water.jpg", 0.10, 0.20, 0.80),
     ("fire", "catalogue/fire.jpg", 0.05, 0.12, 0.82),
     ("steam", "catalogue/steam.jpg", 0.0, 0.12, 0.85),
+    ("oil", "catalogue/oil.jpg", 0.0, 0.15, 0.85),
+    ("foam", "catalogue/foam.jpg", 0.08, 0.15, 0.85),
+    ("gas", "catalogue/gas.jpg", 0.0, 0.1, 0.85),
     ("daymark", "concepts/calyx-eve-v3-local.png", 0.4375, 0.0, 0.5625),
     ("canopy", "concepts/calyx-eve-v3-local.png", 0.09, 0.0, 0.40),
     ("enclaves", "concepts/calyx-eve-v3-local.png", 0.14, 0.10, 0.25),

@@ -739,6 +739,15 @@ pub(super) fn consequences(
     // Only an explosion aims at a floor, and one can blow away what is already rubble.
     let floor = grid.breaks_through(at);
     if part.hp > damage || (part.kind == PartKind::Rubble && !floor) {
+        let gas = part
+            .embedded
+            .is_some_and(|e| matches!(e.system, GasLine | GasTank));
+        if gas && part.hp > damage && grid.spills() && !grid.switched(at) {
+            text.push_str(&format!(
+                "\nLeaks gas for {} rounds · any flame sets it off",
+                sim::grid::GAS_LEAK_ROUNDS
+            ));
+        }
         return;
     }
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
@@ -782,6 +791,8 @@ pub(super) fn consequences(
                     GasTank => "blast",
                     GasLine => "fire",
                     PowerConduit => "power discharge",
+                    OilLine | OilBarrel => "oil spill",
+                    Sprinkler => "foam",
                 });
             }
         }

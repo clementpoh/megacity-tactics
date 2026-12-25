@@ -14,7 +14,8 @@ pub(super) fn label(d: Device) -> &'static str {
         Hatch(_) => "Open / close service hatch",
         Bridge(_) => "Retract / extend walkway",
         Load(_) => "Release suspended load",
-        Barrel => "Move gas barrel",
+        Barrel => "Move barrel",
+        Sprinkler(_) => "Set off the sprinkler · works once",
         Cart => "Move cart",
         Curtain => "Draw / open privacy curtain",
         Shelf(_) => "Slide shelving",
@@ -115,7 +116,7 @@ impl Item {
             match cmd {
                 Command::StabiliseCivilian { civilian, .. }
                     if b.crowd().get(civilian).is_some_and(|c| {
-                        matches!(g.surface(c.pos()), Some(sim::grid::Surface::Fire { .. }))
+                        g.surface(c.pos()).is_some_and(sim::grid::Surface::burns)
                     }) =>
                 {
                     aim.text = Some(format!(
@@ -458,7 +459,7 @@ fn fixture_action(
                 };
             }
             Device::Keypad(_) | Device::Locked => Icon::UseKeypad,
-            Device::Hydrant => Icon::OpenHydrant,
+            Device::Hydrant | Device::Sprinkler(_) => Icon::OpenHydrant,
             Device::Load(_) => Icon::ReleaseLoad,
             Device::Barrel | Device::Cart => Icon::Shove,
             Device::Shelf(_) => Icon::SlideShelves,
@@ -962,7 +963,12 @@ pub(super) fn choices(
         }
         let heading = match fixture {
             Some(Fixture::Device(Device::Cart)) => "Trolley",
-            Some(Fixture::Device(Device::Barrel)) => "Gas barrel",
+            Some(Fixture::Device(Device::Barrel)) => match part.embedded.map(|e| e.system) {
+                Some(sim::grid::EmbeddedSystem::OilBarrel) => "Oil barrel",
+                Some(_) => "Gas barrel",
+                None => "Empty barrel",
+            },
+            Some(Fixture::Device(Device::Sprinkler(_))) => "Sprinkler control",
             Some(Fixture::Device(Device::Shelf(_))) => "Sliding shelves",
             Some(Fixture::Device(Device::Shutoff(_))) => "Utility control",
             Some(Fixture::Door) => "Shutter",
