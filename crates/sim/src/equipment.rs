@@ -1,16 +1,23 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
 //! of armour, two belt items and one backpack.
 use crate::projects::Project;
-use crate::ranged::{CARBINE, CELL_CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
+use crate::ranged::{
+    CARBINE, CELL_CARBINE, MARKSMAN_RIFLE, PISTOL, SHOTGUN, SUPPRESSED_PISTOL, Weapon,
+};
 
 /// Melee damage without a knife. Non-lethal (ADR 0027).
 pub const UNARMED_DAMAGE: u16 = 2;
+/// What one blow of a breaching hammer does to a wall, door or prop.
+pub const HAMMER_DAMAGE: u16 = 10;
 pub const VEST_POINTS: u16 = 3;
 pub const PLATE_POINTS: u16 = 6;
 /// The Bureau's own weave (research S3), and the sealed suit made from it (H9).
 pub const COMPOSITE_POINTS: u16 = 4;
 /// As strong as plate, without its bulk (H11).
 pub const BULWARK_POINTS: u16 = 6;
+pub const COAT_POINTS: u16 = 2;
+/// How much closer a horror has to be before it notices a Watcher's coat, in tiles.
+pub const COAT_HIDES: u16 = 2;
 /// Extra quarter-points per step in plate, before rubble doubles it.
 pub const BULK_STEP: u16 = 1;
 /// Treatments in a field medical pack, for each mission.
@@ -22,6 +29,7 @@ pub enum MainWeapon {
     Carbine,
     MarksmanRifle,
     CellCarbine,
+    Shotgun,
 }
 
 /// A sidearm or a melee weapon, never both.
@@ -32,6 +40,10 @@ pub enum Secondary {
     Baton,
     Pistol,
     SuppressedPistol,
+    /// Breaks walls, and kills like a knife.
+    Hammer,
+    /// Sends everyone in earshot to an exit (`battle/gadgets.rs`).
+    Loudhailer,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -43,31 +55,40 @@ pub enum Armour {
     Composite,
     SealedSuit,
     BulwarkPlate,
+    WatchersCoat,
 }
 
 impl MainWeapon {
-    pub const ALL: [Self; 3] = [Self::Carbine, Self::MarksmanRifle, Self::CellCarbine];
+    pub const ALL: [Self; 4] = [
+        Self::Carbine,
+        Self::MarksmanRifle,
+        Self::CellCarbine,
+        Self::Shotgun,
+    ];
 
     pub fn weapon(self) -> Weapon {
         match self {
             Self::Carbine => CARBINE,
             Self::MarksmanRifle => MARKSMAN_RIFLE,
             Self::CellCarbine => CELL_CARBINE,
+            Self::Shotgun => SHOTGUN,
         }
     }
 }
 
 impl Secondary {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::Knife,
         Self::Baton,
         Self::Pistol,
         Self::SuppressedPistol,
+        Self::Hammer,
+        Self::Loudhailer,
     ];
 
     pub fn sidearm(self) -> Option<Weapon> {
         match self {
-            Self::Knife | Self::Baton => None,
+            Self::Knife | Self::Baton | Self::Hammer | Self::Loudhailer => None,
             Self::Pistol => Some(PISTOL),
             Self::SuppressedPistol => Some(SUPPRESSED_PISTOL),
         }
@@ -75,13 +96,14 @@ impl Secondary {
 }
 
 impl Armour {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::None,
         Self::Vest,
         Self::Plate,
         Self::Composite,
         Self::SealedSuit,
         Self::BulwarkPlate,
+        Self::WatchersCoat,
     ];
 
     pub fn points(self) -> u16 {
@@ -91,6 +113,7 @@ impl Armour {
             Self::Plate => PLATE_POINTS,
             Self::Composite | Self::SealedSuit => COMPOSITE_POINTS,
             Self::BulwarkPlate => BULWARK_POINTS,
+            Self::WatchersCoat => COAT_POINTS,
         }
     }
 
@@ -110,7 +133,8 @@ impl Armour {
     }
 }
 
-/// A single-use item on the belt. `battle/belt.rs` holds what each one does.
+/// A single-use item on the belt. `battle/belt.rs` and `battle/gadgets.rs` hold what each
+/// one does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Belt {
     #[default]
@@ -118,14 +142,24 @@ pub enum Belt {
     SteamCanister,
     BreachingCharge,
     FieldStim,
+    FoamCanister,
+    FlashCanister,
+    DecoySpeaker,
+    SpareCell,
+    Tonic,
 }
 
 impl Belt {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 9] = [
         Self::None,
         Self::SteamCanister,
         Self::BreachingCharge,
         Self::FieldStim,
+        Self::FoamCanister,
+        Self::FlashCanister,
+        Self::DecoySpeaker,
+        Self::SpareCell,
+        Self::Tonic,
     ];
 }
 
@@ -271,24 +305,38 @@ impl Item {
             Self::Main(MainWeapon::Carbine) => "carbine",
             Self::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
             Self::Main(MainWeapon::CellCarbine) => "cell-carbine",
+            Self::Main(MainWeapon::Shotgun) => "shotgun",
             Self::Secondary(Secondary::Knife) => "knife",
             Self::Secondary(Secondary::Baton) => "baton",
             Self::Secondary(Secondary::Pistol) => "pistol",
             Self::Secondary(Secondary::SuppressedPistol) => "suppressed-pistol",
+            Self::Secondary(Secondary::Hammer) => "hammer",
+            Self::Secondary(Secondary::Loudhailer) => "loudhailer",
             Self::Armour(Armour::None) => "no-armour",
             Self::Armour(Armour::Vest) => "vest",
             Self::Armour(Armour::Plate) => "plate",
             Self::Armour(Armour::Composite) => "composite",
             Self::Armour(Armour::SealedSuit) => "sealed-suit",
             Self::Armour(Armour::BulwarkPlate) => "bulwark-plate",
+            Self::Armour(Armour::WatchersCoat) => "watchers-coat",
             Self::Belt(Pouch::First, Belt::None) => "belt-1-empty",
             Self::Belt(Pouch::First, Belt::SteamCanister) => "belt-1-steam-canister",
             Self::Belt(Pouch::First, Belt::BreachingCharge) => "belt-1-breaching-charge",
             Self::Belt(Pouch::First, Belt::FieldStim) => "belt-1-field-stim",
+            Self::Belt(Pouch::First, Belt::FoamCanister) => "belt-1-foam-canister",
+            Self::Belt(Pouch::First, Belt::FlashCanister) => "belt-1-flash-canister",
+            Self::Belt(Pouch::First, Belt::DecoySpeaker) => "belt-1-decoy-speaker",
+            Self::Belt(Pouch::First, Belt::SpareCell) => "belt-1-spare-cell",
+            Self::Belt(Pouch::First, Belt::Tonic) => "belt-1-tonic",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
             Self::Belt(Pouch::Second, Belt::FieldStim) => "belt-2-field-stim",
+            Self::Belt(Pouch::Second, Belt::FoamCanister) => "belt-2-foam-canister",
+            Self::Belt(Pouch::Second, Belt::FlashCanister) => "belt-2-flash-canister",
+            Self::Belt(Pouch::Second, Belt::DecoySpeaker) => "belt-2-decoy-speaker",
+            Self::Belt(Pouch::Second, Belt::SpareCell) => "belt-2-spare-cell",
+            Self::Belt(Pouch::Second, Belt::Tonic) => "belt-2-tonic",
             Self::Backpack(Backpack::None) => "no-backpack",
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",
@@ -297,6 +345,25 @@ impl Item {
 
     pub fn from_key(key: &str) -> Option<Self> {
         Self::all().find(|item| item.key() == key)
+    }
+
+    /// The one item that each faction sells to anybody, and that the Bureau starts without
+    /// (ADR 0058, `docs/design/gear-range.md`).
+    pub fn is_open_range(self) -> bool {
+        matches!(
+            self,
+            Self::Main(MainWeapon::Shotgun)
+                | Self::Secondary(Secondary::Hammer | Secondary::Loudhailer)
+                | Self::Armour(Armour::WatchersCoat)
+                | Self::Belt(
+                    _,
+                    Belt::FoamCanister
+                        | Belt::FlashCanister
+                        | Belt::DecoySpeaker
+                        | Belt::SpareCell
+                        | Belt::Tonic
+                )
+        )
     }
 
     /// The project that has to be finished before the item exists.
@@ -327,7 +394,18 @@ impl Item {
     pub fn stock(self) -> Option<usize> {
         match self {
             // Sold to the Bureau, but it starts with none.
-            Self::Main(MainWeapon::CellCarbine) | Self::Belt(_, Belt::FieldStim) => Some(0),
+            Self::Main(MainWeapon::CellCarbine | MainWeapon::Shotgun)
+            | Self::Secondary(Secondary::Hammer | Secondary::Loudhailer)
+            | Self::Armour(Armour::WatchersCoat)
+            | Self::Belt(
+                _,
+                Belt::FieldStim
+                | Belt::FoamCanister
+                | Belt::FlashCanister
+                | Belt::DecoySpeaker
+                | Belt::SpareCell
+                | Belt::Tonic,
+            ) => Some(0),
             Self::Main(MainWeapon::MarksmanRifle)
             | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
             Self::Armour(Armour::Plate) => Some(1),

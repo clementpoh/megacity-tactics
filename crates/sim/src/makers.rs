@@ -1,10 +1,11 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
 use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
 use crate::grid::FactionId;
-use crate::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
-use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE};
+use crate::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
+use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
 
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
+/// The one item that each faction sells to anybody costs the same (ADR 0058).
 pub const PRICE: i32 = 15;
 /// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
@@ -23,6 +24,9 @@ pub enum Maker {
     Conservancy,
     Amarant,
     Panorama,
+    Senate,
+    Wellspring,
+    Skyward,
     /// The Bureau's own workshop, which sells to nobody.
     Bureau,
 }
@@ -36,6 +40,9 @@ impl Maker {
             Self::Conservancy => "Watershed Conservancy",
             Self::Amarant => "House Amarant",
             Self::Panorama => "Panorama",
+            Self::Senate => "The Senate",
+            Self::Wellspring => "Wellspring Authority",
+            Self::Skyward => "Skyward",
             Self::Bureau => "Bureau workshop",
         }
     }
@@ -49,6 +56,9 @@ impl Maker {
             Self::Conservancy => "Conservancy",
             Self::Amarant => "Amarant",
             Self::Panorama => "Panorama",
+            Self::Senate => "Senate",
+            Self::Wellspring => "Wellspring",
+            Self::Skyward => "Skyward",
             Self::Bureau => "Bureau",
         }
     }
@@ -63,6 +73,9 @@ impl Maker {
             Self::Conservancy => Some(WATER_MONOPOLY),
             Self::Amarant => Some(BIOTECH_HOUSE),
             Self::Panorama => Some(PANORAMA),
+            Self::Senate => Some(SENATE),
+            Self::Wellspring => Some(POWER_UTILITY),
+            Self::Skyward => Some(SKYWARD),
             Self::Bureau => None,
         }
     }
@@ -71,14 +84,21 @@ impl Maker {
 /// Who made the one in the Bureau's stores, or `None` for an empty slot.
 pub fn maker(item: Item) -> Option<Maker> {
     Some(match item {
-        Item::Main(MainWeapon::Carbine | MainWeapon::MarksmanRifle)
+        Item::Main(MainWeapon::Carbine | MainWeapon::MarksmanRifle | MainWeapon::Shotgun)
         | Item::Secondary(Secondary::Pistol)
         | Item::Armour(Armour::Vest) => Maker::Greaves,
         Item::Main(MainWeapon::CellCarbine)
-        | Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton) => Maker::Pax,
-        Item::Belt(_, Belt::FieldStim) | Item::Backpack(Backpack::MedicalPack) => Maker::Amarant,
-        Item::Backpack(Backpack::Jammer) => Maker::Panorama,
-        Item::Secondary(Secondary::Knife)
+        | Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton)
+        | Item::Belt(_, Belt::FlashCanister) => Maker::Pax,
+        Item::Belt(_, Belt::FieldStim | Belt::Tonic) | Item::Backpack(Backpack::MedicalPack) => {
+            Maker::Amarant
+        }
+        Item::Backpack(Backpack::Jammer) | Item::Belt(_, Belt::DecoySpeaker) => Maker::Panorama,
+        Item::Secondary(Secondary::Loudhailer) => Maker::Senate,
+        Item::Belt(_, Belt::SpareCell) => Maker::Wellspring,
+        Item::Belt(_, Belt::FoamCanister) => Maker::Conservancy,
+        Item::Armour(Armour::WatchersCoat) => Maker::Skyward,
+        Item::Secondary(Secondary::Knife | Secondary::Hammer)
         | Item::Armour(Armour::Plate)
         | Item::Belt(_, Belt::BreachingCharge) => Maker::Caisson,
         Item::Armour(Armour::Composite | Armour::SealedSuit | Armour::BulwarkPlate)
@@ -103,6 +123,7 @@ pub fn patrol_maker(item: Item) -> Option<Maker> {
 pub fn price(item: Item) -> Option<i32> {
     let sold = maker(item)? != Maker::Bureau;
     let price = match item {
+        _ if item.is_open_range() => PRICE,
         Item::Belt(_, Belt::FieldStim) => STIM_PRICE,
         Item::Belt(..) => CHARGE_PRICE,
         Item::Backpack(_) => PACK_PRICE,

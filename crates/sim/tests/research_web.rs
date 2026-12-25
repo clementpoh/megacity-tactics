@@ -276,7 +276,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
             Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
             Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
             Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
-            _ if SOLD.contains(&item) => Ok(PRICE),
+            _ if SOLD.contains(&item) || item.is_open_range() => Ok(PRICE),
             _ => Err(CityError::NotForSale),
         };
         assert_eq!(c.can_buy(item), expected, "{item:?}");

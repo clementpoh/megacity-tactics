@@ -81,6 +81,8 @@ sheet! {
         ContainmentRoom,
         Restrained,
         Kneeling,
+        Dazzled,
+        Tonic,
     }
 }
 
@@ -137,20 +139,29 @@ sheet! {
         Carbine,
         MarksmanRifle,
         CellCarbine,
+        Shotgun,
         Knife,
         Baton,
         Pistol,
         SuppressedPistol,
+        Hammer,
+        Loudhailer,
         NoArmour,
         Vest,
         Plate,
         Composite,
         SealedSuit,
         BulwarkPlate,
+        WatchersCoat,
         EmptyBelt,
         SteamCanister,
         BreachingCharge,
         FieldStim,
+        FoamCanister,
+        FlashCanister,
+        DecoySpeaker,
+        SpareCell,
+        Tonic,
         EmptyBackpack,
         MedicalPack,
         Jammer,
@@ -163,20 +174,29 @@ impl From<Item> for Gear {
             Item::Main(MainWeapon::Carbine) => Self::Carbine,
             Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
             Item::Main(MainWeapon::CellCarbine) => Self::CellCarbine,
+            Item::Main(MainWeapon::Shotgun) => Self::Shotgun,
             Item::Secondary(Secondary::Knife) => Self::Knife,
             Item::Secondary(Secondary::Baton) => Self::Baton,
             Item::Secondary(Secondary::Pistol) => Self::Pistol,
             Item::Secondary(Secondary::SuppressedPistol) => Self::SuppressedPistol,
+            Item::Secondary(Secondary::Hammer) => Self::Hammer,
+            Item::Secondary(Secondary::Loudhailer) => Self::Loudhailer,
             Item::Armour(Armour::None) => Self::NoArmour,
             Item::Armour(Armour::Vest) => Self::Vest,
             Item::Armour(Armour::Plate) => Self::Plate,
             Item::Armour(Armour::Composite) => Self::Composite,
             Item::Armour(Armour::SealedSuit) => Self::SealedSuit,
             Item::Armour(Armour::BulwarkPlate) => Self::BulwarkPlate,
+            Item::Armour(Armour::WatchersCoat) => Self::WatchersCoat,
             Item::Belt(_, Belt::None) => Self::EmptyBelt,
             Item::Belt(_, Belt::SteamCanister) => Self::SteamCanister,
             Item::Belt(_, Belt::BreachingCharge) => Self::BreachingCharge,
             Item::Belt(_, Belt::FieldStim) => Self::FieldStim,
+            Item::Belt(_, Belt::FoamCanister) => Self::FoamCanister,
+            Item::Belt(_, Belt::FlashCanister) => Self::FlashCanister,
+            Item::Belt(_, Belt::DecoySpeaker) => Self::DecoySpeaker,
+            Item::Belt(_, Belt::SpareCell) => Self::SpareCell,
+            Item::Belt(_, Belt::Tonic) => Self::Tonic,
             Item::Backpack(Backpack::None) => Self::EmptyBackpack,
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
@@ -204,8 +224,8 @@ impl Figure {
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
         let row = match main {
-            // The cell carbine is built on the same body and has no painting of its own yet.
-            MainWeapon::Carbine | MainWeapon::CellCarbine => 0,
+            // Neither has a painting of its own yet. The cell carbine has the same body.
+            MainWeapon::Carbine | MainWeapon::CellCarbine | MainWeapon::Shotgun => 0,
             MainWeapon::MarksmanRifle => 1,
         };
         grid_cell(row * columns + armour as usize, columns, Self::SIZE)
@@ -319,23 +339,38 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Main(MainWeapon::Carbine) => "Carbine",
         Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
         Item::Main(MainWeapon::CellCarbine) => "Cell carbine",
+        Item::Main(MainWeapon::Shotgun) => "Shotgun",
         Item::Secondary(Secondary::Knife) => "Knife",
         Item::Secondary(Secondary::Baton) => "Stun baton",
         Item::Secondary(Secondary::Pistol) => "Pistol",
         Item::Secondary(Secondary::SuppressedPistol) => "Suppressed pistol",
+        Item::Secondary(Secondary::Hammer) => "Breaching hammer",
+        Item::Secondary(Secondary::Loudhailer) => "Loudhailer",
         Item::Armour(Armour::None) => "No armour",
         Item::Armour(Armour::Vest) => "Vest",
         Item::Armour(Armour::Plate) => "Plate armour",
         Item::Armour(Armour::Composite) => "Composite vest",
         Item::Armour(Armour::SealedSuit) => "Sealed suit",
         Item::Armour(Armour::BulwarkPlate) => "Bulwark plate",
-        Item::Belt(_, Belt::None) => "Empty",
-        Item::Belt(_, Belt::SteamCanister) => "Steam canister",
-        Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
-        Item::Belt(_, Belt::FieldStim) => "Field stim",
+        Item::Armour(Armour::WatchersCoat) => "Watcher’s coat",
+        Item::Belt(_, belt) => belt_name(belt),
         Item::Backpack(Backpack::None) => "Empty",
         Item::Backpack(Backpack::MedicalPack) => "Medical pack",
         Item::Backpack(Backpack::Jammer) => "Jammer",
+    }
+}
+
+pub(crate) fn belt_name(item: Belt) -> &'static str {
+    match item {
+        Belt::None => "Empty",
+        Belt::SteamCanister => "Steam canister",
+        Belt::BreachingCharge => "Breaching charge",
+        Belt::FieldStim => "Field stim",
+        Belt::FoamCanister => "Foam canister",
+        Belt::FlashCanister => "Flash canister",
+        Belt::DecoySpeaker => "Decoy speaker",
+        Belt::SpareCell => "Spare cell",
+        Belt::Tonic => "Tonic",
     }
 }
 
@@ -589,12 +624,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 980),
+                UVec2::new(1040, 1568),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 260),
+                UVec2::new(272, 416),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));
@@ -605,7 +640,7 @@ mod tests {
         });
         check_cells(
             include_bytes!("../assets/ui/figure.png"),
-            UVec2::new(1272, 776),
+            UVec2::new(1484, 776),
             &figures.collect::<Vec<_>>(),
         );
     }

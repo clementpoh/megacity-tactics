@@ -1,5 +1,5 @@
 //! Single-use belt items (ADR 0024): the thrown steam canister, the placed breaching
-//! charge and the field stim. A charge is battle state. It goes off at the start of its placer's next turn, or
+//! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
 use crate::equipment::Belt;
@@ -57,7 +57,12 @@ impl Battle {
     }
 
     /// Check that the active agent can use `item`, and what it leaves them.
-    fn belt_actor(&self, id: UnitId, item: Belt, cost: u16) -> Result<(&Unit, Ap), BattleError> {
+    pub(super) fn belt_actor(
+        &self,
+        id: UnitId,
+        item: Belt,
+        cost: u16,
+    ) -> Result<(&Unit, Ap), BattleError> {
         let (_, left) = self.terrain_actor(id, cost * UNITS_PER_AP)?;
         let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?;
         if unit.holds(item) {
@@ -67,7 +72,7 @@ impl Battle {
         }
     }
 
-    fn use_up(&mut self, id: UnitId, item: Belt, left: Ap) {
+    pub(super) fn use_up(&mut self, id: UnitId, item: Belt, left: Ap) {
         self.set_ap(id, left);
         if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
             && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
@@ -86,6 +91,21 @@ impl Battle {
         at: GridPos,
     ) -> Result<(), BattleError> {
         let item = Belt::SteamCanister;
+        let left = self.aim_throw(grid, id, item, at)?;
+        self.land_throw(id, item, at, left);
+        e.events.push(Event::Threw { unit: id, at });
+        grid.release_steam(at, CANISTER_RADIUS);
+        Ok(())
+    }
+
+    /// Check that the active agent can throw `item` onto `at`, and what it leaves them.
+    pub(super) fn aim_throw(
+        &self,
+        grid: &TileGrid,
+        id: UnitId,
+        item: Belt,
+        at: GridPos,
+    ) -> Result<Ap, BattleError> {
         let (unit, left) = self.belt_actor(id, item, THROW_AP)?;
         let from = unit.pos;
         if !grid.in_bounds(at) {
@@ -100,11 +120,14 @@ impl Battle {
         if at != from && !crate::fog::sees_from_facing(grid, from, at, unit.facing) {
             return Err(BattleError::Blocked);
         }
+        Ok(left)
+    }
+
+    pub(super) fn land_throw(&mut self, id: UnitId, item: Belt, at: GridPos, left: Ap) {
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
-        e.events.push(Event::Threw { unit: id, at });
-        grid.release_steam(at, CANISTER_RADIUS);
-        Ok(())
+        if let Some(from) = self.unit(id).map(Unit::pos) {
+            face_target(&mut self.units, id, from, at);
+        }
     }
 
     /// Fix a breaching charge to an adjacent wall or prop, or to a raised floor beside or

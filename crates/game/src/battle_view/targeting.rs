@@ -421,7 +421,8 @@ pub(super) fn target(
     let risk = if !risk.is_empty() {
         let mut risk = risk.to_owned();
         if let Some(at) = preview.cover {
-            consequences(overlay, sim, memory, at, weapon.damage, scrutiny, &mut risk);
+            let damage = weapon.damage_at(ranged::distance(from, to));
+            consequences(overlay, sim, memory, at, damage, scrutiny, &mut risk);
         }
         risk
     } else if parts.cover == Cover::None {
@@ -452,6 +453,12 @@ pub(super) fn target(
     if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
         risk.push('\n');
         risk.push_str(&throw);
+    }
+    if weapon.push_at(ranged::distance(from, to)) > 0 {
+        let (landing, push) = knock_back(sim, memory, command, victim.pos());
+        hover.landing = landing;
+        risk.push('\n');
+        risk.push_str(&push);
     }
     hover.text = Some(format!(
         "{title} · {}\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
@@ -542,6 +549,95 @@ fn live_water(
         text.push_str(&format!(" · civilians {people} · squad {allies}"));
     }
     overlay.risks.extend(pool);
+}
+
+/// Where a hit from a close shotgun would leave its target, as far as the squad can see.
+fn knock_back(
+    sim: &BattleSim,
+    memory: &FogMemory,
+    command: Command,
+    from: GridPos,
+) -> (Option<GridPos>, String) {
+    let mut after = sim.state().clone();
+    let order = sim::replay::Command::Battle(command);
+    let events =
+        sim::events::apply_with_events_decided(&mut after, &order, true).unwrap_or_default();
+    for event in events {
+        match event {
+            Event::Displaced { from: at, to, .. } if at == from => {
+                return if memory.visible.contains(&to) {
+                    (Some(to), "Hit pushes it back 1 tile".into())
+                } else {
+                    (None, "Hit pushes it out of sight".into())
+                };
+            }
+            Event::Slam { at, damage } if at == from => {
+                return (
+                    None,
+                    format!("Hit pushes it into an obstacle · {damage} damage"),
+                );
+            }
+            _ => {}
+        }
+    }
+    (None, "Hit does not push it back".into())
+}
+
+/// What a foam canister, flash canister or decoy speaker would do on `at`. Someone out of
+/// sight never changes the words.
+pub(super) fn toss(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    thrower: UnitId,
+    at: GridPos,
+    item: sim::equipment::Belt,
+    text: &mut String,
+) {
+    use sim::equipment::Belt;
+    let Some(battle) = sim.battle() else { return };
+    let grid = sim.state().grid();
+    match item {
+        Belt::FoamCanister => {
+            let known = grid.observed_terrain(memory.visible.iter().copied());
+            let area = known.foam_reach(at, sim::battle::FOAM_CANISTER_RADIUS);
+            let area = area.into_iter().filter(|p| memory.visible.contains(p));
+            overlay.risks.extend(area);
+            let tiles = overlay.risks.len();
+            text.push_str(&format!(
+                "\nFoam on {tiles} tiles · puts out fire and burning people"
+            ));
+            in_area(overlay, sim, text);
+        }
+        Belt::FlashCanister => {
+            let seen = battle.flashed(grid, thrower, at).into_iter();
+            let seen: Vec<_> = seen
+                .filter_map(|id| battle.unit(id))
+                .filter(|u| memory.visible.contains(&u.pos()))
+                .collect();
+            overlay.risks.extend(seen.iter().map(|u| u.pos()));
+            let squad = seen.iter().filter(|u| u.side() == Side::Squad).count();
+            let enemies = seen.iter().filter(|u| u.side() == Side::Enemy).count();
+            text.push_str(&format!(
+                "\nDazzles whoever sees it · −{} AP next turn · Guard ends\nIn sight · enemies {enemies} · squad {squad}",
+                sim::battle::FLASH_AP
+            ));
+            overlay.sound(at, Noise::Crash);
+        }
+        _ => {
+            let radius = sim::battle::DECOY_RADIUS;
+            let hears = |u: &&Unit| {
+                u.side() == Side::Enemy
+                    && u.down().is_none()
+                    && memory.visible.contains(&u.pos())
+                    && noise_distance(at, u.pos()) <= radius
+            };
+            let enemies = battle.units().filter(hears).count();
+            text.push_str(&format!(
+                "\nPlays gunfire · draws enemies within {radius} tiles\nIn sight · enemies {enemies} · civilians ignore it"
+            ));
+        }
+    }
 }
 
 /// Where a steam canister's cloud would hang, and who would be in it.
@@ -650,14 +746,15 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
             (at, if shaped { Blow::Shaped } else { Blow::Charge })
         }
         Command::TerrainShot { unit, at } => {
-            let Some(weapon) = actor(unit).and_then(Unit::weapon) else {
+            let Some((from, weapon)) = actor(unit).and_then(|u| Some((u.pos(), u.weapon()?)))
+            else {
                 return 0;
             };
-            (at, Blow::Hit(weapon.damage))
+            (at, Blow::Hit(weapon.damage_at(ranged::distance(from, at))))
         }
         Command::AttackPart { unit, at } => {
             let Some(actor) = actor(unit) else { return 0 };
-            (at, Blow::Hit(actor.melee_damage()))
+            (at, Blow::Hit(actor.part_damage()))
         }
         _ => return 0,
     };
@@ -979,13 +1076,14 @@ pub(super) fn part(
     line.colour = COVERED;
     hover.overlay.lines.push(line);
     hover.cover = Some(at);
+    let damage = weapon.damage_at(ranged::distance(agent.pos(), at));
     let mut text = format!(
         "Shoot {} · {}% hit · {} AP\n{} HP → {} HP · {:?}",
         part_name(part.kind),
         sim::ranged::terrain_chance(agent, at).unwrap_or_default(),
         weapon.ap,
         part.hp,
-        part.hp.saturating_sub(weapon.damage),
+        part.hp.saturating_sub(damage),
         part.material
     );
     if let Some(owner) = part.owner {
@@ -1003,7 +1101,7 @@ pub(super) fn part(
         sim,
         memory,
         at,
-        weapon.damage,
+        damage,
         scrutiny,
         &mut text,
     );

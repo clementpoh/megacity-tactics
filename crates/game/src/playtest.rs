@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 48;
+const VERSION: u8 = 49;
+/// The first version with an item from every faction that anyone can buy (ADR 0058).
+const OPEN_RANGE: u8 = 49;
 /// The first version whose Ferrymen come for a crate.
 const GOODS: u8 = 48;
 /// The first version that counts deeds towards the third set of knacks.
@@ -1058,6 +1060,43 @@ enum CommandDef {
         #[serde(with = "CivilianIdDef")]
         civilian: CivilianId,
     },
+    Toss {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        #[serde(with = "belt_key")]
+        item: sim::equipment::Belt,
+    },
+    Hail {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Reload {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Dose {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+}
+
+/// A belt item is recorded by the fixed name it has in the first slot.
+mod belt_key {
+    use serde::{Deserializer, Serializer, de::Error};
+    use sim::equipment::{Belt, Item, Pouch};
+
+    pub fn serialize<S: Serializer>(item: &Belt, to: S) -> Result<S::Ok, S::Error> {
+        super::item_key::serialize(&Item::Belt(Pouch::First, *item), to)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Belt, D::Error> {
+        match super::item_key::deserialize(from)? {
+            Item::Belt(_, item) => Ok(item),
+            _ => Err(D::Error::custom("not a belt item")),
+        }
+    }
 }
 
 /// Gear is recorded by its fixed name.
@@ -1685,6 +1724,9 @@ fn read_recording(
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
                         let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
+                        if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range()) {
+                            return Err(invalid());
+                        }
                         let kit = Loadout::from_items(&items).filter(|_| items.len() == slots);
                         kits.push(kit.ok_or_else(invalid)?);
                     }
@@ -2521,6 +2563,14 @@ mod targeting_recordings {
                 unit,
                 civilian: CivilianId(1),
             },
+            Command::Toss {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+                item: sim::equipment::Belt::FlashCanister,
+            },
+            Command::Hail { unit },
+            Command::Reload { unit },
+            Command::Dose { unit },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),

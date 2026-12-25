@@ -198,7 +198,7 @@ impl Item {
                         sim,
                         memory,
                         at,
-                        actor.melee_damage(),
+                        actor.part_damage(),
                         0,
                         &mut text,
                     );
@@ -209,6 +209,54 @@ impl Item {
                     targeting::steam(&mut aim.overlay, sim, memory, at, &mut text);
                     aim.landing = Some(at);
                     aim.text = Some(text);
+                }
+                Command::Toss { at, item, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::toss(
+                        &mut aim.overlay,
+                        sim,
+                        memory,
+                        actor.id(),
+                        at,
+                        item,
+                        &mut text,
+                    );
+                    aim.landing = Some(at);
+                    aim.text = Some(text);
+                }
+                Command::Hail { .. } if self.enabled => {
+                    let radius = sim::battle::HAIL_RADIUS;
+                    let heeds = |c: &&sim::civilians::Civilian| {
+                        memory.visible.contains(&c.pos())
+                            && b.crowd().would_heed(c.id(), actor.pos(), radius)
+                    };
+                    let people = b.crowd().present().iter().filter(heeds).count();
+                    aim.overlay.sound(actor.pos(), sim::civilians::Noise::Crash);
+                    aim.text = Some(format!(
+                        "{} · Sends everyone within {radius} tiles to an exit\nIn sight · {people} would go · Enemies hear it too",
+                        self.title()
+                    ));
+                }
+                Command::Reload { .. } if self.enabled => {
+                    aim.text = Some(format!(
+                        "{} · {} of {} shots left now · Used up",
+                        self.title(),
+                        actor.charge().unwrap_or_default(),
+                        sim::ranged::CELL_SHOTS
+                    ));
+                }
+                Command::Dose { .. } if self.enabled => {
+                    let cost = sim::battle::DOSE_HP;
+                    let warning = if actor.hp() <= cost {
+                        "This will put the agent down"
+                    } else {
+                        "Armour does not help"
+                    };
+                    aim.text = Some(format!(
+                        "{} · +{} AP now · −{cost} HP when this turn ends\n{warning}",
+                        self.title(),
+                        sim::battle::DOSE_AP
+                    ));
                 }
                 Command::PlaceCharge { at, .. } if self.enabled => {
                     let mut text = self.title();
@@ -396,8 +444,12 @@ impl Item {
                 self.title(),
                 match (cmd, e) {
                     // A teammate may see the tile when the thrower does not.
-                    (Command::Throw { .. }, BattleError::Blocked) => {
+                    (Command::Throw { .. } | Command::Toss { .. }, BattleError::Blocked) => {
                         "This agent cannot see that tile from here."
+                    }
+                    (Command::Reload { .. }, BattleError::Unavailable) => "The cell is still full.",
+                    (Command::Dose { .. }, BattleError::Unavailable) => {
+                        "One is already at work, or there is no room for more AP."
                     }
                     _ => explain(StepError::Battle(e)),
                 }
@@ -649,6 +701,26 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             "Throw steam canister",
             sim::battle::THROW_AP * UNITS_PER_AP,
         ),
+        Command::Toss { item, .. } => (
+            Icon::ThrowCanister,
+            match item {
+                sim::equipment::Belt::FoamCanister => "Throw foam canister",
+                sim::equipment::Belt::FlashCanister => "Throw flash canister",
+                _ => "Throw decoy speaker",
+            },
+            sim::battle::THROW_AP * UNITS_PER_AP,
+        ),
+        Command::Hail { .. } => (
+            Icon::DirectCivilians,
+            "Use loudhailer",
+            sim::battle::HAIL_AP * UNITS_PER_AP,
+        ),
+        Command::Reload { .. } => (
+            Icon::Reload,
+            "Put in spare cell",
+            sim::battle::RELOAD_AP * UNITS_PER_AP,
+        ),
+        Command::Dose { .. } => (Icon::Tonic, "Take tonic", 0),
         Command::PlaceCharge { .. } => (
             Icon::PlaceCharge,
             "Place breaching charge",
@@ -677,6 +749,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             let name = match actor.loadout().map(|l| l.secondary) {
                 None => "Melee",
                 Some(Secondary::Knife) => "Knife",
+                Some(Secondary::Hammer) => "Hammer",
                 Some(_) => "Unarmed strike",
             };
             (Icon::Melee, name, attack)
@@ -723,6 +796,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         Err(BattleError::Occupied | BattleError::Unavailable) if matches!(cmd, Command::Interact{at,..} if inspection::hidden_link(g,memory,at)) => {
             true
         }
+        // Nobody in earshot. A grey row would tell the squad so before it asks.
+        Err(BattleError::Unavailable) if matches!(cmd, Command::Hail { .. }) => true,
         Err(BattleError::Occupied) => {
             matches!(cmd, Command::Interact { at, .. } if g.fixture(at) == Some(Fixture::Lift))
         }
@@ -1057,6 +1132,26 @@ pub(super) fn choices(
             .then_some(throw);
             let orders = charge.into_iter().chain(throw);
             items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
+            let tosses = [Belt::FoamCanister, Belt::FlashCanister, Belt::DecoySpeaker]
+                .into_iter()
+                .filter(|&kind| !part.blocks() && actor.holds(kind))
+                .map(|item| Command::Toss { unit, at, item })
+                .filter(|&cmd| b.check(g, cmd) != Err(BattleError::OutOfRange));
+            items.extend(tosses.map(|cmd| item(sim, memory, actor, cmd)));
+            if at == from {
+                use sim::equipment::Secondary;
+                let armed = |kind| actor.loadout().is_some_and(|l| l.secondary == kind);
+                let orders = [
+                    (armed(Secondary::Loudhailer), Command::Hail { unit }),
+                    (
+                        actor.holds(Belt::SpareCell) && actor.charge().is_some(),
+                        Command::Reload { unit },
+                    ),
+                    (actor.holds(Belt::Tonic), Command::Dose { unit }),
+                ];
+                let orders = orders.into_iter().filter(|(held, _)| *held);
+                items.extend(orders.map(|(_, cmd)| item(sim, memory, actor, cmd)));
+            }
             if actor.holds(Belt::FieldStim) {
                 let patients = b.units().filter(|u| u.pos() == at);
                 let stims = patients
@@ -1425,6 +1520,113 @@ mod tests {
             melee.preview(&sim, &memory, &names, &mut aim);
             assert!(aim.text.unwrap().contains("100% hit"));
         }
+    }
+
+    #[test]
+    fn the_menu_offers_what_each_faction_sells_and_says_what_it_would_do() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::equipment::{Belt, Loadout, MainWeapon, Secondary};
+        let mut map = TileGridBuilder::new(14, 3, 1);
+        let floor = MapPart {
+            kind: PartKind::Floor,
+            material: Material::Concrete,
+            hp: 20,
+            owner: Some(FactionId(1)),
+            value: 1,
+            embedded: None,
+        };
+        for x in 0..14 {
+            for y in 0..3 {
+                map.place(GridPos { x, y, z: 0 }, floor.clone());
+            }
+        }
+        map.exit(cell(0, 0));
+        let grid = map.build();
+        let names = crate::results::prototype_faction_names();
+        let run = |loadout: Loadout, at: GridPos, icon: Icon| {
+            let units = vec![
+                Unit::with_facing(UnitId(1), Side::Squad, cell(2, 0), 10, 9, Facing::East)
+                    .with_loadout(loadout),
+                Unit::with_facing(UnitId(2), Side::Enemy, cell(8, 0), 8, 1, Facing::West),
+            ];
+            let person = Civilian::new(CivilianId(1), cell(4, 0), Affiliation::Public);
+            let battle = Battle::with_civilians(units, vec![person]);
+            let mut sim = BattleSim::new(SimState::mission(grid.clone(), 0, battle, 0));
+            let mut memory = FogMemory::default();
+            memory.refresh(&sim);
+            let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard).unwrap();
+            let index = menu.items.iter().position(|i| i.icon == icon).unwrap();
+            assert_ne!(menu.selected, index, "never the default order");
+            let item = &menu.items[index];
+            let mut aim = ShotHover::default();
+            item.preview(&sim, &memory, &names, &mut aim);
+            let enabled = item.enabled;
+            if enabled {
+                item.issue(&mut sim);
+            }
+            let line = sim.combat_log().all().last().cloned();
+            (
+                enabled,
+                aim.text.unwrap(),
+                line.unwrap_or_default().to_string(),
+            )
+        };
+        let belt = |item| Loadout {
+            belt: [item, Belt::None],
+            ..Loadout::default()
+        };
+        let there = cell(5, 0);
+        let here = cell(2, 0);
+        for (kit, at, icon, words, log) in [
+            (
+                belt(Belt::FoamCanister),
+                there,
+                Icon::ThrowCanister,
+                "Foam on 5 tiles",
+                "threw a foam canister",
+            ),
+            (
+                belt(Belt::FlashCanister),
+                there,
+                Icon::ThrowCanister,
+                "In sight · enemies 1 · squad 0",
+                "E2 is dazzled",
+            ),
+            (
+                belt(Belt::DecoySpeaker),
+                there,
+                Icon::ThrowCanister,
+                "In sight · enemies 1 · civilians ignore it",
+                "threw a decoy speaker",
+            ),
+            (
+                belt(Belt::Tonic),
+                here,
+                Icon::Tonic,
+                "+2 AP now · −2 HP when this turn ends",
+                "took a tonic",
+            ),
+            (
+                Loadout {
+                    secondary: Secondary::Loudhailer,
+                    ..Loadout::default()
+                },
+                here,
+                Icon::DirectCivilians,
+                "In sight · 1 would go",
+                "sent a civilian to an exit",
+            ),
+        ] {
+            let (enabled, text, line) = run(kit, at, icon);
+            assert!(enabled && text.contains(words), "{words} in {text}");
+            assert!(line.contains(log), "{log} in {line}");
+        }
+        let full = Loadout {
+            main: MainWeapon::CellCarbine,
+            ..belt(Belt::SpareCell)
+        };
+        let (enabled, text, _) = run(full, here, Icon::Reload);
+        assert!(!enabled && text.contains("still full"), "{text}");
     }
 
     #[test]

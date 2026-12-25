@@ -26,7 +26,7 @@ impl Unit {
 
     /// A knife in trained hands goes between the plates of a suit.
     pub fn finds_gaps(&self) -> bool {
-        self.has_knack(Knack::Knifework) && !self.unarmed()
+        self.has_knack(Knack::Knifework) && self.has_blade()
     }
 
     pub fn reactions_left(&self) -> u8 {
@@ -76,7 +76,7 @@ impl Battle {
     }
 
     /// Whether a load leaves `id` a hand free for this order. A Bearer keeps their
-    /// secondary: the sidearm, the knife or the baton.
+    /// secondary: the sidearm, the knife, the hammer or the baton.
     pub(super) fn one_handed(&self, id: UnitId, command: Command) -> bool {
         self.trained(id, Knack::Bearer)
             && match command {
