@@ -237,6 +237,20 @@ cargo run --example calyx_landmarks_check -- /tmp/reservoir 1440 810 reservoir
 cargo run --example calyx_landmarks_check -- /tmp/treatment 1440 810 treatment
 ```
 
+### Wellspring visual study
+
+The [Wellspring paintings](../../art/concepts/wellspring/README.md) follow the shift from the control hall on F87–91 to the underground substation on B15–10. The switching aisle and cable gallery share the same [instruments](../../crates/game/src/city/fittings/wellspring.rs) within each area. The counter still occupies one tile and keeps its original inspection text.
+
+Upstairs, brass loops lead past a fan meter. Its red hand moves while the pencil mark stays put. Fog memory stops the hand. Beyond the grid the same fan shape fills each arch. Below ground, three copper strips run past a sealed reel. The fins and porcelain stacks cut away with the near wall, leaving low copper rails.
+
+Run the [live tour](../../crates/game/examples/calyx_landmarks_check.rs) to check deployment, the reverse angle and Page Up with normal fog. Frames 0000–0002 and 0010–0012 show the control hall. Frames 0020–0022 and 0030–0032 show the substation. The [fixed views](../../crates/game/examples/calyx_landmarks_check/works.rs) end with the counter intact and then broken on a display copy. Append `-line` to either fixed mode for an 11-second camera move at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/wellspring 1440 810 wellspring-live
+cargo run --example calyx_landmarks_check -- /tmp/control 1440 810 control
+cargo run --example calyx_landmarks_check -- /tmp/substation 1440 810 substation
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -289,6 +303,8 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Baking | 0.7640 | 0.5925 | Timber |
 | Cloth | 0.9825 | 0.5925 | Timber |
 | Kitchen | 0.9005 | 0.5925 | Timber |
+| ShiftMeter | 0.9540 | 0.5380 | Chips |
+| SealedReel | 0.8660 | 0.8190 | Metal |
 | WaterGauge | 0.7500 | 0.6740 | Metal |
 | SampleRack | 0.9650 | 0.5330 | Glass |
 | Dial | 0.7310 | 0.6685 | Chips |

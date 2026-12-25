@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-25T08:13:16+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/wellspring/substation.txt",
+  "prompt_sha256": "78b0e0cc346c0ab33b4a728ab218f7eabea9cda7ff2e5ec1a96fe4ee7267f9fc",
+  "prompt": "Use: Original architectural key painting for a hopeful mid-century retrofuture city.\nScene: Use Image 1 for the civic architecture and brushwork. Descend below the city to a vaulted substation strung with three parallel copper conduits. Low three-quarter view with strong depth. Tall banks of dark slate transformer fins and repeating stacks of ribbed ivory porcelain insulators under rows of amber work lamps. In front a single waist-high spool bound with thick copper cable stands upright on the floor. Its broad amber flanges are punched with six dark circular holes. A short strip of ivory paper with a scarlet seal bridges the rim and the first winding. Long bands of copper run along the dark charcoal floor. One tiny distant maintenance worker.\nFinish: Luminous traditional gouache on warm ivory paper. Broad quiet shapes, delicate brush edges on machinery, amber and dark slate. Beauty in ordinary public service, a hint of unease.\nExclude: words, letters, numbers, watermarks, captions, logos, neon, photorealism, interfaces, collage or borders.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/wellspring/control-v1-agy.jpg",
+      "role": "gallery appearance reference",
+      "sha256": "1d249f4ad1a0d1981ac5c47c5e622840f41a939eb341aac78c56e17afd247c0b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "9ae4f14104e0eb74a4d11d37b9926e7634abc4db",
+    "branch": "codex/wellspring-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/wellspring/substation-v1-agy.jpg",
+    "sha256": "3167bd27a88216cbf35aa65b2fc88804ef5f7f9572b0a39cf0b7f717c9425cd9",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "20010f92-3b85-4ffa-b929-76dbf3db9c0b",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/20010f92-3b85-4ffa-b929-76dbf3db9c0b/wellspring_substation_1798186430787.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/20010f92-3b85-4ffa-b929-76dbf3db9c0b/wellspring_substation_1798186430787.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

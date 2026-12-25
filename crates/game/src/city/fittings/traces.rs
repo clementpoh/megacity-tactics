@@ -46,12 +46,12 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Control => (
             "The day crew can hear a second handover on the line.",
             "Duty meter · A second needle has been drawn on the glass in pencil.",
-            Some(Dial),
+            Some(ShiftMeter),
         ),
         Substation => (
             "The fitters sent back a full drum of cable.",
             "Reel · Both ends still carry the factory seal.",
-            Some(Cable),
+            Some(SealedReel),
         ),
         Banking => (
             "The tellers have closed every counter but one.",

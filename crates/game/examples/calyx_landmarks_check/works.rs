@@ -1,4 +1,4 @@
-//! Works interiors. Compare both waterworks and the factory from matching cameras.
+//! Works interiors. Compare the utilities and the factory from matching cameras.
 //! Only the display copy of the reception desk is damaged.
 use super::*;
 use megacity_tactics::{
@@ -11,6 +11,8 @@ use sim::sites::Area;
 pub(super) fn study(mode: &str) -> Option<(Area, bool)> {
     let area = match mode.strip_suffix("-line").unwrap_or(mode) {
         "factory" => Area::Factory,
+        "control" => Area::Control,
+        "substation" => Area::Substation,
         "reservoir" => Area::Reservoir,
         "treatment" => Area::Treatment,
         _ => return None,

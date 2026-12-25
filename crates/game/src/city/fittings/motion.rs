@@ -41,6 +41,7 @@ impl Moving {
                     * Quat::from_rotation_x(0.027 * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
             }
+            ShiftMeter => wellspring::reading(t),
             // The intake hand trembles just above the red zero.
             WaterGauge => Transform::from_rotation(Quat::from_rotation_y(
                 -2.15 + 0.118 * (t * 1.7).sin() + 0.017 * (t * 9.).sin(),
@@ -129,6 +130,7 @@ mod tests {
             Moving::Fitting(Planter),
             Moving::Fitting(Press),
             Moving::Fitting(WaterGauge),
+            Moving::Fitting(ShiftMeter),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),
             Moving::Fitting(ParcelTable),

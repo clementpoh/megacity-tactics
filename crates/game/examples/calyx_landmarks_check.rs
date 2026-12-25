@@ -28,6 +28,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `wellspring-live` for both wings of the control hall and substation, `control` or `substation` for details.
 //! Use `waterworks-live` for all four wings, `reservoir` or `treatment` for details.
 //! Append `-line` to either detail mode for a short film.
 //! Use `factory-live` for both wings, `factory` for fixed views or `factory-line` for the film.
@@ -244,6 +245,7 @@ fn main() {
             "pax"
                 | "factory-live"
                 | "waterworks-live"
+                | "wellspring-live"
                 | "caisson-live"
                 | "market-live"
                 | "market-front-live"
@@ -265,7 +267,10 @@ fn main() {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
         let finishes = mode.as_deref() == Some("finishes");
-        let works = matches!(mode.as_deref(), Some("factory-live" | "waterworks-live"));
+        let works = matches!(
+            mode.as_deref(),
+            Some("factory-live" | "waterworks-live" | "wellspring-live")
+        );
         let plans = if finishes {
             use sim::sites::Area::*;
             megacity_tactics::playtest::areas()
@@ -292,6 +297,10 @@ fn main() {
             megacity_tactics::playtest::areas()
                 .filter(|p| match mode.as_deref() {
                     Some("factory-live") => p.location.area() == sim::sites::Area::Factory,
+                    Some("wellspring-live") => matches!(
+                        p.location.area(),
+                        sim::sites::Area::Control | sim::sites::Area::Substation
+                    ),
                     Some("waterworks-live") => matches!(
                         p.location.area(),
                         sim::sites::Area::Reservoir | sim::sites::Area::Treatment

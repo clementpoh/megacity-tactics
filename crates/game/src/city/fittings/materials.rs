@@ -32,6 +32,8 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         // The black galleries need a lighter stone where only lamps reach.
         (Reserve, true) if site.floor() < 0 => (Marble, 0xada3ae),
         (Reserve, true) => (Marble, 0x817986),
+        (Wellspring, false) if site.area() == Area::Control => (Marble, WHITE),
+        (Wellspring, false) if site.area() == Area::Substation => (Steel, WHITE),
         (Wellspring, _) => (Steel, 0xffe3b2),
         (Palace, false) if site.area() == Area::Reservoir => (Marble, WHITE),
         (Palace, false) if site.area() == Area::Treatment => (Porcelain, WHITE),
