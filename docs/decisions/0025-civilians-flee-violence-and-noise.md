@@ -116,6 +116,18 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 - **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
 - **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
 
+## The first mission (2026-12-24)
+
+Clement asked that the rules agree with each other. Orchard Row, the map of The Morning Shift, still had the crowd rules from before 2026-12-21, so people there behaved differently from everyone the player meets later. It now uses the same rules: a frightened person keeps to one exit, hides when there is no way out, runs out through a hazard, and draws scrutiny by fleeing. Attempts and recordings from before the change keep the old ones.
+
+Scripted runs of the four-agent search (400 per setting, with some turns skipped at random and a squad that shoots back) all win. With the waiting rule below in place, more bystanders get out than under the old rules and about as many or fewer runs lose an agent:
+
+| Turns skipped | Bystanders out, old rules | New rules | Runs losing an agent, old rules | New rules |
+| --- | --- | --- | --- | --- |
+| 5% | 4.88 | 5.85 | 21 | 24 |
+| 10% | 4.63 | 5.12 | 33 | 24 |
+| 20% | 4.06 | 4.48 | 38 | 21 |
+
 ## Waiting for an exit (2026-12-24)
 
 "Keep the destination" gave up an exit whenever its path was blocked, even by another person on the way out through it. Someone one step behind in a corridor turned round and committed to the far exit.

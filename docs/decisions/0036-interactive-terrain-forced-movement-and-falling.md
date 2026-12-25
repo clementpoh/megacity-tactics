@@ -235,7 +235,7 @@ Clement answered every open question on 2026-12-20: "agree generally", with the 
 5. **Deliberate drops are allowed,** counted one level less.
 6. **Forced movement into a watcher's arc draws the watch shot** (his change: natural, and a legitimate tactic).
 7. **Only big blasts knock back:** radius 2 or more, one cell (his change).
-8. **Down units can't be shoved** until carrying exists. A hatch can't be opened under someone.
+8. **Down units can't be shoved** until carrying exists. (Carrying is built, and they still can't: move them by carrying.) A hatch can't be opened under someone.
 9. **A shut-off is an outage (+1 scrutiny).** Opening a hydrant is free.
 10. **Doors open on the step** for half an AP. Closing one is an `Interact`.
 11. **Silt and large units can't be displaced,** set by kind data.
@@ -268,10 +268,10 @@ Clement chose these five additions. All use the same 1 AP interaction, reach and
 
 The current maps use generic cargo hoists, trolleys and small gas barrels. A gas barrel has 4 HP and uses the radius 1, 6 part damage, 4 unit damage profile from ADR 0026. The mount and impact cell are separate. The control highlights the landing when visible. The falling load leaves rubble on an open floor. An intact obstruction takes the fall damage. The prototype stores one part per cell, so movable cover needs a free dry floor or rubble cell. A fall that would have no valid landing cannot be ordered. An opening never has a standing occupant, so the drop order targets adjacent air.
 
-Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. A fatal impact replaces the injury charge. Large creatures, collapse, enemy shove decisions, carrying bodies and resistance from heavy armour remain future work.
+Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. A fatal impact replaces the injury charge. Collapse and enemy shove decisions remain future work. Carrying, large creatures and heavy armour have been built since.
 
 ## Resistance to knockback
 
-Natural weight (currently the Vatborn) and heavy armour each confer the same one-tile reduction. They never stack. Apply it once to the total distance before checking the first tile. This prevents a shove from being attempted against a heavy unit, saving AP and the hit roll. Blast damage still applies, including existing effects at the centre, but a one-tile push cannot move a heavy survivor. A two-tile Haymaker moves them one tile, with normal collision and landing rules. No reduction applies to vertical fall height. Multi-tile creatures remain immovable. The unit builder can supply heavy armour for scenarios. Campaign loadouts remain future work.
+Natural weight (currently the Vatborn) and heavy armour each confer the same one-tile reduction. They never stack. Apply it once to the total distance before checking the first tile. This prevents a shove from being attempted against a heavy unit, saving AP and the hit roll. Blast damage still applies, including existing effects at the centre, but a one-tile push cannot move a heavy survivor. A two-tile Haymaker moves them one tile, with normal collision and landing rules. No reduction applies to vertical fall height. Multi-tile creatures remain immovable. Heavy plate from the campaign's [loadouts](0024-equipment-and-loadouts.md) counts as heavy armour.
 
 **Muscle grafts** ([ADR 0016](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology)) give a shove two tiles of force. The same reduction applies, so a grafted agent moves a heavy target one tile. A wall, a drop or another body ends the push early, as it does for a Haymaker.

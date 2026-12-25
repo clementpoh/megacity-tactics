@@ -71,6 +71,7 @@ impl Vitals {
 /// `hp` is the health on show, which trails the battle while a shot is still in the air.
 fn unit_vitals(
     battle: &Battle,
+    grid: &TileGrid,
     u: &sim::battle::Unit,
     hp: u16,
     most: u16,
@@ -87,7 +88,7 @@ fn unit_vitals(
             ..Vitals::new(row, hp, most)
         };
     }
-    let mut vitals = u.down().map_or_else(
+    let mut vitals = battle.care_deadline(grid, u.id()).map_or_else(
         || Vitals {
             armour,
             ..Vitals::new(row, hp, most)
@@ -208,7 +209,8 @@ pub(super) fn show(
                 let armour = most.armour.get(&marker.0).copied().unwrap_or_default();
                 let most = most.hp.get(&marker.0).copied().unwrap_or(hp);
                 // The killing shot has not landed yet: leave the pips as they were.
-                let vitals = unit.map(|u| unit_vitals(battle, u, hp, most, armour));
+                let vitals =
+                    unit.map(|u| unit_vitals(battle, sim.state().grid(), u, hp, most, armour));
                 wanted.insert(Who::Unit(marker.0), (vitals, at));
             }
         }
@@ -398,7 +400,14 @@ mod tests {
     fn enemy(sim: &BattleSim, hp: Option<u16>) -> Vitals {
         let battle = sim.battle().unwrap();
         let u = battle.unit(UnitId(2)).unwrap();
-        unit_vitals(battle, u, hp.unwrap_or(u.hp()), 5, (0, 0))
+        unit_vitals(
+            battle,
+            sim.state().grid(),
+            u,
+            hp.unwrap_or(u.hp()),
+            5,
+            (0, 0),
+        )
     }
 
     #[test]
@@ -423,7 +432,14 @@ mod tests {
         let vitals = |sim: &BattleSim, hp: Option<u16>| {
             let battle = sim.battle().unwrap();
             let u = battle.unit(target).unwrap();
-            unit_vitals(battle, u, hp.unwrap_or(u.hp()), 5, (2, 3))
+            unit_vitals(
+                battle,
+                sim.state().grid(),
+                u,
+                hp.unwrap_or(u.hp()),
+                5,
+                (2, 3),
+            )
         };
         assert_eq!(vitals(&sim, None).armour, (2, 3));
         sim.send(Command::Subdue { unit, target });

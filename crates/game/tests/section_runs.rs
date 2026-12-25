@@ -14,6 +14,8 @@ use sim::{
 
 #[path = "../../sim/examples/support/route.rs"]
 mod route;
+#[path = "../../sim/examples/support/shot.rs"]
+mod shot;
 use route::order;
 
 /// Play up to 30 rounds, with the squad waiting or following the scout's route. Returns how
@@ -240,6 +242,7 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
             layout.remove("uses_cover");
             layout.remove("counts_unrest");
             layout.remove("queues_at_exits");
+            layout.remove("even_rescue");
             layout.insert("prone_landings".into(), true.into());
             layout.insert("haymakers".into(), true.into());
             let start = sim::replay::SimState::trial(TrialKind::LastTram)
@@ -247,7 +250,8 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
                 .1
                 .without_cover_seeking()
                 .without_unrest()
-                .without_exit_queues();
+                .without_exit_queues()
+                .without_even_rescue();
             header["start_hash"] = state_hash(&start).into();
         }
         std::fs::write(&file, format!("{header}\n")).unwrap();
@@ -315,7 +319,7 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
             header["east_ward"] = true.into();
             header.as_object_mut().unwrap().remove("trial");
         }
-        for key in ["civilian_health", "extraction", "survivor"] {
+        for key in ["civilian_health", "even_rescue", "extraction", "survivor"] {
             header["layout"].as_object_mut().unwrap().remove(key);
         }
         header["start_hash"] = state_hash(&legacy).into();
@@ -421,7 +425,8 @@ fn evacuate_orchard(
         let orders = if battle.unit(unit).unwrap().side() == Side::Enemy {
             plan_turn(grid, battle)
         } else {
-            vec![order(grid, battle, unit)]
+            let shot = shot::shot(grid, battle, unit);
+            vec![shot.unwrap_or_else(|| order(grid, battle, unit))]
         };
         for command in orders {
             if sim.battle().unwrap().outcome().is_some() {
