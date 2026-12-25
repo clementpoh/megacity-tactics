@@ -319,7 +319,9 @@ impl Battle {
         let hurt = before.is_some_and(|b| points < b.points || up < b.up);
         let threatened = before.is_some_and(|b| b.threatened);
         let mine = actor.is_some_and(ours);
-        goods.roused |= (mine && threatened) || (hurt && (mine || shot_at));
+        let dazzled = (e.events.iter())
+            .any(|event| matches!(event, Event::Dazzled { unit } if self.ferries(*unit)));
+        goods.roused |= (mine && (threatened || dazzled)) || (hurt && (mine || shot_at));
         if let Place::Carried(id) = goods.place {
             let fell = e.events.contains(&Event::KnockedDown { unit: id });
             let holder = self.unit(id);
@@ -477,6 +479,25 @@ mod tests {
         )
         .unwrap();
         assert!(!b2.minds_its_business(GUNMAN));
+    }
+
+    #[test]
+    fn a_flash_rouses_them_and_a_decoy_does_not() {
+        use crate::equipment::{Belt, Item, Loadout, Pouch};
+        for (item, calm) in [(Belt::FlashCanister, false), (Belt::DecoySpeaker, true)] {
+            let (mut b, mut g) = hall(at(12, 5));
+            agents_turn(&mut b, &mut g);
+            let kit = Loadout::default().with(Item::Belt(Pouch::First, item));
+            b.units[0].0 = b.units[0].0.clone().with_loadout(kit);
+            let spot = b.unit(GUNMAN).unwrap().pos();
+            let toss = Command::Toss {
+                unit: AGENT,
+                at: spot,
+                item,
+            };
+            send(&mut b, &mut g, toss);
+            assert_eq!(b.minds_its_business(GUNMAN), calm, "{item:?}");
+        }
     }
 
     #[test]

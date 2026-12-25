@@ -86,7 +86,7 @@ Every group except the Old Garrison has its own behaviour so far. The Old Garris
 - **One crate, a fair race.** It stands about as far from the squad as from the Ferryman who carries it, at least 8 AP from both. You are told which floor it is on. A site without a fair place has no crate, and then they fight like an ordinary patrol.
 - **One of them fetches it.** Somebody without a gun goes first, so the gunman can cover them. The rest hang back.
 - **They leave you alone.** A Ferryman ignores any agent more than 3 tiles away. Come closer and you are in the way, so they fight. The hover text says so.
-- **You can start it.** Attack or shove one of them, or pick up the crate, and they are ordinary enemies for the rest of the mission. If you take the crate, they come after whoever holds it.
+- **You can start it.** Attack, shove or flash one of them, or pick up the crate, and they are ordinary enemies for the rest of the mission. If you take the crate, they come after whoever holds it.
 - **Lifting it costs 1 AP** and needs both hands, for you as for them. Whoever has it moves at the ordinary pace and cannot use a weapon. Putting it down costs 1 AP. Anyone who goes down with it drops it there.
 - **Once it has gone, so have they.** When the crate leaves the map, with either side, the remaining Ferrymen walk out too.
 - **It is worth 15 funds,** the maker's price of one scarce gun. The Bureau gets that if an agent leaves with the crate, or if the squad holds the field with it still there.
