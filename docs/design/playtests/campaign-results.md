@@ -4,12 +4,29 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Friendly prices](#friendly-prices-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Friendly prices on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../alliances.md#what-you-can-play)
+
+The `research` and `bureau` scripts ran before and after friendly discounts, University help and the ±20 standing limit. Seeds 1–16 ran for 25 days with the current pacing, for the four policies that take cases: 16 × 4 = 64 campaigns each. The ± is one standard error of the paired difference.
+
+| Change per campaign | `research` | `bureau` |
+| --- | ---: | ---: |
+| Rent and wages | 0 | -5.3 ± 0.3 |
+| Funds at the end | +0.7 ± 1.3 | +6.1 ± 1.4 |
+| Wins | +0.03 ± 0.03 | +0.02 ± 0.03 |
+| Total standing with everyone | -57 ± 5 | -61 ± 5 |
+
+**The discounts are worth little to a script.** It is usually in debt, buys no gear and leases only two rooms. The limit takes away standing that nobody was using.
+
+**What the script cannot show.** It never buys a licence, a gun or a sealed suit, so the offers themselves are untested.
 
 ## Medical packs on 2026-12-25
 

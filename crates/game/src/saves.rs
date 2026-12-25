@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 51;
+const VERSION: u8 = 52;
+/// First version in which friendly factions give better terms (ADR 0057).
+const FRIENDS: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -429,6 +431,8 @@ enum Decision {
     Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// A maker's pattern used on licence, by its project's number.
+    License(String),
     /// A professional signed, by file number.
     Employ(u64),
     LetGo(u64),
@@ -504,6 +508,9 @@ struct Journal {
     /// The first day a raid can be planned, in a journal older than raids.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     raids_from: Option<u64>,
+    /// How many decisions were taken before friendly factions gave better terms.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pre_friends: usize,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -651,7 +658,19 @@ impl Journal {
             }
             city.campaign.preserve_raids_from(day);
         }
-        for action in &mut self.history {
+        if self.version < FRIENDS {
+            self.pre_friends = self.history.len();
+        }
+        if self.pre_friends > self.history.len() {
+            return Err(invalid("invalid friendship boundary"));
+        }
+        if self.pre_friends > 0 {
+            city.campaign.preserve_pre_friends();
+        }
+        for (n, action) in self.history.iter_mut().enumerate() {
+            if n > 0 && n == self.pre_friends {
+                city.campaign.begin_friendships();
+            }
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
             }
@@ -783,6 +802,15 @@ impl Journal {
                     city.campaign
                         .research(project)
                         .map_err(|_| invalid("invalid research order"))?;
+                    continue;
+                }
+                Decision::License(code) => {
+                    let pattern = sim::projects::Project::from_code(code)
+                        .filter(|_| self.version >= FRIENDS)
+                        .ok_or_else(|| invalid("unknown pattern"))?;
+                    city.campaign
+                        .license_pattern(pattern)
+                        .map_err(|_| invalid("invalid licence"))?;
                     continue;
                 }
                 Decision::Employ(id) => {
@@ -930,6 +958,9 @@ impl Journal {
             let news = city.campaign.file_report(&report, filing, custody);
             city.report(news.map_err(|_| invalid("unfinished debrief"))?);
         }
+        if self.pre_friends == self.history.len() {
+            city.campaign.begin_friendships();
+        }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {
                 return Err(invalid("unfinished operation has a body decision"));
@@ -940,6 +971,10 @@ impl Journal {
         self.version = VERSION;
         Ok(city)
     }
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 fn invalid(reason: &str) -> io::Error {
@@ -973,6 +1008,10 @@ impl Slot {
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
+    }
+    pub fn license(&mut self, pattern: sim::projects::Project) {
+        let code = pattern.code().into();
+        self.journal.history.push(Decision::License(code));
     }
     pub fn employ(&mut self, id: sim::soldiers::SoldierId) {
         self.journal.history.push(Decision::Employ(id.0));
@@ -1112,6 +1151,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         escape_from: Some(sim::city::ESCAPE_DAY),
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
+        pre_friends: 0,
         history: vec![],
         active: None,
         explored: Vec::new(),

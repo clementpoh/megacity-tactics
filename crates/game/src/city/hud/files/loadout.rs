@@ -15,7 +15,7 @@ use sim::{
         UNARMED_DAMAGE,
     },
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
-    makers::{self, Maker},
+    makers::Maker,
     projects::Project,
     ranged::{CELL_SHOTS, Weapon},
 };
@@ -228,7 +228,8 @@ fn cards(c: &Campaign, slot: Slot) -> Vec<(Item, Supply)> {
     Item::all()
         .filter(|item| item.slot() == slot)
         .map(|item| (item, c.supply(item)))
-        .filter(|(_, supply)| !matches!(supply, Supply::Locked(_)))
+        // A friend may sell what the Bureau cannot make yet.
+        .filter(|&(item, supply)| !matches!(supply, Supply::Locked(_)) || c.price(item).is_some())
         .collect()
 }
 
@@ -274,8 +275,7 @@ fn branded(c: &Campaign, item: Item) -> String {
 /// The buying line for an item that has a price, and whether it can be bought now. If not,
 /// the line says why.
 fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
-    let maker = c.maker(item)?;
-    let price = makers::price(item)?;
+    let (maker, price) = c.price(item)?;
     if c.supply(item) == Supply::Unlimited {
         return None;
     }
@@ -284,7 +284,9 @@ fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
 }
 
 fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
-    let line = format!("Buy from {} · {price} funds", maker.label());
+    let friend = maker.faction().is_some_and(|f| c.is_friend(f));
+    let rate = if friend { " · Friend’s price" } else { "" };
+    let line = format!("Buy from {} · {price} funds{rate}", maker.label());
     match (refused, maker.faction()) {
         (None, _) => line,
         (Some(CityError::SupplierRefuses), Some(faction)) => {
@@ -661,7 +663,8 @@ impl Layout {
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
             _ if item.is_empty() => (String::new(), INK),
-            Supply::Unlimited | Supply::Locked(_) => ("In stock".to_owned(), INK),
+            Supply::Locked(_) => ("None in stores".to_owned(), SEAL),
+            Supply::Unlimited => ("In stock".to_owned(), INK),
         };
         p.spawn((
             Action::Equip(item),

@@ -898,6 +898,14 @@ fn city_keys(
                         slot.research(project);
                     }
                 }
+                Some(Action::License(pattern)) => {
+                    city.refusal = city.campaign.license_pattern(pattern).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.license(pattern);
+                    }
+                }
                 Some(Action::Employ(profession)) => match city.campaign.employ(profession) {
                     Ok(employee) => {
                         city.refusal = None;
@@ -1433,6 +1441,20 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             "{} has stopped paying for the {} licence.",
             names.name(holder),
             hud::sharing::name(finding)
+        ),
+        CityEvent::FriendMade(faction) => format!(
+            "{} now counts us as a friend. {}",
+            names.name(faction),
+            hud::research::friend_terms(faction)
+        ),
+        CityEvent::FriendLost(faction) => format!(
+            "{} no longer counts us as a friend. Friendly prices and offers have stopped.",
+            names.name(faction)
+        ),
+        CityEvent::PatternWithdrawn { pattern, maker } => format!(
+            "{} has taken back the licence for the {}. The stores hold only what we own.",
+            names.name(maker),
+            hud::research::name(pattern).to_lowercase()
         ),
         CityEvent::GraftsKnown { standing } => format!(
             "House Amarant knows about our grafts · Standing {}",
@@ -3652,6 +3674,80 @@ mod tests {
         click(&mut app, Action::Staff);
         click(&mut app, Action::LetGo(engineer.id));
         assert!(campaign(&load()).staff().is_empty());
+    }
+
+    #[test]
+    fn a_friend_offers_a_licence_and_older_purchases_keep_their_price() {
+        use sim::{
+            city::{Knowledge, Payment, Supply},
+            equipment::{Item, MainWeapon},
+            projects::Project,
+            sites::RESERVE,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("friends.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let rifle = Item::Main(MainWeapon::MarksmanRifle);
+        let licence = Action::License(Project::GunPattern);
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        assert!(!offers(&mut app, licence));
+        // Three findings given to the Reserve make a friend of it.
+        for project in [Project::Composites, Project::Signals, Project::Training] {
+            click(&mut app, Action::Research(project));
+            for _ in 0..project.days() {
+                click(&mut app, Action::Wait);
+            }
+            let finding = Knowledge::Project(project);
+            click(&mut app, Action::Sharing(finding));
+            click(&mut app, Action::Recipients(finding, RESERVE));
+            click(&mut app, Action::Share(finding, RESERVE, Payment::Favour));
+            app.world_mut().resource_mut::<Selection>().office = OfficePage::Research(default());
+            app.update();
+        }
+        let friends = campaign(&app);
+        assert!(friends.is_friend(RESERVE), "{}", friends.standing(RESERVE));
+
+        // A journal from before this rule bought the same rifle at the full price.
+        let new: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mut old = new.clone();
+        old["version"] = 51.into();
+        let bought = serde_json::json!({ "Purchase": rifle.key() });
+        old["history"].as_array_mut().unwrap().push(bought);
+        std::fs::write(&path, old.to_string()).unwrap();
+        for _ in 0..2 {
+            // The second load reads the journal in its new form.
+            let mut app = load();
+            let c = campaign(&app);
+            assert_eq!(c.funding(), friends.funding() - sim::makers::PRICE);
+            assert!(c.is_friend(RESERVE));
+            assert_eq!(c.can_buy(rifle), Ok(12));
+            click(&mut app, Action::Office);
+            click(&mut app, Action::ResearchDesk);
+        }
+
+        std::fs::write(&path, new.to_string()).unwrap();
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, licence);
+        assert!(hud_text(&mut app).iter().any(|t| t == "On licence"));
+        assert!(!offers(&mut app, licence));
+        let again = campaign(&load());
+        assert_eq!(again, campaign(&app));
+        assert_eq!(again.supply(rifle), Supply::Unlimited);
     }
 
     #[test]
