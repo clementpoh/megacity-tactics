@@ -131,7 +131,7 @@ pub(super) fn hold(battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
 }
 
 /// The nearest of the eight facings from one cell to another. A climb keeps the old one.
-pub(super) fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
+pub(crate) fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
     let step = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum();
     Facing::from_step(step(from.x, to.x), step(from.y, to.y))
 }

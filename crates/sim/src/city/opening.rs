@@ -110,6 +110,7 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid::default(),
             conditions: Some(city.conditions(district)),
             lineup: Some(Lineup::founders(party)),
             city_seed: city.city_seed,

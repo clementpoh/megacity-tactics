@@ -344,6 +344,13 @@ impl Campaign {
         Ok(())
     }
 
+    /// Hand a finding over for nothing. Nobody else will pay for it now.
+    pub(super) fn give(&mut self, finding: Knowledge, faction: FactionId) {
+        self.learns(faction, finding);
+        self.audiences.entry(finding).or_default().traded = true;
+        self.remember(&[]);
+    }
+
     /// Each faction decides once. The roll has its own stream, so sharing never changes
     /// which cases open.
     pub(super) fn advance_sharing(&mut self, events: &mut Vec<CityEvent>) {

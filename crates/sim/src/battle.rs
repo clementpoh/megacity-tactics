@@ -15,6 +15,7 @@ pub use gadgets::{
 };
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
+mod aid;
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -897,6 +898,8 @@ pub struct Battle {
     pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
     responders: Vec<ResponseTeam>,
+    /// Every hidden Window is named (ADR 0057).
+    marked: bool,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
     pub(crate) evacuation_exits: Vec<GridPos>,
@@ -986,6 +989,7 @@ impl Battle {
             protection: None,
             team: None,
             responders: Vec::new(),
+            marked: false,
             objective: Default::default(),
             evacuation_exits: Vec::new(),
             units,
@@ -2721,8 +2725,8 @@ impl Battle {
                 self.set_ap(id, ap);
             }
             self.stand_if_ready(id, effects);
-            if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
-                self.respond(grid, id, faction, effects);
+            if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side) {
+                self.respond(grid, id, effects);
                 if self.active() == Some(id) {
                     self.round.finish_turn();
                 }

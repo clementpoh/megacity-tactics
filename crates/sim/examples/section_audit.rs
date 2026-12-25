@@ -31,6 +31,7 @@ fn main() -> Result<(), String> {
                 two_taps: None,
                 contact: None,
                 graft: None,
+                aid: Default::default(),
                 raid: None,
                 stoker: None,
                 large_stoker: false,

@@ -637,6 +637,8 @@ impl Battle {
                 g.flip(p);
                 true
             }
+            // Nothing comes out while the mains are off.
+            Hydrant if g.mains_off() => false,
             Hydrant => {
                 g.flood(p, crate::grid::HYDRANT_FLOOD_RADIUS);
                 true

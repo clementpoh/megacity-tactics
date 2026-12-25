@@ -599,6 +599,17 @@ impl Roster {
             m.ready_day = m.ready_day.saturating_sub(days);
         }
     }
+    /// Whether anyone will still be in the infirmary tomorrow.
+    pub(crate) fn anyone_recovering(&self, day: u64) -> bool {
+        let tomorrow = day.saturating_add(1);
+        self.members.iter().any(|m| m.ready_day > tomorrow)
+    }
+    /// Have everyone fit tomorrow.
+    pub(crate) fn heal_overnight(&mut self, day: u64) {
+        for m in &mut self.members {
+            m.ready_day = m.ready_day.min(day.saturating_add(1));
+        }
+    }
     pub fn missing(&self) -> &[(Soldier, DistrictId)] {
         &self.missing
     }

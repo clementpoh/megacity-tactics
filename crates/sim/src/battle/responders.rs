@@ -20,6 +20,8 @@ const SECURITY: [UnitId; 2] = [UnitId(93), UnitId(94)];
 pub enum Assignment {
     Protection,
     StaffSafety,
+    /// Armed, and sent by an ally to hold the way out (ADR 0057).
+    HoldExit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +59,7 @@ impl ResponseTeam {
             (Progress::Supporting, Assignment::Protection) => "guiding an occupant",
             (Progress::Assigned, Assignment::StaffSafety) => "sheltering staff",
             (Progress::Assigned, Assignment::Protection) => "watching exits",
+            (_, Assignment::HoldExit) => "holding the exit",
             (Progress::StoodDown, _) => "standing down",
             _ => self.status().status(),
         }
@@ -80,7 +83,10 @@ impl ResponseTeam {
     /// Both members share an assignment. Only name the recipient in the UI
     /// when the squad can currently see them.
     pub fn target(&self, grid: &TileGrid, battle: &Battle) -> Option<CivilianId> {
-        if self.progress != Progress::Supporting || self.shaken(grid, battle) {
+        if self.assignment == Assignment::HoldExit
+            || self.progress != Progress::Supporting
+            || self.shaken(grid, battle)
+        {
             return None;
         }
         let origin = self.members().find_map(|id| battle.unit(id))?.pos();
@@ -98,6 +104,7 @@ impl ResponseTeam {
                     && c.id() != crate::objectives::STAFF
                     && !crate::factions::CREW.contains(&c.id())
                     && match self.assignment {
+                        Assignment::HoldExit => false,
                         Assignment::StaffSafety => {
                             staff(c)
                                 || (self.cooperation == Cooperation::Open
@@ -117,7 +124,7 @@ impl ResponseTeam {
             .min_by_key(|c| {
                 (
                     match self.assignment {
-                        Assignment::Protection => !listed(c),
+                        Assignment::Protection | Assignment::HoldExit => !listed(c),
                         Assignment::StaffSafety => !staff(c),
                     },
                     c.affiliation() != Affiliation::Public,
@@ -134,7 +141,7 @@ impl Battle {
         &self.responders
     }
 
-    fn available_post(&self, grid: &TileGrid, p: GridPos) -> bool {
+    pub(super) fn available_post(&self, grid: &TileGrid, p: GridPos) -> bool {
         self.grid_free(p)
             && !grid.is_exit(p)
             && grid.surface(p).is_none()
@@ -218,18 +225,34 @@ impl Battle {
     }
 
     fn add_team(&mut self, team: ResponseTeam) {
+        let side = Side::Faction(team.faction);
         for (id, post) in team.posts {
-            self.units.push((
-                Unit::new(id, Side::Faction(team.faction), post, HEALTH, INITIATIVE),
-                Ap::empty(),
-            ));
+            let member = if team.assignment == Assignment::HoldExit {
+                Self::officer(id, side, post)
+            } else {
+                Unit::new(id, side, post, HEALTH, INITIATIVE)
+            };
+            self.units.push((member, Ap::empty()));
         }
         self.responders.push(team);
+    }
+
+    pub(super) fn hold_exit(&mut self, first: GridPos, second: GridPos) {
+        let [a, b] = super::aid::EXIT_OFFICERS;
+        self.add_team(ResponseTeam {
+            faction: PAX,
+            assignment: Assignment::HoldExit,
+            cooperation: Cooperation::Open,
+            progress: Progress::Assigned,
+            witnesses: [false; 2],
+            posts: [(a, first), (b, second)],
+        });
     }
 
     pub(super) fn request_support(&mut self, effects: &mut ActionEffects) {
         for team in &mut self.responders {
             if team.progress == Progress::Assigned
+                && team.assignment != Assignment::HoldExit
                 && (team.assignment == Assignment::StaffSafety
                     || team.cooperation == Cooperation::Open)
             {
@@ -245,16 +268,18 @@ impl Battle {
         effects.events.push(Event::Visitors(team.status()));
     }
 
-    pub(super) fn respond(
-        &mut self,
-        grid: &mut TileGrid,
-        id: UnitId,
-        faction: FactionId,
-        effects: &mut ActionEffects,
-    ) {
-        let Some(index) = self.responders.iter().position(|t| t.faction == faction) else {
+    pub(super) fn respond(&mut self, grid: &mut TileGrid, id: UnitId, effects: &mut ActionEffects) {
+        let Some(index) = self
+            .responders
+            .iter()
+            .position(|t| t.members().any(|m| m == id))
+        else {
             return;
         };
+        if self.responders[index].assignment == Assignment::HoldExit {
+            self.keep_watch(grid, id, effects);
+            return;
+        }
         let team = self.responders[index];
         let Some((_, post)) = team.posts.iter().find(|(member, _)| *member == id) else {
             return;
