@@ -333,6 +333,23 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Ferrymen on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#ferrymen)
+
+Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way, on a later build than the tables below, with the daily grant at 10. `old-garrison` now stands for the ordinary patrol, because it is the only group without its own behaviour. `pre-goods` is the same mix as `team` with the Ferrymen fighting like anyone else.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`old-garrison`) | 2,025 | 312 | 312 / 2,337 = 13.4% | 238 | 44 |
+| Every patrol from the Ferrymen (`ferrymen`) | 2,356 | 21 | 21 / 2,377 = 0.9% | 55 | 22 |
+| The mix, without crates (`pre-goods`) | 2,082 | 262 | 262 / 2,344 = 11.2% | 198 | 42 |
+| The mix a real campaign meets (`team`) | 2,197 | 153 | 153 / 2,350 = 6.5% | 138 | 39 |
+
+**By far the easiest group,** and the whole campaign is easier for it: the mix falls by 4.7 points. The scripted squad mostly keeps its distance, so the Ferrymen mostly leave it alone.
+
+**The crate stayed with the Bureau in 588 of 2,377 decided missions (24.7%).** The script never goes for it. It gets it by winning the field first. Nobody has measured a squad that races for the crate, which should be harder.
+
 ## Evenhand loans on 2026-12-25
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#a-respectable-front-evenhand-household-credit)

@@ -55,7 +55,8 @@ impl Battle {
         | Command::Drop { unit, .. }
         | Command::PullCivilian { unit, .. }
         | Command::CarryCivilian { unit, .. }
-        | Command::CarryAgent { unit, .. }) = command
+        | Command::CarryAgent { unit, .. }
+        | Command::LiftGoods { unit }) = command
         else {
             return Ok(());
         };

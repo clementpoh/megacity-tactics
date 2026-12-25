@@ -233,6 +233,9 @@ impl Pending {
                 | Event::TookHold { .. }
                 | Event::Freed { .. }
                 | Event::TakenAway { .. }
+                | Event::LiftedGoods { .. }
+                | Event::LeftGoods { .. }
+                | Event::ShippedGoods { .. }
                 | Event::WaterLive { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
@@ -426,7 +429,10 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
         Event::Sabotage { unit, at, .. } => seen(*unit) || visible.contains(at),
-        Event::TookHold { at, .. } | Event::Freed { at } => visible.contains(at),
+        Event::TookHold { at, .. }
+        | Event::Freed { at }
+        | Event::LiftedGoods { at, .. }
+        | Event::LeftGoods { at } => visible.contains(at),
         Event::Hit {
             attacker, target, ..
         }
@@ -444,6 +450,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Rose { unit }
         | Event::WalkedOut { unit }
         | Event::TakenAway { unit }
+        | Event::ShippedGoods { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
     }

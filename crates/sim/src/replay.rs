@@ -221,6 +221,11 @@ impl SimState {
             b.name_patrol(&self.grid, crew);
         }
     }
+    pub(crate) fn place_goods(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.place_goods(&self.grid);
+        }
+    }
     pub(crate) fn count_gear(&mut self) {
         if let Some(b) = &mut self.battle {
             b.count_gear();

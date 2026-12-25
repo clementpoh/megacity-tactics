@@ -109,6 +109,9 @@ impl Battle {
 
     /// Where a raider is trying to get to, and whether it goes even with an agent in sight.
     pub(crate) fn errand(&self, id: UnitId) -> Option<(GridPos, bool)> {
+        if let Some(at) = self.robbed_by(id) {
+            return Some((at, false));
+        }
         let raid = self.raid.filter(|_| {
             self.unit(id)
                 .is_some_and(|u| u.side == Side::Enemy && !u.kind.is_horror())

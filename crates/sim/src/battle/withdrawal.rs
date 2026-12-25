@@ -153,8 +153,11 @@ impl Battle {
     pub fn agent_passenger(&self, unit: UnitId) -> Option<&Unit> {
         self.units().find(|u| u.carrier == Some(unit))
     }
+    /// Whether both hands are full, with a person or a crate.
     pub fn carrying(&self, unit: UnitId) -> bool {
-        self.crowd.passenger(unit).is_some() || self.agent_passenger(unit).is_some()
+        self.crowd.passenger(unit).is_some()
+            || self.agent_passenger(unit).is_some()
+            || self.has_goods(unit)
     }
     pub(super) fn follow_passengers(&mut self, unit: UnitId, to: GridPos) {
         self.crowd.follow(unit, to);
@@ -231,6 +234,7 @@ impl Battle {
             w.closed = true;
         }
         self.deliver_passenger(unit, at);
+        self.take_goods_out(unit, goods::Place::Secured);
         let passenger = self.agent_passenger(unit).map(Unit::id);
         if passenger.is_some() {
             self.practise(unit, Knack::Bearer);
@@ -261,6 +265,8 @@ impl Battle {
         if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
             return if self.held_by(unit).is_some() {
                 self.take_away(g, e, unit)
+            } else if self.has_goods(unit) {
+                self.ship_goods(g, e, unit)
             } else {
                 self.walk_out(g, e, unit)
             };

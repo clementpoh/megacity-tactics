@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 57;
+pub const VERSION: u8 = 58;
+/// First version in which the Ferrymen come for a crate (ADR 0053).
+const GOODS: u8 = 58;
 /// First version in which Evenhand lends to the Bureau (ADR 0053).
 const LENDER: u8 = 57;
 /// First version in which friendly factions give better terms (ADR 0057).
@@ -122,6 +124,9 @@ struct Attempt {
     /// Whether deeds counted towards the second set of knacks. Since v52.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fieldcraft: bool,
+    /// Whether the Ferrymen came for a crate. Since v58.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    goods: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -164,6 +169,7 @@ impl Attempt {
             salvage: plan.salvage,
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
+            goods: plan.goods,
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -211,6 +217,9 @@ impl Attempt {
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
             return Err(invalid("inconsistent knack rules"));
+        }
+        if self.goods && (version < GOODS || !self.named) {
+            return Err(invalid("inconsistent crate rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -318,10 +327,18 @@ impl Attempt {
                 .recall_fieldcraft()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.goods {
+            plan
+        } else {
+            city.campaign
+                .recall_goods()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
+            || plan.goods != self.goods
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference

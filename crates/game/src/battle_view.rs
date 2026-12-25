@@ -27,6 +27,7 @@ pub use hud::HudInput;
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod dropped;
+mod goods;
 mod targeting;
 mod terrain;
 use crate::combat_log::{CombatLog, part_name, utility_name};
@@ -1572,7 +1573,7 @@ pub fn explain(refusal: StepError) -> &'static str {
         StepError::NoBattle => "No battle is running.",
         StepError::Battle(e) => match e {
             BattleError::Unavailable => "Control unavailable or door already open.",
-            BattleError::HandsFull => "Set the patient down first.",
+            BattleError::HandsFull => "Set down what you are carrying first.",
             BattleError::ResistsShove => "Too heavy to shove.",
             BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
             BattleError::Kneeling => "Stand up first.",
@@ -1705,6 +1706,7 @@ impl Plugin for BattlePlugin {
                     (
                         sync_civilians,
                         dropped::sync,
+                        goods::sync,
                         passage::gallery,
                         passage::sync,
                     ),

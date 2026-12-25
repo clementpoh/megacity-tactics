@@ -25,6 +25,7 @@ pub(super) fn label(d: Device) -> &'static str {
 }
 
 use sim::ap::UNITS_PER_AP;
+use sim::battle::goods::{LIFT_AP, Place};
 use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
 use sim::grid::Fixture;
 use sim::ranged::ShotMode;
@@ -594,6 +595,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         Command::CarryCivilian { .. } => {
             (Icon::PickUp, "Pick up", rescue::PICK_UP_AP * UNITS_PER_AP)
         }
+        Command::LiftGoods { .. } => (Icon::PickUp, "Take crate", LIFT_AP * UNITS_PER_AP),
+        Command::LowerGoods { .. } => (Icon::SetDown, "Set crate down", LIFT_AP * UNITS_PER_AP),
         Command::SetDownCivilian { to, .. } if to == actor.pos() => {
             (Icon::EvacuatePatient, "Evacuate patient", 0)
         }
@@ -1029,6 +1032,15 @@ pub(super) fn choices(
         if (near || at == from) && !b.carrying(unit) {
             let orders = b.takings(unit, at).into_iter();
             items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
+        }
+        if !b.carrying(unit)
+            && b.goods().is_some_and(|g| g.place() == Place::Floor(at))
+            && b.beside_goods(g, unit)
+        {
+            items.push(item(sim, memory, actor, Command::LiftGoods { unit }));
+        }
+        if at == from && b.has_goods(unit) {
+            items.push(item(sim, memory, actor, Command::LowerGoods { unit }));
         }
         // Belt items are used up, so they never come first in the menu.
         if !b.carrying(unit) {

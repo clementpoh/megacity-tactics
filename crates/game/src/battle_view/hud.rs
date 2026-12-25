@@ -1619,6 +1619,11 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) =
+                    (sim.battle()).and_then(|b| super::goods::line(b, |z| floor_label(sim, Some(z))))
+                {
+                    p.spawn(f.label(line, 13., GOLD, true));
+                }
                 if let Some(line) = super::sabotage_line(sim.state()) {
                     p.spawn(f.label(line, 13., GOLD, false));
                 }

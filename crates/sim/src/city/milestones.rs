@@ -64,6 +64,7 @@ impl Milestone {
             | CityEvent::CaptiveTalked { .. }
             | CityEvent::LiveFindingFiled(_)
             | CityEvent::HeatOrganRecovered(_)
+            | CityEvent::GoodsSold(_)
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
             | CityEvent::FindingLeaked { .. }
