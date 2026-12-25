@@ -364,6 +364,7 @@ impl Battle {
         self.encode_charges(h);
         self.encode_chalk(h);
         self.encode_drones(h);
+        self.encode_ears(h);
         self.encode_salvage(h);
     }
 }

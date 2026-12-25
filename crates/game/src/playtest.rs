@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 52;
+const VERSION: u8 = 54;
+/// The first version with helmets (ADR 0024). 53 belongs to alliances.
+const HELMETS: u8 = 54;
 /// The first version whose Old Garrison brings a breaching charge.
 const BREACH: u8 = 50;
 const TALENTS: u8 = 51;
@@ -1803,6 +1805,7 @@ fn read_recording(
                         let slots = match version {
                             ..BELTS => 3,
                             BELTS..BACKPACKS => 5,
+                            BACKPACKS..HELMETS => 6,
                             _ => Slot::ALL.len(),
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
