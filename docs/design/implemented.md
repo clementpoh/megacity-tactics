@@ -460,6 +460,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0010.gas | Fire or a spark sets off a whole gas cloud at once, hurting everyone in it and no walls | Built | `grid/spills.rs`, `battle.rs` | `a_lit_cloud_goes_off_at_once_and_hurts_everyone_in_it_but_no_wall`, `a_leak_that_reaches_a_fire_catches_units_and_bystanders` | 2026-12-25 |
 | 0010.sites | Caisson works hold machine oil, markets, shops and halls hold cooking oil, and indoor sections have sprinklers | Built | `grid/spills.rs` `plumb` | `every_device_is_present_in_the_playable_catalogue`, `attempts_from_before_spills_keep_their_dry_map` | 2026-12-25 |
 | 0010.old | Recordings from before oil, leaks and foam keep their dry maps | Built | `replay.rs`, `playtest.rs` | `an_old_start_leaks_nothing`, `attempts_from_before_spills_keep_their_dry_map` | 2026-12-25 |
+| 0010.shown | Fire, oil, gas, foam and steam move inside their own cell, and only where the squad can see | Built | `hazards.rs` | `hazards_keep_moving_inside_their_own_cell`, `hazards_move_only_in_sight` | 2026-12-25 |
 | 0010.gear | The squad's own foam gear, once licensed | Not built | none | none | 2026-12-25 |
 | 0026.tanks | Gas and water tanks are props that hold a stored system, placed only as props | Built | `grid.rs` `TANK_HP`, `GasTank`, `WaterTank` | `a_tank_can_only_be_a_prop` | 2026-12-19 |
 | 0026.blast | A gas tank's blast burns two steps out; walls shield and crack | Built | `grid/blast.rs` | `a_gas_tank_blast_burns_two_steps_and_walls_shield_and_crack` | 2026-12-19 |

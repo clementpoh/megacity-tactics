@@ -38,6 +38,7 @@ mod utilities;
 pub mod view;
 mod visual;
 use visual::{Model, Visual};
+mod hazards;
 mod water;
 use models::scenery::Scenery;
 use utilities::{UtilityAssets, animate_utilities, charge_distances};
@@ -114,6 +115,7 @@ impl Plugin for MapViewPlugin {
                             city::fittings::motion::animate,
                             city::fittings::motion::lifts,
                             water::flow,
+                            hazards::animate,
                             city::fittings::orchard::drift,
                             mechanisms::animate,
                         )
@@ -340,6 +342,7 @@ struct MapAssets {
     scenes: BTreeMap<Scenery, Handle<WorldAsset>>,
     surface: Handle<Mesh>,
     pools: water::Pools,
+    hazards: hazards::Hazards,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
     utilities: UtilityAssets,
@@ -397,8 +400,8 @@ fn map_assets(
                 ..default()
             },
         ),
-        (Look::Steam, flat(Color::srgb(0.97, 0.97, 0.97), 0.6)),
-        (Look::Gas, flat(Color::srgb(0.80, 0.77, 0.22), 0.45)),
+        (Look::Steam, flat(Color::srgb(0.97, 0.97, 0.97), 0.42)),
+        (Look::Gas, flat(Color::srgb(0.80, 0.77, 0.22), 0.16)),
     ]
     .into_iter()
     .map(|(look, material)| (look, materials.add(material)))
@@ -415,6 +418,7 @@ fn map_assets(
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
         pools,
+        hazards: hazards::Hazards::new(&mut meshes, &mut materials),
         atmosphere: atmosphere::Details::new(&mut meshes, &mut materials),
         utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
@@ -644,6 +648,7 @@ fn sync_map(
                     assets.effects[&look].clone()
                 }),
             ));
+            assets.hazards.dress(&mut entity, look, pos);
         }
         if let Some(motion) = changes.remove(&key) {
             entity.insert(motion);
