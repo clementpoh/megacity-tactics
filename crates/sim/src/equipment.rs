@@ -1,6 +1,5 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
 //! of armour, two belt items and one backpack.
-use crate::projects::Project;
 use crate::ranged::{
     CARBINE, CELL_CARBINE, HEAVY_GUN, MARKSMAN_RIFLE, PISTOL, SEDATIVE_PISTOL, SHOTGUN,
     SUPPRESSED_PISTOL, Weapon,
@@ -405,111 +404,6 @@ impl Item {
 
     pub fn from_key(key: &str) -> Option<Self> {
         Self::all().find(|item| item.key() == key)
-    }
-
-    /// The one item that each faction sells to anybody, and that the Bureau starts without
-    /// (ADR 0058, `docs/design/gear-range.md`).
-    pub fn is_open_range(self) -> bool {
-        matches!(
-            self,
-            Self::Main(MainWeapon::Shotgun)
-                | Self::Secondary(Secondary::Hammer | Secondary::Loudhailer)
-                | Self::Armour(Armour::WatchersCoat)
-                | Self::Belt(
-                    _,
-                    Belt::FoamCanister
-                        | Belt::FlashCanister
-                        | Belt::DecoySpeaker
-                        | Belt::SpareCell
-                        | Belt::Tonic
-                )
-        )
-    }
-
-    /// The better item that each faction sells to its friends alone (ADR 0058).
-    pub fn is_for_friends(self) -> bool {
-        matches!(
-            self,
-            Self::Main(MainWeapon::HeavyGun)
-                | Self::Secondary(Secondary::RiotShield | Secondary::SedativePistol)
-                | Self::Belt(
-                    _,
-                    Belt::GagOrder
-                        | Belt::GasCanister
-                        | Belt::WaterCanister
-                        | Belt::ShapedCharge
-                        | Belt::WardingChalk
-                )
-                | Self::Backpack(Backpack::SpotterDrone)
-        )
-    }
-
-    /// The project that has to be finished before the item exists.
-    pub fn invention(self) -> Option<Project> {
-        match self {
-            Self::Armour(Armour::Composite) => Some(Project::Composites),
-            Self::Armour(Armour::SealedSuit) => Some(Project::SealedSuit),
-            Self::Armour(Armour::BulwarkPlate) => Some(Project::BulwarkPlate),
-            _ => None,
-        }
-    }
-
-    /// The project that lets the Bureau make as many as it needs.
-    pub fn pattern(self) -> Option<Project> {
-        match self {
-            Self::Main(MainWeapon::MarksmanRifle) => Some(Project::GunPattern),
-            Self::Secondary(Secondary::SuppressedPistol) => Some(Project::QuietRounds),
-            Self::Armour(Armour::Plate) => Some(Project::PlatePattern),
-            Self::Main(MainWeapon::CellCarbine) => Some(Project::CellCarbine),
-            Self::Belt(_, Belt::FieldStim) => Some(Project::FieldStims),
-            _ => None,
-        }
-    }
-
-    /// How many the Bureau owns before research or buying adds more (`Campaign::supply`), or
-    /// `None` for ordinary issue that never runs short. Steam canisters are also counted:
-    /// the campaign keeps one for each agent.
-    pub fn stock(self) -> Option<usize> {
-        match self {
-            // Sold to the Bureau, but it starts with none.
-            _ if self.is_open_range() || self.is_for_friends() => Some(0),
-            Self::Main(MainWeapon::CellCarbine) | Self::Belt(_, Belt::FieldStim) => Some(0),
-            Self::Main(MainWeapon::MarksmanRifle)
-            | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
-            Self::Armour(Armour::Plate) => Some(1),
-            Self::Armour(Armour::Composite) => Some(3),
-            Self::Armour(Armour::SealedSuit | Armour::BulwarkPlate)
-            | Self::Belt(_, Belt::BreachingCharge)
-            | Self::Backpack(Backpack::MedicalPack | Backpack::Jammer) => Some(2),
-            // Ordinary issue, and the rest are matched above.
-            Self::Main(MainWeapon::Carbine | MainWeapon::Shotgun | MainWeapon::HeavyGun)
-            | Self::Secondary(
-                Secondary::Knife
-                | Secondary::Baton
-                | Secondary::Pistol
-                | Secondary::Hammer
-                | Secondary::Loudhailer
-                | Secondary::RiotShield
-                | Secondary::SedativePistol,
-            )
-            | Self::Armour(Armour::None | Armour::Vest | Armour::WatchersCoat)
-            | Self::Belt(
-                _,
-                Belt::None
-                | Belt::SteamCanister
-                | Belt::FoamCanister
-                | Belt::FlashCanister
-                | Belt::DecoySpeaker
-                | Belt::SpareCell
-                | Belt::Tonic
-                | Belt::GagOrder
-                | Belt::GasCanister
-                | Belt::WaterCanister
-                | Belt::ShapedCharge
-                | Belt::WardingChalk,
-            )
-            | Self::Backpack(Backpack::None | Backpack::SpotterDrone) => None,
-        }
     }
 }
 

@@ -13,8 +13,7 @@ use sim::{
     city::*,
     civilians::{Affiliation, Civilian, CivilianId, Nature},
     equipment::{
-        Armour, BULWARK_POINTS, Backpack, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch,
-        Secondary,
+        Armour, BULWARK_POINTS, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch, Secondary,
     },
     events::{Event, apply_with_events_decided},
     fog::Facing,
@@ -25,8 +24,8 @@ use sim::{
     headquarters::Room,
     heat::DistrictId,
     makers::{
-        self, CELL_PRICE, CHARGE_PRICE, MARKET_PRICE, Maker, PACK_PRICE, PRICE, RESTRICTED,
-        RESTRICTED_DAY, RESTRICTED_PRICE, STIM_PRICE,
+        self, CHARGE_PRICE, MARKET_PRICE, Maker, PRICE, RESTRICTED, RESTRICTED_DAY,
+        RESTRICTED_PRICE,
     },
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
@@ -273,19 +272,16 @@ fn a_bought_item_joins_the_stores() {
 }
 
 #[test]
-fn only_scarce_items_with_an_outside_maker_are_sold() {
+fn makers_sell_scarce_items_until_a_pattern_ends_the_shortage() {
     let mut c = start();
     for item in Item::all() {
-        let expected = match item {
-            _ if item.is_for_friends() => Err(CityError::NotForSale),
-            Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
-            Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
-            Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
-            Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
-            _ if SOLD.contains(&item) || item.is_open_range() => Ok(PRICE),
-            _ => Err(CityError::NotForSale),
-        };
-        assert_eq!(c.can_buy(item), expected, "{item:?}");
+        // `golden_wares` pins the prices themselves.
+        let price = makers::price(item).filter(|_| !item.is_for_friends());
+        assert_eq!(
+            c.can_buy(item),
+            price.ok_or(CityError::NotForSale),
+            "{item:?}"
+        );
     }
     restore(&mut c, Room::Workshop);
     finish(&mut c, Project::GunPattern);
