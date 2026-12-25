@@ -93,6 +93,11 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             sim::battle::FLASH_AP
         ),
+        Event::EarsRung { unit } => format!(
+            "{}’s ears ring · −{} AP next turn",
+            tag(units, *unit),
+            sim::battle::helmet::RINGING_AP
+        ),
         Event::Hailed { unit, people: 1 } => {
             format!("{} sent a civilian to an exit", tag(units, *unit))
         }

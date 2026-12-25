@@ -330,7 +330,6 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        use sim::equipment::Slot;
         let Rack { slot, card } = selection.rack;
         let previous = pressed(Bind::Previous);
         let next = pressed(Bind::Next);
@@ -485,13 +484,13 @@ fn city_keys(
             selection.rack.card = Some(card);
             city.look_at(card);
         } else if up || down {
-            let count = Slot::ALL.len();
+            let count = hud::SLOT_ORDER.len();
             let by = if up { count - 1 } else { 1 };
-            let at = Slot::ALL
+            let at = hud::SLOT_ORDER
                 .iter()
                 .position(|&s| s == slot)
                 .unwrap_or_default();
-            selection.rack.slot = Slot::ALL[(at + by) % count];
+            selection.rack.slot = hud::SLOT_ORDER[(at + by) % count];
         }
         return;
     }

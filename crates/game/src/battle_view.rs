@@ -42,7 +42,7 @@ use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
 use sim::events::apply_with_events;
-use sim::fog::{Facing, in_front_arc};
+use sim::fog::{Arc, Facing, in_arc};
 use sim::grid::{GridPos, PartKind, TileGrid};
 
 use sim::replay::{Command as SimCommand, SimState, StepError};
@@ -54,7 +54,10 @@ use crate::battle_input::{command_for_click, commands_for_click, free_to_shoot, 
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_finishes, bind_actor_finishes};
 use crate::models::fall::UnitFall;
-use crate::models::gear::{KitMount, SERVICE_NUMBERS, SQUAD_GEAR, mount_kit_part};
+use crate::models::gear::{
+    HELMET_SOCKET, HelmetSocket, KitMount, PACK_SOCKET, PACKS, SERVICE_NUMBERS, helmet_parts,
+    mount_kit_part, worn_models,
+};
 use crate::models::motion::{
     Bystander, CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS,
     Locomotion, PistolEquipped, SHOT_FLIGHT, ShotCue, ShotEnd, Stance, WalkMotion, play_locomotion,
@@ -1398,6 +1401,12 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     if battle.has_status(u.id(), Status::Dazzled) {
         parts.push(format!("dazzled · −{} AP next turn", sim::battle::FLASH_AP));
     }
+    if battle.has_ringing_ears(u.id()) {
+        parts.push(format!(
+            "ears ringing · −{} AP next turn",
+            sim::battle::helmet::RINGING_AP
+        ));
+    }
     if battle.has_status(u.id(), Status::Tonic) {
         parts.push(format!(
             "tonic · −{} HP when the turn ends",
@@ -1436,7 +1445,8 @@ fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         symbols.push((Symbol::Burning, Some(turns)));
     }
-    if battle.has_status(u.id(), Status::Dazzled) {
+    // Ringing ears cost AP next turn as well, so they show the same symbol.
+    if battle.has_status(u.id(), Status::Dazzled) || battle.has_ringing_ears(u.id()) {
         symbols.push((Symbol::Dazzled, None));
     }
     if battle.has_status(u.id(), Status::Tonic) {
@@ -1723,7 +1733,7 @@ impl Plugin for BattlePlugin {
                         creatures::animate_organ,
                         creatures::flash,
                     ),
-                    sync_kits,
+                    (change_helmets, sync_kits).chain(),
                     (
                         sync_civilians,
                         dropped::sync,
@@ -1805,10 +1815,10 @@ pub enum ReachTier {
 }
 
 /// The display tier for a cell where `ap` AP remain.
-/// The cells within `radius` steps of `from` that lie in its front arc, for the facing marker
+/// The cells within `radius` steps of `from` that lie in the arc it sees, for the facing marker
 /// (ADR 0019). Uses the sim's own arc rule, so the marker never disagrees with sight. A unit
 /// with no facing has no arc and marks nothing. The unit's own cell is not in its arc.
-pub fn facing_arc_cells(from: GridPos, facing: Facing, radius: u16) -> Vec<GridPos> {
+pub fn facing_arc_cells(from: GridPos, facing: Facing, arc: Arc, radius: u16) -> Vec<GridPos> {
     if facing == Facing::All {
         return Vec::new();
     }
@@ -1826,7 +1836,7 @@ pub fn facing_arc_cells(from: GridPos, facing: Facing, radius: u16) -> Vec<GridP
                 continue;
             };
             let cell = GridPos { x, y, z: from.z };
-            if in_front_arc(from, cell, facing) {
+            if in_arc(from, cell, facing, arc) {
                 cells.push(cell);
             }
         }
@@ -2138,6 +2148,12 @@ fn draw_highlights(
     if let Some(p) = aim.landing {
         draw_cell(storey, paint, p, hud::MINT);
     }
+    // Somebody whom only a thermal visor shows. The steam hides most of the figure.
+    for p in battle.heat_marks(grid) {
+        if !cut.hides(p) && view.as_ref().is_none_or(|v| v.0.shows(p.z)) {
+            targeting::brackets(&mut paint.marks, storey, p, HEAT);
+        }
+    }
     for watcher in battle.units().filter(|u| {
         match u.side() {
             Side::Squad => u.watching() || (aim.overlay.watch && Some(u.id()) == battle.active()),
@@ -2255,6 +2271,7 @@ fn draw_highlights(
             &mut paint.marks,
             me.pos(),
             me.facing(),
+            me.helmet(),
             view.as_deref(),
         );
     }
@@ -2335,36 +2352,39 @@ fn draw_highlights(
     }
 }
 
-/// The unit's front arc and its own cell, as columns and rows of the map (ADR 0019). It is
+/// The arc a unit sees and its own cell, as columns and rows of the map (ADR 0019). It is
 /// empty for a unit with no facing.
-pub fn front_region(from: GridPos, facing: Facing, radius: u16) -> BTreeSet<(i32, i32)> {
-    let arc = facing_arc_cells(from, facing, radius);
-    if arc.is_empty() {
+pub fn front_region(from: GridPos, facing: Facing, arc: Arc, radius: u16) -> BTreeSet<(i32, i32)> {
+    let cells = facing_arc_cells(from, facing, arc, radius);
+    if cells.is_empty() {
         return BTreeSet::new();
     }
-    arc.into_iter().chain([from]).map(column).collect()
+    cells.into_iter().chain([from]).map(column).collect()
 }
 
 fn column(p: GridPos) -> (i32, i32) {
     (i32::from(p.x), i32::from(p.y))
 }
 
+/// The colour of a thermal visor's lens.
+const HEAT: Color = Color::srgb(1., 0.55, 0.12);
 const FACING: Color = Color::srgb(1., 0.88, 0.3);
 
-/// Draws the edge of the selected agent's front arc, at the real sight radius, so the front
-/// reads at a glance (ADR 0019). It fades inward, so the lit side is the side in view.
+/// Draws the edge of what the selected agent sees, as far and as wide as their helmet allows, so
+/// the front reads at a glance (ADR 0019, 0024). It fades inward, so the lit side is the side in view.
 fn draw_facing(
     storey: crate::view::Storey,
     marks: &mut Brush,
     from: GridPos,
     facing: Facing,
+    helmet: sim::equipment::Helmet,
     view: Option<&View>,
 ) {
     if view.is_some_and(|v| !v.0.shows(from.z)) {
         return;
     }
     let y = storey.floor(from.z) + 0.06;
-    let region = front_region(from, facing, sim::fog::SIGHT_RADIUS);
+    let region = front_region(from, facing, helmet.arc(), helmet.sight());
     marks.region(
         &region,
         y,
@@ -2550,10 +2570,7 @@ fn unit_assets(
         .into_iter()
         .map(|actor| (actor, actor.load(&server)))
         .collect();
-    let kits = SQUAD_GEAR
-        .into_iter()
-        .map(|slot| slot.standard)
-        .chain(SERVICE_NUMBERS)
+    let kits = worn_models()
         .map(|name| (name, crate::models::scene(&server, name)))
         .collect();
     commands.insert_resource(UnitAssets {
@@ -2709,23 +2726,28 @@ fn start_figure_player(
     if look.0 == Actor::Squad
         && let Some(agent) = marker
     {
-        let mut mount = |socket: &str, model| {
-            if let Some(part) = children
+        let mut mount = |socket: &str, models| {
+            let part = children
                 .iter_descendants(entity)
-                .find(|&child| names.get(child).is_ok_and(|label| label.as_str() == socket))
-            {
-                commands.entity(part).insert(KitMount(model));
-            }
+                .find(|&child| names.get(child).is_ok_and(|label| label.as_str() == socket))?;
+            commands.entity(part).insert(KitMount(models));
+            Some(part)
         };
-        for slot in SQUAD_GEAR {
-            mount(slot.socket, slot.standard);
-        }
+        let helmet = sim
+            .as_ref()
+            .and_then(|sim| Some(sim.battle()?.unit(agent.0)?.helmet()))
+            .unwrap_or_default();
+        let head = mount(HELMET_SOCKET, helmet_parts(helmet));
+        mount(PACK_SOCKET, &PACKS[..1]);
         let UnitId(id) = agent.0;
-        if let Some(&number) = id
+        if let Some(number) = id
             .checked_sub(1)
-            .and_then(|i| SERVICE_NUMBERS.get(usize::from(i)))
+            .and_then(|i| SERVICE_NUMBERS.get(usize::from(i)..=usize::from(i)))
         {
             mount("vest", number);
+        }
+        if let Some(head) = head {
+            commands.entity(head).insert(HelmetSocket(agent.0, helmet));
         }
     }
     if armed
@@ -2784,10 +2806,31 @@ fn sync_kits(
     let (Some(assets), Some(worlds)) = (assets, worlds) else {
         return;
     };
-    for (socket, &KitMount(part)) in &mounts {
-        let model = assets.kits[part].id();
-        if worlds.contains(model) {
-            commands.queue(move |world: &mut World| mount_kit_part(world, socket, part, model));
+    for (socket, &KitMount(parts)) in &mounts {
+        let parts: Vec<_> = parts.iter().map(|&p| (p, assets.kits[p].id())).collect();
+        if parts.iter().all(|&(_, model)| worlds.contains(model)) {
+            commands.queue(move |world: &mut World| mount_kit_part(world, socket, parts));
+        }
+    }
+}
+
+/// An agent can put on a helmet that they find (ADR 0024).
+fn change_helmets(
+    mut commands: Commands,
+    sim: Res<BattleSim>,
+    mut sockets: Query<(Entity, &mut HelmetSocket)>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    for (socket, mut shown) in &mut sockets {
+        let Some(helmet) = battle.unit(shown.0).map(|u| u.helmet()) else {
+            continue;
+        };
+        if shown.1 != helmet {
+            shown.1 = helmet;
+            commands
+                .entity(socket)
+                .despawn_related::<Children>()
+                .insert(KitMount(helmet_parts(helmet)));
         }
     }
 }

@@ -371,7 +371,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 52);
+    assert_eq!(header["version"], 54);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -781,7 +781,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 52);
+    assert_eq!(old["version"], 54);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -843,7 +843,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
 
 #[test]
 fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() {
-    use sim::equipment::{Armour, Backpack, Belt, Loadout, MainWeapon, Secondary};
+    use sim::equipment::{Armour, Backpack, Belt, Helmet, Loadout, MainWeapon, Secondary};
     use sim::makers::{CHARGE_PRICE, PRICE};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("campaign.json");
@@ -880,6 +880,13 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         KeyCode::ArrowDown,
         KeyCode::Enter,
         KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        // Helmet: the first card along. Buy one from its maker and take it.
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::KeyP,
         KeyCode::Enter,
         KeyCode::Escape,
         // Armour: past the vest they wear.
@@ -919,6 +926,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         armour: Armour::Plate,
         belt: [Belt::SteamCanister, Belt::BreachingCharge],
         backpack: Backpack::MedicalPack,
+        helmet: Helmet::RangeVisor,
     };
     let mut expected = vec![Loadout::default(); kits(&game).len()];
     expected[0] = chosen;
@@ -939,7 +947,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     );
     assert_eq!(
         campaign.funding(),
-        sim::city::START_FUNDING - CHARGE_PRICE - PRICE
+        sim::city::START_FUNDING - CHARGE_PRICE - 2 * PRICE
     );
     assert_eq!(
         campaign.supply(sim::equipment::Item::Main(MainWeapon::MarksmanRifle)),
@@ -986,6 +994,8 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     );
     let mut pack = only(r#""item":"medical-pack""#);
     pack["version"] = 49.into();
+    let mut visor = only(r#""item":"range-visor""#);
+    visor["version"] = 66.into();
     // Version 36 wrote belt purchases under another name, and they still load.
     let mut v36 = buy.clone();
     v36["version"] = 36.into();
@@ -1004,6 +1014,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         ("belt.json", belt),
         ("buy.json", buy),
         ("pack.json", pack),
+        ("visor.json", visor),
     ] {
         let file = dir.path().join(name);
         std::fs::write(&file, broken.to_string()).unwrap();
