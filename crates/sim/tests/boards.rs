@@ -36,6 +36,7 @@ fn report(plan: &MissionPlan, outcome: Outcome) -> MissionReport {
             .collect(),
         outcome: Some(outcome),
         collateral: BTreeMap::new(),
+        sabotage: BTreeMap::new(),
         public_witnesses: 0,
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),

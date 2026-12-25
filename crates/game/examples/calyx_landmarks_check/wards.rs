@@ -27,6 +27,7 @@ fn report(plan: &MissionPlan, outcome: Outcome, heat_added: u32) -> MissionRepor
             .collect(),
         outcome: Some(outcome),
         collateral: default(),
+        sabotage: Default::default(),
         public_witnesses: 0,
         press_witnesses: 0,
         faction_witnesses: default(),

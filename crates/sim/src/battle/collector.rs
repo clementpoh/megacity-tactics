@@ -10,23 +10,27 @@ impl Battle {
         self.crowd.passenger(id)
     }
 
-    /// Whether this one would take somebody now. One person is enough for a patrol, so only
-    /// one of them goes, and nobody goes again. It is never the one with the gun.
+    /// Whether this one would take somebody now. One person is enough for a patrol, so
+    /// nobody goes again.
     pub fn collecting(&self, id: UnitId) -> bool {
-        let able = |u: &&Unit| {
-            u.side == Side::Enemy
-                && u.kind == UnitKind::Standard
-                && u.down.is_none()
-                && u.weapon().is_none()
-        };
         self.crew.is_some_and(Crew::takes_people)
-            && self.raid.is_none()
             && self.crowd.taken().is_empty()
-            && self
-                .units()
-                .filter(able)
-                .min_by_key(|u| (self.held_by(u.id).is_none(), u.id))
-                .is_some_and(|u| u.id == id)
+            && self.errand_runner() == Some(id)
+    }
+
+    /// The one member of a patrol who does what the group came for, while the rest fight. It
+    /// is never the one with the gun, and nobody does it on an office raid.
+    pub(super) fn errand_runner(&self) -> Option<UnitId> {
+        self.units()
+            .filter(|u| {
+                self.raid.is_none()
+                    && u.side == Side::Enemy
+                    && u.kind == UnitKind::Standard
+                    && u.down.is_none()
+                    && u.weapon().is_none()
+            })
+            .min_by_key(|u| (self.held_by(u.id).is_none(), u.id))
+            .map(|u| u.id)
     }
 
     /// Someone a collector would take. They leave staff, visitors and the press alone, and

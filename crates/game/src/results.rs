@@ -292,6 +292,17 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             format!("  {}: {}", names.name(*faction), value),
         ));
     }
+    if !report.sabotage.is_empty() {
+        lines.push(Detail::plain(
+            "  Broken by the other side, not charged to us",
+        ));
+    }
+    for (faction, value) in &report.sabotage {
+        lines.push(Detail::faction(
+            *faction,
+            format!("    {}: {value}", names.name(*faction)),
+        ));
+    }
     for (owner, amount) in report.claims() {
         lines.push(Detail::symbol(
             Symbol::Funds,
@@ -756,6 +767,7 @@ mod tests {
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
+            sabotage: Default::default(),
             public_witnesses: 1,
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),

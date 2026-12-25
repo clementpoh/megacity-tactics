@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 48;
+const VARIANTS: usize = 49;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -80,6 +80,7 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::TookHold { .. } => (45, "TookHold"),
         Event::Freed { .. } => (46, "Freed"),
         Event::TakenAway { .. } => (47, "TakenAway"),
+        Event::Sabotage { .. } => (48, "Sabotage"),
     }
 }
 
@@ -218,6 +219,11 @@ fn samples() -> Vec<Event> {
         },
         Event::Freed { at: at(1, 0) },
         Event::TakenAway { unit: e },
+        Event::Sabotage {
+            unit: e,
+            at: at(1, 0),
+            burst: true,
+        },
         Event::CivilianKnockedOut { at: at(1, 0) },
         Event::CivilianMissed {
             unit: s,
@@ -316,6 +322,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         }
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
         Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
+        Event::Sabotage { unit, at, .. } => unseen_unit(*unit) && !view.contains(at),
         Event::TookHold { at, .. } | Event::Freed { at } => !view.contains(at),
         Event::Hit {
             attacker, target, ..

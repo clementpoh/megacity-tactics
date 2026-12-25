@@ -26,6 +26,7 @@ MissionReport {
             2,
         ): 300,
     },
+    sabotage: {},
     public_witnesses: 1,
     press_witnesses: 0,
     faction_witnesses: {

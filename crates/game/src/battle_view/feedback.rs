@@ -223,6 +223,7 @@ impl Pending {
                 | Event::Knelt { .. }
                 | Event::Rose { .. }
                 | Event::WalkedOut { .. }
+                | Event::Sabotage { .. }
                 | Event::TookHold { .. }
                 | Event::Freed { .. }
                 | Event::TakenAway { .. }
@@ -414,6 +415,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         }
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
+        Event::Sabotage { unit, at, .. } => seen(*unit) || visible.contains(at),
         Event::TookHold { at, .. } | Event::Freed { at } => visible.contains(at),
         Event::Hit {
             attacker, target, ..
