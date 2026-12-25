@@ -21,6 +21,7 @@ pub(crate) mod orchard;
 mod plants;
 use super::texture::Finish as Skin;
 mod remains;
+mod reserve;
 pub(crate) mod residence;
 pub(crate) mod senate;
 #[cfg(test)]
@@ -90,6 +91,9 @@ catalogue! {
     Baking => (work::TOP, Timber),
     Cloth => (work::TOP, Timber),
     Kitchen => (work::TOP, Timber),
+    BondPress => (reserve::TOP, Chips),
+    Typewriter => (reserve::TOP, Timber),
+    CustodyBox => (reserve::TOP, Metal),
     ShiftMeter => (wellspring::TOP, Chips),
     SealedReel => (wellspring::FLANGE, Metal),
     WaterGauge => (waterworks::FACE, Metal),
@@ -162,6 +166,9 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         Citrus | CitrusCart => orchard::citrus(&mut m, kind == CitrusCart),
         DutyDesk => orchard::radio(&mut m),
         Tea => work::bench(&mut m, work::Top::Tea, OAK),
+        BondPress => reserve::bonds(&mut m, &mut moving),
+        Typewriter => reserve::letters(&mut m, &mut moving),
+        CustodyBox => reserve::packets(&mut m, &mut moving),
         ShiftMeter => wellspring::meter(&mut m, &mut moving),
         SealedReel => wellspring::reel(&mut m),
         WaterGauge => waterworks::gauge(&mut m, &mut moving),
@@ -806,7 +813,7 @@ impl Fitting {
         }
         if pos == traces::desk(site) && matches!(look, Look::Part(Shape::Low, _)) {
             return Some(
-                traces::desk_model(area).map_or(Self::Desk(area.architecture()), Self::Furniture),
+                traces::desk_model(site).map_or(Self::Desk(area.architecture()), Self::Furniture),
             );
         }
         if matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _))
@@ -1102,6 +1109,11 @@ mod tests {
                         Area::Factory => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)))
                         }
+                        Area::Banking => assert_eq!(fitting(), Some(Fitting::Furniture(BondPress))),
+                        Area::Offices => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(Typewriter)))
+                        }
+                        Area::Vault => assert_eq!(fitting(), Some(Fitting::Furniture(CustodyBox))),
                         Area::Control => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(ShiftMeter)))
                         }

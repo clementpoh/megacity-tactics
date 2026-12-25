@@ -2,7 +2,6 @@
 //! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
-use crate::equipment::Belt;
 use crate::grid::CHARGE_BLAST;
 use crate::soldiers::Down;
 
@@ -22,8 +21,11 @@ pub struct Charge {
     pub at: GridPos,
     /// The round it was placed in. It goes off in the next one.
     pub round: u32,
-    /// Set by a Breacher: it breaks the part it is on and spares whoever is beside it.
+    /// Caisson's shaped charge, or any charge set by a Breacher: it breaks the part it is on
+    /// and spares whoever is beside it.
     pub shaped: bool,
+    /// Set by a gunman, so the Bureau does not pay for what it breaks (ADR 0053).
+    pub theirs: bool,
     initiative: u8,
 }
 
@@ -63,7 +65,13 @@ impl Battle {
         item: Belt,
         cost: u16,
     ) -> Result<(&Unit, Ap), BattleError> {
-        let (_, left) = self.terrain_actor(id, cost * UNITS_PER_AP)?;
+        let cost = cost * UNITS_PER_AP;
+        let left = if self.sapping(id) {
+            self.require_active(id)?;
+            self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?
+        } else {
+            self.terrain_actor(id, cost)?.1
+        };
         let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?;
         if unit.holds(item) {
             Ok((unit, left))
@@ -78,7 +86,10 @@ impl Battle {
             && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
         {
             *slot = Belt::None;
-            self.note_used(item);
+            // What a gunman uses up never came from the stores.
+            if unit.side == Side::Squad && !item.is_spent() {
+                self.note_used(item);
+            }
         }
     }
 
@@ -130,7 +141,7 @@ impl Battle {
         }
     }
 
-    /// Fix a breaching charge to an adjacent wall or prop, or to a raised floor beside or
+    /// Fix a breaching or shaped charge to an adjacent wall or prop, or to a raised floor beside or
     /// under the agent.
     pub(super) fn place(
         &mut self,
@@ -138,11 +149,12 @@ impl Battle {
         e: &mut ActionEffects,
         id: UnitId,
         at: GridPos,
+        item: Belt,
     ) -> Result<(), BattleError> {
-        let item = Belt::BreachingCharge;
         let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
         let (from, initiative) = (unit.pos, unit.initiative);
-        let shaped = unit.has_knack(Knack::Breacher);
+        let shaped = item == Belt::ShapedCharge || unit.has_knack(Knack::Breacher);
+        let theirs = unit.side == Side::Enemy;
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
@@ -159,6 +171,7 @@ impl Battle {
             at,
             round: self.round_number,
             shaped,
+            theirs,
             initiative,
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
@@ -196,6 +209,12 @@ impl Battle {
         face_target(&mut self.units, id, from, at);
         if matches!(down, Some(Down::Bleeding(_))) {
             self.credit_guardian(grid, id, target);
+            self.assisted_recovery(
+                grid,
+                id,
+                at,
+                self.care_deadline(grid, target) == Some(Down::Bleeding(1)),
+            );
             self.credit_save(id, target);
         }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
@@ -229,6 +248,7 @@ impl Battle {
         };
         while let Some(i) = self.charges.iter().position(|c| due(self, c)) {
             let charge = self.charges.remove(i);
+            let billed = e.damage.len();
             e.events.push(Event::ChargeWentOff { at: charge.at });
             // Nobody is seen doing it, so the blast is heard but makes no witnesses.
             if charge.shaped {
@@ -247,8 +267,13 @@ impl Battle {
                 let damage = grid.explode(charge.at, CHARGE_BLAST);
                 e.record(self.round_number, None, damage);
             }
-            self.practise(charge.placer, Knack::Breacher);
+            if !charge.theirs {
+                self.practise(charge.placer, Knack::Breacher);
+            }
             self.resolve_hazards(grid, e);
+            if charge.theirs {
+                e.sabotage.extend(e.damage.drain(billed..));
+            }
         }
     }
 
@@ -268,6 +293,10 @@ impl Battle {
             // Only a Breacher's charge writes it, so older charges hash as before.
             if c.shaped {
                 h.write_u64(0x5348_4150);
+            }
+            // The same for one a gunman set.
+            if c.theirs {
+                h.write_u64(0x5448_4549);
             }
         }
     }

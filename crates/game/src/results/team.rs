@@ -191,6 +191,26 @@ pub(super) fn preview_ribbons(
     }
     for row in rows {
         if let Face::File(id) = row.face {
+            for k in Knack::PAIRS {
+                let mut names = Vec::new();
+                for other in report
+                    .soldiers
+                    .iter()
+                    .filter_map(|s| s.after())
+                    .map(|s| s.id)
+                    .filter(|&p| p != id)
+                {
+                    let before = campaign.roster().joint_progress(id, other, k);
+                    let after = filed.roster().joint_progress(id, other, k);
+                    if after == k.threshold() && before < after {
+                        names.push(other.name());
+                    }
+                }
+                if !names.is_empty() {
+                    row.knacks
+                        .push((k, format!("{} with {}", k.name(), names.join(", ")), true));
+                }
+            }
             let previous = campaign.commendations(id).len();
             row.ribbons = filed
                 .commendations(id)

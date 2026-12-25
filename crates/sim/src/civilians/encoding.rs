@@ -66,6 +66,9 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
         h.write_u64(0x4341525259);
         h.write_u64(u64::from(unit.0));
     }
+    if c.reassured {
+        h.write_u64(0x43414C4D);
+    }
     if let Some(p) = c.destination {
         h.write_u64(0x474f414c);
         h.write_u64(u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32);
@@ -102,6 +105,9 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
     if c.armed {
         h.write_u64(ARMED_TAG);
     }
+    if c.gagged {
+        h.write_u64(GAG_TAG);
+    }
     // Only the press writes its role, so crowds without press hash as before.
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
@@ -137,6 +143,8 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
 
 /// Marks a civilian with a pistol (ADR 0021).
 const ARMED_TAG: u64 = 0xA43D;
+/// Marks a witness under a gag order (ADR 0058).
+const GAG_TAG: u64 = 0x4741_4745_4400;
 /// Marks a press civilian in the hash encoding.
 const PRESS_TAG: u64 = 0x9E55;
 /// Marks a civilian hurt in a blast (ADR 0026).

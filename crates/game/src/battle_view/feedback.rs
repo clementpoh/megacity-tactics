@@ -268,6 +268,16 @@ impl Pending {
                 Event::TerrainMiss { at, .. } => {
                     destination = Some((at, ShotEnd::Miss(UnitKind::Standard)))
                 }
+                Event::ShotDrone { at, down, .. } => {
+                    destination = Some((
+                        at,
+                        if down {
+                            ShotEnd::Unit(UnitKind::Standard)
+                        } else {
+                            ShotEnd::Miss(UnitKind::Standard)
+                        },
+                    ))
+                }
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
@@ -282,6 +292,9 @@ impl Pending {
                 | Event::Reloaded { .. }
                 | Event::Dosed { .. }
                 | Event::WoreOff { .. }
+                | Event::Gagged { .. }
+                | Event::Flew { .. }
+                | Event::Chalked { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
@@ -329,6 +342,11 @@ impl Pending {
                         })
                         .destinations
                         .push(to);
+                }
+                Event::Darted { target, .. } => {
+                    destination = before
+                        .actor(target)
+                        .map(|u| (u.pos(), ShotEnd::Unit(u.kind())));
                 }
                 Event::Killed { unit } => defeated.push(unit),
                 Event::Stabilised { .. }
@@ -415,6 +433,7 @@ impl Pending {
                 Some(unit)
             }
             Command::ShootRail { unit, .. }
+            | Command::ShootDrone { unit, .. }
             | Command::TerrainShot { unit, .. }
             | Command::ShootPart { unit, .. } => {
                 if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {
@@ -491,6 +510,8 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
             .is_none_or(|u| u.side() == Side::Squad || u.cells().any(|p| visible.contains(&p)))
     };
     match event {
+        // Everyone hears a charge being fixed, and has to know where it is to get clear.
+        Event::PlacedCharge { .. } => true,
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
         Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
         Event::GasLeak { at }

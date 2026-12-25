@@ -1,0 +1,5 @@
+Use: Original architectural concept painting for a retrofuture civic bank.
+Scene: Use Image 1 for the era, palette and brushwork. Upstairs in the same bank is a sunlit correspondence room, rows of low walnut partitions with fluted pale glass upper panels, emerald green banker lamps and heaving trays of outgoing post. Angled view from above an unattended typist's desk filling the lower half of the frame. A chunky sea green manual typewriter with round bone keys and a cream letter still in the carriage. On the right another copy of the letter lies on top of a stack of envelopes, with a conspicuous brown coffee ring on it. A warm parquet aisle with a long deep green carpet and gold piping leads away towards the high windows.
+Finish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.
+Exclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.
+Output: One 16:9 landscape painting.

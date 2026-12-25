@@ -12,6 +12,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [Kit](kit-v1-agy.jpg) | Knife, stun baton, and the steam canister and breaching charge for the belt. Its four guns were replaced, because they looked like real ones |
 | [Cell carbine and field stim](cells-v1-agy.jpg) | The cyan cell and the green injector · [brief](cells.txt) |
 | [The open range](range-v1-agy.jpg) | The [nine items that every faction sells](../../docs/design/gear-range.md): shotgun, hammer, loudhailer, coat, foam, flash, decoy, spare cell and tonic. [Brief](range.txt) and [layout reference](range-v1-local.svg) |
+| [For friends](friends-v1-local.png) | Stand-ins for the [nine items sold to friends only](../../docs/design/gear-range.md#the-nine-for-friends-in-play): heavy gun, riot shield, sedative pistol, gag order, gas and water canisters, shaped charge, warding chalk and spotter drone. Drawn as [vectors](friends-v1-local.svg), not painted |
 | [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
 | [Figures](figures-carbine-v1-agy.jpg) · [correction brief](figures-carbine.txt) · [with the rifle](figures-rifle-v1-agy.jpg) | The agent in each armour, in two poses. The script paints the bare arms as sleeves, because one figure stands for every agent, and dyes the sealed suit green to stand in for the Watcher's coat |
@@ -32,4 +33,4 @@ A square painting for an item's page in the [Daybook](../../docs/design/interfac
 
 ## Still to paint
 
-The item icons have their own art. The full-length preview still shares the carbine row with the cell carbine and shotgun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+The nine [items for friends](friends.txt) use vector stand-ins. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.

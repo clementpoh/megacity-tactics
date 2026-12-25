@@ -20,6 +20,8 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **Pump Street follow-up.** The [front junction](../fittings.md#pump-street-visual-study) now shows striped canvas and crates on the edges of the deployment view. Orange slices in the paving lead away from the squad. Turn back to see the hanging balance. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
 
+**Founders’ Reserve follow-up.** Compare [06–08](../fittings.md#founders-reserve-visual-study) in both wings. The bank still has a black aisle on pale stone. Look for the gold wings around each diamond. The green carpet on parquet and steel plates with two rows of studs stand out through the movement preview. From the lift the lid of the red box hides some of the seals. Turn around to see the packets and use Page Up to compare the galleries.
+
 **Proposals.** The nave already has tall columns and rows of pews, so it can wait.
 
 ## Lift approaches, 25 December 2026

@@ -45,6 +45,7 @@ pub(crate) fn uniform(armour: Armour, backpack: Backpack) -> (&'static str, &'st
             Backpack::None => pack,
             Backpack::MedicalPack => "pack-clinic",
             Backpack::Jammer => "pack-relay",
+            Backpack::SpotterDrone => "pack-recon",
         },
     )
 }

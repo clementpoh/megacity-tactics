@@ -110,6 +110,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                         salvage: false,
                         spread: false,
                         goods: false,
+                        breach: false,
                         ..plan
                     }
                     .start()

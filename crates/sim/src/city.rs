@@ -273,6 +273,9 @@ pub struct MissionPlan {
     /// Whether the Ferrymen come for a crate (ADR 0053). False for every other group, or a
     /// dispatch from before this rule.
     pub goods: bool,
+    /// Whether one of the Old Garrison has a breaching charge (ADR 0053). False for every
+    /// other group, or a dispatch from before this rule.
+    pub breach: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -422,6 +425,11 @@ pub enum CityEvent {
     HeatOrganRecovered(DistrictId),
     /// The Bureau sold the crate that the Ferrymen came for.
     GoodsSold(i32),
+    /// Warding chalk made its district worse (ADR 0058).
+    ChalkSpread {
+        district: DistrictId,
+        amount: u8,
+    },
     HeatOrganCatalogued,
     TeamSent(Deployment),
     RoomOpened(Room),
@@ -520,6 +528,8 @@ pub enum CityError {
     NoReadySoldiers,
     WrongSquad,
     OutOfStock,
+    /// A heavy gun has the second belt slot, or the agent already has a gag order.
+    NoRoom,
     /// Nobody sells it, or the Bureau already makes its own.
     NotForSale,
     /// The maker will not deal with the Bureau at this standing.
@@ -699,6 +709,9 @@ impl MissionPlan {
         state.name_patrol(self.crew);
         if self.goods {
             state.place_goods();
+        }
+        if self.breach {
+            state.issue_charge();
         }
         state
     }
@@ -1258,6 +1271,7 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            breach: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1290,6 +1304,7 @@ impl Campaign {
         // Defenders keep their posts.
         plan.spread = plan.raid.is_none();
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
+        plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1354,6 +1369,14 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Return the current mission to the Old Garrison of journals through v61, who fought
+    /// like anyone else. Call it before the mission starts.
+    pub fn recall_breach(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.breach = false;
+        Ok(*plan)
+    }
+
     /// Return the current mission to the seven knacks that journals through v51 counted.
     /// Call it before the mission starts.
     pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
@@ -1364,6 +1387,13 @@ impl Campaign {
         Ok(*plan)
     }
 
+    pub fn recall_talents(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_talents().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
     /// Return the current mission to the fourteen knacks that journals v52 to v55 counted.
     /// Call it before the mission starts.
     pub fn recall_streetcraft(&mut self) -> Result<MissionPlan, CityError> {
@@ -1564,6 +1594,14 @@ impl Campaign {
         } else {
             0
         };
+        if report.chalk > 0 {
+            let amount = report.chalk.saturating_mul(crate::battle::CHALK_SPREAD);
+            self.pressure.add_spread(plan.district, amount);
+            events.push(CityEvent::ChalkSpread {
+                district: plan.district,
+                amount,
+            });
+        }
         // The clinic's disclosure affects tomorrow's fee and hearings.
         // Resolve the dispatch terms first, before any treatment leaks.
         self.treat_wounded(&mut events);
@@ -1981,6 +2019,7 @@ impl crate::battle::trial::TrialKind {
             salvage: false,
             spread: false,
             goods: false,
+            breach: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

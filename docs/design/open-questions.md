@@ -59,7 +59,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 
 - [ ] Resolve the [interface questions](interface/proposals.md#open-questions) about undo, captive decisions and confirming civilian harm.
 - [ ] Whether to add a real-time tactical mode later. Missions are turn-based for now.
-- [ ] Soldier progression (ADR 0029, proposed): whether to add Reflex to Aim and Toughness, whether three ordinary knacks and one uncanny one feels right now that there are twenty-two to earn, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
+- [ ] Soldier progression (ADR 0029, proposed): whether to add Reflex to Aim and Toughness, whether three ordinary knacks and one uncanny one feels right with 42 ordinary and eight uncanny options, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 - [ ] Equipment (ADR 0024, accepted): stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
 - [ ] Test the [withdrawal and recovery design](recovery.md) beyond the [standalone departure trials](campaign.md#standalone-playtests). Can players explain who controls the site and what happens to missing agents?

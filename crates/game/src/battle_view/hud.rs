@@ -1632,7 +1632,12 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle() {
                     for charge in b.charges() {
-                        p.spawn(f.label(super::charge_line(b, charge.placer, charge.round), 13., GOLD, true));
+                        let tint = if charge.theirs { CORAL } else { GOLD };
+                        p.spawn(f.label(super::charge_line(b, charge), 13., tint, true));
+                    }
+                    for (owner, _) in b.drones() {
+                        let who = super::field_name(b, owner);
+                        p.spawn(f.label(format!("Drone · up until {who}'s next turn"), 13., MINT, true));
                     }
                 }
                 if let Some(line) = fled_line(sim.state()) {
@@ -1739,6 +1744,14 @@ impl Layout<'_> {
                             }
                             Backpack::Jammer => {
                                 p.spawn(f.label("Jammer", 13., WHITE, true));
+                            }
+                            Backpack::SpotterDrone => {
+                                let (state, tint) = if unit.pack_uses() > 0 {
+                                    ("Spotter drone", WHITE)
+                                } else {
+                                    ("Drone broken", MUTED)
+                                };
+                                p.spawn(f.label(state, 13., tint, true));
                             }
                             Backpack::None => {}
                         }

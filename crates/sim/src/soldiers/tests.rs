@@ -65,6 +65,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     old.salvage = false;
     old.spread = false;
     old.goods = false;
+    old.breach = false;
     assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()
@@ -638,6 +639,7 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
         .unwrap()
         .members()
         .map(|before| Service {
+            joint: None,
             before,
             after: None,
             wounded: false,

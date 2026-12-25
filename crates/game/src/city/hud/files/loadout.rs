@@ -1,21 +1,22 @@
 //! One agent's equipment (ADR 0024): the agent, a frame for each slot and the cards that fit
 //! the open one. An item that waits for research is not listed.
-use super::*;
+use super::{kits::Desk, *};
 pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
     battle::{
-        ATTACK_AP, ATTACK_DAMAGE, DECOY_RADIUS, DOSE_AP, DOSE_HP, FLASH_AP, HAIL_AP, HAIL_RADIUS,
-        HEAL_AP, HEAL_HP, JAM_RADIUS, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, SUBDUE_AP,
-        SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
+        ATTACK_AP, ATTACK_DAMAGE, CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD, DECOY_RADIUS, DOSE_AP,
+        DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP, HEAL_HP,
+        JAM_RADIUS, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP,
+        THROW_RANGE,
     },
-    city::{CityError, Supply},
+    city::{CityError, FRIENDLY, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{
-        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Item, Loadout, PACK_USES,
-        Pouch, Secondary, Slot, UNARMED_DAMAGE,
+        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Item, Loadout, MainWeapon,
+        PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
     },
-    grid::{CHARGE_BLAST, STEAM_ROUNDS},
+    grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
     ranged::{CELL_SHOTS, CLOSE_RANGE, Weapon},
@@ -31,6 +32,10 @@ fn gun(w: Weapon) -> String {
         "{} damage · {} AP · {}% · {sound}",
         w.damage, w.ap, w.accuracy
     )
+}
+
+fn steps(units: u16) -> f32 {
+    f32::from(units) / f32::from(sim::ap::UNITS_PER_AP)
 }
 
 fn effect(c: &Campaign, item: Item) -> String {
@@ -57,6 +62,16 @@ fn effect(c: &Campaign, item: Item) -> String {
                 w.accuracy
             )
         }
+        Item::Main(MainWeapon::HeavyGun) => {
+            let w = MainWeapon::HeavyGun.weapon();
+            format!(
+                "{} damage · {} AP · {}% · Cannot fire at anyone beside you · +{} AP per step",
+                w.damage,
+                w.ap,
+                w.accuracy,
+                steps(MainWeapon::HeavyGun.bulk())
+            )
+        }
         Item::Main(main) => gun(main.weapon()),
         Item::Secondary(Secondary::Knife) => {
             format!("{ATTACK_DAMAGE} damage in melee · {ATTACK_AP} AP · No gunfire")
@@ -73,6 +88,16 @@ fn effect(c: &Campaign, item: Item) -> String {
         Item::Secondary(Secondary::Loudhailer) => format!(
             "Sends civilians within {HAIL_RADIUS} tiles to an exit · {HAIL_AP} AP · Enemies hear it"
         ),
+        Item::Secondary(Secondary::RiotShield) => format!(
+            "Full cover from the front while standing · −{SHIELD_AIM} to hit with your own guns"
+        ),
+        Item::Secondary(Secondary::SedativePistol) => {
+            let w = sim::ranged::SEDATIVE_PISTOL;
+            format!(
+                "Puts a person or a Vatborn to sleep · {} AP · {}% · Armour stops it · No scrutiny",
+                w.ap, w.accuracy
+            )
+        }
         Item::Secondary(sidearm) => sidearm.sidearm().map(gun).unwrap_or_default(),
         Item::Armour(Armour::None) => "Nothing to stop a hit".into(),
         Item::Armour(Armour::Vest) => {
@@ -81,7 +106,7 @@ fn effect(c: &Campaign, item: Item) -> String {
         Item::Armour(Armour::Plate) => format!(
             "Stops the first {} damage · +{} AP per step · Resists shoves",
             Armour::Plate.points(),
-            f32::from(BULK_STEP) / f32::from(sim::ap::UNITS_PER_AP)
+            steps(BULK_STEP)
         ),
         Item::Armour(Armour::Composite) => {
             format!("Stops the first {} damage", Armour::Composite.points())
@@ -117,6 +142,23 @@ fn effect(c: &Campaign, item: Item) -> String {
         Item::Belt(_, Belt::SteamCanister) => format!(
             "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Steam blocks sight for {STEAM_ROUNDS} rounds"
         ),
+        Item::Belt(_, Belt::GagOrder) => format!(
+            "Serve it on a witness beside you, press too · {GAG_AP} AP · They no longer count · Never comes back"
+        ),
+        Item::Belt(_, Belt::GasCanister) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Gas for {GAS_ROUNDS} rounds, {} damage once lit",
+            GAS_FLASH.unit_damage
+        ),
+        Item::Belt(_, Belt::WaterCanister) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Puts out fire · Carries current"
+        ),
+        Item::Belt(_, Belt::ShapedCharge) => format!(
+            "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, none to anyone near",
+            CHARGE_BLAST.source_damage
+        ),
+        Item::Belt(_, Belt::WardingChalk) => format!(
+            "Mark a doorway beside you · {CHALK_AP} AP · No horror walks through for {CHALK_ROUNDS} rounds · +{CHALK_SPREAD} spread"
+        ),
         Item::Belt(_, Belt::BreachingCharge) => format!(
             "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
             CHARGE_BLAST.source_damage, CHARGE_BLAST.unit_damage
@@ -128,6 +170,9 @@ fn effect(c: &Campaign, item: Item) -> String {
         Item::Backpack(Backpack::MedicalPack) => format!(
             "Heal someone beside you by {HEAL_HP} HP · {HEAL_AP} AP · {PACK_USES} uses a mission"
         ),
+        Item::Backpack(Backpack::SpotterDrone) => format!(
+            "Fly it up to {DRONE_RANGE} tiles · {FLY_AP} AP · Shows what it sees until your next turn"
+        ),
         Item::Backpack(Backpack::Jammer) => {
             format!("Press cameras within {JAM_RADIUS} tiles film nothing · Always on")
         }
@@ -137,6 +182,17 @@ fn effect(c: &Campaign, item: Item) -> String {
 /// What an item does, line by line. Items in one slot have the same lines, so two of them
 /// can be compared.
 fn facts(item: Item) -> Vec<(&'static str, String)> {
+    let mut lines = numbers(item);
+    if let Item::Secondary(kind) = item {
+        let shield = kind == Secondary::RiotShield;
+        let pick = |a: String, b: &str| if shield { a } else { b.to_owned() };
+        lines.push(("Cover", pick("full from the front".into(), "none")));
+        lines.push(("Your guns", pick(format!("−{SHIELD_AIM}%"), "unchanged")));
+    }
+    lines
+}
+
+fn numbers(item: Item) -> Vec<(&'static str, String)> {
     let reach = |w: Weapon| {
         let far = w.damage_at(w.max_range);
         if far == w.damage {
@@ -184,6 +240,9 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                 tiles => format!("{tiles} tile within {CLOSE_RANGE}"),
             };
             lines.push(("Push", push));
+            lines.push(("Extra AP per step", steps(main.bulk()).to_string()));
+            let belt = if main.fills_belt() { "1" } else { "2" };
+            lines.push(("Belt slots", belt.into()));
             lines
         }
         Item::Secondary(Secondary::Knife) => {
@@ -205,6 +264,22 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             ATTACK_AP.to_string(),
             "yes",
         ),
+        Item::Secondary(Secondary::RiotShield) => melee(
+            format!("strike {UNARMED_DAMAGE}"),
+            ATTACK_AP.to_string(),
+            "never",
+        ),
+        Item::Secondary(Secondary::SedativePistol) => {
+            let mut lines = shot(sim::ranged::SEDATIVE_PISTOL);
+            for (label, value) in &mut lines {
+                match *label {
+                    "Damage" => *value = "none, puts to sleep".into(),
+                    "Kills" => *value = "never".into(),
+                    _ => {}
+                }
+            }
+            lines
+        }
         // An ordinary attack with a loudhailer in hand is an unarmed strike.
         Item::Secondary(Secondary::Loudhailer) => melee(
             format!("strike {UNARMED_DAMAGE}"),
@@ -213,11 +288,10 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
         ),
         Item::Secondary(sidearm) => sidearm.sidearm().map(shot).unwrap_or_default(),
         Item::Armour(armour) => {
-            let bulk = f32::from(armour.bulk()) / f32::from(sim::ap::UNITS_PER_AP);
             let pick = |yes, a: &str, b: &str| if yes { a } else { b }.to_owned();
             vec![
                 ("Damage stopped", armour.points().to_string()),
-                ("Extra AP per step", bulk.to_string()),
+                ("Extra AP per step", steps(armour.bulk()).to_string()),
                 ("Shoves", pick(armour.is_heavy(), "resisted", "normal")),
                 (
                     "Live water",
@@ -244,16 +318,27 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                 Belt::DecoySpeaker => "whoever hears it",
                 Belt::SpareCell => "a cell carbine",
                 Belt::Tonic => "yourself",
+                Belt::GagOrder => "a witness",
+                Belt::GasCanister => "whoever is in the cloud",
+                Belt::WaterCanister => "a fire or dry floor",
+                Belt::ShapedCharge => "only the wall or prop",
+                Belt::WardingChalk => "a doorway",
             };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
                 Belt::SteamCanister
                 | Belt::FoamCanister
                 | Belt::FlashCanister
-                | Belt::DecoySpeaker => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
+                | Belt::DecoySpeaker
+                | Belt::GasCanister
+                | Belt::WaterCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
                 Belt::SpareCell => (RELOAD_AP.to_string(), "your own".into()),
                 Belt::Tonic => ("0".into(), "yourself".into()),
-                Belt::BreachingCharge => (PLACE_AP.to_string(), "adjacent".into()),
+                Belt::BreachingCharge | Belt::ShapedCharge => {
+                    (PLACE_AP.to_string(), "adjacent".into())
+                }
+                Belt::GagOrder => (GAG_AP.to_string(), "adjacent".into()),
+                Belt::WardingChalk => (CHALK_AP.to_string(), "adjacent".into()),
                 Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
             };
             vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
@@ -262,6 +347,11 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             let (ap, reach, target) = match pack {
                 Backpack::None => ("none".into(), "none".into(), "nothing"),
                 Backpack::MedicalPack => (HEAL_AP.to_string(), "adjacent".into(), "a hurt person"),
+                Backpack::SpotterDrone => (
+                    FLY_AP.to_string(),
+                    format!("{DRONE_RANGE} tiles"),
+                    "a place to look from",
+                ),
                 Backpack::Jammer => (
                     "always on".into(),
                     format!("{JAM_RADIUS} tiles"),
@@ -299,7 +389,10 @@ impl Rack {
     }
 }
 
-const COLUMNS: usize = 3;
+/// Cards in a row. The belt has too many for rows of three.
+fn columns(cards: usize) -> usize {
+    if cards > 9 { 5 } else { 3 }
+}
 
 /// The cards for one slot. An item nobody has invented is left out.
 fn cards(c: &Campaign, slot: Slot) -> Vec<(Item, Supply)> {
@@ -320,18 +413,19 @@ pub(in crate::city) fn step(
 ) -> Option<Item> {
     let cards = cards(c, from.slot());
     let at = cards.iter().position(|(item, _)| *item == from)?;
+    let columns = columns(cards.len());
     let to = if left {
         at.checked_sub(1)?
     } else if right {
         at + 1
     } else if up {
-        at.checked_sub(COLUMNS)?
+        at.checked_sub(columns)?
     } else if down {
         let last = cards.len() - 1;
-        if at / COLUMNS == last / COLUMNS {
+        if at / columns == last / columns {
             return None;
         }
-        (at + COLUMNS).min(last)
+        (at + columns).min(last)
     } else {
         return None;
     };
@@ -346,14 +440,44 @@ fn in_sentence(c: &Campaign, item: Item) -> String {
     }
 }
 
-fn branded(c: &Campaign, item: Item) -> String {
+pub(super) fn branded(c: &Campaign, item: Item) -> String {
     made_name(item, c.maker(item))
+}
+
+/// Who carries an item, if anyone does.
+pub(super) fn holders(c: &Campaign, item: Item) -> Option<String> {
+    let names: Vec<_> = c
+        .roster()
+        .members()
+        .iter()
+        .filter(|m| {
+            let kit = m.loadout;
+            kit.carries(item) || matches!(item, Item::Belt(_, kind) if kit.belt.contains(&kind))
+        })
+        .map(|m| m.soldier.id.name())
+        .collect();
+    match &names[..] {
+        [] => None,
+        [rest @ .., last] if !rest.is_empty() => Some(format!("{} and {last}", rest.join(", "))),
+        _ => Some(names.concat()),
+    }
 }
 
 /// The buying line for an item that has a price, and whether it can be bought now. If not,
 /// the line says why.
 fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
-    let (maker, price) = c.price(item)?;
+    let Some((maker, price)) = c.price(item) else {
+        // Its maker sells it to friends alone, so the line says what that takes.
+        let maker = c.maker(item).filter(|_| item.is_for_friends())?;
+        let faction = maker.faction()?;
+        let line = format!(
+            "{} sells this only to friends · Standing {} of {FRIENDLY}{}",
+            maker.name(),
+            c.standing(faction),
+            patron(maker)
+        );
+        return Some((line, false));
+    };
     if c.supply(item) == Supply::Unlimited {
         return None;
     }
@@ -377,6 +501,14 @@ fn market(c: &Campaign, item: Item) -> Option<(String, bool)> {
     })
 }
 
+/// Greaves goes by its patron's standing, so a line about it has to name the patron.
+fn patron(maker: Maker) -> &'static str {
+    match maker {
+        Maker::Greaves => " with the Founders’ Reserve",
+        _ => "",
+    }
+}
+
 fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
     let friend = maker.faction().is_some_and(|f| c.is_friend(f));
     let rate = if friend { " · Friend’s price" } else { "" };
@@ -384,11 +516,7 @@ fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>
     match (refused, maker.faction()) {
         (None, _) => line,
         (Some(CityError::SupplierRefuses), Some(faction)) => {
-            // Greaves goes by its patron's standing, so the line has to name the patron.
-            let patron = match maker {
-                Maker::Greaves => " with the Founders’ Reserve",
-                _ => "",
-            };
+            let patron = patron(maker);
             let standing = signed(c.standing(faction));
             format!(
                 "{} refuses to sell · Standing {standing}{patron}",
@@ -399,7 +527,7 @@ fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>
     }
 }
 
-fn title(slot: Slot) -> &'static str {
+pub(super) fn title(slot: Slot) -> &'static str {
     match slot {
         Slot::Main => "MAIN WEAPON",
         Slot::Secondary => "SECONDARY",
@@ -410,7 +538,7 @@ fn title(slot: Slot) -> &'static str {
     }
 }
 
-fn frame(lit: bool, node: Node) -> impl Bundle {
+pub(super) fn frame(lit: bool, node: Node) -> impl Bundle {
     (
         Node {
             border: UiRect::all(px(2)),
@@ -430,6 +558,7 @@ impl Layout {
         city: &CityLayer,
         id: SoldierId,
         rack: Rack,
+        kits: Option<&Desk>,
     ) -> bool {
         let roster = city.campaign.roster();
         let Some(member) = roster.members().iter().find(|m| m.soldier.id == id) else {
@@ -445,14 +574,21 @@ impl Layout {
                 })
                 .with_children(|p| {
                     let open = rack.card.filter(|_| self.small);
-                    let heading = open.map_or("EQUIPMENT", |_| title(rack.slot));
+                    let heading = match open {
+                        Some(_) => title(rack.slot),
+                        None if self.small && kits.is_some() => "SAVED KITS",
+                        None => "EQUIPMENT",
+                    };
                     p.spawn(self.label(heading, 14., GREEN, true));
                     p.spawn(self.label(id.name(), 23., INK, true));
                 });
                 self.button(p, Action::Previous, "‹ Prev");
                 self.button(p, Action::Next, "Next ›");
-                if self.small && rack.card.is_some() {
+                if kits.is_some() || self.small && rack.card.is_some() {
                     self.control(p, Action::Slots, "Slots", Some(ESC));
+                } else {
+                    let key = self.keys.key(Bind::Kits).into();
+                    self.control(p, Action::Kits, "Kits", Some(key));
                 }
                 let key = self.keys.key(Bind::Equipment).into();
                 self.control(p, Action::Back, "Done", Some(key));
@@ -465,10 +601,12 @@ impl Layout {
                 ..row(24.)
             })
             .with_children(|p| {
-                if both || rack.card.is_none() {
+                if both || rack.card.is_none() && kits.is_none() {
                     self.agent_and_slots(p, city, worn, rack);
                 }
-                if both || rack.card.is_some() {
+                if let Some(desk) = kits {
+                    self.kit_list(p, city, id, worn, desk);
+                } else if both || rack.card.is_some() {
                     self.gear_cards(p, city, worn, rack);
                 }
             });
@@ -477,16 +615,26 @@ impl Layout {
                 let note = format!("Unavailable · {}", explain(error));
                 p.spawn(self.label(note, 14., SEAL, true));
             } else {
-                self.gear_keys(p, rack.card.is_some());
+                self.gear_keys(p, rack.card.is_some(), kits);
             }
         });
         true
     }
 
-    fn gear_keys(&self, p: &mut ChildSpawnerCommands, open: bool) {
+    fn gear_keys(&self, p: &mut ChildSpawnerCommands, open: bool, kits: Option<&Desk>) {
         let [left, right, up, down] = [Bind::Previous, Bind::Next, Bind::Above, Bind::Below]
             .map(|b| Keycap::from(self.keys.key(b)));
-        let hints: &[(&[Keycap], &str)] = if open {
+        let hints: &[(&[Keycap], &str)] = if let Some(desk) = kits {
+            if desk.naming.is_some() {
+                &[]
+            } else {
+                &[
+                    (&[up, down], "Choose a kit"),
+                    (&[ENTER], "Give or save it"),
+                    (&[left, right], "Change agent"),
+                ]
+            }
+        } else if open {
             &[
                 (&[left, right, up, down], "Choose a card"),
                 (&[ENTER], "Equip"),
@@ -599,8 +747,14 @@ impl Layout {
         .with_children(|p| {
             p.spawn(self.label(title(slot), 13., GREEN, true));
             p.spawn(self.symbols.gear(item, width - 28.));
+            let taken = slot == Slot::Belt(Pouch::Second) && worn.main.fills_belt();
+            let label = if taken {
+                "Heavy gun’s ammunition".to_owned()
+            } else {
+                branded(&city.campaign, item)
+            };
             p.spawn((
-                self.label(branded(&city.campaign, item), 13., INK, true),
+                self.label(label, 13., INK, true),
                 TextLayout::justify(Justify::Center),
             ));
             let mut new = cards(&city.campaign, slot).into_iter();
@@ -626,21 +780,22 @@ impl Layout {
             if !self.small {
                 p.spawn(self.label(title(rack.slot), 14., GREEN, true));
             }
+            let cards = cards(&city.campaign, rack.slot);
+            let columns = columns(cards.len());
             p.spawn(Node {
                 display: Display::Grid,
-                grid_template_columns: RepeatedGridTrack::flex(COLUMNS as u16, 1.),
+                grid_template_columns: RepeatedGridTrack::flex(columns as u16, 1.),
                 column_gap: px(8),
                 row_gap: px(8),
                 ..default()
             })
             .with_children(|p| {
-                let cards = cards(&city.campaign, rack.slot);
                 // A third row only fits a low window without the words, which the lines
                 // below the cards give for the one that is lit.
-                let brief = cards.len() > 2 * COLUMNS && (self.small || self.size.y < 900.);
+                let brief = cards.len() > 2 * columns && (self.small || self.size.y < 900.);
                 for (item, supply) in cards {
                     let lit = rack.card == Some(item);
-                    self.gear_card(p, city, worn, (lit, brief), item, supply);
+                    self.gear_card(p, city, worn, [lit, brief, columns > 3], item, supply);
                 }
             });
             let old = worn.item(rack.slot);
@@ -656,6 +811,10 @@ impl Layout {
                         in_sentence(&city.campaign, old)
                     ),
                     difference(old, card).join(" · "),
+                ),
+                _ if rack.slot == Slot::Belt(Pouch::Second) && worn.main.fills_belt() => (
+                    "No room".to_owned(),
+                    "Choose another main weapon to use this slot.".to_owned(),
                 ),
                 _ if matches!(
                     old,
@@ -673,6 +832,9 @@ impl Layout {
             p.spawn(self.label(heading, 15., GREEN, true));
             p.spawn(self.label(detail, 14., INK, false));
             let note = match rack.slot {
+                Slot::Main if rack.card == Some(Item::Main(MainWeapon::HeavyGun)) => {
+                    Some("Its ammunition fills Belt 2. Anything there goes back to the stores.".to_owned())
+                }
                 Slot::Main => rack
                     .card
                     .filter(|_| !city.campaign.researched(Project::HeatCell))
@@ -684,6 +846,12 @@ impl Layout {
                     "Without a knife or hammer, melee does {UNARMED_DAMAGE} damage and never kills."
                 )),
                 Slot::Armour => Some("Armour does not stop fire or falls.".to_owned()),
+                Slot::Belt(Pouch::Second) if worn.main.fills_belt() => {
+                    Some("The heavy gun’s ammunition fills this slot.".to_owned())
+                }
+                Slot::Belt(_) if matches!(rack.card.unwrap_or(old), Item::Belt(_, Belt::GagOrder)) => {
+                    Some("One for each agent, and a used order is gone for good.".to_owned())
+                }
                 Slot::Belt(_) => Some(
                     "One use each mission. Used items come back free before the next one."
                         .to_owned(),
@@ -726,7 +894,7 @@ impl Layout {
         p: &mut ChildSpawnerCommands,
         city: &CityLayer,
         worn: Loadout,
-        (lit, brief): (bool, bool),
+        [lit, brief, tight]: [bool; 3],
         item: Item,
         supply: Supply,
     ) {
@@ -741,27 +909,15 @@ impl Layout {
         let (status, color) = match supply {
             _ if equipped => ("Equipped".to_owned(), GREEN),
             Supply::Limited { free: 0, .. } => {
-                let members = city.campaign.roster().members().iter();
-                let holders: Vec<_> = members
-                    .filter(|m| {
-                        let kit = m.loadout;
-                        kit.carries(item)
-                            || matches!(item, Item::Belt(_, kind) if kit.belt.contains(&kind))
-                    })
-                    .map(|m| m.soldier.id.name())
-                    .collect();
-                let who = match &holders[..] {
-                    [] => String::new(),
-                    [rest @ .., last] if !rest.is_empty() => {
-                        format!("{} and {last}", rest.join(", "))
+                let who = holders(&city.campaign, item);
+                let status = match who {
+                    Some(who) => format!("With {who}"),
+                    None if item.is_for_friends() && city.campaign.price(item).is_none() => {
+                        "Friends only".into()
                     }
-                    _ => holders.concat(),
+                    None => "None in stores".into(),
                 };
-                if who.is_empty() {
-                    ("None in stores".to_owned(), SEAL)
-                } else {
-                    (format!("With {who}"), SEAL)
-                }
+                (status, SEAL)
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
             _ if item.is_empty() => (String::new(), INK),
@@ -802,8 +958,14 @@ impl Layout {
                 });
             }
             p.spawn(row(6.)).with_children(|p| {
+                // Rows of five leave no width for the maker, whose crest is in the corner.
+                let (text, size) = if tight {
+                    (name(item).to_owned(), 13.)
+                } else {
+                    (branded(&city.campaign, item), 15.)
+                };
                 p.spawn((
-                    self.label(branded(&city.campaign, item), 15., INK, true),
+                    self.label(text, size, INK, true),
                     TextLayout::justify(Justify::Center),
                 ));
                 if city.bookmarks.new_gear(&city.campaign, item) {
@@ -873,6 +1035,17 @@ mod tests {
     }
 
     #[test]
+    fn a_friends_only_item_is_listed_with_what_it_takes_to_buy_it() {
+        let (c, _) = Campaign::prototype();
+        for item in Item::all().filter(|item| item.is_for_friends()) {
+            assert!(cards(&c, item.slot()).iter().any(|(card, _)| *card == item));
+            let (line, sells) = offer(&c, item).unwrap();
+            let needs = format!("sells this only to friends · Standing 0 of {FRIENDLY}");
+            assert!(!sells && line.contains(&needs), "{line}");
+        }
+    }
+
+    #[test]
     fn the_ferrymen_are_offered_once_the_maker_refuses() {
         use sim::{battle::Outcome, results::mission_report, sites::RESERVE};
         let (mut c, _) = Campaign::prototype();
@@ -934,7 +1107,9 @@ mod tests {
         assert_eq!([go(coat, right), go(coat, down)], [None, None]);
         let main = |weapon| Item::Main(weapon);
         let [carbine, shotgun] = [MainWeapon::Carbine, MainWeapon::Shotgun].map(main);
-        assert_eq!(go(shotgun, right), None);
+        let heavy = main(MainWeapon::HeavyGun);
+        assert_eq!(go(shotgun, right), Some(heavy));
+        assert_eq!(go(heavy, right), None);
         assert_eq!(go(carbine, down), Some(shotgun), "after three guns");
     }
 }

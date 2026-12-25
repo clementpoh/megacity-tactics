@@ -22,9 +22,15 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 60;
+pub const VERSION: u8 = 64;
+/// First version with the items that each faction sells only to its friends (ADR 0058).
+const FRIENDS_RANGE: u8 = 64;
+/// First version with expanded knacks and pair histories (ADR 0037).
+const TALENTS: u8 = 63;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
 const MARKET: u8 = 60;
+/// The first version whose Old Garrison brings a breaching charge.
+const BREACH: u8 = 62;
 /// First version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 59;
 /// First version in which the Ferrymen come for a crate (ADR 0053).
@@ -131,9 +137,15 @@ struct Attempt {
     /// Whether the Ferrymen came for a crate. Since v58.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     goods: bool,
+    /// Whether the Old Garrison brought a breaching charge. Since v62.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    breach: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
+    /// Track personal and shared deeds from the expanded catalogue since v63.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    talents: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -174,6 +186,8 @@ impl Attempt {
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
+            breach: plan.breach,
+            talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -218,12 +232,16 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
             return Err(invalid("inconsistent knack rules"));
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
+        }
+        if self.breach && (version < BREACH || !self.named) {
+            return Err(invalid("inconsistent charge rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -320,8 +338,12 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.streetcraft {
+        let plan = if self.talents {
             plan
+        } else if self.streetcraft {
+            city.campaign
+                .recall_talents()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else if self.fieldcraft {
             city.campaign
                 .recall_streetcraft()
@@ -338,12 +360,21 @@ impl Attempt {
                 .recall_goods()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.breach {
+            plan
+        } else {
+            city.campaign
+                .recall_breach()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
+            || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
+            || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
@@ -611,6 +642,9 @@ struct Journal {
     terrain: Vec<crate::fog::Observation>,
     #[serde(default)]
     bookmarks: crate::city::Bookmarks,
+    /// Loadouts saved by name. Giving one is recorded as equip orders.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    kits: Vec<crate::city::Kit>,
 }
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
@@ -854,6 +888,7 @@ impl Journal {
                             self.version
                                 >= match item {
                                     item if item.is_open_range() => OPEN_RANGE,
+                                    item if item.is_for_friends() => FRIENDS_RANGE,
                                     Item::Backpack(_) => BACKPACKS,
                                     Item::Belt(..) => BELTS,
                                     _ => LOADOUTS,
@@ -867,8 +902,10 @@ impl Journal {
                 }
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
-                        sim::equipment::Item::from_key(item)
-                            .filter(|item| self.version >= BELTS && !item.is_open_range())
+                        sim::equipment::Item::from_key(item).filter(|item| {
+                            let later = item.is_open_range() || item.is_for_friends();
+                            self.version >= BELTS && !later
+                        })
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -883,6 +920,7 @@ impl Journal {
                             self.version
                                 >= match item {
                                     item if item.is_open_range() => OPEN_RANGE,
+                                    item if item.is_for_friends() => FRIENDS_RANGE,
                                     sim::equipment::Item::Backpack(_) => BACKPACKS,
                                     _ => MAKERS,
                                 }
@@ -1280,6 +1318,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         explored: Vec::new(),
         terrain: Vec::new(),
         bookmarks: Default::default(),
+        kits: Vec::new(),
     }
 }
 
@@ -1364,6 +1403,7 @@ fn activate(
     }
     let mut city = journal.restore()?;
     city.bookmarks = journal.bookmarks.clone();
+    city.kits = journal.kits.clone();
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
@@ -1458,7 +1498,7 @@ fn autosave(
                 .ok_or_else(|| invalid("battle does not match campaign assignment"))
         })
         .transpose();
-    let read = slot.journal.bookmarks == city.bookmarks;
+    let read = slot.journal.bookmarks == city.bookmarks && slot.journal.kits == city.kits;
     if dispatch.is_ok() && read && slot.last == Some(revision) && slot.error.is_none() {
         return;
     }
@@ -1468,6 +1508,7 @@ fn autosave(
             .unwrap_or_default();
         slot.journal.active = active.map(Attempt::capture);
         slot.journal.bookmarks = city.bookmarks.clone();
+        slot.journal.kits = city.kits.clone();
         let data = serde_json::to_vec(&slot.journal)?;
         replace(&slot.path, &data)
     });

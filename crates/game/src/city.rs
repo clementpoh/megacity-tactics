@@ -28,8 +28,8 @@ pub use title::TitlePlugin;
 mod view;
 mod wards;
 use bevy::prelude::*;
-pub use hud::Bookmarks;
 use hud::{Action, Errand, OfficePage, Rack, Screen, Selection};
+pub use hud::{Bookmarks, Kit};
 use sim::city::{Campaign, CityError, CityEvent, Goal, Graft};
 use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
@@ -52,6 +52,8 @@ pub struct CityLayer {
     pub refusal: Option<CityError>,
     /// Which Catalogue pages the player has read.
     pub bookmarks: hud::Bookmarks,
+    /// Loadouts the player saved by name.
+    pub kits: Vec<Kit>,
 }
 
 impl CityLayer {
@@ -61,6 +63,7 @@ impl CityLayer {
             news,
             refusal: None,
             bookmarks: Default::default(),
+            kits: Vec::new(),
         }
     }
 
@@ -100,12 +103,17 @@ impl Plugin for CityPlugin {
             .insert_resource(BattlePaused)
             .init_resource::<Selection>()
             .add_message::<CursorMoved>()
+            .add_message::<bevy::input::keyboard::KeyboardInput>()
             .add_systems(
                 PreUpdate,
                 // A key that ends a passing day is spent before the map can read it.
                 (
                     day::advance.run_if(resource_exists::<day::Passing>),
-                    (hud::pointer.pipe(city_keys), hud::point_at_card)
+                    (
+                        hud::type_name,
+                        hud::pointer.pipe(city_keys),
+                        hud::point_at_card,
+                    )
                         .chain()
                         .run_if(not(resource_exists::<day::Passing>))
                         .run_if(not(resource_exists::<view::Flight>))
@@ -336,6 +344,72 @@ fn city_keys(
         };
         let worn = members[at].loadout;
         let back = keys.just_pressed(BACK);
+        let drop = pressed(Bind::DropKit) || click == Some(Action::DropKit);
+        if let Some(mut desk) = selection.kits.take() {
+            let count = city.kits.len();
+            let kit = match click {
+                Some(Action::Kit(at)) => Some(at),
+                None if confirm && desk.at < count => Some(desk.at),
+                _ => None,
+            };
+            let (mut open, mut spent) = (true, true);
+            if click == Some(Action::SaveKit) {
+                city.save_kit(&mut desk, id);
+            } else if back || pressed(Bind::Kits) || click == Some(Action::Slots) {
+                // Esc leaves the name first, then the kits.
+                open = desk.naming.take().is_some();
+                city.refusal = None;
+            } else if let Some(at) = kit
+                && let Some(loadout) = city.kits.get(at).map(|k| k.loadout)
+            {
+                desk.select(at);
+                match hud::give(&mut city.campaign, id, loadout) {
+                    Ok(given) => {
+                        city.refusal = None;
+                        if let Some(slot) = save.as_mut() {
+                            for item in given.orders {
+                                slot.equip(id, item);
+                            }
+                        }
+                    }
+                    Err(error) => city.refusal = Some(error),
+                }
+            } else if confirm || click == Some(Action::NameKit) {
+                desk.select(count);
+                desk.naming = Some(String::new());
+            } else if drop && desk.at < count {
+                if desk.doomed {
+                    city.kits.remove(desk.at);
+                    desk.select(desk.at);
+                } else {
+                    desk.doomed = true;
+                }
+            } else if up || down {
+                desk.select((desk.at + if up { count } else { 1 }) % (count + 1));
+            } else {
+                // The rest of the sheet still works: its slots, its agents and the way out.
+                spent = false;
+                open = !matches!(click, Some(Action::Slot(_)));
+                if click.is_some() || previous || next {
+                    desk.select(desk.at);
+                }
+            }
+            if open {
+                selection.kits = Some(desk);
+            }
+            if spent {
+                return;
+            }
+        } else if pressed(Bind::Kits) || click == Some(Action::Kits) {
+            let carried = city.kits.iter().position(|kit| kit.loadout == worn);
+            selection.kits = Some(hud::Desk {
+                at: carried.unwrap_or_default(),
+                ..default()
+            });
+            selection.rack.card = None;
+            city.refusal = None;
+            return;
+        }
         let item = match click {
             Some(Action::Equip(item)) => Some(item),
             _ => card.filter(|_| confirm),
@@ -362,6 +436,7 @@ fn city_keys(
             || (card.is_none() && (previous || next))
         {
             // The arrows change agent until a slot is open. Then they move along its cards.
+            let members = city.campaign.roster().members();
             let step = if previous || click == Some(Action::Previous) {
                 members.len() - 1
             } else {
@@ -435,6 +510,7 @@ fn city_keys(
             members.any(|m| m.soldier.id == id)
         });
         selection.rack = Rack::default();
+        selection.kits = None;
         city.refusal = None;
         return;
     }
@@ -627,6 +703,7 @@ fn city_keys(
                     | OfficePage::Knacks
                     | OfficePage::Fieldwork
                     | OfficePage::Streetcraft
+                    | OfficePage::Talents(_)
                     | OfficePage::Directory
             ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
@@ -840,6 +917,7 @@ fn city_keys(
                         | OfficePage::Knacks
                         | OfficePage::Fieldwork
                         | OfficePage::Streetcraft
+                        | OfficePage::Talents(_)
                         | OfficePage::Laboratory
                         | OfficePage::Directory
                 )
@@ -897,10 +975,18 @@ fn city_keys(
                     OfficePage::Fieldwork if previous => OfficePage::Knacks,
                     OfficePage::Fieldwork => OfficePage::Streetcraft,
                     OfficePage::Streetcraft if previous => OfficePage::Fieldwork,
-                    OfficePage::Streetcraft if city.campaign.roster().losses() > 0 => {
+                    OfficePage::Streetcraft => OfficePage::Talents(0),
+                    OfficePage::Talents(0) if previous => OfficePage::Streetcraft,
+                    OfficePage::Talents(i) if previous => OfficePage::Talents(i - 1),
+                    OfficePage::Talents(i)
+                        if i + 1 < 4 + city.campaign.roster().members().len().max(1) =>
+                    {
+                        OfficePage::Talents(i + 1)
+                    }
+                    OfficePage::Talents(_) if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
-                    page @ OfficePage::Streetcraft => page,
+                    page @ OfficePage::Talents(_) => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -1391,6 +1477,13 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             c.headquarters()
                 .price(sim::headquarters::Order::Restore(room))
         ),
+        CityEvent::ChalkSpread {
+            district: id,
+            amount,
+        } => format!(
+            "Warding chalk left marks in {}. Spread +{amount}.",
+            district(id)
+        ),
         CityEvent::GearRecovered { item, count } => {
             format!(
                 "New in the stores · {}",
@@ -1765,6 +1858,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::OutpostBusy => "finish the work there first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
+        CityError::NoRoom => "no room on this agent's belt",
         CityError::OutOfStock => "none left in the stores",
         CityError::NotForSale => "the Bureau cannot buy this",
         CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",
@@ -2179,6 +2273,11 @@ mod tests {
             OfficePage::Knacks,
             OfficePage::Fieldwork,
             OfficePage::Streetcraft,
+            OfficePage::Talents(0),
+            OfficePage::Talents(1),
+            OfficePage::Talents(2),
+            OfficePage::Talents(3),
+            OfficePage::Talents(4),
         ];
         let listed = |page: OfficePage| page.knacks().unwrap();
         let mut every: Vec<_> = pages.into_iter().flat_map(listed).copied().collect();
@@ -2215,9 +2314,14 @@ mod tests {
                 .iter(world)
                 .filter(|t| t.as_str() == progress)
                 .count();
-            assert_eq!(shown, shared * before.roster().members().len());
+            assert_eq!(
+                shown,
+                shared * (before.roster().members().len() - usize::from(knack.shared()))
+            );
         }
-        // There is no fourth page while nobody has been lost.
+        for _ in 0..5 {
+            click(&mut app, Action::Previous);
+        }
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
@@ -3076,8 +3180,10 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("talents");
                 fields.remove("streetcraft");
                 fields.remove("goods");
+                fields.remove("breach");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3326,6 +3432,7 @@ mod tests {
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
         city.campaign.recall_goods().unwrap();
+        city.campaign.recall_breach().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
@@ -3564,6 +3671,7 @@ mod tests {
         let mut city = app.world_mut().resource_mut::<CityLayer>();
         city.campaign.recall_spread().unwrap();
         city.campaign.recall_goods().unwrap();
+        city.campaign.recall_breach().unwrap();
         let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();

@@ -144,7 +144,7 @@ impl Battle {
         if !counted || self.outcome() != Some(Outcome::SquadWon) {
             return Vec::new();
         }
-        let unseen = self.crowd.witnesses().next().is_none()
+        let unseen = self.crowd.onlookers().next().is_none()
             && self.responders().iter().all(|t| t.witnesses(self) == 0);
         let discreet = unseen && !self.encounters.is_empty();
         let crowd = &self.crowd;
@@ -188,7 +188,7 @@ impl Battle {
     // --- Guardian ---
 
     /// Whether an enemy on their feet sees any of `cells`.
-    fn under_watch(&self, grid: &TileGrid, cells: [GridPos; 2]) -> bool {
+    pub(super) fn under_watch(&self, grid: &TileGrid, cells: [GridPos; 2]) -> bool {
         self.units().any(|u| {
             u.side == Side::Enemy
                 && u.down.is_none()

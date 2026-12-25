@@ -140,12 +140,15 @@ sheet! {
         MarksmanRifle,
         CellCarbine,
         Shotgun,
+        HeavyGun,
         Knife,
         Baton,
         Pistol,
         SuppressedPistol,
         Hammer,
         Loudhailer,
+        RiotShield,
+        SedativePistol,
         NoArmour,
         Vest,
         Plate,
@@ -162,9 +165,15 @@ sheet! {
         DecoySpeaker,
         SpareCell,
         Tonic,
+        GagOrder,
+        GasCanister,
+        WaterCanister,
+        ShapedCharge,
+        WardingChalk,
         EmptyBackpack,
         MedicalPack,
         Jammer,
+        SpotterDrone,
     }
 }
 
@@ -175,12 +184,15 @@ impl From<Item> for Gear {
             Item::Main(MainWeapon::MarksmanRifle) => Self::MarksmanRifle,
             Item::Main(MainWeapon::CellCarbine) => Self::CellCarbine,
             Item::Main(MainWeapon::Shotgun) => Self::Shotgun,
+            Item::Main(MainWeapon::HeavyGun) => Self::HeavyGun,
             Item::Secondary(Secondary::Knife) => Self::Knife,
             Item::Secondary(Secondary::Baton) => Self::Baton,
             Item::Secondary(Secondary::Pistol) => Self::Pistol,
             Item::Secondary(Secondary::SuppressedPistol) => Self::SuppressedPistol,
             Item::Secondary(Secondary::Hammer) => Self::Hammer,
             Item::Secondary(Secondary::Loudhailer) => Self::Loudhailer,
+            Item::Secondary(Secondary::RiotShield) => Self::RiotShield,
+            Item::Secondary(Secondary::SedativePistol) => Self::SedativePistol,
             Item::Armour(Armour::None) => Self::NoArmour,
             Item::Armour(Armour::Vest) => Self::Vest,
             Item::Armour(Armour::Plate) => Self::Plate,
@@ -197,9 +209,15 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::DecoySpeaker) => Self::DecoySpeaker,
             Item::Belt(_, Belt::SpareCell) => Self::SpareCell,
             Item::Belt(_, Belt::Tonic) => Self::Tonic,
+            Item::Belt(_, Belt::GagOrder) => Self::GagOrder,
+            Item::Belt(_, Belt::GasCanister) => Self::GasCanister,
+            Item::Belt(_, Belt::WaterCanister) => Self::WaterCanister,
+            Item::Belt(_, Belt::ShapedCharge) => Self::ShapedCharge,
+            Item::Belt(_, Belt::WardingChalk) => Self::WardingChalk,
             Item::Backpack(Backpack::None) => Self::EmptyBackpack,
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
+            Item::Backpack(Backpack::SpotterDrone) => Self::SpotterDrone,
         }
     }
 }
@@ -224,8 +242,11 @@ impl Figure {
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
         let row = match main {
-            // Neither has a painting of its own yet. The cell carbine has the same body.
-            MainWeapon::Carbine | MainWeapon::CellCarbine | MainWeapon::Shotgun => 0,
+            // Only the carbine is painted. The cell carbine has the same body.
+            MainWeapon::Carbine
+            | MainWeapon::CellCarbine
+            | MainWeapon::Shotgun
+            | MainWeapon::HeavyGun => 0,
             MainWeapon::MarksmanRifle => 1,
         };
         grid_cell(row * columns + armour as usize, columns, Self::SIZE)
@@ -340,12 +361,15 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
         Item::Main(MainWeapon::CellCarbine) => "Cell carbine",
         Item::Main(MainWeapon::Shotgun) => "Shotgun",
+        Item::Main(MainWeapon::HeavyGun) => "Heavy gun",
         Item::Secondary(Secondary::Knife) => "Knife",
         Item::Secondary(Secondary::Baton) => "Stun baton",
         Item::Secondary(Secondary::Pistol) => "Pistol",
         Item::Secondary(Secondary::SuppressedPistol) => "Suppressed pistol",
         Item::Secondary(Secondary::Hammer) => "Breaching hammer",
         Item::Secondary(Secondary::Loudhailer) => "Loudhailer",
+        Item::Secondary(Secondary::RiotShield) => "Riot shield",
+        Item::Secondary(Secondary::SedativePistol) => "Sedative pistol",
         Item::Armour(Armour::None) => "No armour",
         Item::Armour(Armour::Vest) => "Vest",
         Item::Armour(Armour::Plate) => "Plate armour",
@@ -357,6 +381,7 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Backpack(Backpack::None) => "Empty",
         Item::Backpack(Backpack::MedicalPack) => "Medical pack",
         Item::Backpack(Backpack::Jammer) => "Jammer",
+        Item::Backpack(Backpack::SpotterDrone) => "Spotter drone",
     }
 }
 
@@ -371,6 +396,11 @@ pub(crate) fn belt_name(item: Belt) -> &'static str {
         Belt::DecoySpeaker => "Decoy speaker",
         Belt::SpareCell => "Spare cell",
         Belt::Tonic => "Tonic",
+        Belt::GagOrder => "Gag order",
+        Belt::GasCanister => "Gas canister",
+        Belt::WaterCanister => "Water canister",
+        Belt::ShapedCharge => "Shaped charge",
+        Belt::WardingChalk => "Warding chalk",
     }
 }
 
@@ -624,12 +654,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 1568),
+                UVec2::new(1040, 1960),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 416),
+                UVec2::new(272, 520),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));

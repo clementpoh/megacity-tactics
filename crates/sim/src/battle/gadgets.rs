@@ -1,12 +1,17 @@
-//! The items that each faction sells to anybody and that an agent has to use (ADR 0058):
-//! what is thrown, the loudhailer, the spare cell and the tonic. The breaching hammer,
-//! shotgun and Watcher's coat work through `gear.rs` and `ranged.rs`.
+//! The factions' gear that an agent has to use (ADR 0058): what is thrown, the loudhailer,
+//! the spare cell, the tonic and the gag order. The guns, hammer, coat and riot shield work
+//! through `gear.rs` and `ranged.rs`. `drone.rs`, `chalk.rs` and `capture.rs` hold the drone,
+//! the warding chalk and the sedative dart.
 use super::*;
-use crate::equipment::{Belt, Secondary};
+use crate::equipment::Secondary;
 use crate::ranged::CELL_SHOTS;
 
 /// Steps that foam spreads from where its canister lands.
 pub const FOAM_CANISTER_RADIUS: u16 = 1;
+/// The same for gas and water.
+pub const GAS_CANISTER_RADIUS: u16 = 1;
+pub const WATER_CANISTER_RADIUS: u16 = 1;
+pub const GAG_AP: u16 = 1;
 /// AP that a flash takes from the next turn of whoever sees it.
 pub const FLASH_AP: u16 = 2;
 /// How far a flash canister and a loudhailer are heard. It is `Noise::Crash`.
@@ -35,7 +40,11 @@ impl Battle {
     ) -> Result<(), BattleError> {
         if !matches!(
             item,
-            Belt::FoamCanister | Belt::FlashCanister | Belt::DecoySpeaker
+            Belt::FoamCanister
+                | Belt::FlashCanister
+                | Belt::DecoySpeaker
+                | Belt::GasCanister
+                | Belt::WaterCanister
         ) {
             return Err(BattleError::Unavailable);
         }
@@ -45,12 +54,12 @@ impl Battle {
         match item {
             Belt::FoamCanister => {
                 let area = grid.release_foam(at, FOAM_CANISTER_RADIUS);
-                self.crowd.douse(&area);
-                for (unit, _) in &mut self.units {
-                    if unit.cells().any(|p| area.contains(&p)) {
-                        unit.conditions.retain(|c| c.status != Status::Burning);
-                    }
-                }
+                self.douse(&area);
+            }
+            Belt::GasCanister => grid.release_gas(at, GAS_CANISTER_RADIUS),
+            Belt::WaterCanister => {
+                grid.flood(at, WATER_CANISTER_RADIUS);
+                self.douse(&grid.foam_reach(at, WATER_CANISTER_RADIUS));
             }
             Belt::FlashCanister => {
                 for seen in self.flashed(grid, id, at) {
@@ -71,6 +80,39 @@ impl Battle {
                 seen: Vec::new(),
             }]),
         }
+        Ok(())
+    }
+
+    /// Put out everyone on these cells, on any side.
+    fn douse(&mut self, area: &[GridPos]) {
+        self.crowd.douse(area);
+        for (unit, _) in &mut self.units {
+            if unit.cells().any(|p| area.contains(&p)) {
+                unit.conditions.retain(|c| c.status != Status::Burning);
+            }
+        }
+    }
+
+    /// Serve a gag order on a witness beside the agent. They saw what they saw, and it never
+    /// reaches the debrief. The order is spent for good (`Belt::is_spent`).
+    pub(super) fn gag(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
+        let (unit, left) = self.belt_actor(id, Belt::GagOrder, GAG_AP)?;
+        let from = unit.pos;
+        let person = self.civilian_in_reach(grid, from, civilian)?;
+        if !person.can_be_gagged() {
+            return Err(BattleError::Unavailable);
+        }
+        let at = person.pos();
+        self.use_up(id, Belt::GagOrder, left);
+        face_target(&mut self.units, id, from, at);
+        self.crowd.gag(civilian);
+        e.events.push(Event::Gagged { unit: id, at });
         Ok(())
     }
 
@@ -293,6 +335,25 @@ mod tests {
             b.apply(&mut g, command).unwrap();
             assert_eq!(b.lead(ENEMY), Some(from), "{item:?}");
             assert_eq!(person_at(&b), moves, "{item:?}");
+        }
+    }
+
+    #[test]
+    fn a_gas_canister_goes_off_at_once_if_its_cloud_reaches_fire() {
+        for burning in [false, true] {
+            let (mut b, mut g) = scene(Item::Belt(Pouch::First, Belt::GasCanister), 7);
+            if burning {
+                g.hit(at(6, 1), crate::grid::Element::Fire);
+            }
+            let toss = Command::Toss {
+                unit: AGENT,
+                at: at(7, 1),
+                item: Belt::GasCanister,
+            };
+            b.apply(&mut g, toss).unwrap();
+            let hp = b.unit(ENEMY).unwrap().hp();
+            assert_eq!(hp < 30, burning);
+            assert_eq!(g.cloud(at(7, 1)).is_some(), !burning);
         }
     }
 }

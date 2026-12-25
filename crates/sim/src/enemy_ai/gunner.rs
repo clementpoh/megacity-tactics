@@ -3,7 +3,7 @@
 use super::*;
 use crate::battle::TURN_UNITS;
 use crate::fog::{Facing, in_front_arc};
-use crate::ranged::{Cover, ShotMode, chance_from, cover_against};
+use crate::ranged::{Cover, ShotMode, chance_from, cover_against, sight, terrain_chance};
 use crate::turn::UnitId;
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -29,9 +29,7 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     if adjacent_enemy(grid, battle, id, me.side()).is_some() {
         return None;
     }
-    let targets: Vec<(UnitId, GridPos, bool)> = visible_enemies(grid, battle, id, me.side())
-        .map(|u| (u.id(), u.pos(), u.kneeling()))
-        .collect();
+    let targets: Vec<&Unit> = visible_enemies(grid, battle, id, me.side()).collect();
     let shot = ShotMode::Standard.ap_units(weapon);
     let budget = battle.ap_units(id);
     let mut best: Option<(i32, GridPos, UnitId, GridPos)> = None;
@@ -54,13 +52,13 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         // Facing after a walk is wherever the last step pointed. Budget the turn as well.
         if moved
             && (cost + TURN_UNITS + shot > budget
-                || targets.iter().any(|(_, t, _)| in_melee_reach(grid, at, *t)))
+                || targets.iter().any(|t| in_melee_reach(grid, at, t.pos())))
         {
             continue;
         }
         let Some((chance, target, to)) = targets
             .iter()
-            .filter_map(|&(t, to, low)| Some((chance_from(grid, &weapon, at, to, low)?, t, to)))
+            .filter_map(|t| Some((chance_from(grid, &weapon, at, t)?, t.id(), t.pos())))
             .filter(|(chance, _, _)| *chance >= MIN_SHOT)
             .max_by_key(|&(chance, t, _)| (chance, std::cmp::Reverse(t)))
         else {
@@ -68,7 +66,7 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         };
         let cover = targets
             .iter()
-            .map(|(_, t, _)| cover_against(grid, at, *t).penalty())
+            .map(|t| cover_against(grid, at, t.pos()).penalty())
             .min()
             .unwrap_or(Cover::None.penalty());
         let worth = i32::from(chance) + i32::from(cover) - i32::from(cost) * STEP_WORTH;
@@ -110,6 +108,30 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         orders.push(Command::Watch { unit: id });
     }
     Some(orders)
+}
+
+/// A shot at a drone it sees, by an armed person who sees no agent. It fires from where it
+/// stands, at the likeliest one. Creatures do not know what a drone is, and a Window is one.
+///
+/// A plan takes every shot as a hit, so it holds one for each drone.
+pub(super) fn swat(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
+    let me = battle.unit(id).filter(|me| !me.kind().is_horror())?;
+    if visible_enemies(grid, battle, id, me.side())
+        .next()
+        .is_some()
+    {
+        return None;
+    }
+    if battle.ap_units(id) < ShotMode::Standard.ap_units(me.weapon()?) {
+        return None;
+    }
+    let (_, owner) = battle
+        .drones()
+        .filter(|&(_, at)| sight(grid, me, at).is_ok())
+        .filter_map(|(owner, at)| Some((terrain_chance(me, at)?, owner)))
+        .filter(|&(chance, _)| chance >= MIN_SHOT)
+        .max_by_key(|&(chance, owner)| (chance, std::cmp::Reverse(owner)))?;
+    Some(Command::ShootDrone { unit: id, owner })
 }
 
 /// A drilled gunman or a hired guard who has only heard about the squad faces that way and
@@ -155,7 +177,7 @@ pub(super) fn walks(
         for to in crate::path::neighbours(grid, from) {
             if crate::path::corner_blocked(grid, from, to)
                 || !battle.grid_free(to)
-                || is_hazard(grid, me, to)
+                || is_hazard(grid, battle, me, to)
             {
                 continue;
             }

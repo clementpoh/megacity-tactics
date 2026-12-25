@@ -1,7 +1,7 @@
 //! Gear on the floor (ADR 0024). Whoever dies drops what they carry. An agent can take it,
 //! and at the end it comes home only if the squad holds the field or carries it out.
 use super::*;
-use crate::equipment::{Belt, Item, Loadout, Pouch};
+use crate::equipment::{Item, Loadout, Pouch};
 use crate::soldiers::SoldierId;
 use std::collections::BTreeMap;
 
@@ -42,13 +42,19 @@ pub struct GearReport {
 }
 
 impl Unit {
+    /// Whether it can take `item` at all.
+    pub fn has_room(&self, item: Item) -> bool {
+        self.loadout.is_some_and(|kit| kit.has_room(item))
+    }
+
     /// Everything this unit would drop, with the points left on a suit. An enemy's suit
     /// with no points left is scrap.
     fn gear(&self) -> Vec<(Item, u16)> {
         let Some(kit) = self.loadout else {
             let gun = self.weapon.and_then(Item::of_weapon).map(|gun| (gun, 0));
             let suit = (self.armour > 0).then_some((Item::Armour(self.worn), self.armour));
-            return gun.into_iter().chain(suit).collect();
+            let belt = self.belt().map(|item| (Item::Belt(Pouch::First, item), 0));
+            return gun.into_iter().chain(suit).chain(belt).collect();
         };
         let carried = Loadout {
             belt: self.belt,
@@ -67,18 +73,26 @@ impl Unit {
             .collect()
     }
 
-    /// Put `item` in its slot. Returns what was there.
-    fn swap(&mut self, item: Item, points: u16) -> Option<(Item, u16)> {
-        let kit = self.loadout?;
+    /// Put `item` in its slot. Returns what was there, and then whatever a heavy gun pushed off
+    /// the belt.
+    fn swap(&mut self, item: Item, points: u16) -> Vec<(Item, u16)> {
+        let Some(kit) = self.loadout else {
+            return Vec::new();
+        };
         let old = match item {
             Item::Belt(pouch, _) => Item::Belt(pouch, self.belt_slot(pouch)),
             _ => kit.item(item.slot()),
         };
         let kit = kit.with(item);
+        let mut pushed = None;
         let left = match item {
             Item::Main(main) => {
                 let left = self.charge.map_or(0, u16::from);
                 self.hold(main.weapon(), u8::try_from(points).unwrap_or(u8::MAX));
+                if main.fills_belt() {
+                    let kind = std::mem::take(&mut self.belt[Pouch::Second as usize]);
+                    pushed = Some((Item::Belt(Pouch::Second, kind), 0));
+                }
                 left
             }
             Item::Secondary(_) => 0,
@@ -96,7 +110,10 @@ impl Unit {
             }
         };
         self.loadout = Some(kit);
-        (!old.is_empty()).then_some((old, left))
+        std::iter::once((old, left))
+            .chain(pushed)
+            .filter(|(item, _)| !item.is_empty())
+            .collect()
     }
 }
 
@@ -154,9 +171,11 @@ impl Battle {
             .flat_map(|item| match item {
                 Item::Belt(_, kind) => {
                     let free = |&p: &Pouch| actor.belt_slot(p) == Belt::None;
-                    let slots = match Pouch::ALL.into_iter().find(free) {
+                    let fits = |&p: &Pouch| actor.has_room(Item::Belt(p, kind));
+                    let pouches: Vec<_> = Pouch::ALL.into_iter().filter(fits).collect();
+                    let slots = match pouches.iter().copied().find(free) {
                         Some(pouch) => vec![pouch],
-                        None => Pouch::ALL.to_vec(),
+                        None => pouches,
                     };
                     slots.into_iter().map(|p| Item::Belt(p, kind)).collect()
                 }
@@ -196,11 +215,11 @@ impl Battle {
         let (unit, _) = self
             .units
             .iter_mut()
-            .find(|(u, _)| u.id == id && u.loadout.is_some())
+            .find(|(u, _)| u.id == id && u.has_room(item))
             .ok_or(BattleError::Unavailable)?;
         let old = unit.swap(item, lying.points);
         floor.remove(i);
-        floor.extend(old.map(|(item, points)| Dropped {
+        floor.extend(old.iter().map(|&(item, points)| Dropped {
             at,
             item: item.stored(),
             points,
@@ -210,7 +229,7 @@ impl Battle {
         e.events.push(Event::Took {
             unit: id,
             item,
-            left: old.map(|(item, _)| item),
+            left: old.first().map(|&(item, _)| item),
         });
         Ok(())
     }

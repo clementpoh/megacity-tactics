@@ -4,7 +4,7 @@
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** All six slots are built: main weapon, secondary, armour, two belt slots and a backpack, which has two items so far. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Other backpacks, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+**Playable scope.** All six slots are built: main weapon, secondary, armour, two belt slots and a backpack, which has three items so far. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Other backpacks, repair, provenance, magazines and the launcher below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
 
 ## What you can play
 
@@ -16,12 +16,15 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
 | | Cell carbine | The carbine's numbers, 4 shots a mission. A hit makes the water under its target live | None. 30 funding each |
 | | Shotgun | 2 AP, 80%, range 5. 6 damage and a push of one tile within 2 tiles, 3 damage beyond | None. 15 funding each |
+| | Heavy gun | 3 AP, 12 damage, 65%, range 8. Cannot fire at anyone adjacent, slows each step and fills Belt 2 | None. 30 funding each, friends only |
 | Secondary | Knife | 4 damage in melee | Unlimited |
 | | Stun baton | Subdue: 2 AP, 3 damage. An ordinary attack is still an unarmed strike: 2 AP, 2 damage. Neither kills, and Subdue is the quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
 | | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
 | | Breaching hammer | 10 damage to walls, doors and props, 4 to people. No gunfire | None. 15 funding each |
 | | Loudhailer | 2 AP: civilians within 6 tiles walk to an exit. Enemies hear it too | None. 15 funding each |
+| | Riot shield | Full cover from the front while standing. −20 to hit with your own guns | None. 30 funding each, friends only |
+| | Sedative pistol | A **Sidearm** shot: 2 AP, 70%. Puts a person or Vatborn without armour to sleep. No gunfire scrutiny | None. 30 funding each, friends only |
 | Armour | None | | |
 | | Vest | Stops the first 3 damage | Unlimited |
 | | Composite vest | Stops the first 4 damage | 3, after [Lean composites](research.md#what-you-can-research) |
@@ -37,13 +40,19 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Decoy speaker | Thrown like steam. Draws enemies who hear it within 8 tiles | None. 15 funding each |
 | | Spare cell | 1 AP: fills a cell carbine back to 4 shots | None. 15 funding each |
 | | Tonic | 2 AP more this turn, for 2 HP when it ends | None. 15 funding each |
+| | Gag order | 1 AP: a witness beside you no longer counts. Spent for good | None. 30 funding each, friends only |
+| | Gas canister | Thrown like steam. Gas within 1 step for 2 rounds, which any flame sets off | None. 30 funding each, friends only |
+| | Water canister | Thrown like steam. Water within 1 step, which puts out fire and carries current | None. 30 funding each, friends only |
+| | Shaped charge | Placed like a breaching charge. 20 damage to the part and none to anyone beside it | None. 30 funding each, friends only |
+| | Warding chalk | 1 AP: no horror walks through a doorway for 2 rounds. +1 spread | None. 30 funding each, friends only |
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
+| | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | Any hit breaks it for the mission. 30 funding each, friends only |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
 - **Everyone starts with a carbine, knife, vest and one steam canister.** Without a knife or hammer, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
-- **The newest nine items** have their finer rules in [More gear to buy](gear-range.md#the-first-nine-in-play).
+- **The newest 18 items** have their finer rules in [More gear to buy](gear-range.md#the-first-nine-in-play), and nine of them are [for friends only](gear-range.md#the-nine-for-friends-in-play).
 - **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall or prop beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
 - **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
 - **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
@@ -72,7 +81,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 
 **Buying is playable.** Open the card of an item that is for sale and press **P**. The line names the maker and the price. If the maker refuses or funds are short, it says so before you press anything.
 
-**Makers are shown.** Each slot and card puts the maker in front of the item's name, and each card carries the maker's crest. Greaves shows its patron's crest, the Founders' Reserve. The Bureau's own work has none. Inspecting an enemy names who made their gun and armour. A sealed suit taken from a patrol is a "Conservancy sealed suit" until the Bureau has researched its own. From then on every one in the stores reads "Bureau sealed suit", because the stores keep one count per item (Clement's choice, 2026-12-24).
+**Makers are shown.** Each slot and card puts the maker in front of the item's name, and each card carries the maker's crest. The belt has too many cards for that, so there the crest alone says who made it, and the line below gives the full name. Greaves shows its patron's crest, the Founders' Reserve. The Bureau's own work has none. Inspecting an enemy names who made their gun and armour. A sealed suit taken from a patrol is a "Conservancy sealed suit" until the Bureau has researched its own. From then on every one in the stores reads "Bureau sealed suit", because the stores keep one count per item (Clement's choice, 2026-12-24).
 
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
@@ -95,7 +104,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
 
-**Next:** [a second new item from each faction](gear-range.md), for friends only. Agreed, not built.
+**Friends can buy more.** Each faction sells [one better item](gear-range.md#the-nine-for-friends-in-play) at 30 funds, 24 at the friendly price, only while its standing is +6 or above.
 
 ## The equipment screen
 
@@ -108,7 +117,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 | **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
 | **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline |
 | **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
-| **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise. A slot with more than six cards leaves the description to this line when the window is lower than 900 pixels |
+| **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise. A slot with more than two rows of cards leaves the description to this line when the window is lower than 900 pixels |
 
 **Rules for the screen** (proposed)
 
@@ -120,7 +129,13 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
-**Later:** named loadouts that can be saved and given to another agent.
+**Saved kits.** Playable since 2026-12-25. A kit is a name for what is in all six slots. The details are Claude's choices, open to review.
+
+- **K opens the kits** from the equipment screen. Up and down choose one, Enter gives it to the agent on the sheet, and left and right change agent, so a squad can be dressed without leaving the list.
+- **The last row saves what this agent carries.** Type a name and press Enter. A name already in use replaces that kit, which is also how to update one.
+- **A kit gives what the stores can supply.** Each row says how many items are missing, and the line below says which ones and who has them. Those slots keep what they had. Nothing is taken from another agent or bought.
+- **X deletes a kit,** and asks for a second press.
+- **Six kits fit,** with names of up to 18 letters. They belong to one campaign, because what the Bureau can issue does too.
 
 **Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent wears the blue helmet with the visor down, with their portrait beside their name.
 
@@ -317,7 +332,7 @@ In this proposed test, the squad would carry a carbine, a knife, a vest, one ste
 
 - Which gear each faction fields in each act (also open in enemies.md).
 - Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
-- Bulk, loudness and the heavy-weapon rules (proposed 2026-12-17, ADR 0024 amendment): whether to add the heavy gun to the prototype set, so a playtest can try the trade with one soldier.
+- Bulk, loudness and the heavy-weapon rules (proposed 2026-12-17, ADR 0024 amendment): the heavy gun is playable, so a playtest can now try the trade with one soldier.
 - Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2). Deferred until magazines exist (Clement, 2026-12-17).
 - Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.

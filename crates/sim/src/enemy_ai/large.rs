@@ -85,13 +85,13 @@ fn route(
                 let Some(part) = grid.get(q) else {
                     return false;
                 };
-                if !actor.occupies(q) && !battle.grid_free(q) {
+                if !actor.occupies(q) && (!battle.grid_free(q) || battle.bars(actor, q)) {
                     return false;
                 }
                 if Square.cells(from).any(|p| p == q) {
                     return true;
                 }
-                hazard |= is_hazard(grid, actor, q);
+                hazard |= is_hazard(grid, battle, actor, q);
                 if part.blocks() {
                     if !pursue || !grid.targetable(q) {
                         return false;

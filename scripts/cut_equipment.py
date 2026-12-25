@@ -22,12 +22,15 @@ ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
     ("cells-v1-agy.jpg", 2, 1, 0, 0.94),  # CellCarbine
     ("range-v1-agy.jpg", 3, 3, 0, 0.94),  # Shotgun
+    ("friends-v1-local.png", 3, 3, 0, 1.0),  # HeavyGun
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
     ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
     ("range-v1-agy.jpg", 3, 3, 1, 0.96),  # Hammer
     ("range-v1-agy.jpg", 3, 3, 2, 0.88),  # Loudhailer
+    ("friends-v1-local.png", 3, 3, 1, 0.94),  # RiotShield
+    ("friends-v1-local.png", 3, 3, 2, 0.72),  # SedativePistol
     ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
     ("armour-v1-agy.jpg", 3, 2, 1, 0.96),  # Vest
     ("armour-v1-agy.jpg", 3, 2, 2, 1.0),  # Plate
@@ -44,14 +47,20 @@ ITEMS = [
     ("range-v1-agy.jpg", 3, 3, 6, 0.88),  # DecoySpeaker
     ("range-v1-agy.jpg", 3, 3, 7, 0.84),  # SpareCell
     ("range-v1-agy.jpg", 3, 3, 8, 0.86),  # Tonic
+    ("friends-v1-local.png", 3, 3, 3, 0.88),  # GagOrder
+    ("friends-v1-local.png", 3, 3, 4, 0.8),  # GasCanister
+    ("friends-v1-local.png", 3, 3, 5, 0.8),  # WaterCanister
+    ("friends-v1-local.png", 3, 3, 6, 0.86),  # ShapedCharge
+    ("friends-v1-local.png", 3, 3, 7, 0.84),  # WardingChalk
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
+    ("friends-v1-local.png", 3, 3, 8, 0.94),  # SpotterDrone
 ]
 
 
-# A row for each main weapon, a figure for each armour. The cell carbine and the shotgun have
-# no row of their own yet.
+# A row for each main weapon, a figure for each armour. The cell carbine, the
+# shotgun and the heavy gun have no row of their own yet.
 FIGURES = ["figures-carbine-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
 ARMOURS = 6
 SEALED_SUIT = 4  # The Watcher's coat has no figure yet, so it is this one dyed.
@@ -198,7 +207,7 @@ def figures(names, size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (17, 26):
+    for empty in (20, 34):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

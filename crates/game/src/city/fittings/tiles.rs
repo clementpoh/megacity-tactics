@@ -217,6 +217,9 @@ enum Runner {
     Drain,
     Meter,
     Conduits,
+    Teller,
+    Carpet,
+    VaultRivets,
     Orbit,
     Checkpoint,
     Sound,
@@ -230,6 +233,9 @@ enum Runner {
 fn runner(area: Area) -> (Runner, u32) {
     use Area::*;
     let shape = match area {
+        Banking => Runner::Teller,
+        Offices => Runner::Carpet,
+        Vault => Runner::VaultRivets,
         Hospital => Runner::Twin,
         Market => Runner::Mosaic,
         Factory => Runner::Conveyor,
@@ -408,12 +414,21 @@ impl Floors {
             factory::paving(&mut m, colour, false);
             models.insert((Works, key), meshes.add(m.mesh()));
         }
+        for (area, base) in [(Area::Banking, 20), (Area::Offices, 22), (Area::Vault, 32)] {
+            for variant in 0..2 {
+                let mut m = Batch::enamel();
+                reserve::paving(&mut m, area, variant);
+                models.insert((area.architecture(), base + variant), meshes.add(m.mesh()));
+            }
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                if matches!(key.0, Runner::Meter | Runner::Conduits) {
+                if matches!(key.0, Runner::Teller | Runner::Carpet | Runner::VaultRivets) {
+                    reserve::paving(&mut m, area, 2);
+                } else if matches!(key.0, Runner::Meter | Runner::Conduits) {
                     wellspring::lane(&mut m, area);
                 } else if matches!(key.0, Runner::Gauge | Runner::Drain) {
                     waterworks::lane(&mut m, area);
@@ -559,6 +574,9 @@ impl Floors {
                 Area::Factory => 22,
                 Area::Reservoir => 24,
                 Area::Treatment => 26,
+                Area::Banking => 20,
+                Area::Offices if site != Location::OFFICE => 22,
+                Area::Vault => 32,
                 Area::Control => 28,
                 Area::Substation => 30,
                 Area::Excavation => 32,

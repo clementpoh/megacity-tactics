@@ -41,6 +41,9 @@ impl Moving {
                     * Quat::from_rotation_x(0.027 * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
             }
+            BondPress => reserve::stamp(t),
+            Typewriter => reserve::carriage(t),
+            CustodyBox => reserve::rattle(t),
             ShiftMeter => wellspring::reading(t),
             // The intake hand trembles just above the red zero.
             WaterGauge => Transform::from_rotation(Quat::from_rotation_y(
@@ -130,6 +133,9 @@ mod tests {
             Moving::Fitting(Planter),
             Moving::Fitting(Press),
             Moving::Fitting(WaterGauge),
+            Moving::Fitting(BondPress),
+            Moving::Fitting(Typewriter),
+            Moving::Fitting(CustodyBox),
             Moving::Fitting(ShiftMeter),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),

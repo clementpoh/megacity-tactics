@@ -287,7 +287,12 @@ impl Battle {
             let Some(to) = beyond(previous, from).filter(|p| g.in_bounds(*p)) else {
                 break;
             };
-            match self.force(g, e, from, to) {
+            let step = self.force(g, e, from, to);
+            // A haymaker can send a single victim two cells. It is one deed.
+            if previous == attacker && self.unit(id).is_some_and(|u| u.pos != from) {
+                self.practise(id, Knack::Counterweight);
+            }
+            match step {
                 Step::Clear => previous = from,
                 Step::Stop => return,
                 Step::Collision(other) => {
@@ -338,7 +343,7 @@ impl Battle {
         from: GridPos,
         to: GridPos,
     ) -> Step {
-        if !self.movable(from) {
+        if !self.movable(from) || self.braced(g, from) {
             return Step::Stop;
         }
         if let Some(id) = self.occupant(from).map(Unit::id) {
@@ -469,12 +474,13 @@ impl Battle {
             } else if !g.slide(at, end) {
                 return Err(BattleError::Blocked);
             }
+            self.moved_cover(id);
             e.events.push(Event::Displaced {
                 from: at,
                 to: end,
                 damage: land.map_or(0, |l| l.damage),
             });
-        } else if self.push_distance(at, force) == 0 {
+        } else if self.braced(g, at) || self.push_distance(at, force) == 0 {
             return Err(if self.movable(at) {
                 BattleError::ResistsShove
             } else {
@@ -488,6 +494,7 @@ impl Battle {
                 .find(|c| c.pos() == at)
                 .map(Civilian::id);
             let foe = (self.occupant(at).filter(|u| u.side == Side::Enemy)).map(|u| (u.id, u.hp));
+            let first = e.events.len();
             // A wall, a drop or a second body ends the push early.
             let (mut from, mut to) = (at, Some(to));
             for _ in 0..self.push_distance(at, force) {
@@ -509,6 +516,15 @@ impl Battle {
                     self.trip(e, foe);
                 }
                 self.practise(id, Knack::Bouncer);
+                if e.events[first..]
+                    .iter()
+                    .any(|event| matches!(event, Event::Slam { .. }))
+                {
+                    self.practise(id, Knack::FollowThrough);
+                }
+                if self.trained(id, Knack::FollowThrough) && !self.occupied(at) {
+                    self.field_skills.advance.insert(id, at);
+                }
             }
         } else {
             e.events.push(Event::TerrainMiss { unit: id, at });
@@ -605,7 +621,13 @@ impl Battle {
                     self.topple(e, id);
                 }
             } else if let Some(to) = beyond(blast.source, p) {
+                let displaced = self.occupant(p).map(Unit::id);
                 self.force(g, e, p, to);
+                if let Some(id) = displaced
+                    && self.unit(id).is_some_and(|u| u.pos != p)
+                {
+                    self.practise(id, Knack::Counterweight);
+                }
             }
         }
     }
