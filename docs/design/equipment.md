@@ -104,7 +104,13 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
-**Later:** named loadouts that can be saved and given to another agent.
+**Saved kits.** Playable since 2026-12-25. A kit is a name for what is in all six slots. The details are Claude's choices, open to review.
+
+- **K opens the kits** from the equipment screen. Up and down choose one, Enter gives it to the agent on the sheet, and left and right change agent, so a squad can be dressed without leaving the list.
+- **The last row saves what this agent carries.** Type a name and press Enter. A name already in use replaces that kit, which is also how to update one.
+- **A kit gives what the stores can supply.** Each row says how many items are missing, and the line below says which ones and who has them. Those slots keep what they had. Nothing is taken from another agent or bought.
+- **X deletes a kit,** and asks for a second press.
+- **Six kits fit,** with names of up to 18 letters. They belong to one campaign, because what the Bureau can issue does too.
 
 **Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent wears the blue helmet with the visor down, with their portrait beside their name.
 

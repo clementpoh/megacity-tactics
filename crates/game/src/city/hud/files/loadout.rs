@@ -1,6 +1,6 @@
 //! One agent's equipment (ADR 0024): the agent, a frame for each slot and the cards that fit
 //! the open one. An item that waits for research is not listed.
-use super::*;
+use super::{kits::Desk, *};
 pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
@@ -267,8 +267,27 @@ fn in_sentence(c: &Campaign, item: Item) -> String {
     }
 }
 
-fn branded(c: &Campaign, item: Item) -> String {
+pub(super) fn branded(c: &Campaign, item: Item) -> String {
     made_name(item, c.maker(item))
+}
+
+/// Who carries an item, if anyone does.
+pub(super) fn holders(c: &Campaign, item: Item) -> Option<String> {
+    let names: Vec<_> = c
+        .roster()
+        .members()
+        .iter()
+        .filter(|m| {
+            let kit = m.loadout;
+            kit.carries(item) || matches!(item, Item::Belt(_, kind) if kit.belt.contains(&kind))
+        })
+        .map(|m| m.soldier.id.name())
+        .collect();
+    match &names[..] {
+        [] => None,
+        [rest @ .., last] if !rest.is_empty() => Some(format!("{} and {last}", rest.join(", "))),
+        _ => Some(names.concat()),
+    }
 }
 
 /// The buying line for an item that has a price, and whether it can be bought now. If not,
@@ -303,7 +322,7 @@ fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>
     }
 }
 
-fn title(slot: Slot) -> &'static str {
+pub(super) fn title(slot: Slot) -> &'static str {
     match slot {
         Slot::Main => "MAIN WEAPON",
         Slot::Secondary => "SECONDARY",
@@ -314,7 +333,7 @@ fn title(slot: Slot) -> &'static str {
     }
 }
 
-fn frame(lit: bool, node: Node) -> impl Bundle {
+pub(super) fn frame(lit: bool, node: Node) -> impl Bundle {
     (
         Node {
             border: UiRect::all(px(2)),
@@ -334,6 +353,7 @@ impl Layout {
         city: &CityLayer,
         id: SoldierId,
         rack: Rack,
+        kits: Option<&Desk>,
     ) -> bool {
         let roster = city.campaign.roster();
         let Some(member) = roster.members().iter().find(|m| m.soldier.id == id) else {
@@ -349,14 +369,21 @@ impl Layout {
                 })
                 .with_children(|p| {
                     let open = rack.card.filter(|_| self.small);
-                    let heading = open.map_or("EQUIPMENT", |_| title(rack.slot));
+                    let heading = match open {
+                        Some(_) => title(rack.slot),
+                        None if self.small && kits.is_some() => "SAVED KITS",
+                        None => "EQUIPMENT",
+                    };
                     p.spawn(self.label(heading, 14., GREEN, true));
                     p.spawn(self.label(id.name(), 23., INK, true));
                 });
                 self.button(p, Action::Previous, "‹ Prev");
                 self.button(p, Action::Next, "Next ›");
-                if self.small && rack.card.is_some() {
+                if kits.is_some() || self.small && rack.card.is_some() {
                     self.control(p, Action::Slots, "Slots", Some(ESC));
+                } else {
+                    let key = self.keys.key(Bind::Kits).into();
+                    self.control(p, Action::Kits, "Kits", Some(key));
                 }
                 let key = self.keys.key(Bind::Equipment).into();
                 self.control(p, Action::Back, "Done", Some(key));
@@ -369,10 +396,12 @@ impl Layout {
                 ..row(24.)
             })
             .with_children(|p| {
-                if both || rack.card.is_none() {
+                if both || rack.card.is_none() && kits.is_none() {
                     self.agent_and_slots(p, city, worn, rack);
                 }
-                if both || rack.card.is_some() {
+                if let Some(desk) = kits {
+                    self.kit_list(p, city, id, worn, desk);
+                } else if both || rack.card.is_some() {
                     self.gear_cards(p, city, worn, rack);
                 }
             });
@@ -381,16 +410,26 @@ impl Layout {
                 let note = format!("Unavailable · {}", explain(error));
                 p.spawn(self.label(note, 14., SEAL, true));
             } else {
-                self.gear_keys(p, rack.card.is_some());
+                self.gear_keys(p, rack.card.is_some(), kits);
             }
         });
         true
     }
 
-    fn gear_keys(&self, p: &mut ChildSpawnerCommands, open: bool) {
+    fn gear_keys(&self, p: &mut ChildSpawnerCommands, open: bool, kits: Option<&Desk>) {
         let [left, right, up, down] = [Bind::Previous, Bind::Next, Bind::Above, Bind::Below]
             .map(|b| Keycap::from(self.keys.key(b)));
-        let hints: &[(&[Keycap], &str)] = if open {
+        let hints: &[(&[Keycap], &str)] = if let Some(desk) = kits {
+            if desk.naming.is_some() {
+                &[]
+            } else {
+                &[
+                    (&[up, down], "Choose a kit"),
+                    (&[ENTER], "Give or save it"),
+                    (&[left, right], "Change agent"),
+                ]
+            }
+        } else if open {
             &[
                 (&[left, right, up, down], "Choose a card"),
                 (&[ENTER], "Equip"),
@@ -637,27 +676,9 @@ impl Layout {
         let (status, color) = match supply {
             _ if equipped => ("Equipped".to_owned(), GREEN),
             Supply::Limited { free: 0, .. } => {
-                let members = city.campaign.roster().members().iter();
-                let holders: Vec<_> = members
-                    .filter(|m| {
-                        let kit = m.loadout;
-                        kit.carries(item)
-                            || matches!(item, Item::Belt(_, kind) if kit.belt.contains(&kind))
-                    })
-                    .map(|m| m.soldier.id.name())
-                    .collect();
-                let who = match &holders[..] {
-                    [] => String::new(),
-                    [rest @ .., last] if !rest.is_empty() => {
-                        format!("{} and {last}", rest.join(", "))
-                    }
-                    _ => holders.concat(),
-                };
-                if who.is_empty() {
-                    ("None in stores".to_owned(), SEAL)
-                } else {
-                    (format!("With {who}"), SEAL)
-                }
+                let who = holders(&city.campaign, item);
+                let status = who.map_or("None in stores".to_owned(), |who| format!("With {who}"));
+                (status, SEAL)
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
             _ if item.is_empty() => (String::new(), INK),

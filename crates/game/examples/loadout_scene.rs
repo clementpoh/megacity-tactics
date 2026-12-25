@@ -1,16 +1,21 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|battle|belt|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|kits|battle|belt|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
+use bevy::input::{
+    ButtonState,
+    keyboard::{Key, KeyboardInput},
+};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::WindowResolution;
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
+use megacity_tactics::city::{CityLayer, Kit};
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{Civilian, CivilianId};
-use sim::equipment::{Armour, Backpack, Belt, Loadout, MainWeapon, Secondary};
+use sim::equipment::{Armour, Backpack, Belt, Item, Loadout, MainWeapon, Secondary};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::prototype_map::{prototype_map, prototype_state};
@@ -97,7 +102,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
-    let city = matches!(mode.as_str(), "city" | "packs");
+    let city = matches!(mode.as_str(), "city" | "packs" | "kits");
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -117,7 +122,7 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "packs" => prototype_state(),
+            "city" | "packs" | "kits" => prototype_state(),
             "heal" => hurt(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
@@ -132,19 +137,56 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        if mode == "packs" {
-            app.add_systems(PreUpdate, drive_packs.after(bevy::input::InputSystems));
+        if mode == "kits" {
+            app.add_systems(
+                PreUpdate,
+                drive_kits
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "packs" {
+            app.add_systems(
+                PreUpdate,
+                drive_packs
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
         } else {
-            app.add_systems(PreUpdate, drive_city.after(bevy::input::InputSystems));
+            app.add_systems(
+                PreUpdate,
+                drive_city
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
         }
     } else if mode == "heal" {
-        app.add_systems(PreUpdate, drive_heal.after(bevy::input::InputSystems));
+        app.add_systems(
+            PreUpdate,
+            drive_heal
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode == "drop" {
-        app.add_systems(PreUpdate, drive_drop.after(bevy::input::InputSystems));
+        app.add_systems(
+            PreUpdate,
+            drive_drop
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode == "belt" {
-        app.add_systems(PreUpdate, drive_belt.after(bevy::input::InputSystems));
+        app.add_systems(
+            PreUpdate,
+            drive_belt
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else {
-        app.add_systems(PreUpdate, drive_battle.after(bevy::input::InputSystems));
+        app.add_systems(
+            PreUpdate,
+            drive_battle
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     }
     app.run();
 }
@@ -355,6 +397,97 @@ fn drive_belt(
     mouse.reset_all();
     if *frame == 65 || *frame == 60 + 16 * 6 + 5 {
         mouse.press(MouseButton::Right);
+    }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Six saved kits, one that is short of gear, and the name field.
+#[allow(clippy::too_many_arguments)]
+fn drive_kits(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<CityLayer>,
+    mut typed: MessageWriter<KeyboardInput>,
+    time: Res<Time<Real>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    // The map flies in first, in real time.
+    if time.elapsed_secs() < 8. {
+        return;
+    }
+    *frame += 1;
+    if *frame == 20 {
+        let plain = Loadout::default();
+        let medic = Loadout {
+            armour: Armour::Plate,
+            backpack: Backpack::MedicalPack,
+            belt: [Belt::FieldStim, Belt::BreachingCharge],
+            ..plain
+        };
+        let quiet = Loadout {
+            main: MainWeapon::MarksmanRifle,
+            secondary: Secondary::SuppressedPistol,
+            backpack: Backpack::Jammer,
+            ..plain
+        };
+        let names = [
+            "Breach medic",
+            "Quiet watch",
+            "Standard",
+            "Camera shy",
+            "Door",
+            "Wwwwwwwwwwwwwwwwww",
+        ];
+        city.kits = names
+            .into_iter()
+            .zip([medic, quiet, plain, quiet, medic, medic])
+            .map(|(name, loadout)| Kit {
+                name: name.into(),
+                loadout,
+            })
+            .collect();
+        // Someone else has the plate.
+        let other = city.campaign.roster().members()[3].soldier.id;
+        let _ = city.campaign.equip(other, Item::Armour(Armour::Plate));
+    }
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, Some("1-sheet")),
+        (KeyK, None),
+        (ArrowUp, None),
+        (ArrowUp, Some("2-kits")),
+        (Enter, Some("3-given")),
+        (ArrowDown, Some("4-second")),
+        (KeyX, Some("5-delete")),
+        (ArrowUp, None),
+        (ArrowUp, Some("6-save")),
+        (Enter, None),
+        (F24, Some("7-name")),
+    ];
+    if *frame == 60 + 16 * 13 {
+        for letter in ["d", "o", "o", "r"] {
+            typed.write(KeyboardInput {
+                key_code: KeyD,
+                logical_key: Key::Character(letter.into()),
+                state: ButtonState::Pressed,
+                text: Some(letter.into()),
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+        }
     }
     if play(
         *frame,

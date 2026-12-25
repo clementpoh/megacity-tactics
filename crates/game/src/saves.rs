@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 53;
+const VERSION: u8 = 56;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).
@@ -529,6 +529,9 @@ struct Journal {
     terrain: Vec<crate::fog::Observation>,
     #[serde(default)]
     bookmarks: crate::city::Bookmarks,
+    /// Loadouts saved by name. Giving one is recorded as equip orders.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    kits: Vec<crate::city::Kit>,
 }
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
@@ -1134,6 +1137,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         explored: Vec::new(),
         terrain: Vec::new(),
         bookmarks: Default::default(),
+        kits: Vec::new(),
     }
 }
 
@@ -1218,6 +1222,7 @@ fn activate(
     }
     let mut city = journal.restore()?;
     city.bookmarks = journal.bookmarks.clone();
+    city.kits = journal.kits.clone();
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
@@ -1312,7 +1317,7 @@ fn autosave(
                 .ok_or_else(|| invalid("battle does not match campaign assignment"))
         })
         .transpose();
-    let read = slot.journal.bookmarks == city.bookmarks;
+    let read = slot.journal.bookmarks == city.bookmarks && slot.journal.kits == city.kits;
     if dispatch.is_ok() && read && slot.last == Some(revision) && slot.error.is_none() {
         return;
     }
@@ -1322,6 +1327,7 @@ fn autosave(
             .unwrap_or_default();
         slot.journal.active = active.map(Attempt::capture);
         slot.journal.bookmarks = city.bookmarks.clone();
+        slot.journal.kits = city.kits.clone();
         let data = serde_json::to_vec(&slot.journal)?;
         replace(&slot.path, &data)
     });

@@ -1040,7 +1040,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
 }
 
@@ -1087,7 +1087,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
 }
 
@@ -1130,7 +1130,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     for _ in 0..2 {
         let game = load();
         assert_eq!(city(&game).campaign.mission(), Some(plan));
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     assert!(city(&load()).campaign.mission().unwrap().salvage);
@@ -1176,7 +1176,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let state = game.world().resource::<BattleSim>().state();
         assert_eq!(state_hash(state), packed);
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     let game = load();
@@ -1236,7 +1236,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
         let state = game.world().resource::<BattleSim>().state();
         assert_eq!(state_hash(state), sturdy);
         assert!(!state.grid().collapses());
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     let game = load();
@@ -1312,7 +1312,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
-        assert_eq!(read()["version"], 53);
+        assert_eq!(read()["version"], 56);
     }
 }
 
@@ -1514,7 +1514,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 53);
+    assert_eq!(json["version"], 56);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1776,7 +1776,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 53);
+        assert_eq!(journal["version"], 56);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -2647,7 +2647,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 53);
+    assert_eq!(json["version"], 56);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2729,7 +2729,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 53);
+        assert_eq!(journal["version"], 56);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();
@@ -2831,4 +2831,123 @@ fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
     tap(&mut app, KeyCode::Escape);
     assert!(shows(&mut app, "Restoration ledger"));
     assert_eq!(city(&app).campaign, before);
+}
+
+#[test]
+fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
+    use bevy::input::{
+        ButtonState,
+        keyboard::{Key, KeyboardInput},
+    };
+    use sim::equipment::{Armour, Loadout};
+    fn enter(game: &mut App, key: Key, text: Option<&str>) {
+        // The letters are also shortcuts: B is headquarters and M is the mail.
+        game.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyB);
+        game.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::KeyB,
+            logical_key: key,
+            state: ButtonState::Pressed,
+            text: text.map(Into::into),
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        });
+        game.update();
+        let mut keys = game.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game
+    };
+    let worn = |game: &App, i: usize| city(game).campaign.roster().members()[i].loadout;
+    let names = |game: &App| -> Vec<_> {
+        let kits = city(game).kits.iter();
+        kits.map(|kit| kit.name.clone()).collect()
+    };
+    let mut game = load();
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    // The first agent in plate, then the kits, where the only row saves a new one.
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+        KeyCode::KeyK,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    let plate = Loadout {
+        armour: Armour::Plate,
+        ..Loadout::default()
+    };
+    assert_eq!(worn(&game, 0), plate);
+    for letter in ["B", "o", "m", "b", "s"] {
+        enter(&mut game, Key::Character(letter.into()), Some(letter));
+    }
+    enter(&mut game, Key::Backspace, None);
+    enter(&mut game, Key::Enter, Some("\r"));
+    assert_eq!(names(&game), ["Bomb"]);
+
+    // The only plate is out, so the second agent gets nothing until the first gives it up.
+    let mut game = load();
+    assert_eq!(names(&game), ["Bomb"]);
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::KeyK,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(worn(&game, 1), Loadout::default());
+    for key in [
+        KeyCode::Escape,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowLeft,
+        KeyCode::Enter,
+        KeyCode::KeyK,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(worn(&game, 0).armour, Armour::Vest);
+    assert_eq!(worn(&game, 1), plate);
+
+    // Delete asks once more, and moving away forgets the question.
+    let mut game = load();
+    assert_eq!(worn(&game, 1), plate);
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::KeyK,
+        KeyCode::KeyX,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowUp,
+        KeyCode::KeyX,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(names(&game), ["Bomb"]);
+    tap(&mut game, KeyCode::KeyX);
+    assert!(names(&game).is_empty());
+    assert!(city(&load()).kits.is_empty());
 }
