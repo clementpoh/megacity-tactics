@@ -171,6 +171,7 @@ fn aim_line(
                         Obstruction::Corner(a, b) => ("Sealed corner", vec![a, b]),
                         Obstruction::Deck(p) => ("Floor crossing", vec![p]),
                         Obstruction::Steam(p) => ("Steam", vec![p]),
+                        Obstruction::Smoke(p) => ("Smoke", vec![p]),
                         Obstruction::OutsideMap => ("Map edge", vec![]),
                     };
                     if !cells.is_empty() && cells.iter().all(|p| memory.visible.contains(p)) {
@@ -791,6 +792,15 @@ fn aftermath(
     // Only an explosion aims at a floor, and one can blow away what is already rubble.
     let floor = grid.breaks_through(at);
     if part.hp > damage || (part.kind == PartKind::Rubble && !floor) {
+        let gas = part
+            .embedded
+            .is_some_and(|e| matches!(e.system, GasLine | GasTank));
+        if gas && part.hp > damage && grid.spills() && !grid.switched(at) {
+            text.push_str(&format!(
+                "\nLeaks gas for {} rounds · any flame sets it off",
+                sim::grid::GAS_LEAK_ROUNDS
+            ));
+        }
         return;
     }
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
@@ -829,6 +839,8 @@ fn aftermath(
                     GasTank => "blast",
                     GasLine => "fire",
                     PowerConduit => "power discharge",
+                    OilLine | OilBarrel => "oil spill",
+                    Sprinkler => "foam",
                 });
             }
         }

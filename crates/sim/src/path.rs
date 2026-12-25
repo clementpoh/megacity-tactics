@@ -6,7 +6,7 @@
 //! - A step goes to one of the eight neighbours on the same level (ADR 0011), or straight
 //!   up from stairs to the cell above, or straight down onto stairs from the cell above.
 //! - Costs are in quarter-points, the battle's unit (ADR 0011): a straight step is 4, a
-//!   diagonal 6, and a step onto rubble costs double (ADR 0007): 8 straight, 12 diagonal. A diagonal is refused when both
+//!   diagonal 6, and a step onto rubble or oil costs double (ADR 0007, 0010): 8 straight, 12 diagonal. A diagonal is refused when both
 //!   cells beside it are walls, the same corner rule the battle uses.
 //!
 //! The search is A* with a Manhattan heuristic, which never overestimates because every
@@ -16,7 +16,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
-use crate::grid::{GridPos, PartKind, TileGrid};
+use crate::grid::{GridPos, OIL_FACTOR, PartKind, Surface, TileGrid};
 
 /// Cost of a straight step, in quarter-points (ADR 0011): 1 AP.
 pub const STEP_COST: u32 = 4;
@@ -51,9 +51,17 @@ pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
     }
     let kind = grid.get(p)?.kind;
     match kind {
-        PartKind::Floor | PartKind::Stairs => Some(STEP_COST),
+        PartKind::Floor | PartKind::Stairs => Some(STEP_COST * slick(grid, p)),
         PartKind::Rubble => Some(STEP_COST * RUBBLE_FACTOR),
         PartKind::Wall | PartKind::Prop => None,
+    }
+}
+
+/// Oil is as slow as rubble, and no slower on top of it.
+fn slick(grid: &TileGrid, p: GridPos) -> u32 {
+    match grid.surface(p) {
+        Some(Surface::Oil | Surface::BurningOil { .. }) => OIL_FACTOR,
+        _ => 1,
     }
 }
 
@@ -92,7 +100,7 @@ pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
     }
     let factor = match grid.get(to)?.kind {
         PartKind::Rubble => RUBBLE_FACTOR,
-        PartKind::Floor | PartKind::Stairs => 1,
+        PartKind::Floor | PartKind::Stairs => slick(grid, to),
         PartKind::Wall | PartKind::Prop => return None,
     };
     Some(base * factor)

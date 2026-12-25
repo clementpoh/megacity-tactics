@@ -20,7 +20,7 @@
 //! Visibility is symmetric by construction: the line is always traced from the lower
 //! of the two positions, so `a` sees `b` exactly when `b` sees `a`.
 
-use crate::grid::{Cloud, GridPos, PartKind, TileGrid};
+use crate::grid::{Cloud, GridPos, PartKind, Surface, TileGrid};
 
 /// Sub-cell units per cell edge, and per level of height.
 pub const CELL: i64 = 12;
@@ -36,6 +36,8 @@ pub enum Obstruction {
     Corner(GridPos, GridPos),
     Deck(GridPos),
     Steam(GridPos),
+    /// The smoke over burning oil (ADR 0010).
+    Smoke(GridPos),
 }
 
 /// Whether a unit at `from` can see a unit at `to`. False if either is off the map.
@@ -49,7 +51,7 @@ pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruct
     trace_through(grid, from, to, false)
 }
 
-/// The path of a bullet: like `trace`, but steam hides a target without stopping a shot.
+/// The path of a bullet: like `trace`, but steam and smoke hide a target without stopping a shot.
 pub fn trace_shot(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
     trace_through(grid, from, to, true)
 }
@@ -58,20 +60,20 @@ fn trace_through(
     grid: &TileGrid,
     from: GridPos,
     to: GridPos,
-    ignore_steam: bool,
+    ignore_haze: bool,
 ) -> Result<(), Obstruction> {
-    let clear = ignore_steam
+    let clear = ignore_haze
         || (from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1);
-    if !clear && has_steam(grid, from) {
-        return Err(Obstruction::Steam(from));
+    if let Some(haze) = haze(grid, from).filter(|_| !clear) {
+        return Err(haze);
     }
     walk(grid, from, to, |at| {
         if at != to && (grid.screened(at) || grid.get(at).is_some_and(|p| p.kind == PartKind::Wall))
         {
             return Err(Obstruction::Wall(at));
         }
-        if !clear && has_steam(grid, at) {
-            return Err(Obstruction::Steam(at));
+        if let Some(haze) = haze(grid, at).filter(|_| !clear) {
+            return Err(haze);
         }
         Ok(())
     })
@@ -147,8 +149,15 @@ fn check_crossing(grid: &TileGrid, prev: Point, next: Point) -> Result<(), Obstr
     Ok(())
 }
 
-fn has_steam(grid: &TileGrid, p: GridPos) -> bool {
-    matches!(grid.cloud(p), Some(Cloud::Steam { .. }))
+/// What hides a cell from everyone who is not beside it.
+fn haze(grid: &TileGrid, p: GridPos) -> Option<Obstruction> {
+    if matches!(grid.cloud(p), Some(Cloud::Steam { .. })) {
+        Some(Obstruction::Steam(p))
+    } else if matches!(grid.surface(p), Some(Surface::BurningOil { .. })) {
+        Some(Obstruction::Smoke(p))
+    } else {
+        None
+    }
 }
 
 fn grid_pos(cell: Point) -> Option<GridPos> {

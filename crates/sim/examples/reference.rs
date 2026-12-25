@@ -98,6 +98,9 @@ fn name(card: Card) -> &'static str {
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
         Card::Steam => "Steam",
+        Card::Oil => "Oil",
+        Card::Foam => "Foam",
+        Card::Gas => "Leaking gas",
     }
 }
 
@@ -223,6 +226,17 @@ fn words(fact: Fact) -> (&'static str, String) {
             "Turns the whole connected pool into live water".into(),
         ),
         Fact::BoilsToSteam => ("Fire", "Boils it to steam".into()),
+        Fact::StepFactor(n) => ("Steps onto it", format!("{n}× AP")),
+        Fact::LightsAllAtOnce => ("Fire or a spark", "Lights every joined cell at once".into()),
+        Fact::BurnsFor(rounds) => ("Once lit", format!("Burns for {}", count(rounds, "round"))),
+        Fact::WaterLeavesItBurning => ("Water", "Does not put it out. Foam does".into()),
+        Fact::PutsOutFire => ("Fire and oil", "Smothers both, without steam".into()),
+        Fact::CoversLiveWater => ("Live water", "Safe to cross where foam covers it".into()),
+        Fact::FlashDamage(n) => ("When lit", format!("{n} damage to everyone in the cloud")),
+        Fact::HangsAfterLeak(rounds) => (
+            "After the leak stops",
+            format!("Hangs for {}", count(rounds, "round")),
+        ),
         Fact::Lasts(rounds) => ("Lasts", count(rounds, "round")),
         Fact::KnocksDown { turns } => (
             "Anyone in it",
@@ -237,6 +251,7 @@ fn words(fact: Fact) -> (&'static str, String) {
             format!("{damage} damage a round"),
         ),
         Fact::BlocksSight => ("Sight", "Blocked".into()),
+        Fact::SmokeBlocksSight => ("Sight", "Blocked by its smoke while it burns".into()),
     }
 }
 

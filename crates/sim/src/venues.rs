@@ -437,9 +437,10 @@ impl Location {
         };
         for (x, system) in [7, 8, 16].into_iter().zip(services) {
             let (utility, value) = match system {
-                WaterMain | WaterTank => (WATER_MONOPOLY, 200),
+                WaterMain | WaterTank | Sprinkler => (WATER_MONOPOLY, 200),
                 PowerConduit => (POWER_UTILITY, 150),
                 GasLine | GasTank => (POWER_UTILITY, 120),
+                OilLine | OilBarrel => (crate::sites::CAISSON, 100),
             };
             grid.place(
                 pos(x, 4),

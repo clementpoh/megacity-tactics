@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 52;
+const VERSION: u8 = 53;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).

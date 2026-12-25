@@ -16,6 +16,8 @@ pub(crate) enum Utility {
     Water,
     Power,
     Gas,
+    Oil,
+    Foam,
 }
 
 impl From<EmbeddedSystem> for Utility {
@@ -24,6 +26,8 @@ impl From<EmbeddedSystem> for Utility {
             EmbeddedSystem::WaterMain | EmbeddedSystem::WaterTank => Self::Water,
             EmbeddedSystem::PowerConduit => Self::Power,
             EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => Self::Gas,
+            EmbeddedSystem::OilLine | EmbeddedSystem::OilBarrel => Self::Oil,
+            EmbeddedSystem::Sprinkler => Self::Foam,
         }
     }
 }
@@ -73,7 +77,7 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 44] = [
+    pub(crate) const ALL: [Self; 48] = [
         Self::Paving,
         Self::PavingFlower,
         Self::PavingPetal,
@@ -115,9 +119,13 @@ impl Scenery {
         Self::Utility(Utility::Water),
         Self::Utility(Utility::Power),
         Self::Utility(Utility::Gas),
+        Self::Utility(Utility::Oil),
+        Self::Utility(Utility::Foam),
         Self::BrokenUtility(Utility::Water),
         Self::BrokenUtility(Utility::Power),
         Self::BrokenUtility(Utility::Gas),
+        Self::BrokenUtility(Utility::Oil),
+        Self::BrokenUtility(Utility::Foam),
     ];
 
     pub(crate) fn for_cell(look: Look, pos: GridPos, blueprint: &TileGrid) -> Option<Self> {
@@ -133,6 +141,8 @@ impl Scenery {
             Shade::WaterMain => Self::Utility(Utility::Water),
             Shade::PowerConduit => Self::Utility(Utility::Power),
             Shade::GasLine => Self::Utility(Utility::Gas),
+            Shade::OilLine => Self::Utility(Utility::Oil),
+            Shade::Sprinkler => Self::Utility(Utility::Foam),
             Shade::Rubble => original
                 .and_then(|part| part.embedded)
                 .map_or(Self::Rubble, |embedded| {
@@ -384,6 +394,10 @@ impl Scenery {
             Self::Utility(Utility::Water) => "water-main",
             Self::Utility(Utility::Power) => "power-conduit",
             Self::Utility(Utility::Gas) => "gas-line",
+            Self::Utility(Utility::Oil) => "oil-line",
+            Self::Utility(Utility::Foam) => "sprinkler",
+            Self::BrokenUtility(Utility::Oil) => "broken-oil-line",
+            Self::BrokenUtility(Utility::Foam) => "broken-sprinkler",
             Self::BrokenUtility(Utility::Water) => "broken-water-main",
             Self::BrokenUtility(Utility::Power) => "broken-power-conduit",
             Self::BrokenUtility(Utility::Gas) => "broken-gas-line",
@@ -395,6 +409,10 @@ impl Scenery {
         match self {
             StallTeal => Stall,
             WoodWall => Wall,
+            Utility(self::Utility::Oil) => Utility(self::Utility::Gas),
+            Utility(self::Utility::Foam) => Utility(self::Utility::Water),
+            BrokenUtility(self::Utility::Oil) => BrokenUtility(self::Utility::Gas),
+            BrokenUtility(self::Utility::Foam) => BrokenUtility(self::Utility::Water),
             PavingFlower | PavingPetal | PavingArc | PavingStripe | PavingJunction => Paving,
             _ => self,
         }

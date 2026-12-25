@@ -69,6 +69,8 @@ impl TileGrid {
 
     /// Put back the hit points and solid floors of a map from before this rule.
     pub(crate) fn forget_collapse(&mut self) {
+        // Every map from before this rule is older than spills too.
+        self.forget_spills();
         self.terrain.collapses = false;
         for (p, (material, hp)) in std::mem::take(&mut self.terrain.before) {
             let device = self.device(p);
@@ -183,6 +185,7 @@ impl TileGrid {
         let part = self.cells[i].take()?;
         self.surfaces[i] = None;
         self.clouds[i] = None;
+        self.terrain.leaks.remove(&p);
         self.terrain.rails.retain(|&(from, _), _| from != p);
         for q in neighbours_on_level(p) {
             if self.get(q).is_some() {
@@ -226,6 +229,7 @@ impl TileGrid {
                 self.release(to, line.system, &mut out);
             }
         }
+        self.settle(&mut out);
         out
     }
 

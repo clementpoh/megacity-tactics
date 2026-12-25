@@ -1,6 +1,6 @@
 # 0026: Gas and water tanks, and how every explosion works (provisional)
 
-- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end). Amended 2026-12-17 with oil tanks, barrels for every fluid, and gas leaks, for after the prototype (proposed; see "Amendment" at the end).
+- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end). Amended 2026-12-17 with oil tanks, barrels for every fluid, and gas leaks (gas barrels, oil barrels and leaks are built; see "Built" at the end).
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -118,7 +118,7 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 
 Clement agreed all five recommended picks: blast spreads like a flood and walls shield, full chains within the command, a two-round cook-off, rooftop water stays on its level, tanks are half cover. He also asked that the same rules apply to every explosion, so the blast is now one shared rule with a profile per source. The record stays proposed until Clement merges it.
 
-## Amendment (2026-12-17): oil tanks, barrels and leaks (proposed, after the prototype)
+## Amendment (2026-12-17): oil tanks, barrels and leaks
 
 Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. The [interactive terrain amendment](0036-interactive-terrain-forced-movement-and-falling.md) implements the gas barrel and its radius 1 blast. Only blasts of radius 2 or greater cause knockback. The other containers and leaks remain proposals.
 
@@ -156,7 +156,7 @@ A barrel is one step smaller than its tank and breaks in one hit from a knife or
 
 **Movable barrels.** A shove can move a gas barrel across the floor or over an open edge. Carrying and throwing remain open.
 
-**Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage: fire, a fiery blast, or a fiery attack. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an incendiary round bursting one, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
+**Consequences.** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage: fire, a fiery blast, or a fiery attack. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an incendiary round bursting one, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
 
 ## Proposed amendment (2026-12-17)
 
@@ -173,3 +173,9 @@ Built in `sim::grid` (`GasTank`, `WaterTank`, `TANK_HP`, `TANK_FLOOD_RADIUS`, `B
 - **Civilians in the blast**, including press and unturned Windows, collapse at zero HP. Another impact while down is fatal. The results screen counts each person once at the highest severity.
 - **Scrutiny.** A tank is a burst system (+2), and a blast sets that round’s noise total to 2, including any earlier gunfire.
 - **Drawing.** Until tanks have their own model, the view draws them with their utility's shade (gas or water).
+
+## Built: oil barrels and gas leaks (2026-12-25)
+
+Clement approved building the 2026-12-17 amendment on 2026-12-25. Gas leaks and oil barrels follow it as written. An oil barrel can be shoved like a gas barrel and spills where it breaks. [ADR 0010](0010-surfaces.md#built-oil-foam-and-gas-leaks-2026-12-25) lists the choices about the surfaces.
+
+**Left out for now:** oil tanks and water barrels, because the maps have no use for them yet, and the `fiery` tag on weapons, because no weapon carries incendiary rounds. Until then a barrel bursts only when fire or a blast that lights fire breaks it.

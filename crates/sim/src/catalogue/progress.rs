@@ -18,7 +18,14 @@ impl Card {
             Self::Bulwark | Self::Vatborn => RARE_EXPERIENCE,
             Self::Silt | Self::Window | Self::Stoker => EXPERIENCE,
             // Issued cards have nothing left to learn.
-            Self::Carbine | Self::Water | Self::LiveWater | Self::Fire | Self::Steam => 0,
+            Self::Carbine
+            | Self::Water
+            | Self::LiveWater
+            | Self::Fire
+            | Self::Steam
+            | Self::Oil
+            | Self::Foam
+            | Self::Gas => 0,
         }
     }
 }
