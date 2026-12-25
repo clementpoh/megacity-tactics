@@ -1518,7 +1518,7 @@ fn fled_line(state: &SimState) -> Option<String> {
 /// Tells the player that a burst main they may not have seen is not theirs to pay for, though
 /// the noise still draws scrutiny (ADR 0053).
 fn sabotage_line(state: &SimState) -> Option<String> {
-    (!state.sabotage().is_empty()).then(|| "Main sabotaged · not our bill".to_owned())
+    (!state.sabotage().is_empty()).then(|| "Damage by the other side · not our bill".to_owned())
 }
 
 /// People harmed so far, for the mission panel. Harm the squad meant costs the most, so it is
@@ -1548,13 +1548,16 @@ fn harm_line(state: &SimState, report: &MissionReport) -> Option<String> {
 }
 
 /// When a placed charge goes off, in the turn order the player sees.
-fn charge_line(battle: &Battle, placer: UnitId, round: u32) -> String {
-    let who = field_name(battle, placer);
-    let when = if round < battle.round_number() {
+fn charge_line(battle: &Battle, charge: &sim::battle::Charge) -> String {
+    let when = if charge.round < battle.round_number() {
         "this round"
     } else {
         "next round"
     };
+    if charge.theirs {
+        return format!("Enemy charge · get clear · goes off {when}");
+    }
+    let who = field_name(battle, charge.placer);
     format!("Charge · {when}, {who}'s turn")
 }
 
@@ -1957,7 +1960,7 @@ struct ReachCache {
     supports: streetcraft::SupportCache,
 }
 
-/// Where the squad's charges will reach, worked out once for each change to the battle.
+/// Where the charges will reach, worked out once for each change to the battle.
 #[derive(Default)]
 struct ChargeCache {
     revision: Option<(u64, u64)>,
@@ -1992,7 +1995,7 @@ fn draw_highlights(
     {
         targeting::brackets(&mut paint.marks, storey, at, hud::MINT);
     }
-    // The squad set every charge, so it knows where they are.
+    // The squad set most of them, and heard anyone else's being fixed (ADR 0053).
     for charge in battle.charges() {
         if view.as_ref().is_none_or(|v| v.0.shows(charge.at.z)) && !cut.hides(charge.at) {
             targeting::brackets(&mut paint.marks, storey, charge.at, CHARGE);
@@ -3750,7 +3753,7 @@ mod tests {
     }
 
     #[test]
-    fn the_mission_panel_counts_harm_and_says_when_a_charge_blows() {
+    fn the_mission_panel_counts_harm() {
         use sim::battle::Unit;
         use sim::grid::TileGridBuilder;
         let grid = || {
@@ -3794,12 +3797,79 @@ mod tests {
             harm.contains("1 by our hand") && !harm.contains("dead"),
             "{harm}"
         );
+    }
 
-        let battle = sim.battle().unwrap();
-        let now = battle.round_number();
-        let blows = |round| charge_line(battle, UnitId(1), round);
-        assert!(blows(now).contains("next round"));
-        assert!(blows(now - 1).contains("this round"));
+    #[test]
+    fn an_enemy_charge_is_announced_even_out_of_sight() {
+        use sim::battle::Unit;
+        use sim::grid::{MapPart, Material, TileGridBuilder};
+        let at = |x, y| GridPos { x, y, z: 0 };
+        let mut map = TileGridBuilder::new(9, 7, 1);
+        for (x, y) in (0..9).flat_map(|x| (0..7).map(move |y| (x, y))) {
+            let kind = if x == 5 && (1..6).contains(&y) {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            let part = MapPart {
+                kind,
+                material: Material::Concrete,
+                owner: Some(sim::grid::FactionId(1)),
+                value: 10,
+                hp: 8,
+                embedded: None,
+            };
+            map.place(at(x, y), part);
+        }
+        let units = vec![
+            Unit::new(UnitId(1), Side::Squad, at(4, 3), 10, 1),
+            Unit::new(UnitId(8), Side::Enemy, at(6, 3), 8, 9),
+            // Someone who can see the agent, and tells the first.
+            Unit::with_facing(
+                UnitId(9),
+                Side::Enemy,
+                at(4, 0),
+                8,
+                8,
+                sim::fog::Facing::All,
+            )
+            .with_weapon(sim::ranged::PISTOL),
+        ];
+        let battle = Battle::new(units)
+            .with_crew(sim::crews::Crew::OldGarrison)
+            .with_charge();
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 1, battle, 0));
+        assert!(!crate::battle_input::squad_sees(
+            sim.state().grid(),
+            sim.battle().unwrap(),
+            at(6, 3)
+        ));
+        let turn = |sim: &mut BattleSim| {
+            for order in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+                sim.send(order);
+                assert_eq!(sim.refusal(), None);
+            }
+        };
+        turn(&mut sim);
+        let b = sim.battle().unwrap();
+        let line = charge_line(b, &b.charges()[0]);
+        assert_eq!(line, "Enemy charge · get clear · goes off next round");
+        let log =
+            |sim: &BattleSim, text: &str| sim.combat_log().all().iter().any(|l| l.contains(text));
+        assert!(log(&sim, "placed a charge"));
+        turn(&mut sim);
+        sim.send(Command::Move {
+            unit: UnitId(1),
+            to: at(3, 3),
+        });
+        sim.send(Command::EndTurn);
+        assert!(sim.battle().unwrap().charges().is_empty());
+        assert!(log(&sim, "Breaching charge went off"));
+        assert_eq!(
+            sabotage_line(sim.state()).as_deref(),
+            Some("Damage by the other side · not our bill")
+        );
+        assert!(sim.state().collateral().is_empty());
     }
 
     #[test]

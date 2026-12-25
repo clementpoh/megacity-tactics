@@ -48,7 +48,8 @@ impl Unit {
         let Some(kit) = self.loadout else {
             let gun = self.weapon.and_then(Item::of_weapon).map(|gun| (gun, 0));
             let suit = (self.armour > 0).then_some((Item::Armour(self.worn), self.armour));
-            return gun.into_iter().chain(suit).collect();
+            let belt = self.belt().map(|item| (Item::Belt(Pouch::First, item), 0));
+            return gun.into_iter().chain(suit).chain(belt).collect();
         };
         let carried = Loadout {
             belt: self.belt,

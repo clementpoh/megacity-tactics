@@ -83,7 +83,9 @@ python3 scripts/test_summarize_campaign.py
 | `pre-collapse` | Keep sturdy furniture and glass, and raised floors that never fall ([ADR 0055](../../decisions/0055-collapse-and-easy-breaking.md)). The other `pre-` variants do the same. |
 | `pre-spread` | Start every squad in the old packed block instead of [spaced pairs](../soldiers.md#deployment-size). The other `pre-` variants do the same. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
-| `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. Only `old-garrison` still fights like an ordinary patrol. |
+| `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. Compare each with `ordinary`. |
+| `ordinary` | Every patrol that belongs to a group comes from the Old Garrison without its charge, which fights like anyone did before the groups. Until 2026-12-25 `old-garrison` meant this. |
+| `pre-breach` | As `team`, with no charge for the Old Garrison. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |
 | `pre-guns` | Also keep the unarmed patrols and civilians who never hide. The other `pre-` variants below do the same, and so does `pre-escape`. |

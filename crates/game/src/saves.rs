@@ -22,9 +22,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 61;
+pub const VERSION: u8 = 62;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
 const MARKET: u8 = 60;
+/// The first version whose Old Garrison brings a breaching charge.
+const BREACH: u8 = 62;
 /// First version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 59;
 /// First version in which the Ferrymen come for a crate (ADR 0053).
@@ -131,6 +133,9 @@ struct Attempt {
     /// Whether the Ferrymen came for a crate. Since v58.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     goods: bool,
+    /// Whether the Old Garrison brought a breaching charge. Since v62.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    breach: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -174,6 +179,7 @@ impl Attempt {
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
+            breach: plan.breach,
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -224,6 +230,9 @@ impl Attempt {
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
+        }
+        if self.breach && (version < BREACH || !self.named) {
+            return Err(invalid("inconsistent charge rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -338,11 +347,19 @@ impl Attempt {
                 .recall_goods()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.breach {
+            plan
+        } else {
+            city.campaign
+                .recall_breach()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
+            || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference

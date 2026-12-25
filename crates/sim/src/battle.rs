@@ -41,6 +41,7 @@ mod kneeling;
 mod patrol;
 pub mod raid;
 mod salvage;
+mod sapper;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
 mod spotting;
@@ -236,6 +237,8 @@ pub(crate) struct ActionEffects {
     pub(crate) amarant_loss: u32,
     pub(crate) isolated: Vec<crate::grid::Embedded>,
     pub(crate) damage: Vec<DamageOutcome>,
+    /// What a gunman's charge did, which is not the Bureau's bill (ADR 0053).
+    pub(crate) sabotage: Vec<DamageOutcome>,
     pub(crate) burning_rounds: u32,
     pub(crate) events: Vec<Event>,
     /// One command can span multiple rounds if units skip turns.

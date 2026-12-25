@@ -118,6 +118,11 @@ impl Crew {
         self == Self::Ferrymen
     }
 
+    /// Old soldiers bring one breaching charge.
+    pub fn breaches_walls(self) -> bool {
+        self == Self::OldGarrison
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
     pub fn hired(
         client: FactionId,

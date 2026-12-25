@@ -155,7 +155,7 @@ pub(super) fn walks(
         for to in crate::path::neighbours(grid, from) {
             if crate::path::corner_blocked(grid, from, to)
                 || !battle.grid_free(to)
-                || is_hazard(grid, me, to)
+                || is_hazard(grid, battle, me, to)
             {
                 continue;
             }

@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen, the Sumpers and the Ferrymen built, and the lender and the Ferrymen's market
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of all five groups built, and the lender and the Ferrymen's market
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -96,9 +96,20 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 
 - **Scarce guns and plate at 25 funds, to anyone.** It is the way round a maker who refuses, at two thirds more than the maker's 15.
 - **It costs only money** (Claude's pick). A hidden price in standing or secrecy would make a safety net into a second penalty for having angered somebody.
+- **Restricted technology comes later.** Clement asked on 2026-12-25 to restrict some technology, then to let the Ferrymen have it after two or three weeks in scarce numbers. Not built. The [proposed details](../design/armed-groups.md#between-missions) are Claude's.
 - **Shown only when it is useful.** The card names the Ferrymen once the maker refuses, because until then the maker is always cheaper.
 - **The Bureau cannot sell to them yet.**
 - **Campaign journal 60** records what was bought from them.
+
+## Old Garrison built (2026-12-25)
+
+- **One of them sets a breaching charge on what an agent hides behind, and it goes off at the start of their next turn.** That is the behaviour in the agreed list, made exact. The full rules are in [Old Garrison](../design/armed-groups.md#old-garrison).
+- **The charge is the Bureau's own, with the same numbers.** A player who has used one already knows what it does. A gunman who dies drops it.
+- **The squad is always told where it is** (Claude's pick). A blast nobody could have known about would punish the player for using cover, which the rest of the game teaches.
+- **The patrol shares what it sees at any distance, for this only.** Together with a longer walk, and with waiting clear of the blast, that took the group from 13.5% of missions lost to 15.4%.
+- **What the charge breaks is not the Bureau's bill,** by the rule already made for the Sumpers. The whole chain it sets off counts, such as a gas main behind the wall.
+- **Hardest of the five at 15.4% of missions lost against 13.4%,** and no measurable change to the ordinary mix (6.5% with or without it).
+- **Campaign journal 62 and tactical recording 50.** The charge is part of the starting state, so an older save or recording plays on without one.
 
 ## Consequences
 
