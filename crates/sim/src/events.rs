@@ -82,6 +82,19 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
+    /// An enemy took hold of a member of the public and means to leave with them.
+    TookHold {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Whoever held the civilian at `at` can hold them no longer.
+    Freed {
+        at: GridPos,
+    },
+    /// An enemy left the map with the person they held.
+    TakenAway {
+        unit: UnitId,
+    },
     /// A unit stepped to `to`.
     Moved {
         unit: UnitId,

@@ -111,6 +111,7 @@ pub struct StandingChange {
     /// From damage to the faction's property; never positive.
     pub from_collateral: i32,
     pub from_deaths: i32,
+    pub from_missing: i32,
 }
 
 impl StandingChange {
@@ -118,6 +119,7 @@ impl StandingChange {
         self.from_outcome
             .saturating_add(self.from_collateral)
             .saturating_add(self.from_deaths)
+            .saturating_add(self.from_missing)
     }
 }
 
@@ -210,6 +212,8 @@ pub struct MissionReport {
     /// Surviving casualties. Counts are people, only costs are weighted.
     pub civilians_hurt: u32,
     pub civilians_dead: u32,
+    /// People a gang took away (ADR 0053). Missing, not dead.
+    pub civilians_taken: u32,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -298,6 +302,8 @@ impl MissionReport {
 }
 
 pub const STANDING_PER_DEATH: i32 = 1;
+/// What the host thinks of the Bureau for each person a gang walked off with.
+pub const STANDING_PER_MISSING: i32 = 1;
 const OLD_WITNESS_PRICE: u32 = 10;
 
 /// Build the report for a mission from its current state.
@@ -309,6 +315,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let mut evacuated = 0u32;
     let mut civilians_hurt = 0u32;
     let mut civilians_dead = 0u32;
+    let mut civilians_taken = 0u32;
     let mut weighted = 0u32;
     let mut teams = Vec::new();
     if let Some(battle) = state.battle() {
@@ -342,6 +349,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         }
         evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
         civilians_dead = u32::try_from(battle.crowd().dead().len()).unwrap_or(u32::MAX);
+        civilians_taken = u32::try_from(battle.missing()).unwrap_or(u32::MAX);
         civilians_hurt = u32::try_from(battle.crowd().hurt()).unwrap_or(u32::MAX);
     }
     let scrutiny = scrutiny::total(state);
@@ -381,10 +389,14 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         evacuated,
         civilians_hurt,
         civilians_dead,
+        civilians_taken,
         standing: StandingChange {
             from_deaths: i32::try_from(civilians_dead)
                 .unwrap_or(i32::MAX)
                 .saturating_mul(-STANDING_PER_DEATH),
+            from_missing: i32::try_from(civilians_taken)
+                .unwrap_or(i32::MAX)
+                .saturating_mul(-STANDING_PER_MISSING),
             ..standing_change(mission, outcome, damage)
         },
         scrutiny,
@@ -422,5 +434,6 @@ pub fn standing_change(
         from_outcome,
         from_collateral,
         from_deaths: 0,
+        from_missing: 0,
     }
 }

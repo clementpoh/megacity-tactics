@@ -256,7 +256,11 @@ impl Battle {
         unit: UnitId,
     ) -> Result<(), BattleError> {
         if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
-            return self.walk_out(g, e, unit);
+            return if self.held_by(unit).is_some() {
+                self.take_away(g, e, unit)
+            } else {
+                self.walk_out(g, e, unit)
+            };
         }
         let (from, _) = self.terrain_actor(unit, 0)?;
         if !self.extraction_enabled() || self.trial.is_some() || !g.is_exit(from) {

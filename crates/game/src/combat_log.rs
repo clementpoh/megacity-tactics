@@ -223,6 +223,9 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         ),
         Event::Killed { unit } => format!("{} is dead", tag(units, *unit)),
         Event::WalkedOut { unit } => format!("{} walked out", tag(units, *unit)),
+        Event::TookHold { unit, .. } => format!("{} took hold of a civilian", tag(units, *unit)),
+        Event::Freed { .. } => "Civilian breaks free".to_string(),
+        Event::TakenAway { unit } => format!("{} left with a civilian", tag(units, *unit)),
         Event::KnockedOut { unit } => format!(
             "{} knocked out · wakes in {} turns",
             tag(units, *unit),

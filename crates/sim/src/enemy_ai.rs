@@ -30,10 +30,13 @@
 //!    lost half its people (`guards`, ADR 0053).
 //! 9. A raider with nobody in sight goes after what the raid came for, and whoever has it
 //!    runs for the street (`battle/raid.rs`, ADR 0017).
-//! 10. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 10. A collector takes hold of the nearest member of the public, unless an
+//!     agent is beside it, and walks them to an exit (`collector`, ADR 0053).
+//! 11. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
+mod collector;
 mod guards;
 mod gunner;
 mod large;
@@ -115,6 +118,15 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             take(&mut work, &mut plan, Command::EndTurn);
         }
         return plan;
+    }
+
+    while let Some(order) = collector::next_order(grid, &work, me_id) {
+        if !take(&mut work, &mut plan, order) {
+            if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
+                take(&mut work, &mut plan, Command::EndTurn);
+            }
+            return plan;
+        }
     }
 
     // A committed swing cannot track a dodge or turn into a pursuit.

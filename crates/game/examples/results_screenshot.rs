@@ -80,6 +80,7 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
         injury_cost: 0,
         civilians_hurt: 0,
         civilians_dead: 0,
+        civilians_taken: 0,
         standing: standing_change(mission, Some(Outcome::SquadWon), 200),
         scrutiny: 7,
         heat_added: 7,

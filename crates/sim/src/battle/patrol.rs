@@ -139,12 +139,17 @@ impl Battle {
         if !self.walking_out(id) || !grid.is_exit(unit.pos) {
             return Err(BattleError::Unavailable);
         }
+        self.leave(id);
+        e.events.push(Event::WalkedOut { unit: id });
+        Ok(())
+    }
+
+    /// Off the map alive. Nobody saw anyone die.
+    pub(super) fn leave(&mut self, id: UnitId) {
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
         self.leads.remove(&id);
         self.walked_out.push(id);
-        e.events.push(Event::WalkedOut { unit: id });
-        Ok(())
     }
 
     /// Who hired the patrol and how well it is equipped. The player is not told who.
