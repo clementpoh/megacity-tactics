@@ -734,6 +734,21 @@ impl Article {
                     format!("Always at {} or better", signed(FRIENDLY)),
                 ),
                 (
+                    "Friends",
+                    format!(
+                        "At {} or better: {FRIEND_DISCOUNT}% off gear and rent, and an offer of their own",
+                        signed(FRIENDLY)
+                    ),
+                ),
+                (
+                    "Limit",
+                    format!(
+                        "Never above {} or below {}",
+                        signed(STANDING_LIMIT),
+                        signed(-STANDING_LIMIT)
+                    ),
+                ),
+                (
                     "Uninvited",
                     format!("Always at {} or worse", signed(HOSTILE)),
                 ),
