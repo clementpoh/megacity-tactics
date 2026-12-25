@@ -13,7 +13,8 @@ use sim::sites::Building;
 mod files;
 pub(crate) use files::difference as gear_difference;
 mod standing;
-pub use files::Bookmarks;
+pub use files::{Bookmarks, Kit};
+pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
 pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
@@ -149,6 +150,8 @@ pub(super) struct Selection {
     /// The equipment sheet, open over the squad or personnel page it came from.
     pub loadout: Option<SoldierId>,
     pub rack: Rack,
+    /// The saved kits, open beside the slots.
+    pub kits: Option<Desk>,
     pub screen: Screen,
 }
 
@@ -194,6 +197,13 @@ pub(super) enum Action {
     Buy(sim::equipment::Item),
     /// Buy it from the Ferrymen instead.
     Smuggle(sim::equipment::Item),
+    /// Open the saved kits.
+    Kits,
+    /// Give a saved kit to the agent on the sheet.
+    Kit(usize),
+    NameKit,
+    SaveKit,
+    DropKit,
     Roster,
     Directory,
     Rooms,
@@ -1230,14 +1240,25 @@ pub(super) fn point_at_card(
         .single()
         .ok()
         .and_then(Window::physical_cursor_position);
-    let item = cursor.and_then(|p| {
+    let under = cursor.and_then(|p| {
         cards.iter().find_map(|(node, transform, action)| {
-            let Action::Equip(item) = *action else {
-                return None;
-            };
-            node.contains_point(*transform, p).then_some(item)
+            let row = matches!(action, Action::Equip(_) | Action::Kit(_));
+            (row && node.contains_point(*transform, p)).then_some(*action)
         })
     });
+    if let Some(Action::Kit(at)) = under
+        && selection
+            .kits
+            .as_ref()
+            .is_some_and(|desk| desk.at != at && desk.naming.is_none())
+        && let Some(desk) = &mut selection.kits
+    {
+        desk.select(at);
+    }
+    let item = match under {
+        Some(Action::Equip(item)) => Some(item),
+        _ => None,
+    };
     if let Some(item) = item
         && selection.rack.card != Some(item)
     {
@@ -1581,7 +1602,13 @@ pub(super) fn show_city(
         return;
     }
     if let Some(id) = selection.loadout
-        && ui.loadout(&mut commands, &city, id, selection.rack)
+        && ui.loadout(
+            &mut commands,
+            &city,
+            id,
+            selection.rack,
+            selection.kits.as_ref(),
+        )
     {
         return;
     }

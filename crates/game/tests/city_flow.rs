@@ -2974,6 +2974,125 @@ fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
     assert_eq!(city(&app).campaign, before);
 }
 
+#[test]
+fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
+    use bevy::input::{
+        ButtonState,
+        keyboard::{Key, KeyboardInput},
+    };
+    use sim::equipment::{Armour, Loadout};
+    fn enter(game: &mut App, key: Key, text: Option<&str>) {
+        // The letters are also shortcuts: B is headquarters and M is the mail.
+        game.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyB);
+        game.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::KeyB,
+            logical_key: key,
+            state: ButtonState::Pressed,
+            text: text.map(Into::into),
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        });
+        game.update();
+        let mut keys = game.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game
+    };
+    let worn = |game: &App, i: usize| city(game).campaign.roster().members()[i].loadout;
+    let names = |game: &App| -> Vec<_> {
+        let kits = city(game).kits.iter();
+        kits.map(|kit| kit.name.clone()).collect()
+    };
+    let mut game = load();
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    // The first agent in plate, then the kits, where the only row saves a new one.
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+        KeyCode::KeyK,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    let plate = Loadout {
+        armour: Armour::Plate,
+        ..Loadout::default()
+    };
+    assert_eq!(worn(&game, 0), plate);
+    for letter in ["B", "o", "m", "b", "s"] {
+        enter(&mut game, Key::Character(letter.into()), Some(letter));
+    }
+    enter(&mut game, Key::Backspace, None);
+    enter(&mut game, Key::Enter, Some("\r"));
+    assert_eq!(names(&game), ["Bomb"]);
+
+    // The only plate is out, so the second agent gets nothing until the first gives it up.
+    let mut game = load();
+    assert_eq!(names(&game), ["Bomb"]);
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::KeyK,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(worn(&game, 1), Loadout::default());
+    for key in [
+        KeyCode::Escape,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowLeft,
+        KeyCode::Enter,
+        KeyCode::KeyK,
+        KeyCode::ArrowRight,
+        KeyCode::Enter,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(worn(&game, 0).armour, Armour::Vest);
+    assert_eq!(worn(&game, 1), plate);
+
+    // Delete asks once more, and moving away forgets the question.
+    let mut game = load();
+    assert_eq!(worn(&game, 1), plate);
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+        tap(&mut game, key);
+    }
+    for key in [
+        KeyCode::KeyE,
+        KeyCode::KeyK,
+        KeyCode::KeyX,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowUp,
+        KeyCode::KeyX,
+    ] {
+        tap(&mut game, key);
+    }
+    assert_eq!(names(&game), ["Bomb"]);
+    tap(&mut game, KeyCode::KeyX);
+    assert!(names(&game).is_empty());
+    assert!(city(&load()).kits.is_empty());
+}
+
 /// The Ferrymen of version 57 had no crate and fought like anyone else.
 #[test]
 fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
