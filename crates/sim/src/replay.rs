@@ -226,6 +226,11 @@ impl SimState {
             b.place_goods(&self.grid);
         }
     }
+    pub(crate) fn issue_charge(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.issue_charge();
+        }
+    }
     pub(crate) fn count_gear(&mut self) {
         if let Some(b) = &mut self.battle {
             b.count_gear();
@@ -640,7 +645,9 @@ pub(crate) fn apply_recording_effects(
                                 .or_default();
                             *loss = loss.saturating_add(effects.amarant_loss);
                         }
-                        for outcome in &effects.damage {
+                        let billed = effects.damage.iter().map(|o| (sabotage, o));
+                        let theirs = effects.sabotage.iter().map(|o| (true, o));
+                        for (sabotage, outcome) in billed.chain(theirs) {
                             tally(
                                 if sabotage {
                                     &mut state.sabotage

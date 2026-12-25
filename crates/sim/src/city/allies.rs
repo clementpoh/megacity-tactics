@@ -154,6 +154,25 @@ impl Favour {
         }
     }
 
+    /// A fixed name for saves.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::LiftInquiry => "lift-inquiry",
+            Self::Officers => "officers",
+            Self::GasLeak => "gas-leak",
+            Self::ShutWater => "shut-water",
+            Self::LendCrew => "lend-crew",
+            Self::PrivateWard => "private-ward",
+            Self::BuryStory => "bury-story",
+            Self::NameHidden => "name-hidden",
+            Self::SettleBill => "settle-bill",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.key() == key)
+    }
+
     pub fn of(faction: FactionId) -> Option<Self> {
         Self::ALL.into_iter().find(|f| f.giver() == faction)
     }
@@ -473,18 +492,19 @@ impl Campaign {
         self.end_alliance(owner, Parting::Raided);
     }
 
-    /// The squad has left for a case. Whoever wanted theirs first, or a rival left alone,
-    /// knows by now.
+    /// The requests that answering the case at `location` would break: someone wanted theirs
+    /// first, or wanted this one left alone.
+    pub fn crossed_by(&self, location: Location) -> impl Iterator<Item = Request> + '_ {
+        self.requests().filter(move |r| match r.errand {
+            Errand::TakeCase(wanted) => wanted != location,
+            Errand::LeaveCase { location: left, .. } => left == location,
+            _ => false,
+        })
+    }
+
+    /// The squad has left for a case.
     pub(super) fn dispatched_to(&mut self, location: Location) {
-        let broken: Vec<_> = self
-            .requests()
-            .filter(|r| match r.errand {
-                Errand::TakeCase(wanted) => wanted != location,
-                Errand::LeaveCase { location: left, .. } => left == location,
-                _ => false,
-            })
-            .map(|r| r.from)
-            .collect();
+        let broken: Vec<_> = self.crossed_by(location).map(|r| r.from).collect();
         for from in broken {
             self.settle_request(from, Some(Broken::Missed));
         }
@@ -828,7 +848,9 @@ mod tests {
             for rival in rivals(faction) {
                 assert!(rivals(rival).any(|f| f == faction));
             }
-            assert_eq!(Favour::of(faction).map(Favour::giver), Some(faction));
+            let favour = Favour::of(faction).unwrap();
+            assert_eq!(favour.giver(), faction);
+            assert_eq!(Favour::from_key(favour.key()), Some(favour));
         }
         assert_eq!(rivals(PAX).count(), 3);
     }

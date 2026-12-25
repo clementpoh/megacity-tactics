@@ -42,6 +42,7 @@ fn main() -> Result<(), String> {
                 salvage: false,
                 spread: false,
                 goods: false,
+                breach: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

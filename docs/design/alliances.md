@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Partly playable.** Discounts, licences, most friendly offers and the standing limit [are built](#what-you-can-play). Alliances, favours, secret technology and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play). Secret technology and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -19,12 +19,20 @@ What friends give today stays: they always invite you, forgive more damage and a
 
 ## What you can play
 
+- **The Factions page at HQ lists all nine.** It shows where you stand, what each gives, what they ask for and the favour you can call in. It opens from the directory, from the ledger once anyone asks for something, and from a request letter.
 - **A letter says when a faction becomes a friend,** what it gives, and when it cools again.
 - **Prices drop by themselves** on the equipment, research and outpost pages.
 - **Licences are on the Research page,** beside the project that would work out the same pattern.
 - **A licence is for making, not for understanding.** It doesn't count towards the [new technology](research.md#hybrid-15) that builds on a pattern. That still needs your own research.
 - **University help covers human projects and new technology,** the same work its annex speeds up. The two add together, down to one day.
 - **If a licence lapses, its gear leaves the stores** apart from what you bought or recovered. A letter says so.
+- **At most one faction a day offers an alliance,** starting with the one that thinks best of you. If there is nothing it could want that day, it tries again the next.
+- **The dispatch page warns you** when answering a case would break your word to someone, and lists what allies have arranged there.
+- **Some requests are settled by what you do,** such as which case you answer or where a report goes. Findings and captives are handed over from the Factions page.
+- **Two requests can lapse without blame.** A report can't be filed if no mission leaves testimony, and a faction that is no longer friendly drops its first request.
+- **An ally with nothing to ask for lets a favour go** after a week.
+- **Bury a story and Settle a bill wait** for the next report they can help with. The filing page already counts them.
+- **Favours for one case go with the squad.** They are lost if the case expires first. They can't be used on the story cases or in the Amarant breaches, which are set up by hand.
 - **The limit works both ways.** Raiding a faction already at −20 costs no more standing.
 
 The Wellspring and Panorama have no offer of their own yet. Theirs are [items for friends](gear-range.md#the-nine-for-friends-in-play): the gas canister and the spotter drone.
@@ -81,15 +89,15 @@ These are the rivalries already in [the faction web](factions.md#the-faction-web
 | --- | --- | --- | --- |
 | Senate | **University help.** Our own projects finish a day sooner, down to one day | **Lift an inquiry.** A closed ward reopens today | Master seal |
 | Pax Mutual | **Licences** for the suppressed pistol and cell carbine | **Send officers.** Two armed officers join one mission and hold an exit | Crowd stunner |
-| Wellspring Authority | **Gas canister** goes on sale (not built) | **Call a gas leak.** One building is empty of bystanders before you arrive | Daylight lamp |
+| Wellspring Authority | **Gas canister** goes on sale | **Call a gas leak.** One building is empty of bystanders before you arrive | Daylight lamp |
 | Watershed Conservancy | **Its sealed suit** goes on sale, at the friendly price of 12 | **Shut off the water.** No flooding or Silt in one ward for a week | Mains key |
 | Caisson Syndicate | **Licence** for plate | **Lend a crew.** The current room or dig is finished overnight | Keystone charge |
 | House Amarant | **Licence** for field stims | **Open the private ward.** All wounded agents are fit tomorrow | A Vatborn on loan |
-| Panorama | **Spotter drone** goes on sale (not built) | **Bury a story.** One report's witnesses cost no money and no secrecy | Stand-in projector |
+| Panorama | **Spotter drone** goes on sale | **Bury a story.** One report's witnesses cost no money and no secrecy | Stand-in projector |
 | Skyward | **Watchers' notes.** Creature studies cost half and add no lab exposure | **Name the hidden.** Every Window at one site is marked before you go in | The litany |
 | Founders' Reserve | **Licence** for the marksman rifle, through Greaves Ordnance | **Settle a bill.** It pays every damage claim from one mission | Garrison rifle |
 
-A gas leak never empties the people a mission is about, such as the patient in a rescue.
+A gas leak never empties the people a mission is about, such as the patient in a rescue. It can't be called on an evacuation, which would have nobody left to move.
 
 ## Secret technology
 
@@ -142,10 +150,10 @@ The policy that answers no cases never made a friend.
 
 - **Endings.** The [ending that blinds the city](narrative/story.md#endings) wants both Pax and the Senate on side, and they are rivals. That ending would need both to be friendly and neither to be allied.
 - **Older ideas.** [How relationships work](factions.md#how-relationships-work) says helping a faction pleases its allies and annoys its rivals every time. This design only does that at an alliance, so ordinary jobs stay simple.
-- **Pax officers.** Today's [outside teams](factions.md#independent-field-teams) guide civilians and don't fight for the Bureau. The favour needs new behaviour.
+- **Pax officers.** Other [outside teams](factions.md#independent-field-teams) guide civilians and don't fight for the Bureau. These two stand at an exit with carbines, shoot at enemies they can see and never leave their post.
 
 ## Order of building
 
-1. Discounts, licences, friendly offers and the +20 limit.
-2. Alliances, requests, favours and rivals.
+1. Discounts, licences, friendly offers and the +20 limit. Built.
+2. Alliances, requests, favours and rivals. Built.
 3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game: the crowd stunner, mains key and keystone charge.

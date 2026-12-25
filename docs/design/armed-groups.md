@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Enemy gear](enemies.md#enemy-gear) · [Captives](campaign.md#captives)
 
-**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours, the Tallymen and the Sumpers fight their own way, and [the lender](#a-respectable-front-evenhand-household-credit) does business. The other two behaviours and the market are not built. Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
+**Partly playable.** Patrols have names, patches and clothes, and keep their client secret. Quiet Hours, the Tallymen, the Sumpers, the Ferrymen and the Old Garrison act in their own way, [the lender](#a-respectable-front-evenhand-household-credit) does business, and [the Ferrymen sell guns](#between-missions). Clement agreed on 2026-12-24 to these five groups, to seeing the group but not its client, and to keeping them smaller than the nine factions. The same day he agreed that the Tallymen have a legitimate front. Everything marked *proposed* is Claude's suggestion. Names and numbers are placeholders. The reasoning is in [ADR 0053](../decisions/0053-armed-groups.md).
 
 The factions of Daymark do not send their own people to raid each other. They hire someone. These are the people they hire.
 
@@ -38,13 +38,13 @@ The factions of Daymark do not send their own people to raid each other. They hi
 
 ## In the field
 
-Every group except the Old Garrison has its own behaviour so far. The Old Garrison fights like an ordinary patrol, and its details here are proposed. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
+Every group has its own behaviour. Each group changes what the player has to protect. A group without its own behaviour is only a new name on the same gunman.
 
 - **Tallymen: stop the one who is leaving (built).** One of them takes hold of a civilian and walks to an exit at the slow pace of anyone [carrying a casualty](tactical.md#civilian-harm). Bring the collector down and the civilian is free. A civilian taken off the map is reported missing, not dead. Only this gang does it. Bureau agents never take civilians. [How it works](#tallymen).
 - **Sumpers: watch the floor (built).** One of them breaks a water main, and the ordinary [flooding rules](tactical.md) do the rest. Silt welcome the water, and a cut cable makes it deadly to everyone, the Sumpers included. [How it works](#sumpers).
 - **Ferrymen: they are not here for you (built).** They want one marked crate. They shoot only when someone is in the way, and leave once they have it. The player can let them go or take the crate first. Following it home is not built. [How it works](#ferrymen).
 - **Quiet Hours: make it expensive (built).** They hold their ground, never chase, and keep a shot for Guard. When half of them are down they walk out, and the way is open. A stun baton counts as well as a bullet. [How it works](#quiet-hours).
-- **Old Garrison: do not trust the wall.** One of them places a [breaching charge](equipment.md#what-you-can-play). It goes off at the start of their next turn, so the squad has a moment to move. They first appear on day 14, and bring one charge.
+- **Old Garrison: do not trust the wall (built).** One of them places a [breaching charge](equipment.md#what-you-can-play). It goes off at the start of their next turn, so the squad has a moment to move. They first appear on day 14, and bring one charge. [How it works](#old-garrison).
 
 **Still one gun on a patrol.** A second gunman in a trial raised late defeats from 6% to 34% ([results](playtests/campaign-results.md#better-equipped-patrols-on-2026-12-24)). A new behaviour is a difficulty increase too, so measure each one alone before adding the next.
 
@@ -73,7 +73,7 @@ Every group except the Old Garrison has its own behaviour so far. The Old Garris
 - **It takes several blows.** They use the ordinary attack on a wall, 2 AP a time, so you have a turn or so to step in. Stop them, or use the utility control to shut the line off. A line that is off holds nothing worth stealing, and they leave it alone.
 - **Then the floor floods** by the ordinary rules, 2 steps around the break. Civilians will not walk into water, so it can close a way out. A cut cable beside it knocks down everyone standing in it.
 - **You do not pay for it.** Whatever a gunman breaks on purpose is listed in the report as "Broken by the other side, not charged to us". It costs no standing and no compensation. If your own agent breaks the main, it is on your bill as before.
-- **People still notice.** A burst main adds 2 scrutiny whoever did it. The mission panel says "Main sabotaged · not our bill", even when nobody saw it.
+- **People still notice.** A burst main adds 2 scrutiny whoever did it. The mission panel says "Damage by the other side · not our bill", even when nobody saw it.
 - **A gunman's stray shots still count against you,** as they always have, and so does what a creature smashes. Changing that would be a separate decision.
 - **A raid is different.** On [an office raid](headquarters-raid.md) they leave the pipes alone.
 
@@ -94,6 +94,23 @@ Every group except the Old Garrison has its own behaviour so far. The Old Garris
 - **A raid is different.** On [an office raid](headquarters-raid.md) there is no crate.
 
 **They are by far the easiest group.** With Ferrymen on every patrol, the scripted squad lost 21 of 2,377 decided missions (0.9%), against 312 of 2,337 (13.4%) for the usual behaviour. The script never goes for the crate, and still ends up with it in 588 of those missions (25%), because it holds the field. A player who wants the 15 funds has to pick a fight, so should meet more trouble than the script does ([results](playtests/campaign-results.md#ferrymen-on-2026-12-25)).
+
+### Old Garrison
+
+**Playable.** Clement agreed on 2026-12-24 to one breaching charge that goes off at the start of its owner's next turn, from day 14. Everything else here is Claude's pick. To try it, run `cargo run -- --section patrol`.
+
+- **One of them has the charge.** It is the first member of the patrol without a gun. The hover text says so. A patrol where everyone has a gun, or everyone else has [turned](enemies.md), has no charge.
+- **It goes on whatever you are hiding behind.** They look for a wall or prop right beside an agent that the charge would break, up to 24 AP of walking away. An agent standing next to them comes first.
+- **They tell each other where you are.** If any of them can see an agent, the one with the charge knows, however far apart they are.
+- **You are always warned.** You hear it being fixed, even out of sight. The map marks the place and the tiles it reaches, and the mission panel says "Enemy charge · get clear".
+- **Then you have one turn.** It is the [same charge you can buy](equipment.md#what-you-can-play): 20 damage to what it is on, and 4 to anyone right beside it. Move one tile further off and you are safe, but the wall is gone and the rest of them can see in. It goes off even if you kill whoever set it.
+- **They keep out of their own blast** and wait for the bang before going through.
+- **They spare bystanders.** They never set one where it would catch a civilian standing there at the time.
+- **You do not pay for it,** just as with the [Sumpers](#sumpers). The noise still adds the ordinary 2 scrutiny of an explosion.
+- **Get to them first and the charge is yours.** Whoever has it drops it when they die, and it comes home with the rest of the [captured gear](equipment.md#what-you-can-play).
+- **A raid is different.** On [an office raid](headquarters-raid.md) they bring no charge.
+
+**They are the hardest group on average, but not by much.** With the Old Garrison on every patrol, the scripted squad lost 356 of 2,315 decided missions (15.4%), against 312 of 2,337 (13.4%) without the charge. That is about two standard errors, so it is probably real and could still be chance. The script never moves away from a charge, so a player who does should lose less to it ([results](playtests/campaign-results.md#old-garrison-on-2026-12-25)).
 
 ### Quiet Hours
 
@@ -186,7 +203,8 @@ Light on purpose. The numbers and details are Claude's picks.
 - **No standing meter.** Nine factions already make 36 pairs, and a tenth full faction would make 45. A group has its grudge, its usual client and at most one deal with the Bureau.
 - **The Ferrymen sell to you (built).** They stock the [scarce guns and plate](equipment.md#makers-and-sellers): the marksman rifle, the shotgun, the suppressed pistol and Caisson plate. Each costs 25 funds, against 15 from the maker. They never refuse, ask nothing about standing and give no friend's price. Nobody hears about it.
     - The maker is always cheaper, so an item's card only mentions them once its maker refuses you. The same key buys from whoever is selling.
-    - They do not carry gear that needs its maker afterwards, such as a cell carbine, or anything for the belt or back.
+    - **Restricted technology is not on sale yet.** Clement asked on 2026-12-25 to restrict some technology, and to let the Ferrymen have it after two or three weeks in scarce numbers. *Proposed:* from day 15, one item a week that a faction makes and may refuse to sell, a different one each week, at 50 funds. That covers friends-only items, the cell carbine, and things for the belt or back.
+    - **Some things they can never get:** technology developed from creatures and the Bureau's own inventions, because nobody else makes them. *Proposed.*
     - **Not built:** selling to them. Anything the Bureau sold could come back in enemy hands ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)).
 - **Damage follows the culprit (built for sabotage).** The Bureau does not pay for a main that the [Sumpers](#sumpers) break.
 - **A cover story.** The city already blames gangs for what it would rather not discuss. "It was the Sumpers" can explain a flooded floor that had something else in it.
@@ -207,10 +225,12 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 2. **Quiet Hours, Tallymen and Sumpers (built).** They play most differently from one another. Measure each alone.
 3. **Evenhand (built).**
 4. **Ferrymen and their market (built).**
-5. **Old Garrison.** Four of the five groups are now easier than an ordinary patrol or level with it, so this one has room to be hard.
+5. **Old Garrison (built).**
+6. **Restricted goods from the Ferrymen.** Agreed, not built.
 
 ## Open
 
+- Whether the Old Garrison should be harder. A second charge or a shorter fuse are the obvious ways.
 - Whether Ferrymen who can be ignored are a welcome rest or a wasted mission. If they are too easy, put the crate nearer the objective, or have them react from further away.
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
 - Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.

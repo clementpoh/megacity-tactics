@@ -130,6 +130,13 @@ impl Unit {
                 h.write_u64(self.pack_uses.into());
             }
         }
+        // Only a patrol that brings a charge has a belt without a loadout.
+        if self.loadout.is_none() && self.belt().next().is_some() {
+            h.write_u64(BELT_TAG);
+            for item in self.belt {
+                h.write_u64(item as u64);
+            }
+        }
         if self.worn != crate::equipment::Armour::None {
             h.write_u64(SUIT_TAG);
             h.write_u64(self.worn as u64);

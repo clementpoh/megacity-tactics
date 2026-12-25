@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sim::{
     city::{MissionPlan, PROTOTYPE_SEED},
     disclosure::{Filing, Route},
+    grid::FactionId,
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
@@ -22,11 +23,15 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 63;
+pub const VERSION: u8 = 65;
+/// First version with alliances (ADR 0057).
+const ALLIANCES: u8 = 65;
 /// First version with the items that each faction sells only to its friends (ADR 0058).
 const FRIENDS_RANGE: u8 = 63;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
 const MARKET: u8 = 60;
+/// The first version whose Old Garrison brings a breaching charge.
+const BREACH: u8 = 62;
 /// First version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 59;
 /// First version in which the Ferrymen come for a crate (ADR 0053).
@@ -133,6 +138,9 @@ struct Attempt {
     /// Whether the Ferrymen came for a crate. Since v58.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     goods: bool,
+    /// Whether the Old Garrison brought a breaching charge. Since v62.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    breach: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -176,6 +184,7 @@ impl Attempt {
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
+            breach: plan.breach,
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -226,6 +235,9 @@ impl Attempt {
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
+        }
+        if self.breach && (version < BREACH || !self.named) {
+            return Err(invalid("inconsistent charge rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -340,11 +352,19 @@ impl Attempt {
                 .recall_goods()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.breach {
+            plan
+        } else {
+            city.campaign
+                .recall_breach()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
+            || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
@@ -463,6 +483,39 @@ pub(crate) enum Deal {
     Settle(sim::city::LenderVerdict),
 }
 
+/// An order about an alliance (ADR 0057).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pact {
+    /// Hand over what a faction asked for.
+    Grant(FactionId),
+    Refuse(FactionId),
+    Leave(FactionId),
+    Favour(sim::city::Favour, Option<DistrictId>),
+}
+
+impl Pact {
+    pub fn carry_out(
+        self,
+        c: &mut sim::city::Campaign,
+    ) -> Result<Vec<sim::city::CityEvent>, sim::city::CityError> {
+        match self {
+            Self::Grant(faction) => c.grant_request(faction),
+            Self::Refuse(faction) => c.refuse_request(faction),
+            Self::Leave(faction) => c.leave_alliance(faction),
+            Self::Favour(favour, ward) => c.call_favour(favour, ward),
+        }
+    }
+}
+
+/// How a journal keeps a `Pact`.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Answer {
+    Grant,
+    Refuse,
+    Leave,
+}
+
 impl Deal {
     pub fn carry_out(self, c: &mut sim::city::Campaign) -> Result<(), sim::city::CityError> {
         match self {
@@ -525,6 +578,16 @@ enum Decision {
     Research(String),
     /// A maker's pattern used on licence, by its project's number.
     License(String),
+    /// What the Bureau said to a faction's request, or to an ally it leaves (ADR 0057).
+    Ally {
+        faction: u8,
+        answer: Answer,
+    },
+    /// A favour from an ally, by its key, and the ward it is for.
+    Favour {
+        favour: String,
+        ward: Option<u8>,
+    },
     /// A professional signed, by file number.
     Employ(u64),
     LetGo(u64),
@@ -602,6 +665,9 @@ struct Journal {
     /// The first day a raid can be planned, in a journal older than raids.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     raids_from: Option<u64>,
+    /// How many decisions were taken before anyone could be an ally.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pre_alliances: usize,
     /// How many decisions were taken before friendly factions gave better terms.
     #[serde(default, skip_serializing_if = "is_zero")]
     pre_friends: usize,
@@ -764,7 +830,19 @@ impl Journal {
         if self.pre_friends > 0 {
             city.campaign.preserve_pre_friends();
         }
+        if self.version < ALLIANCES {
+            self.pre_alliances = self.history.len();
+        }
+        if self.pre_alliances > self.history.len() {
+            return Err(invalid("invalid alliance boundary"));
+        }
+        if self.pre_alliances > 0 {
+            city.campaign.preserve_pre_alliances();
+        }
         for (n, action) in self.history.iter_mut().enumerate() {
+            if n > 0 && n == self.pre_alliances {
+                city.campaign.begin_alliances();
+            }
             if n > 0 && n == self.pre_friends {
                 city.campaign.begin_friendships();
             }
@@ -975,6 +1053,27 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Ally { faction, answer } => {
+                    let faction = FactionId(*faction);
+                    let pact = match answer {
+                        Answer::Grant => Pact::Grant(faction),
+                        Answer::Refuse => Pact::Refuse(faction),
+                        Answer::Leave => Pact::Leave(faction),
+                    };
+                    if self.version < ALLIANCES || city.agree(pact).is_err() {
+                        return Err(invalid("invalid answer to a faction"));
+                    }
+                    continue;
+                }
+                Decision::Favour { favour, ward } => {
+                    let pact = sim::city::Favour::from_key(favour)
+                        .filter(|_| self.version >= ALLIANCES)
+                        .map(|favour| Pact::Favour(favour, ward.map(DistrictId)));
+                    if !pact.is_some_and(|pact| city.agree(pact).is_ok()) {
+                        return Err(invalid("invalid favour"));
+                    }
+                    continue;
+                }
                 Decision::StandAside => {
                     let taken = city.campaign.stand_aside();
                     city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
@@ -1084,6 +1183,9 @@ impl Journal {
         if self.pre_friends == self.history.len() {
             city.campaign.begin_friendships();
         }
+        if self.pre_alliances == self.history.len() {
+            city.campaign.begin_alliances();
+        }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {
                 return Err(invalid("unfinished operation has a body decision"));
@@ -1156,6 +1258,18 @@ impl Slot {
     }
     pub fn stand_aside(&mut self) {
         self.journal.history.push(Decision::StandAside);
+    }
+    pub fn pact(&mut self, pact: Pact) {
+        let answer = |FactionId(faction), answer| Decision::Ally { faction, answer };
+        self.journal.history.push(match pact {
+            Pact::Grant(faction) => answer(faction, Answer::Grant),
+            Pact::Refuse(faction) => answer(faction, Answer::Refuse),
+            Pact::Leave(faction) => answer(faction, Answer::Leave),
+            Pact::Favour(favour, ward) => Decision::Favour {
+                favour: favour.key().into(),
+                ward: ward.map(|d| d.0),
+            },
+        });
     }
     pub fn deal(&mut self, deal: Deal) {
         self.journal
@@ -1284,6 +1398,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
         pre_friends: 0,
+        pre_alliances: 0,
         history: vec![],
         active: None,
         explored: Vec::new(),

@@ -1,0 +1,600 @@
+//! Where the Bureau stands with each faction (ADR 0057): what a friend gives, what they ask
+//! for, and the alliance and its favour. Their letters are here too.
+use super::captives::{changes, paired};
+use super::*;
+use crate::saves::Pact;
+use sim::city::{
+    ALLIED, ALLY_DISCOUNT, Aid, Broken, CityEvent, DRY_DAYS, Errand as Wish, FRIENDLY, Favour,
+    IGNORED_STANDING, LEAVING_STANDING, Parting, REFUSED_STANDING, REQUEST_DAYS, RIVAL_LIMIT,
+    Request, rivals,
+};
+use sim::factions::TEAMS;
+use sim::grid::FactionId;
+use sim::heat::DistrictId;
+use sim::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
+
+/// What the ledger button says, or `None` while no faction has anything to discuss.
+pub(super) fn notice(c: &Campaign) -> Option<String> {
+    match (c.requests().count(), c.allies().count()) {
+        (0, 0) => None,
+        (0, 1) => Some("Factions · 1 ally".into()),
+        (0, n) => Some(format!("Factions · {n} allies")),
+        (1, _) => Some("Factions · 1 request".into()),
+        (n, _) => Some(format!("Factions · {n} requests")),
+    }
+}
+
+/// The page to open: whoever is waiting for an answer, then an ally, then the best friend.
+pub(in crate::city) fn opening(c: &Campaign) -> OfficePage {
+    let best = TEAMS.into_iter().max_by_key(|&f| {
+        let waiting = c.request(f).is_some();
+        (waiting, c.is_ally(f), c.standing(f))
+    });
+    OfficePage::Factions(best.unwrap_or(SENATE))
+}
+
+pub(in crate::city) fn adjacent(faction: FactionId, next: bool) -> OfficePage {
+    let at = TEAMS.iter().position(|&f| f == faction).unwrap_or(0);
+    let step = if next { 1 } else { TEAMS.len() - 1 };
+    OfficePage::Factions(TEAMS[(at + step) % TEAMS.len()])
+}
+
+fn listed(names: &FactionNames, factions: impl Iterator<Item = FactionId>) -> String {
+    let all: Vec<_> = factions.map(|f| names.name(f)).collect();
+    match all.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [most @ .., last] => format!("{} and {last}", most.join(", ")),
+    }
+}
+
+/// What a request comes down to.
+fn wish(c: &Campaign, names: &FactionNames, request: Request) -> String {
+    match request.errand {
+        Wish::TakeCase(at) => format!("Answer the case at {} before any other", at.title()),
+        Wish::LeaveCase { location, rival } => format!(
+            "Leave the case at {} to {}",
+            location.title(),
+            names.name(rival)
+        ),
+        Wish::File(_) => format!(
+            "File our next witness testimony with {}",
+            names.name(request.from)
+        ),
+        Wish::Give(finding) => format!(
+            "Hand over our findings on {} for nothing",
+            sharing::name(finding).to_lowercase()
+        ),
+        Wish::HandOver(id) => {
+            let held = c.captives().iter().find(|held| held.id == id);
+            let what = held.map_or("captive", |held| crate::results::kind_name(held.kind));
+            format!("Hand over the {what} we are holding")
+        }
+    }
+}
+
+/// What doing it costs, read from a copy of the campaign where that is possible.
+fn price(c: &Campaign, names: &FactionNames, request: Request) -> Vec<String> {
+    match request.errand {
+        Wish::TakeCase(_) => vec!["Our other cases have to wait".into()],
+        Wish::LeaveCase { rival, .. } => vec![format!(
+            "{} standing {}  ·  Spread +{}",
+            names.name(rival),
+            signed(IGNORED_STANDING),
+            sim::pressure::IGNORED_SPREAD
+        )],
+        Wish::File(_) => vec!["It counts only if we have a witness".into()],
+        Wish::Give(_) | Wish::HandOver(_) => {
+            let mut after = c.clone();
+            if after.grant_request(request.from).is_err() {
+                return Vec::new();
+            }
+            paired(&changes(c, &after, names, &TEAMS))
+        }
+    }
+}
+
+/// What an ally gives, apart from its favour.
+fn ally_terms(faction: FactionId) -> String {
+    use sim::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
+    let off = |what: &str| format!("{ALLY_DISCOUNT}% off {what}");
+    match faction {
+        SENATE => format!(
+            "The University takes a day off our own work, with {}.",
+            off("its annex")
+        ),
+        RESERVE => format!(
+            "{}. Its rifle licence is free and ours for good.",
+            off("everything from Greaves Ordnance")
+        ),
+        PAX => format!(
+            "{}. Its pistol and carbine licences are free and ours for good.",
+            off("its gear")
+        ),
+        CAISSON => format!(
+            "{}. Its plate licence is free and ours for good.",
+            off("its gear and workshop")
+        ),
+        BIOTECH_HOUSE => format!(
+            "{}. Its field stim licence is free and ours for good.",
+            off("its gear and clinic")
+        ),
+        SKYWARD => format!(
+            "{}. Its watchers’ notes halve the cost of creature studies and spare the laboratory.",
+            off("its gear")
+        ),
+        WATER_MONOPOLY => format!("{}, sealed suit included.", off("its gear")),
+        _ => format!("{}.", off("its gear")),
+    }
+}
+
+pub(in crate::city) fn favour_name(favour: Favour) -> &'static str {
+    match favour {
+        Favour::LiftInquiry => "Lift an inquiry",
+        Favour::Officers => "Send officers",
+        Favour::GasLeak => "Call a gas leak",
+        Favour::ShutWater => "Shut off the water",
+        Favour::LendCrew => "Lend a crew",
+        Favour::PrivateWard => "Open the private ward",
+        Favour::BuryStory => "Bury a story",
+        Favour::NameHidden => "Name the hidden",
+        Favour::SettleBill => "Settle a bill",
+    }
+}
+
+fn favour_does(favour: Favour) -> String {
+    match favour {
+        Favour::LiftInquiry => "A district that is closed to us reopens today".into(),
+        Favour::Officers => "Two armed officers hold an exit in one case".into(),
+        Favour::GasLeak => {
+            "Bystanders are sent home before we arrive. Anyone the case is about stays".into()
+        }
+        Favour::ShutWater => {
+            format!("No flooding and no Silt in one district for {DRY_DAYS} days")
+        }
+        Favour::LendCrew => "The work under way at HQ is finished overnight".into(),
+        Favour::PrivateWard => "Every wounded agent is fit for duty tomorrow".into(),
+        Favour::BuryStory => {
+            "The next report with witnesses costs no money and no secrecy for them".into()
+        }
+        Favour::NameHidden => "Every Window in one case is marked before we go in".into(),
+        Favour::SettleBill => "It pays every damage claim from the next mission that has any".into(),
+    }
+}
+
+/// Why a favour cannot be called in today.
+fn no_use(favour: Favour) -> &'static str {
+    match favour {
+        Favour::LiftInquiry => "No district is closed to us.",
+        Favour::ShutWater => "The water is off everywhere already.",
+        Favour::LendCrew => "No work is under way at HQ.",
+        Favour::PrivateWard => "No agent is recovering.",
+        _ => "None of today’s cases can use it.",
+    }
+}
+
+/// What allies have arranged for a case, in the order the squad will notice it.
+pub(super) fn arranged(aid: Aid) -> Vec<&'static str> {
+    [
+        (aid.officers, "Two Pax officers will hold an exit"),
+        (aid.emptied, "A gas leak has sent the bystanders home"),
+        (aid.marked, "Skyward has marked every Window"),
+        (aid.dry, "The water is off. No flooding and no Silt"),
+    ]
+    .into_iter()
+    .filter_map(|(given, line)| given.then_some(line))
+    .collect()
+}
+
+/// What breaking or refusing a request costs.
+fn refusal(request: Request) -> String {
+    if request.seals {
+        format!("Costs nothing. They ask again in {REQUEST_DAYS} days")
+    } else {
+        format!("Standing {}", signed(REFUSED_STANDING))
+    }
+}
+
+/// What the map and the correspondence list say.
+pub(in crate::city) fn news(
+    event: &CityEvent,
+    c: &Campaign,
+    names: &FactionNames,
+) -> Option<String> {
+    Some(match *event {
+        CityEvent::RequestMade(request) => {
+            let why = if request.seals {
+                "would be our ally"
+            } else {
+                "wants its favour paid back"
+            };
+            format!(
+                "{} {why}. {} by day {}.",
+                names.name(request.from),
+                wish(c, names, request),
+                request.until
+            )
+        }
+        CityEvent::RequestDone(faction) => {
+            format!("We are even with {}.", names.name(faction))
+        }
+        CityEvent::RequestBroken {
+            faction,
+            how,
+            standing,
+        } => {
+            let name = names.name(faction);
+            let what = match how {
+                Broken::TurnedDown => format!("We turned {name} down."),
+                Broken::Missed => format!("We did not do what {name} asked."),
+            };
+            if standing == 0 {
+                format!("{what} It may ask again.")
+            } else {
+                format!("{what} Standing {}.", signed(standing))
+            }
+        }
+        CityEvent::RequestWithdrawn(faction) => {
+            format!("{} has dropped its request.", names.name(faction))
+        }
+        CityEvent::AllianceMade(faction) => format!("{} is now our ally.", names.name(faction)),
+        CityEvent::AllianceEnded { ally, how } => {
+            let why = match how {
+                Parting::Cooled => "Relations have cooled",
+                Parting::Raided => "We raided it",
+                Parting::Left => "We walked away",
+            };
+            format!("{} is no longer our ally. {why}.", names.name(ally))
+        }
+        CityEvent::FavourUsed { favour, saved } => {
+            let who = names.name(favour.giver());
+            let did = if favour == Favour::BuryStory {
+                "buried the story"
+            } else {
+                "settled the bill"
+            };
+            if saved > 0 {
+                format!("{who} {did} and saved us {saved} funds.")
+            } else {
+                format!("{who} {did}.")
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// The letter itself, where it says more than the headline.
+pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> Option<String> {
+    let feud = |ally| listed(names, rivals(ally));
+    Some(match *event {
+        CityEvent::RequestMade(request) if request.seals => format!(
+            "We think well of the Bureau, and would like to stand beside it. First, one thing. {} by day {}. Do it and we are allies. While we are, {} will never think better of you than {}. Declining costs you nothing. Open Factions at HQ to answer.",
+            wish(c, names, request),
+            request.until,
+            feud(request.from),
+            signed(RIVAL_LIMIT)
+        ),
+        CityEvent::RequestMade(request) => format!(
+            "We did you a favour, and now we need one. {} by day {}. If you refuse or forget, our standing changes by {}. Open Factions at HQ to answer.",
+            wish(c, names, request),
+            request.until,
+            signed(REFUSED_STANDING)
+        ),
+        CityEvent::RequestDone(_) => {
+            "That settles it. You may call on us again when you need to.".into()
+        }
+        CityEvent::RequestWithdrawn(_) => {
+            "Circumstances have changed. Please disregard our request. You owe us nothing for it."
+                .into()
+        }
+        CityEvent::AllianceMade(faction) => {
+            let favour = Favour::of(faction).map_or_else(String::new, |favour| {
+                format!(
+                    " When you need it, ask us to {}.",
+                    favour_name(favour).to_lowercase()
+                )
+            });
+            format!(
+                "The papers are signed and we are allies. {}{favour} {} will have heard by now, and will keep a distance.",
+                ally_terms(faction),
+                feud(faction)
+            )
+        }
+        CityEvent::AllianceEnded { how, .. } => {
+            let why = match how {
+                Parting::Cooled => "We no longer recognise the Bureau we signed with.",
+                Parting::Raided => "Your people broke into our building with our signature on file.",
+                Parting::Left => "We have received your notice.",
+            };
+            format!(
+                "{why} The alliance is over. You may keep any licence we gave you. Our prices go back to what they were."
+            )
+        }
+        _ => return None,
+    })
+}
+
+impl Layout {
+    pub(in crate::city::hud) fn factions(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        names: &FactionNames,
+        shown: FactionId,
+    ) {
+        let c = &city.campaign;
+        self.wide_sheet(commands, 940., |p| {
+            p.spawn(Node {
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(8.)
+            })
+            .with_children(|p| {
+                let title = format!("FACTIONS    /    Day {}", c.day());
+                p.spawn(self.label(title, 16., GREEN, true));
+                p.spawn(row(6.)).with_children(|p| {
+                    self.button(p, Action::Mail, "Mail");
+                    self.button(p, Action::Back, "Ledger");
+                });
+            });
+            rule(p);
+            p.spawn(Node {
+                align_items: AlignItems::FlexStart,
+                ..row(if self.small { 10. } else { 20. })
+            })
+            .with_children(|p| {
+                p.spawn(Node {
+                    flex_shrink: 0.,
+                    width: px(if self.small { 232. } else { 300. }),
+                    ..column(if self.small { 3. } else { 5. })
+                })
+                .with_children(|p| {
+                    for faction in TEAMS {
+                        self.faction_row(p, c, names, faction, faction == shown);
+                    }
+                });
+                p.spawn(Node {
+                    flex_grow: 1.,
+                    flex_basis: px(0),
+                    ..column(if self.small { 3. } else { 7. })
+                })
+                .with_children(|p| {
+                    self.faction(p, c, names, shown);
+                    if let Some(refusal) = city.refusal {
+                        p.spawn(self.label(explain(refusal), 14., SEAL, true));
+                    }
+                });
+            });
+        });
+    }
+
+    fn faction_row(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        names: &FactionNames,
+        faction: FactionId,
+        shown: bool,
+    ) {
+        let standing = signed(c.standing(faction));
+        let (note, tint) = if c.request(faction).is_some() {
+            ("Asks", SEAL)
+        } else {
+            match relationship(c, faction) {
+                "Neutral" => ("", INK),
+                "Hostile" => ("Hostile", SEAL),
+                state => (state, GREEN),
+            }
+        };
+        p.spawn(Node {
+            justify_content: JustifyContent::SpaceBetween,
+            ..row(6.)
+        })
+        .with_children(|p| {
+            let action = Action::Faction(faction);
+            if shown {
+                self.noted(p, Mark::of(faction), names.name(faction), 15., INK, true);
+            } else {
+                self.choice(p, action, names.name(faction), Mark::of(faction));
+            }
+            let line = format!("{note} {standing}");
+            p.spawn(self.label(line.trim_start(), 14., tint, true));
+        });
+    }
+
+    fn faction(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        names: &FactionNames,
+        faction: FactionId,
+    ) {
+        let ally = c.is_ally(faction);
+        p.spawn(row(12.)).with_children(|p| {
+            if let Some(crest) = Mark::of(faction) {
+                self.mark(p, crest, if self.small { 32. } else { 44. }, WHITE);
+            }
+            p.spawn(column(1.)).with_children(|p| {
+                p.spawn(self.label(names.name(faction), 22., INK, true));
+                let state = relationship(c, faction);
+                let line = format!("{state}   ·   Standing {}", signed(c.standing(faction)));
+                p.spawn(self.label(line, 15., GREEN, true));
+            });
+        });
+        let heading = |p: &mut ChildSpawnerCommands, text: &str| {
+            rule(p);
+            p.spawn(self.label(text, 14., SEAL, true));
+        };
+        if let Some(request) = c.request(faction) {
+            heading(
+                p,
+                if request.seals {
+                    "THEY WOULD BE OUR ALLY"
+                } else {
+                    "THEY WANT THE FAVOUR PAID BACK"
+                },
+            );
+            self.request(p, c, names, request);
+        }
+        if ally {
+            heading(p, "OUR ALLY");
+            p.spawn(self.label(ally_terms(faction), 15., INK, false));
+        } else {
+            heading(p, &format!("FRIENDS, FROM {}", signed(FRIENDLY)));
+            p.spawn(self.label(research::friend_terms(faction), 15., INK, false));
+            heading(p, &format!("ALLIES, FROM {} WHEN THEY ASK", signed(ALLIED)));
+            p.spawn(self.label(ally_terms(faction), 15., INK, false));
+        }
+        if let Some(favour) = Favour::of(faction) {
+            if ally {
+                heading(p, "ONE FAVOUR, THEN THEY ASK FOR ONE BACK");
+                self.favour(p, c, favour);
+            } else {
+                let line = format!("Favour · {}. {}.", favour_name(favour), favour_does(favour));
+                p.spawn(self.label(line, 15., INK, false));
+            }
+        }
+        let feud = listed(names, rivals(faction));
+        let line = if let Some(other) = c.held_back_by(faction) {
+            format!(
+                "Rival of our ally {}. Standing stays at {} or below.",
+                names.name(other),
+                signed(RIVAL_LIMIT)
+            )
+        } else if ally {
+            format!("{feud}: standing stays at {} or below.", signed(RIVAL_LIMIT))
+        } else {
+            format!(
+                "An alliance would hold {feud} at {} or below.",
+                signed(RIVAL_LIMIT)
+            )
+        };
+        rule(p);
+        p.spawn(self.label(line, 14., SEAL, false));
+        if ally {
+            let effects = [
+                format!("Standing {}", signed(LEAVING_STANDING)),
+                "We keep our licences and lose the favour and the prices".into(),
+            ];
+            let leave = Action::Ally(Pact::Leave(faction));
+            self.alternative(p, leave, "End the alliance".into(), None, &effects, &[]);
+        }
+    }
+
+    fn request(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        names: &FactionNames,
+        request: Request,
+    ) {
+        let line = format!("{} by day {}.", wish(c, names, request), request.until);
+        p.spawn(self.label(line, 16., INK, true));
+        let costs = price(c, names, request);
+        if c.can_grant(request.from).is_ok() {
+            let grant = Action::Ally(Pact::Grant(request.from));
+            self.alternative(p, grant, "Hand it over".into(), None, &costs, &[]);
+        } else {
+            for line in costs {
+                p.spawn(self.label(line, 14., INK, false));
+            }
+            if let Wish::TakeCase(at) | Wish::LeaveCase { location: at, .. } = request.errand {
+                p.spawn(row(0.)).with_children(|p| {
+                    self.button(p, Action::File(at.building()), "See the case");
+                });
+            }
+        }
+        let refuse = Action::Ally(Pact::Refuse(request.from));
+        self.alternative(
+            p,
+            refuse,
+            "Turn them down".into(),
+            None,
+            &[refusal(request)],
+            &[],
+        );
+    }
+
+    fn favour(&self, p: &mut ChildSpawnerCommands, c: &Campaign, favour: Favour) {
+        let giver = favour.giver();
+        let line = format!("{}. {}.", favour_name(favour), favour_does(favour));
+        p.spawn(self.label(line, 15., INK, false));
+        let call = |ward| Action::Ally(Pact::Favour(favour, ward));
+        let wards: Vec<Option<DistrictId>> = if favour.needs_ward() {
+            c.districts().iter().map(|d| Some(d.id)).collect()
+        } else {
+            vec![None]
+        };
+        let open: Vec<_> = wards
+            .into_iter()
+            .filter(|&ward| c.can_call(favour, ward).is_ok())
+            .collect();
+        if c.favour_ready(favour) {
+            let line = "Agreed. It waits for the next report that it can help with.";
+            p.spawn(self.label(line, 14., GREEN, true));
+        }
+        if c.request(giver).is_some() || c.owes(giver) {
+            let line = "We owe them one before we can ask again.";
+            p.spawn(self.label(line, 14., SEAL, true));
+        } else if open.is_empty() && !c.favour_ready(favour) {
+            p.spawn(self.label(no_use(favour), 14., SEAL, true));
+        }
+        p.spawn(Node {
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(4),
+            ..row(6.)
+        })
+        .with_children(|p| {
+            for ward in open {
+                let place = ward.and_then(|d| c.district(d));
+                let label = place.map_or("Ask for it", |d| d.name);
+                self.button(p, call(ward), label);
+            }
+        });
+    }
+
+    /// Who minds if the squad answers the case at `at`, and what allies arranged there.
+    pub(super) fn case_politics(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        names: &FactionNames,
+        at: sim::sites::Location,
+    ) {
+        for line in arranged(c.aid(at.building().district())) {
+            p.spawn(self.label(line, 14., GREEN, true));
+        }
+        for request in c.requests() {
+            if request.errand == Wish::TakeCase(at) {
+                let line = format!("{} asked us to take this first", names.name(request.from));
+                self.noted(p, Mark::of(request.from), line, 14., GREEN, true);
+            }
+        }
+        for request in c.crossed_by(at) {
+            let name = names.name(request.from);
+            let line = match request.errand {
+                Wish::TakeCase(other) => {
+                    format!("Breaks our word to {name}: {} first", other.title())
+                }
+                _ => format!("Breaks our word to {name}, who wants this left alone"),
+            };
+            let cost = if request.seals {
+                "No alliance".into()
+            } else {
+                refusal(request)
+            };
+            let line = format!("{line} · {cost}");
+            self.noted(p, Mark::of(request.from), line, 14., SEAL, true);
+        }
+    }
+}
+
+fn relationship(c: &Campaign, faction: FactionId) -> &'static str {
+    if c.is_ally(faction) {
+        return "Allied";
+    }
+    match sim::city::invitation(c.standing(faction)) {
+        Some(Stance::Requested) => "Friendly",
+        Some(_) => "Hostile",
+        None => "Neutral",
+    }
+}
