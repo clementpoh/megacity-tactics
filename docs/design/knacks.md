@@ -1,8 +1,8 @@
 # Knack catalogue
 
-[Design guide](README.md) · [Progression](soldiers.md) · [Playable knacks](#playable) · [Early ideas](#early-ideas)
+[Design guide](README.md) · [Progression](soldiers.md) · [Playable knacks](#playable) · [Shared knacks](#shared-knacks)
 
-There are twenty-two knacks. Open **B → Knacks** at headquarters to see each agent’s progress on three pages: combat, fieldwork, then streetcraft. Returning agents keep the first three knacks they earn, and [one uncanny knack](#how-many-each-agent-keeps) beside them. Each takes effect automatically on the next deployment. See [soldier progression](soldiers.md#knacks-phase-4b) for credit, restarts and the last slot.
+Open **B → Knacks** at headquarters to see all 55 abilities. Agents can earn three of the 42 ordinary knacks and one of the eight uncanny knacks. Five more belong to pairs. New abilities take effect on the next deployment. Right-click a tile or press **Enter** for orders. See [soldier progression](soldiers.md#knacks-phase-4b) for credit and restarts.
 
 ## Playable
 
@@ -45,9 +45,83 @@ Clement’s shortlist of 2026-12-25. Six of these add an order to the context me
 | Press Liaison | 3 missions won with a news crew present and unhurt | Ask an adjacent news crew to follow the agent for one round, for 1 AP. They still report what they see. |
 | Borrowed Eyes (uncanny) | 3 missions in which a turned Window watched the agent | While a Window watches the agent, glimpse where its friends are. |
 
+### Movement and positioning
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Catfoot | Win 3 infiltrations as courier | Doors and rubble cost the same AP as an ordinary step. Crossing them is already silent. |
+| Slipstream | Follow a colleague through 6 watched doorways, once per door per mission | Step for free onto a nearby tile a colleague vacated, once per round. |
+| Sidestep | Dodge 5 melee attacks | Take a free step on the next activation after a melee miss. |
+
+### Teamwork and rescue
+
+Bearer counts both agents and civilians. The two specialist milestones count them separately so the same three rescues cannot fill all three slots.
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Fireman’s Lift | Carry 3 agents out | Step onto a safe adjacent tile and pick up its downed agent or civilian for free. |
+| Relay | Deliver 3 carried civilians to safety | Pass a patient directly to an adjacent colleague for 1 AP. |
+| Second Pair of Hands | Assist with 3 stabilisations | Give 1 AP to an adjacent colleague once per round, up to their limit. |
+| Last One Out | Be the last agent extracted on 3 successful missions | From an exit, take an adjacent downed colleague out with you. |
+| Stay With Me | Stabilise 3 patients on their last bleeding turn | Pause bleeding for adjacent casualties while you stay with them. |
+
+### Using the city
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Plumber | Drain 3 active floods | Seal a burst main for two civilian phases for 1 AP. The water returns unless isolated. |
+| Live Wire | Isolate 3 electrical hazards | Restore power at a fitting on the same circuit for 1 AP. |
+| Doorman | Close a door to cut enemy sight to a colleague 5 times | Close the door you just left for free. |
+| Furniture Mover | Move cover on 3 missions | Pull movable cover as you step back for 2 AP. |
+| Locksmith | Open 4 secured routes | Spend 1 AP on each of two consecutive turns to open a locked door. Moving or taking damage interrupts the work. |
+| Improviser | Complete 4 primary objectives after using a control | Get one last operation out of a ruined control for 1 AP. |
+
+### Crowds and secrecy
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Familiar Face | Guide 8 civilians to exits | Have a fleeing bystander follow you for 1 AP. |
+| Traffic Warden | Guide civilians through 3 exits, counting each exit once per deployment | Choose a civilian’s exit for 1 AP. |
+| Steady Voice | Guide 4 panicked civilians to safety | Calm a nearby group for one round for 1 AP. |
+
+### Close encounters
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Follow-through | Cause 4 shove collisions | Step into the vacated space for free after a successful shove. |
+| Wrestler | Restrain 4 captives | Hold an eligible adjacent single-tile enemy for 2 AP. Neither can move. Release for free. |
+| Counterweight | Survive 3 instances of forced movement | Brace against an adjacent wall to resist displacement. |
+| Opportunist | Land 5 flanking melee hits | React once per round when an adjacent enemy voluntarily moves away. |
+
+### Unsettling veterans
+
+These compete with Borrowed Eyes for the uncanny slot. Impressions give no targeting sight. Until mental exposure and Afterimages exist, Bad Feeling uses close encounters and Déjà Vu uses human witnesses.
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Water Reader | See Silt on 3 missions | See ripples where unseen Silt moved through water last round. |
+| Cold Reader | Witness 3 Windows turn | After the Window autopsy, recognise a visible Window about to turn at round end. |
+| Heat Sense | See a Stoker on 3 missions | See the Stoker’s outline through its own steam. |
+| Matador | Escape 3 marked Vatborn haymakers | On the next activation, step for free onto an open marked or vacated tile. |
+| Undertow | Strand 3 Silt by draining water | See a route from visible stranded Silt back to water. |
+| Bad Feeling | End a turn beside a visible horror on 3 missions | A symbol on the agent warns of an unseen horror within five tiles on the same floor. Walls block the warning. |
+| Déjà Vu | See a civilian become a witness on 3 missions | See echoes of witness sites through the following round. |
+
+### Shared knacks
+
+Both agents must return for their deeds to count. Progress follows the two service numbers even when they change deployment order. The ability is available only when both deploy. It takes no individual slot. The Pairs pages show progress with one colleague at a time.
+
+| Knack | Career milestone | Effect |
+| --- | --- | --- |
+| Leapfrog | Advance 6 steps while the other Guards | Move through the partner’s position, paying for both steps. |
+| Old Routine | Return from 5 missions together | Before acting, exchange initiative with a waiting partner. Neither gains an extra turn. |
+| I Owe You | Each stabilise the other | Select the partner to enable or cancel aid. If they fall, spend banked AP on one safe step towards them. |
+| Double Act | Restrain 3 captives together | Restrain an eligible enemy the partner is holding for 1 AP. |
+| Without a Word | Win 3 infiltrations together | Signal the partner to operate a nearby control using their AP. Lifts are excluded. |
+
 ### How many each agent keeps
 
-The first three ordinary knacks stay permanent, so a career shapes the agent. A fourth slot takes one uncanny knack, something the horror taught, earned separately. Knacks are never swapped. Ordinary slots can fill early, which is accepted for now. Borrowed Eyes is the only uncanny knack so far. The [unsettling veterans](#unsettling-veterans) ideas would share its slot.
+The first three ordinary knacks stay permanent, so a career shapes the agent. A fourth slot takes one uncanny knack, something the horror taught, earned separately. Knacks are never swapped. Ordinary slots can fill early, which is accepted for now. Borrowed Eyes shares its slot with the seven [unsettling veteran knacks](#unsettling-veterans).
 
 Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye an Aimed target over cover, Anatomist a heart with a pulse, Steady an agent aiming from one knee, Knifework a knife, Bearer an agent with someone in their arms, Breacher a blast through a wall, Quiet hands an open hand, Bouncer someone pushed off their feet and Breakfall a fall that ends in a crouch. Guardian is a shield around two arrows, After You a figure with two arrows, Scrambler someone climbing onto a ledge, Judo a push that turns aside, Load Bearer a column under a floor, Discretion someone behind a wall with an eye on the far side, Press Liaison a camera and an arrow, and Borrowed Eyes an eye within an eye.
 
@@ -55,7 +129,7 @@ An exposed organ counts once, including when the hit defeats the Stoker. The sam
 
 A spotting assist goes to the first agent who sees an enemy if a teammate damages it by the end of the next round. Each enemy counts once. The mark expires when the scout next activates in a later round. Try it in the [Stoker study](enemies.md#stoker-field-study).
 
-[ADR 0037](../decisions/0037-campaign-soldiers.md) records the rules. The thresholds of the second seven (Steady, Knifework, Bearer, Breacher, Quiet hands, Bouncer and Breakfall) and of all eight streetcraft knacks are first guesses that no playtest has tested. The simulation defines the [milestones and slot limit](../../crates/sim/src/soldiers/knacks.rs).
+[ADR 0037](../decisions/0037-campaign-soldiers.md) records the rules. The newer thresholds and AP costs are provisional pending playtests. The simulation defines the [milestones and slot limit](../../crates/sim/src/soldiers/knacks.rs).
 
 ### How the second seven work
 
@@ -80,85 +154,3 @@ A spotting assist goes to the first agent who sees an enemy if a teammate damage
 Every deed counts for the agent who did it. Collapses, being watched and the two mission-long deeds count for everyone they apply to.
 
 The [Morning Shift](opening-chapter.md) keeps its original rules, so its deeds count only towards the first seven.
-
-## Early ideas
-
-Clement sent these ideas on 2026-12-25 with the eight that became [streetcraft](#streetcraft). None below is built, and every milestone is provisional. They aim at movement, teamwork, the environment and the strange things veterans learn about the horror, because shooting is well covered. A good one makes a player think “I really wish I’d brought Mara on this mission.”
-
-### Movement and positioning
-
-| Knack | Earned by | Ability |
-| --- | --- | --- |
-| Catfoot | Complete 3 infiltrations as courier | Pass through doors and over rubble silently. |
-| Slipstream | Follow allies through 6 contested doorways | Follow an adjacent ally one tile when they move, once per round. |
-| Sidestep | Evade 5 melee attacks | After an enemy misses in melee, optionally step into a free adjacent tile. |
-
-Clement’s version of Breakfall, landing as if from one storey fewer, is part of the [playable one](#fieldwork).
-
-### Teamwork and rescue
-
-| Knack | Earned by | Ability |
-| --- | --- | --- |
-| Fireman’s Lift | Carry 3 casualties to safety | Pick someone up as part of movement. Bearer already uses this deed. |
-| Relay | Extract 3 casualties | Pass a carried casualty directly to an adjacent agent. |
-| Second Pair of Hands | Assist with 3 recoveries | Help an adjacent colleague with a lengthy interaction by contributing your own AP. |
-| Last One Out | Be the final agent extracted on 3 successful missions | Extract an adjacent downed colleague when leaving the map. |
-| Stay With Me | Stabilise 3 patients on their final bleeding turn | Keep an adjacent casualty from bleeding out while you remain beside them. |
-
-### Using the city
-
-| Knack | Earned by | Ability |
-| --- | --- | --- |
-| Plumber | Stop 3 active floods | Temporarily seal a broken pipe at the rupture. |
-| Live Wire | Isolate 3 electrical hazards | Restore an isolated circuit from a nearby connected fitting. |
-| Doorman | Close a door between an enemy and an ally 5 times | Close a door behind you as part of passing through it. |
-| Furniture Mover | Reposition cover in 3 different missions | Pull movable cover towards yourself, including while retreating. |
-| Locksmith | Open 4 secured routes | Open a locked door over two uninterrupted turns without damaging it. |
-| Improviser | Complete 4 objectives using environmental controls | Operate a damaged control once before it fails permanently. |
-
-### Crowds and secrecy
-
-Someone should be able to become an exceptional Bureau agent without ever being a good shot.
-
-| Knack | Earned by | Ability |
-| --- | --- | --- |
-| Familiar Face | Evacuate 8 civilians | Persuade frightened civilians to follow the agent instead of fleeing independently. |
-| Traffic Warden | Evacuate civilians through 3 different exits | Specify which exit civilians should use. |
-| Steady Voice | Rescue 4 panicking civilians | Calm a nearby group, interrupting the spread of panic for one round. |
-
-### Close encounters
-
-| Knack | Earned by | Ability |
-| --- | --- | --- |
-| Follow-through | Cause 4 enemy collisions | Advance into the vacated tile after a successful shove. |
-| Wrestler | Restrain 4 captives | Grapple an adjacent eligible enemy. Neither can move until released. |
-| Counterweight | Survive 3 instances of forced movement | Brace against an adjacent solid wall to resist displacement. |
-| Opportunist | Land 5 flanking melee hits | Make a reaction attack when an adjacent enemy voluntarily moves away. |
-
-Clement called the first of these Bouncer. The [playable Bouncer](#fieldwork) keeps that name, so “Follow-through” is a placeholder.
-
-### Unsettling veterans
-
-Introduce these gradually. The player should wonder what their agents have become accustomed to, and nobody at headquarters can explain it.
-
-| Knack | Earned by | Ability | Settle first |
-| --- | --- | --- | --- |
-| Water Reader | Survive 3 encounters with Silt | See ripples on the flooded tiles unseen Silt moved through last round. | |
-| Cold Reader | Witness 3 Windows turn | Recognise when a visible civilian has witnessed enough to turn at round end. | [ADR 0021](../decisions/0021-windows-turning-and-shared-sight.md) hides who is a Window until the [autopsy](research.md) reveals it. This knack would give one agent part of that early. |
-| Heat Sense | Survive 3 Stoker encounters | See the silhouette of a Stoker through its own steam. | |
-| Matador | Escape 3 marked Vatborn haymakers | When the haymaker resolves, step into the space the Vatborn vacated. | |
-| Undertow | Strand 3 Silt on dry ground | Identify the nearest water route each visible stranded Silt is likely to take. | |
-| Bad Feeling | Return from 3 missions involving exposure | Receive a warning when entering a room with an unseen horror. No location or identity. | Mental exposure is not built. |
-| Déjà Vu | Encounter Afterimages repeatedly | Briefly see where an Afterimage was before it became perceptible. | Afterimages are not built. |
-
-### Shared knacks
-
-Two particular agents earn these together, building on [shared service memories](relationships.md). Clement would keep them outside the individual slots at first, since both people have to deploy together and survive.
-
-| Knack | Earned together by | Ability |
-| --- | --- | --- |
-| Leapfrog | Repeatedly advancing while the other Guards | One can move through the other’s position. |
-| Old Routine | Completing 5 missions together | Exchange initiative positions at the start of a round. |
-| I Owe You | Each saving the other’s life | When one goes down, the other may immediately spend banked AP moving towards them. |
-| Double Act | Restraining 3 captives together | One can restrain an eligible enemy the other is grappling. |
-| Without a Word | Completing 3 infiltrations together | Signal the other to operate an adjacent control, spending the partner’s AP. |

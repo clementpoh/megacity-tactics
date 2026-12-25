@@ -593,6 +593,45 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.gun(mode).map_or(0, |w| mode.cost_for(w, actor));
     let (icon, name, cost) = match cmd {
+        Command::Talent {
+            unit,
+            knack,
+            at,
+            choice,
+        } => {
+            let name = if knack == Knack::Wrestler && choice == 1 {
+                "Release hold"
+            } else if knack == Knack::IOweYou && b.assisting(unit, UnitId(choice.into())) {
+                "Cancel aid"
+            } else {
+                knack.name()
+            };
+            let cost = match knack {
+                Knack::Doorman
+                | Knack::IOweYou
+                | Knack::OldRoutine
+                | Knack::Matador
+                | Knack::Slipstream
+                | Knack::FollowThrough
+                | Knack::Sidestep
+                | Knack::FiremansLift
+                | Knack::LastOneOut => 0,
+                Knack::Wrestler if choice == 1 => 0,
+                Knack::FurnitureMover | Knack::Wrestler => SHOVE_AP * UNITS_PER_AP,
+                Knack::Leapfrog => b
+                    .unit(UnitId(choice.into()))
+                    .and_then(|ally| {
+                        Some(
+                            b.movement_cost(g, unit, actor.pos(), ally.pos())?
+                                + b.movement_cost(g, unit, ally.pos(), at)?
+                                + b.rise_units(unit),
+                        )
+                    })
+                    .unwrap_or_default(),
+                _ => UNITS_PER_AP,
+            };
+            (Icon::Confirm, name, cost)
+        }
         Command::Passage { order, .. } => {
             use sim::battle::taps::{ACTION_AP, Order};
             let (icon, title) = match order {
@@ -824,7 +863,17 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     Item {
         icon,
         name,
-        detail: if let Command::CarryAgent { target, .. } = cmd {
+        detail: if let Command::Talent { knack, choice, .. } = cmd {
+            if knack == Knack::TrafficWarden
+                && let Some(exit) = g.exits().get(usize::from(choice))
+            {
+                format!("Exit {}, {} · {detail}", exit.x, exit.y)
+            } else if knack.shared() {
+                format!("{} · {detail}", field_name(b, UnitId(choice.into())))
+            } else {
+                detail
+            }
+        } else if let Command::CarryAgent { target, .. } = cmd {
             format!("{} · {detail}", field_name(b, target))
         } else if let Command::DelayAfter { after, .. } = cmd {
             format!("{} · {detail}", streetcraft::queue_name(b, after))

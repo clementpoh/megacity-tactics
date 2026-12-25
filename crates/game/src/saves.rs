@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 62;
+pub const VERSION: u8 = 63;
+/// First version with expanded knacks and pair histories (ADR 0037).
+const TALENTS: u8 = 63;
 /// First version in which the Ferrymen sell to the Bureau (ADR 0053).
 const MARKET: u8 = 60;
 /// The first version whose Old Garrison brings a breaching charge.
@@ -139,6 +141,9 @@ struct Attempt {
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
+    /// Track personal and shared deeds from the expanded catalogue since v63.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    talents: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -180,6 +185,7 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
+            talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -224,6 +230,7 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
             return Err(invalid("inconsistent knack rules"));
@@ -329,8 +336,12 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.streetcraft {
+        let plan = if self.talents {
             plan
+        } else if self.streetcraft {
+            city.campaign
+                .recall_talents()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else if self.fieldcraft {
             city.campaign
                 .recall_streetcraft()
@@ -361,6 +372,7 @@ impl Attempt {
             || plan.goods != self.goods
             || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
+            || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker

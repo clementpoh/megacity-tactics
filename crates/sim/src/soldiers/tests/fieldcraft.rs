@@ -98,10 +98,16 @@ pub(super) fn deeds(s: &SimState, k: Knack) -> u8 {
 
 #[test]
 fn every_knack_has_its_own_slot_and_older_counts_still_load() {
-    assert_eq!(Knack::ALL.len(), 22);
+    assert_eq!(Knack::ALL.len(), 55);
     for (i, k) in Knack::ALL.into_iter().enumerate() {
         assert_eq!(k as usize, i);
-        assert!(progress(k, k.threshold()).has(k));
+        if k.shared() {
+            let mut individual = [0; Knack::ALL.len()];
+            individual[i] = 1;
+            assert!(Knacks::checked(individual).is_none());
+        } else {
+            assert!(progress(k, k.threshold()).has(k));
+        }
     }
     let old = Knacks::checked([5, 0, 2, 0, 0, 0, 1]).unwrap();
     assert_eq!(old.count(Medic), 2);

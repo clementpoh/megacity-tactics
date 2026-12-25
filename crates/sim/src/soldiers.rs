@@ -15,6 +15,7 @@ use crate::{
 use std::collections::VecDeque;
 
 mod knacks;
+mod partners;
 mod personnel;
 pub use knacks::{KNACK_CAP, Knack, Knacks, UNCANNY_CAP};
 pub use personnel::{Biography, Career};
@@ -226,12 +227,14 @@ enum Growth {
     Specialists,
     Fieldcraft,
     Streetcraft,
+    Talents,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Lineup {
     slots: [Option<Soldier>; FIELD_SIZE],
     growth: Growth,
+    pairs: [u8; 15],
     /// `None` for a dispatch from before loadouts, where every agent had the same issue.
     loadouts: Option<[Loadout; FIELD_SIZE]>,
     briefing: Briefing,
@@ -243,6 +246,7 @@ impl Lineup {
             slots: party
                 .seats(true)
                 .map(|badge| badge.map(|id| Soldier::green(id.0))),
+            pairs: [0; 15],
             growth: Growth::Specialists,
             loadouts: None,
             briefing: Briefing::default(),
@@ -262,6 +266,7 @@ impl Lineup {
         }
         Self {
             slots: [Some(scout), Some(Soldier::green(2)), None, None, None, None],
+            pairs: [0; 15],
             growth: Growth::Spotting,
             loadouts: None,
             briefing: Briefing::default(),
@@ -294,7 +299,8 @@ impl Lineup {
         }
         Some(Self {
             slots,
-            growth: Growth::Streetcraft,
+            pairs: [0; 15],
+            growth: Growth::Talents,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -380,8 +386,19 @@ impl Lineup {
             Knack::Spotter => self.tracks_spotting(),
             Knack::Deadeye | Knack::Anatomist => self.tracks_specialists(),
             _ if Knack::FIELDCRAFT.contains(&k) => self.tracks_fieldcraft(),
-            _ => self.tracks_streetcraft(),
+            _ if Knack::STREETCRAFT.contains(&k) => self.tracks_streetcraft(),
+            _ => self.tracks_talents() && !k.shared(),
         }
+    }
+    pub fn tracks_talents(self) -> bool {
+        self.growth >= Growth::Talents
+    }
+    pub fn pre_talents(mut self) -> Option<Self> {
+        if self.practised(&Knack::TALENTS) || self.pairs != [0; 15] {
+            return None;
+        }
+        self.growth = self.growth.min(Growth::Streetcraft);
+        Some(self)
     }
     fn practised(self, set: &[Knack]) -> bool {
         self.members()
@@ -389,6 +406,7 @@ impl Lineup {
     }
     /// Attempts from before the third set of knacks. Those with older rules stay as they are.
     pub fn pre_streetcraft(mut self) -> Option<Self> {
+        self = self.pre_talents()?;
         if self.practised(&Knack::STREETCRAFT) {
             return None;
         }
@@ -460,6 +478,7 @@ pub struct Member {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Roster {
+    partners: partners::History,
     seed: u64,
     members: Vec<Member>,
     missing: Vec<(Soldier, DistrictId)>,
@@ -503,6 +522,7 @@ impl Roster {
         Self {
             seed,
             members,
+            partners: Default::default(),
             missing: vec![],
             losses: 0,
             next: STARTING_AGENTS as u64 + 1,
@@ -527,7 +547,7 @@ impl Roster {
     pub fn lineup(&self, day: u64) -> Option<Lineup> {
         let mut ready = self.ready(day);
         Lineup::checked::<FIELD_SIZE>(std::array::from_fn(|_| ready.next()))
-            .map(|l| l.outfitted(&self.members))
+            .map(|l| l.outfitted(&self.members).with_history(self))
     }
     pub(crate) fn selected(&self, day: u64, ids: &[SoldierId]) -> Option<Lineup> {
         let mut slots = [None; FIELD_SIZE];
@@ -538,7 +558,7 @@ impl Roster {
                 .find(|m| m.soldier.id == id && m.ready_day <= day)?;
             *slots.get_mut(i)? = Some(member.soldier);
         }
-        Lineup::checked(slots).map(|l| l.outfitted(&self.members))
+        Lineup::checked(slots).map(|l| l.outfitted(&self.members).with_history(self))
     }
     /// Swap `item` into its slot. The old item goes back to the stores. False if the agent
     /// is unknown. The campaign checks the stores.
@@ -655,6 +675,7 @@ impl Roster {
                 }
             }
         }
+        self.file_pairs(returns);
         self.members.retain_mut(|member| {
             let Some(r) = returns.iter().find(|r| r.before.id == member.soldier.id) else {
                 return true;
@@ -675,6 +696,7 @@ impl Roster {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Service {
+    joint: Option<[[u8; 5]; FIELD_SIZE]>,
     before: Soldier,
     after: Option<Soldier>,
     wounded: bool,
@@ -711,6 +733,7 @@ impl Service {
         after.proficiency = before.proficiency.trained(earned);
         Self {
             before,
+            joint: None,
             after: Some(after),
             wounded,
         }
@@ -739,6 +762,9 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
                         u.practice(),
                         lineup.briefing().has(Project::Training),
                     );
+                    if lineup.tracks_talents() {
+                        service.joint = Some(b.pair_report(id));
+                    }
                     if let Some(after) = &mut service.after {
                         after.knacks = u.pending_knacks();
                         for k in b.closing_deeds() {
@@ -749,6 +775,7 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
                 }
                 None => Service {
                     before,
+                    joint: None,
                     after: None,
                     wounded: false,
                 },

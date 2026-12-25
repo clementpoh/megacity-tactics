@@ -16,6 +16,7 @@ impl Battle {
 
     /// An unturned Window is a civilian, not a unit, so it can never be recorded here.
     pub(crate) fn record_sightings(&mut self, grid: &TileGrid) {
+        self.practise_sightings(grid);
         for (creature, _) in &self.units {
             let seen = creature.kind.is_horror()
                 && self.units().any(|u| {
