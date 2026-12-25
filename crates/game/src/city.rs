@@ -4220,6 +4220,44 @@ mod tests {
     }
 
     #[test]
+    fn a_restricted_purchase_needs_a_journal_that_knows_about_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("restricted.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).map(|()| {
+                app.update();
+                app
+            })
+        };
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = load().unwrap();
+        let goods = loop {
+            let c = campaign(&app);
+            if let Some(item) = c
+                .restricted_goods()
+                .filter(|&item| c.can_smuggle(item).is_ok())
+            {
+                break item;
+            }
+            click(&mut app, Action::Wait);
+        };
+        let mut expected = campaign(&app);
+        expected.smuggle(goods).unwrap();
+        app.world_mut()
+            .resource_mut::<crate::saves::Slot>()
+            .smuggle(goods);
+        click(&mut app, Action::Wait);
+        expected.wait().unwrap();
+        assert_eq!(campaign(&load().unwrap()), expected);
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 64.into();
+        std::fs::write(&path, old.to_string()).unwrap();
+        assert!(load().is_err());
+    }
+
+    #[test]
     fn research_survives_a_reload_and_puts_its_gear_on_the_equipment_sheet() {
         use sim::{
             city::Supply,
