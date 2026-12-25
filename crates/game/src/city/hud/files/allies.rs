@@ -11,7 +11,7 @@ use sim::city::{
 use sim::factions::TEAMS;
 use sim::grid::FactionId;
 use sim::heat::DistrictId;
-use sim::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
+use sim::sites::{CAISSON, PAX, RESERVE, SENATE, SKYWARD};
 
 /// What the ledger button says, or `None` while no faction has anything to discuss.
 pub(super) fn notice(c: &Campaign) -> Option<String> {
@@ -158,7 +158,9 @@ fn favour_does(favour: Favour) -> String {
             "The next report with witnesses costs no money and no secrecy for them".into()
         }
         Favour::NameHidden => "Every Window in one case is marked before we go in".into(),
-        Favour::SettleBill => "It pays every damage claim from the next mission that has any".into(),
+        Favour::SettleBill => {
+            "It pays every damage claim from the next mission that has any".into()
+        }
     }
 }
 
@@ -303,7 +305,9 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
         CityEvent::AllianceEnded { how, .. } => {
             let why = match how {
                 Parting::Cooled => "We no longer recognise the Bureau we signed with.",
-                Parting::Raided => "Your people broke into our building with our signature on file.",
+                Parting::Raided => {
+                    "Your people broke into our building with our signature on file."
+                }
                 Parting::Left => "We have received your notice.",
             };
             format!(
@@ -461,7 +465,10 @@ impl Layout {
                 signed(RIVAL_LIMIT)
             )
         } else if ally {
-            format!("{feud}: standing stays at {} or below.", signed(RIVAL_LIMIT))
+            format!(
+                "{feud}: standing stays at {} or below.",
+                signed(RIVAL_LIMIT)
+            )
         } else {
             format!(
                 "An alliance would hold {feud} at {} or below.",

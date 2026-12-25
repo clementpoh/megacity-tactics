@@ -4207,103 +4207,77 @@ mod tests {
     }
 
     #[test]
-    fn an_alliance_made_on_the_factions_page_survives_a_reload() {
+    fn the_factions_page_answers_a_request_calls_a_favour_and_ends_an_alliance() {
         use sim::{
-            city::{Errand as Wish, Favour, Payment},
-            projects::Project,
-            sites::RESERVE,
+            battle::Outcome,
+            city::{ALLIED, Errand as Wish, Favour, LEAVING_STANDING},
+            soldiers::{Lineup, Service},
         };
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("allies.json");
-        let load = || {
-            let mut app = city_app();
-            crate::saves::install(&mut app, path.clone()).map(|()| {
-                app.update();
-                app
-            })
-        };
-        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
-        let mut app = load().unwrap();
-        // Findings given to the Reserve win it over, and one kept back is what it asks for.
-        let mut refused = false;
-        for day in 0.. {
-            assert!(day < 150, "standing {}", campaign(&app).standing(RESERVE));
-            click(&mut app, Action::Wait);
-            if campaign(&app).raid_today().is_some() {
-                click(&mut app, Action::StandAside);
-            }
-            let c = campaign(&app);
-            if let Some(request) = c.request(RESERVE) {
-                click(&mut app, Action::Mail);
-                click(&mut app, Action::Office);
-                click(&mut app, Action::Factions);
-                assert!(
-                    hud_text(&mut app)
-                        .iter()
-                        .any(|t| t == "THEY WOULD BE OUR ALLY")
-                );
-                if refused && matches!(request.errand, Wish::Give(_)) {
-                    click(&mut app, Action::Ally(Pact::Grant(RESERVE)));
-                    break;
-                }
-                click(&mut app, Action::Ally(Pact::Refuse(RESERVE)));
-                assert_eq!(campaign(&app).request(RESERVE), None);
-                refused = true;
-                app.world_mut().resource_mut::<Selection>().screen = Screen::Map;
-                app.update();
-            }
-            let open = Project::ALL.into_iter().find(|&p| c.can_research(p).is_ok());
-            if let Some(project) = open {
-                let mut city = app.world_mut().resource_mut::<CityLayer>();
-                city.campaign.research(project).unwrap();
-                app.world_mut()
-                    .resource_mut::<crate::saves::Slot>()
-                    .research(project);
-            }
-            let spare: Vec<_> = c
-                .findings()
-                .filter(|&k| k.owner().is_none() && c.takers(k).contains(&RESERVE))
+        // Clean wins for the Reserve, until it asks for something and gets it.
+        let (mut c, _) = Campaign::prototype();
+        let ally = sim::sites::RESERVE;
+        let win = |c: &mut Campaign| {
+            let wanted = c.request(ally).and_then(|r| match r.errand {
+                Wish::TakeCase(at) => Some(at.building().district()),
+                _ => None,
+            });
+            let first = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+            let Some(ward) = wanted.or_else(|| first().map(|d| d.id)) else {
+                return c.wait().map(drop);
+            };
+            let plan = c.launch(ward)?;
+            let start = c.start_operation(plan);
+            let mut report = sim::results::mission_report(&start, plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.standing.faction = ally;
+            report.field = None;
+            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                .map(|agent| Service::returned(agent, 0, false))
                 .collect();
-            if let [finding, _, ..] = spare[..]
-                && c.standing(RESERVE) < 18
-            {
-                let mut city = app.world_mut().resource_mut::<CityLayer>();
-                (city.campaign.share(finding, RESERVE, Payment::Favour)).unwrap();
-                app.world_mut()
-                    .resource_mut::<crate::saves::Slot>()
-                    .share(finding, RESERVE, Payment::Favour);
+            c.debrief(&report).map(drop)
+        };
+        while c.request(ally).is_none() {
+            assert!(c.day() < 30);
+            win(&mut c).unwrap();
+        }
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = city_app();
+        app.world_mut().resource_mut::<CityLayer>().campaign = c.clone();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Factions);
+        let page = hud_text(&mut app);
+        assert!(
+            page.iter().any(|t| t == "THEY WOULD BE OUR ALLY"),
+            "{page:?}"
+        );
+        click(&mut app, Action::Ally(Pact::Refuse(ally)));
+        assert_eq!(campaign(&app).request(ally), None);
+        assert!(campaign(&app).standing(ally) >= ALLIED);
+        let news = app.world().resource::<CityLayer>().news.last().copied();
+        assert!(matches!(news, Some(CityEvent::RequestBroken { .. })));
+
+        while !c.is_ally(ally) {
+            assert!(c.day() < 60);
+            if c.grant_request(ally).is_err() {
+                win(&mut c).unwrap();
             }
         }
-        let text = hud_text(&mut app);
-        assert!(text.iter().any(|t| t == "OUR ALLY"), "{text:?}");
+        app.world_mut().resource_mut::<CityLayer>().campaign = c;
+        click(&mut app, Action::Faction(ally));
+        assert!(hud_text(&mut app).iter().any(|t| t == "OUR ALLY"));
         click(
             &mut app,
             Action::Ally(Pact::Favour(Favour::SettleBill, None)),
         );
-        let allied = campaign(&app);
-        assert!(allied.is_ally(RESERVE) && allied.owes(RESERVE));
-        assert!(allied.favour_ready(Favour::SettleBill));
-        assert_eq!(campaign(&load().unwrap()), allied);
-        click(&mut app, Action::Ally(Pact::Leave(RESERVE)));
-        assert!(!campaign(&app).is_ally(RESERVE));
-        assert_eq!(campaign(&load().unwrap()), campaign(&app));
-
-        // Nobody could be an ally before.
-        let mut old: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        old["version"] = 63.into();
-        std::fs::write(&path, old.to_string()).unwrap();
-        assert!(load().is_err());
-        old["history"].as_array_mut().unwrap().retain(|d| {
-            let named = |key| d.as_object().is_some_and(|d| d.contains_key(key));
-            !named("Ally") && !named("Favour")
-        });
-        std::fs::write(&path, old.to_string()).unwrap();
-        for _ in 0..2 {
-            // The second load reads the journal in its new form.
-            let c = campaign(&load().unwrap());
-            assert_eq!((c.requests().count(), c.allies().count()), (0, 0));
-        }
+        let c = campaign(&app);
+        assert!(c.owes(ally) && c.favour_ready(Favour::SettleBill));
+        let page = hud_text(&mut app);
+        let owed = "We owe them one before we can ask again.";
+        assert!(page.iter().any(|t| t == owed), "{page:?}");
+        click(&mut app, Action::Ally(Pact::Leave(ally)));
+        let left = campaign(&app);
+        assert!(!left.is_ally(ally));
+        assert_eq!(left.standing(ally), c.standing(ally) + LEAVING_STANDING);
     }
 
     #[test]

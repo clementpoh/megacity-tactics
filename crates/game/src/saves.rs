@@ -507,6 +507,41 @@ impl Pact {
     }
 }
 
+impl From<Pact> for Decision {
+    fn from(pact: Pact) -> Self {
+        let answer = |FactionId(faction), answer| Self::Ally { faction, answer };
+        match pact {
+            Pact::Grant(faction) => answer(faction, Answer::Grant),
+            Pact::Refuse(faction) => answer(faction, Answer::Refuse),
+            Pact::Leave(faction) => answer(faction, Answer::Leave),
+            Pact::Favour(favour, ward) => Self::Favour {
+                favour: favour.key().into(),
+                ward: ward.map(|d| d.0),
+            },
+        }
+    }
+}
+
+impl Decision {
+    fn pact(&self) -> Option<Pact> {
+        match self {
+            Self::Ally { faction, answer } => {
+                let faction = FactionId(*faction);
+                Some(match answer {
+                    Answer::Grant => Pact::Grant(faction),
+                    Answer::Refuse => Pact::Refuse(faction),
+                    Answer::Leave => Pact::Leave(faction),
+                })
+            }
+            Self::Favour { favour, ward } => {
+                let favour = sim::city::Favour::from_key(favour)?;
+                Some(Pact::Favour(favour, ward.map(DistrictId)))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// How a journal keeps a `Pact`.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1053,24 +1088,10 @@ impl Journal {
                     }
                     continue;
                 }
-                Decision::Ally { faction, answer } => {
-                    let faction = FactionId(*faction);
-                    let pact = match answer {
-                        Answer::Grant => Pact::Grant(faction),
-                        Answer::Refuse => Pact::Refuse(faction),
-                        Answer::Leave => Pact::Leave(faction),
-                    };
-                    if self.version < ALLIANCES || city.agree(pact).is_err() {
-                        return Err(invalid("invalid answer to a faction"));
-                    }
-                    continue;
-                }
-                Decision::Favour { favour, ward } => {
-                    let pact = sim::city::Favour::from_key(favour)
-                        .filter(|_| self.version >= ALLIANCES)
-                        .map(|favour| Pact::Favour(favour, ward.map(DistrictId)));
+                Decision::Ally { .. } | Decision::Favour { .. } => {
+                    let pact = action.pact().filter(|_| self.version >= ALLIANCES);
                     if !pact.is_some_and(|pact| city.agree(pact).is_ok()) {
-                        return Err(invalid("invalid favour"));
+                        return Err(invalid("invalid business with a faction"));
                     }
                     continue;
                 }
@@ -1260,16 +1281,7 @@ impl Slot {
         self.journal.history.push(Decision::StandAside);
     }
     pub fn pact(&mut self, pact: Pact) {
-        let answer = |FactionId(faction), answer| Decision::Ally { faction, answer };
-        self.journal.history.push(match pact {
-            Pact::Grant(faction) => answer(faction, Answer::Grant),
-            Pact::Refuse(faction) => answer(faction, Answer::Refuse),
-            Pact::Leave(faction) => answer(faction, Answer::Leave),
-            Pact::Favour(favour, ward) => Decision::Favour {
-                favour: favour.key().into(),
-                ward: ward.map(|d| d.0),
-            },
-        });
+        self.journal.history.push(pact.into());
     }
     pub fn deal(&mut self, deal: Deal) {
         self.journal
@@ -1657,6 +1669,38 @@ mod tests {
         let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
         sim.resume(plan, &new, &walk[..1]);
         assert!(sim.refusal().is_some());
+    }
+
+    #[test]
+    fn a_journal_keeps_every_answer_to_a_faction_and_older_ones_had_none() {
+        let faction = sim::sites::PAX;
+        let ward = Some(DistrictId(2));
+        let favours = sim::city::Favour::ALL.map(|favour| Pact::Favour(favour, ward));
+        let answers = [
+            Pact::Grant(faction),
+            Pact::Refuse(faction),
+            Pact::Leave(faction),
+            Pact::Favour(sim::city::Favour::LendCrew, None),
+        ];
+        for pact in favours.into_iter().chain(answers) {
+            let text = serde_json::to_string(&Decision::from(pact)).unwrap();
+            let read: Decision = serde_json::from_str(&text).unwrap();
+            assert_eq!(read.pact(), Some(pact), "{text}");
+        }
+        let mut journal = fresh(false, PROTOTYPE_SEED);
+        let mut city = journal.restore().unwrap();
+        // Three quiet days in an old journal are replayed without alliances.
+        journal.version = ALLIANCES - 1;
+        journal.history = (0..3).map(|_| Decision::Wait).collect();
+        let restored = journal.restore().unwrap();
+        for _ in 0..3 {
+            city.campaign.wait().unwrap();
+        }
+        assert_eq!(restored.campaign, city.campaign);
+        assert_eq!((journal.version, journal.pre_alliances), (VERSION, 3));
+        // A request nobody made cannot be answered.
+        journal.history.push(Pact::Refuse(faction).into());
+        assert!(journal.restore().is_err());
     }
 
     #[test]
