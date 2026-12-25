@@ -104,7 +104,7 @@ The first four came from the chat on 2026-12-25. Checking them against the rules
 Clement has not confirmed these.
 
 - **A mark sits where somebody stands now,** not where they walked. Whoever went away and came back to the same tile isn't marked.
-- **The first marks come on the wearer's second turn,** because there is nothing to compare with before that.
+- **The headset listens from the start of the mission.** On the wearer's first turn it marks whoever has moved since the mission began.
 - **A heavy gun is as loud as an explosion,** so firing one nearby also costs the wearer 1 AP.
 - **A decoy speaker drowns the headset out.** It plays gunfire.
 - **Guard works through steam with a thermal visor,** in the usual front half.
