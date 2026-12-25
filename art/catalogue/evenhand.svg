@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 384 384">
+  <!-- A counter flyer, drawn, not painted. Two level hands holding a coin between them. -->
+  <rect width="384" height="384" fill="#1f5a5c"/>
+  <rect x="26" y="20" width="332" height="344" rx="6" fill="#f8ecd0"/>
+  <rect x="36" y="30" width="312" height="324" rx="3" fill="none" stroke="#c98a3a" stroke-width="2.5"/>
+  <circle cx="192" cy="118" r="62" fill="#f2b45c"/>
+  <g fill="#1f5a5c">
+    <path d="M70 176h96c10 0 14-6 14-12s-6-10-14-10h-34c18-4 30-9 30-17 0-6-7-9-15-6l-46 14H70z"/>
+    <path d="M314 176h-96c-10 0-14-6-14-12s6-10 14-10h34c-18-4-30-9-30-17 0-6 7-9 15-6l46 14h31z"/>
+  </g>
+  <circle cx="192" cy="104" r="21" fill="#f8ecd0" stroke="#1f5a5c" stroke-width="5"/>
+  <path d="M192 93c7 9 10 13 10 17a10 10 0 0 1-20 0c0-4 3-8 10-17z" fill="#1f5a5c"/>
+  <g font-family="Fira Sans" text-anchor="middle" fill="#1f3a44">
+    <text x="192" y="238" font-size="50" font-weight="700">Evenhand</text>
+    <text x="192" y="264" font-size="18" letter-spacing="1.5">HOUSEHOLD CREDIT</text>
+    <path d="M132 282h120" stroke="#c98a3a" stroke-width="2.5"/>
+    <text x="192" y="312" font-size="21" font-style="italic">A little ahead,</text>
+    <text x="192" y="337" font-size="21" font-style="italic">whenever you need it.</text>
+  </g>
+</svg>
