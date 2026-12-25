@@ -90,13 +90,13 @@ impl Civilian {
         self.take_fright(source);
     }
 
-    fn tick_health(&mut self, grid: &TileGrid) {
+    fn tick_health(&mut self, grid: &TileGrid, supported: bool) {
         self.burning = self.fire_turns(grid);
         let burns = self.burning > 0;
         self.burning = self.burning.saturating_sub(1);
         match self.down() {
             Some(Down::Bleeding(n)) => {
-                let elapsed = if burns { 2 } else { 1 };
+                let elapsed = u8::from(!supported) + u8::from(burns);
                 self.health = if n <= elapsed {
                     Health::Dead
                 } else {
@@ -241,10 +241,10 @@ impl Crowd {
         });
     }
 
-    pub(crate) fn health_phase(&mut self, grid: &TileGrid) {
+    pub(crate) fn health_phase(&mut self, grid: &TileGrid, supported: &[CivilianId]) {
         if !self.legacy_injuries {
             for c in &mut self.present {
-                c.tick_health(grid);
+                c.tick_health(grid, supported.contains(&c.id()));
             }
             self.collect_dead();
         }

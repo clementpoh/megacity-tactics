@@ -188,7 +188,7 @@ impl Battle {
     // --- Guardian ---
 
     /// Whether an enemy on their feet sees any of `cells`.
-    fn under_watch(&self, grid: &TileGrid, cells: [GridPos; 2]) -> bool {
+    pub(super) fn under_watch(&self, grid: &TileGrid, cells: [GridPos; 2]) -> bool {
         self.units().any(|u| {
             u.side == Side::Enemy
                 && u.down.is_none()

@@ -29,9 +29,10 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 50;
+const VERSION: u8 = 51;
 /// The first version whose Old Garrison brings a breaching charge.
 const BREACH: u8 = 50;
+const TALENTS: u8 = 51;
 /// The first version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 49;
 /// The first version whose Ferrymen come for a crate.
@@ -697,6 +698,9 @@ struct Header {
     /// The same for the third set. Since v47.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     streetcraft: Option<Vec<[u8; 8]>>,
+    /// Individual counts and flags for each pair of seats, since v51.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    talents: Option<(Vec<[u8; 28]>, [u8; 15])>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -755,6 +759,15 @@ enum PassageOrderDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Talent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "knack_key")]
+        knack: sim::soldiers::Knack,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        choice: u8,
+    },
     Passage {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -1106,6 +1119,20 @@ mod belt_key {
     }
 }
 
+mod knack_key {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+    use sim::soldiers::Knack;
+    pub fn serialize<S: Serializer>(k: &Knack, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u8(*k as u8)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Knack, D::Error> {
+        let i = u8::deserialize(d)?;
+        Knack::ALL
+            .get(usize::from(i))
+            .copied()
+            .ok_or_else(|| D::Error::custom("unknown knack"))
+    }
+}
 /// Gear is recorded by its fixed name.
 mod item_key {
     use serde::{Deserialize, Deserializer, Serializer, de::Error};
@@ -1160,6 +1187,7 @@ impl Recorder {
             grafted: Vec::new(),
             fieldcraft: None,
             streetcraft: None,
+            talents: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1242,6 +1270,13 @@ impl Recorder {
                     sim::soldiers::Knack::FIELDCRAFT.map(|k| s.knacks.count(k))
                 };
                 l.members().map(counts).collect()
+            }),
+            talents: mission.lineup.filter(|l| l.tracks_talents()).map(|l| {
+                let counts = l
+                    .members()
+                    .map(|s| sim::soldiers::Knack::TALENTS.map(|k| s.knacks.count(k)))
+                    .collect();
+                (counts, l.pairs())
             }),
             streetcraft: (mission.lineup)
                 .filter(|l| l.tracks_streetcraft())
@@ -1431,6 +1466,7 @@ fn read_recording(
         grafted,
         fieldcraft,
         streetcraft,
+        talents,
         layout,
         version,
         site,
@@ -1456,6 +1492,9 @@ fn read_recording(
     if fieldcraft
         .as_ref()
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
+        || talents.as_ref().is_some_and(|(all, _)| {
+            version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
+        })
         || streetcraft.as_ref().is_some_and(|all| {
             version < STREETCRAFT || fieldcraft.is_none() || Some(all.len()) != members
         })
@@ -1750,7 +1789,12 @@ fn read_recording(
                     let third = practised.copied().unwrap_or_default();
                     let first = [a, b, c, d, assists.unwrap_or_default(), deadeye, anatomist];
                     let mut counts = [0; sim::soldiers::Knack::ALL.len()];
-                    let all = first.into_iter().chain(second).chain(third);
+                    let fourth = talents
+                        .as_ref()
+                        .and_then(|(all, _)| all.get(i))
+                        .copied()
+                        .unwrap_or_default();
+                    let all = first.into_iter().chain(second).chain(third).chain(fourth);
                     for (slot, count) in counts.iter_mut().zip(all) {
                         *slot = count;
                     }
@@ -1783,8 +1827,10 @@ fn read_recording(
                 if fieldcraft.is_some() {
                     if !specialists {
                         Err(invalid())
+                    } else if let Some((_, flags)) = &talents {
+                        lineup.with_pairs(*flags).ok_or_else(invalid)
                     } else if streetcraft.is_some() {
-                        Ok(lineup)
+                        lineup.pre_talents().ok_or_else(invalid)
                     } else {
                         lineup.pre_streetcraft().ok_or_else(invalid)
                     }
@@ -2039,6 +2085,7 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
+        header.as_object_mut().unwrap().remove("talents");
         header.as_object_mut().unwrap().remove("streetcraft");
         header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("breach");
@@ -2113,6 +2160,7 @@ mod targeting_recordings {
         counts[..14].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 5, 0, 0]);
         counts[Knack::BorrowedEyes as usize] = 3;
         counts[Knack::Judo as usize] = 1;
+        counts[Knack::Plumber as usize] = 3;
         let steady = Knacks::checked(counts).unwrap();
         let mut slots = [None; FIELD_SIZE];
         for (i, soldier) in squad.members().enumerate() {
@@ -2123,7 +2171,15 @@ mod targeting_recordings {
             let kit = squad.loadout(UnitId(i as u16 + 1));
             kit.unwrap_or_default()
         });
-        plan.lineup = Some(Lineup::checked(slots).unwrap().with_loadouts(kits));
+        let mut pairs = [0; 15];
+        pairs[0] = 1;
+        plan.lineup = Some(
+            Lineup::checked(slots)
+                .unwrap()
+                .with_loadouts(kits)
+                .with_pairs(pairs)
+                .unwrap(),
+        );
         let start = city.start_operation(plan);
         let dir = tempfile::tempdir().unwrap();
         let mut recorder = Recorder::new(dir.path().to_path_buf());
@@ -2137,20 +2193,49 @@ mod targeting_recordings {
         let agent = actual.battle().unwrap().unit(UnitId(2)).unwrap();
         assert_eq!(agent.soldier().unwrap().knacks, steady);
         assert!(steady.has(Knack::Steady) && steady.has(Knack::BorrowedEyes));
+        assert!(steady.has(Knack::Plumber));
+        assert!(
+            actual
+                .battle()
+                .unwrap()
+                .paired(UnitId(2), UnitId(1), Knack::Leapfrog)
+        );
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut legacy = header.clone();
+        legacy["version"] = 50.into();
+        fs::write(&path, format!("{legacy}\n")).unwrap();
+        assert!(replay_file(&path).is_err());
+        legacy.as_object_mut().unwrap().remove("talents");
+        counts[Knack::Plumber as usize] = 0;
+        slots[1].as_mut().unwrap().knacks = Knacks::checked(counts).unwrap();
+        plan.lineup = Lineup::checked(slots)
+            .unwrap()
+            .with_loadouts(kits)
+            .pre_talents();
+        legacy["start_hash"] = state_hash(&city.start_operation(plan)).into();
+        fs::write(&path, format!("{legacy}\n")).unwrap();
+        let previous = replay_file(&path).unwrap();
+        let battle = previous.battle().unwrap();
+        assert!(!battle.paired(UnitId(1), UnitId(2), Knack::Leapfrog));
+        let legacy_knacks = battle.unit(UnitId(2)).unwrap().soldier().unwrap().knacks;
+        assert!(legacy_knacks.has(Knack::BorrowedEyes));
+        assert!(!legacy_knacks.has(Knack::Plumber));
+
         let mut old = header.clone();
         old["version"] = 44.into();
         let mut prior = header.clone();
         prior["version"] = 46.into();
         let mut third = header.clone();
+        third.as_object_mut().unwrap().remove("talents");
         third.as_object_mut().unwrap().remove("streetcraft");
         third.as_object_mut().unwrap().remove("goods");
         third.as_object_mut().unwrap().remove("breach");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
+        lost.as_object_mut().unwrap().remove("talents");
         lost.as_object_mut().unwrap().remove("streetcraft");
         lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("breach");
@@ -2579,6 +2664,12 @@ mod targeting_recordings {
             Command::LeadPress {
                 unit,
                 civilian: CivilianId(1),
+            },
+            Command::Talent {
+                unit,
+                knack: sim::soldiers::Knack::TrafficWarden,
+                at: sim::prototype_map::WATER_MAIN_AT,
+                choice: 2,
             },
             Command::Toss {
                 unit,
