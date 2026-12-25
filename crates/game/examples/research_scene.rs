@@ -1,5 +1,5 @@
-//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, a raid on the office, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|raid|battle] [width height scale]
+//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, Senate reviews, what a friendly faction offers, a raid on the office, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|raid|battle] [width height scale]
 
 #[path = "support/office.rs"]
 mod office;
@@ -13,7 +13,7 @@ use megacity_tactics::city::CityLayer;
 use sim::battle::{Battle, Outcome, Side, Unit};
 use sim::boards::Thread;
 use sim::catalogue::{Card, Encounters};
-use sim::city::{Campaign, Graft, SpecimenChoice};
+use sim::city::{Campaign, CityEvent, Graft, Knowledge, Payment, SpecimenChoice};
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
 use sim::equipment::{Armour, Belt, Item, MainWeapon, Pouch};
 use sim::fog::Facing;
@@ -23,6 +23,7 @@ use sim::projects::{Briefing, Project};
 use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
 use sim::replay::SimState;
 use sim::results::{Disclosure, mission_report};
+use sim::sites::RESERVE;
 use sim::soldiers::{Lineup, Service};
 use sim::turn::UnitId;
 
@@ -57,6 +58,23 @@ fn scene() -> SimState {
         ],
     );
     SimState::mission(pump_street_gap(12), 3, battle, 0)
+}
+
+/// The Reserve becomes a friend because the Bureau gives it three findings.
+/// Also returns the letter that says so.
+fn befriended() -> (Campaign, Vec<CityEvent>) {
+    let (mut c, mut news) = Campaign::prototype();
+    for project in [Project::Composites, Project::Signals, Project::Training] {
+        c.research(project).expect("a starting project");
+        for _ in 0..project.days() {
+            news = c.wait().expect("a quiet night");
+        }
+        c.share(Knowledge::Project(project), RESERVE, Payment::Favour)
+            .expect("a finding to give");
+    }
+    news.extend(c.wait().expect("a quiet night"));
+    news.retain(|e| matches!(e, CityEvent::FriendMade(_)));
+    (c, news)
 }
 
 /// A campaign that answers its calls, has met every creature and finished most of its web.
@@ -242,6 +260,8 @@ enum Step {
     Hire,
     /// The evening of a Senate forecast or vote.
     Review(u64),
+    /// Jump to a campaign with a friendly faction.
+    Friends,
     /// Jump to a stage of a raid on the office.
     Raid(usize),
     /// Jump to a campaign with this many questions answered.
@@ -363,10 +383,22 @@ fn drive_city(
         Press("Research"),
         Shot("5-research"),
     ];
+    let friends = [
+        Friends,
+        Key(KeyCode::KeyM),
+        Shot("1-letter"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
+        Press("Research"),
+        Shot("2-offers"),
+        Press("Licence / 20 funds"),
+        Shot("3-licensed"),
+    ];
     let steps: &[Step] = match mode.0.as_str() {
         "board" => &casework,
         "bureau" => &bureau,
         "senate" => &senate,
+        "friends" => &friends,
         "raid" => &raid,
         _ => &steps,
     };
@@ -400,6 +432,11 @@ fn drive_city(
         }
         (0, Raid(stage)) => {
             let (campaign, news) = office::raided(*stage, vec![Room::Workshop]);
+            city.campaign = campaign;
+            city.report(news);
+        }
+        (0, Friends) => {
+            let (campaign, news) = befriended();
             city.campaign = campaign;
             city.report(news);
         }

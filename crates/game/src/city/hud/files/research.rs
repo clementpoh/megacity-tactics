@@ -3,7 +3,7 @@
 use super::*;
 use sim::{
     battle::GRAFTED_SHOVE_TILES,
-    city::{CityError, Knowledge, ProjectStatus},
+    city::{CityError, Knowledge, LICENCE_STANDING, ProjectStatus},
     equipment::{Armour, Item},
     headquarters::Room,
     projects::{GRAFT_STANDING, Project, SIGNALS_DAYS, Track},
@@ -79,7 +79,8 @@ impl Shelf {
 
     fn listed(self, c: &Campaign) -> impl Iterator<Item = Project> {
         Project::ALL.into_iter().filter(move |p| {
-            self.tracks().contains(&p.track()) && c.project(*p) != ProjectStatus::Hidden
+            self.tracks().contains(&p.track())
+                && (c.project(*p) != ProjectStatus::Hidden || on_offer(c, *p) || c.licensed(*p))
         })
     }
 
@@ -107,6 +108,14 @@ impl Shelf {
             open => format!("{title} · {open} to do"),
         }
     }
+}
+
+/// Whether its maker is a friend who would license it to the Bureau.
+fn on_offer(c: &Campaign, project: Project) -> bool {
+    matches!(
+        c.can_license(project),
+        Ok(_) | Err(CityError::InsufficientFunds)
+    )
 }
 
 /// What the field team brought back to open a study.
@@ -255,6 +264,15 @@ impl Layout {
                 })
                 .with_children(|p| {
                     p.spawn(self.label(gives(project), 14., INK, false));
+                    if on_offer(c, project)
+                        && let Some(maker) = Campaign::licensor(project)
+                    {
+                        let terms = format!(
+                            "{} offers a licence: make it at once, until standing falls below {LICENCE_STANDING}",
+                            names.name(maker)
+                        );
+                        p.spawn(self.label(terms, 13., GREEN, false));
+                    }
                     if let Some(risk) = risk(c, project) {
                         p.spawn(self.label(risk, 13., SEAL, false));
                     }
@@ -264,7 +282,21 @@ impl Layout {
                         p.spawn(self.label(reader, 13., SEAL, false));
                     }
                 });
-                let quote = format!("{} funds / {}d", project.cost(), c.project_days(project));
+                if c.licensed(project) && !done {
+                    p.spawn(self.label("On licence", 14., GREEN, true));
+                } else if on_offer(c, project) {
+                    let text = format!("Licence / {} funds", Campaign::licence_fee(project));
+                    if c.can_license(project).is_ok() {
+                        self.button(p, Action::License(project), text);
+                    } else {
+                        p.spawn(self.label(text, 14., RULE, true));
+                    }
+                }
+                let quote = format!(
+                    "{} funds / {}d",
+                    c.project_cost(project),
+                    c.project_days(project)
+                );
                 match status {
                     ProjectStatus::Complete => {
                         self.share_button(p, c, Knowledge::Project(project));
@@ -288,5 +320,40 @@ impl Layout {
                     },
                 }
             });
+    }
+}
+
+/// What a faction gives its friends, in the letter that says the Bureau is one (ADR 0057).
+pub(in crate::city) fn friend_terms(faction: sim::grid::FactionId) -> String {
+    use sim::{city::FRIEND_DISCOUNT, prototype_map::*, sites::*};
+    let off = |what: &str| format!("{FRIEND_DISCOUNT}% off {what}");
+    match faction {
+        SENATE => format!(
+            "The University takes a day off our own work, with {}.",
+            off("its annex")
+        ),
+        RESERVE => format!(
+            "{}, and a licence for its marksman rifle.",
+            off("everything from Greaves Ordnance")
+        ),
+        PAX => format!(
+            "{}, and licences for its suppressed pistol and cell carbine.",
+            off("its gear")
+        ),
+        CAISSON => format!(
+            "{}, and a licence for its plate.",
+            off("its gear and workshop")
+        ),
+        BIOTECH_HOUSE => format!(
+            "{}, and a licence for its field stims.",
+            off("its gear and clinic")
+        ),
+        WATER_MONOPOLY => "It will sell us the sealed suit its own crews wear.".into(),
+        SKYWARD => {
+            "Its watchers’ notes halve the cost of creature studies and spare the laboratory."
+                .into()
+        }
+        PANORAMA => format!("{}.", off("its gear")),
+        _ => "It will always ask for us, and forgive more damage.".into(),
     }
 }

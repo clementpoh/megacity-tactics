@@ -114,9 +114,16 @@ impl Campaign {
     }
 
     pub fn researcher_exposure(&self) -> u8 {
+        let spared = |r, study| {
+            if self.has_notes(study) {
+                Research::Missing
+            } else {
+                r
+            }
+        };
         [
-            self.heat_research,
-            self.vatborn_research,
+            spared(self.heat_research, Knowledge::HeatOrgan),
+            spared(self.vatborn_research, Knowledge::VatbornTissue),
             self.assessment,
             self.screening,
         ]
@@ -203,7 +210,7 @@ impl Campaign {
         if !matches!(self.assessment, Research::Complete(_)) {
             return Err(CityError::NoSample);
         }
-        let mut order = self.commission(self.screening)?;
+        let mut order = self.commission(self.screening, STUDY_COST)?;
         // Without the door log, repeat the observation. The hospital needs a day to release records.
         if let Research::Studying { ready_day, .. } = &mut order {
             *ready_day = ready_day
@@ -218,21 +225,23 @@ impl Campaign {
     }
 
     pub fn assess_exposure(&mut self) -> Result<(), CityError> {
-        self.assessment = self.commission(self.assessment)?;
+        self.assessment = self.commission(self.assessment, STUDY_COST)?;
         Ok(())
     }
 
     pub fn study_heat_organ(&mut self) -> Result<(), CityError> {
-        self.heat_research = self.commission(self.heat_research)?;
+        self.heat_research = self.commission(self.heat_research, self.study_cost())?;
+        self.take_notes(Knowledge::HeatOrgan);
         Ok(())
     }
 
     pub fn study_vatborn(&mut self) -> Result<(), CityError> {
-        self.vatborn_research = self.commission(self.vatborn_research)?;
+        self.vatborn_research = self.commission(self.vatborn_research, self.study_cost())?;
+        self.take_notes(Knowledge::VatbornTissue);
         Ok(())
     }
 
-    fn commission(&mut self, project: Research) -> Result<Research, CityError> {
+    fn commission(&mut self, project: Research, cost: i32) -> Result<Research, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
@@ -242,10 +251,10 @@ impl Campaign {
         if self.headquarters.status(Room::Laboratory, self.day()) != RoomStatus::Open {
             return Err(CityError::LabClosed);
         }
-        if self.funding < STUDY_COST {
+        if self.funding < cost {
             return Err(CityError::InsufficientFunds);
         }
-        self.funding -= STUDY_COST;
+        self.funding -= cost;
         self.pressure.add_spread(source, self.study_spread());
         Ok(Research::Studying {
             source,

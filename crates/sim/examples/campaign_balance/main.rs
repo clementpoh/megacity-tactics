@@ -321,11 +321,12 @@ const RESEARCH_ORDER: [Project; 12] = [
 fn study_and_equip(city: &mut Campaign) -> Result<i64, String> {
     let mut cost = 0;
     for project in RESEARCH_ORDER {
+        let price = city.project_cost(project);
         if city.can_research(project).is_ok()
-            && city.funding() - project.cost() >= sim::soldiers::RECRUIT_COST
+            && city.funding() - price >= sim::soldiers::RECRUIT_COST
         {
             city.research(project).map_err(|e| format!("{e:?}"))?;
-            cost += i64::from(project.cost());
+            cost += i64::from(price);
         }
     }
     let agents: Vec<_> = city
@@ -350,9 +351,10 @@ fn expand(city: &mut Campaign) -> Result<i64, String> {
     let mut cost = 0;
     let spare = |city: &Campaign, price| city.funding() - price >= sim::soldiers::RECRUIT_COST;
     for outpost in [Outpost::Workshop, Outpost::Clinic] {
-        if city.can_lease(outpost).is_ok() && spare(city, outpost.deposit()) {
+        let deposit = city.deposit(outpost);
+        if city.can_lease(outpost).is_ok() && spare(city, deposit) {
             city.lease(outpost).map_err(|e| format!("{e:?}"))?;
-            cost += i64::from(outpost.deposit());
+            cost += i64::from(deposit);
         }
     }
     for profession in Profession::ALL {

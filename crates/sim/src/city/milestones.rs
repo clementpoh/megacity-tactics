@@ -69,6 +69,9 @@ impl Milestone {
             | CityEvent::LicencePaid { .. }
             | CityEvent::LicenceEnded { .. }
             | CityEvent::GraftsKnown { .. }
+            | CityEvent::FriendMade(_)
+            | CityEvent::FriendLost(_)
+            | CityEvent::PatternWithdrawn { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
             | CityEvent::FalseLead { .. }
