@@ -606,7 +606,10 @@ fn city_keys(
         if selection.screen == Screen::Office {
             if matches!(
                 selection.office,
-                OfficePage::Roster | OfficePage::Knacks | OfficePage::Fieldwork
+                OfficePage::Roster
+                    | OfficePage::Knacks
+                    | OfficePage::Fieldwork
+                    | OfficePage::Streetcraft
             ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
                 selection.office = OfficePage::Rooms(0);
@@ -818,6 +821,7 @@ fn city_keys(
                     OfficePage::Roster
                         | OfficePage::Knacks
                         | OfficePage::Fieldwork
+                        | OfficePage::Streetcraft
                         | OfficePage::Laboratory
                 )
                 && city.campaign.returnees().is_some()
@@ -872,10 +876,12 @@ fn city_keys(
                     }
                     OfficePage::Knacks if next => OfficePage::Fieldwork,
                     OfficePage::Fieldwork if previous => OfficePage::Knacks,
-                    OfficePage::Fieldwork if city.campaign.roster().losses() > 0 => {
+                    OfficePage::Fieldwork => OfficePage::Streetcraft,
+                    OfficePage::Streetcraft if previous => OfficePage::Fieldwork,
+                    OfficePage::Streetcraft if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
-                    page @ OfficePage::Fieldwork => page,
+                    page @ OfficePage::Streetcraft => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -2104,12 +2110,19 @@ mod tests {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
         click(&mut app, Action::Office);
-        let pages = [OfficePage::Knacks, OfficePage::Fieldwork];
+        let pages = [
+            OfficePage::Knacks,
+            OfficePage::Fieldwork,
+            OfficePage::Streetcraft,
+        ];
         let listed = |page: OfficePage| page.knacks().unwrap();
-        let mut every: Vec<_> = pages.into_iter().flat_map(listed).collect();
+        let mut every: Vec<_> = pages.into_iter().flat_map(listed).copied().collect();
         every.sort_by_key(|&k| k as usize);
         assert_eq!(every, sim::soldiers::Knack::ALL);
-        for (page, knack) in pages.into_iter().flat_map(|p| listed(p).map(|k| (p, k))) {
+        for (page, knack) in pages
+            .into_iter()
+            .flat_map(|p| listed(p).iter().map(move |&k| (p, k)))
+        {
             if app.world().resource::<Selection>().office != page {
                 click(&mut app, Action::Next);
             }
@@ -2129,7 +2142,7 @@ mod tests {
             );
             let progress = format!("0/{}", knack.threshold());
             let shared = listed(page)
-                .into_iter()
+                .iter()
                 .filter(|k| k.threshold() == knack.threshold())
                 .count();
             let shown = world
@@ -2139,7 +2152,8 @@ mod tests {
                 .count();
             assert_eq!(shown, shared * before.roster().members().len());
         }
-        // There is no third page while nobody has been lost.
+        // There is no fourth page while nobody has been lost.
+        click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         assert!(
@@ -2997,6 +3011,7 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("streetcraft");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3059,10 +3074,10 @@ mod tests {
         // An older save could not have borrowed.
         let mut old: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        old["version"] = 54.into();
-        let v54 = dir.path().join("v54.json");
-        std::fs::write(&v54, old.to_string()).unwrap();
-        assert!(crate::saves::install(&mut city_app(), v54).is_err());
+        old["version"] = 56.into();
+        let v56 = dir.path().join("v56.json");
+        std::fs::write(&v56, old.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), v56).is_err());
 
         while campaign(&app).funding() < REPAYMENT {
             click(&mut app, Action::Wait);

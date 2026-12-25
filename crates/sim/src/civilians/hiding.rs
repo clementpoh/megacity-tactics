@@ -18,7 +18,57 @@ pub(super) fn hides_from(grid: &TileGrid, at: GridPos, fear: GridPos, hazards: &
             .any(|h| h.z == at.z && distance(*h, at) <= FLEE_RADIUS)
 }
 
+/// Whether `at` shelters someone from `threat`: it cannot be seen from there.
+fn shelters(grid: &TileGrid, at: GridPos, threat: Option<GridPos>) -> bool {
+    threat.is_none_or(|t| !sees(grid, t, at))
+}
+
 impl Crowd {
+    /// Tell a civilian to get out of sight of `threat` and stay there. It calms someone who
+    /// was running. Without a threat they keep still where they are.
+    pub(crate) fn order_shelter(
+        &mut self,
+        id: CivilianId,
+        threat: Option<GridPos>,
+    ) -> Result<(), EvacuateError> {
+        let c = self.orderable(id)?;
+        c.movement = Movement::Sheltering;
+        c.fear = threat;
+        c.destination = None;
+        c.spreading = false;
+        Ok(())
+    }
+
+    /// Whoever was told to shelter walks to the nearest cell out of the threat's sight. They
+    /// stay where they are if they cannot reach one.
+    pub(super) fn run_shelter(&mut self, grid: &mut TileGrid, unit_at: &impl Fn(GridPos) -> bool) {
+        for i in 0..self.present.len() {
+            for _ in 0..CIVILIAN_STEPS {
+                let c = self.present[i];
+                if c.movement != Movement::Sheltering
+                    || !c.can_act(grid)
+                    || shelters(grid, c.pos, c.fear)
+                {
+                    break;
+                }
+                let next = {
+                    let near_hazard = |q: GridPos| {
+                        grid.iter().any(|(h, _)| {
+                            h.z == q.z && distance(h, q) <= FLEE_RADIUS && is_hazard(grid, h)
+                        })
+                    };
+                    let open = |q: GridPos| {
+                        !is_hazard(grid, q) && !unit_at(q) && !self.occupies(q) && !grid.is_exit(q)
+                    };
+                    let goal = |q: GridPos| shelters(grid, q, c.fear) && !near_hazard(q);
+                    step_toward(grid, c.pos, &open, &goal)
+                };
+                let Some(next) = next else { break };
+                self.walk(grid, i, next);
+            }
+        }
+    }
+
     /// Whether this civilian has gone to ground, for the view. It has no exit to run for.
     pub fn is_hiding(&self, grid: &TileGrid, id: CivilianId) -> bool {
         self.hides

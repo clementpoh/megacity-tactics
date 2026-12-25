@@ -26,6 +26,12 @@ impl Battle {
     pub fn lineup(&self) -> Option<Lineup> {
         self.lineup
     }
+    /// Put these people in the squad's places before the battle starts.
+    pub fn with_lineup(mut self, lineup: Lineup) -> Self {
+        self.deploy(lineup);
+        self
+    }
+
     pub(crate) fn deploy(&mut self, lineup: Lineup) {
         self.lineup = Some(lineup);
         let opening = self.active();
@@ -223,6 +229,7 @@ impl Battle {
             .spend(STABILISE_AP * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(unit, ap);
+        self.credit_guardian(grid, unit, target);
         self.credit_save(unit, target);
         effects.events.push(Event::Stabilised { unit, target });
         let douse = self.even_rescue;

@@ -1344,6 +1344,16 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Return the current mission to the fourteen knacks that journals v52 to v55 counted.
+    /// Call it before the mission starts.
+    pub fn recall_streetcraft(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_streetcraft().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
+
     /// Pre-roster journals used an anonymous squad, including for unfinished attempts.
     pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
         let mut plan = self.launch_pre_pressure(district)?;

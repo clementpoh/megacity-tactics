@@ -21,13 +21,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 55;
+/// What a journal is saved as now.
+pub const VERSION: u8 = 57;
 /// First version in which Evenhand lends to the Bureau (ADR 0053).
-const LENDER: u8 = 55;
+const LENDER: u8 = 57;
 /// First version in which friendly factions give better terms (ADR 0057).
 const FRIENDS: u8 = 54;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
 const FIELDCRAFT: u8 = 52;
+/// The first version that counts deeds towards the third.
+const STREETCRAFT: u8 = 56;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -119,6 +122,9 @@ struct Attempt {
     /// Whether deeds counted towards the second set of knacks. Since v52.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fieldcraft: bool,
+    /// The same for the third set. Since v56.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    streetcraft: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -158,6 +164,7 @@ impl Attempt {
             salvage: plan.salvage,
             spread: plan.spread,
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
+            streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -200,7 +207,9 @@ impl Attempt {
         if self.spread && (version < SPREAD || !self.salvage) {
             return Err(invalid("inconsistent starting positions"));
         }
-        if self.fieldcraft && (version < FIELDCRAFT || !self.specialists) {
+        if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
+        {
             return Err(invalid("inconsistent knack rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
@@ -298,8 +307,12 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.fieldcraft {
+        let plan = if self.streetcraft {
             plan
+        } else if self.fieldcraft {
+            city.campaign
+                .recall_streetcraft()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else {
             city.campaign
                 .recall_fieldcraft()
@@ -310,6 +323,7 @@ impl Attempt {
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
+            || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site

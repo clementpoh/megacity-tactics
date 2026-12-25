@@ -404,14 +404,15 @@ impl Battle {
         g: &mut TileGrid,
         e: &mut ActionEffects,
         id: UnitId,
-        at: GridPos,
+        (at, aim): (GridPos, Option<GridPos>),
         hit: bool,
     ) -> Result<(), BattleError> {
         let (from, ap) = self.terrain_actor(id, SHOVE_AP * UNITS_PER_AP)?;
         if at.z != from.z || !in_melee_reach(g, from, at) {
             return Err(BattleError::NotAdjacent);
         }
-        let to = beyond(from, at)
+        let to = aim
+            .or_else(|| beyond(from, at))
             .filter(|p| g.in_bounds(*p))
             .ok_or(BattleError::OffMap)?;
         let force = if self.unit(id).is_some_and(Unit::grafted) {
@@ -462,7 +463,7 @@ impl Battle {
                 .iter()
                 .find(|c| c.pos() == at)
                 .map(Civilian::id);
-            let foe = (self.occupant(at).filter(|u| u.side == Side::Enemy)).map(Unit::id);
+            let foe = (self.occupant(at).filter(|u| u.side == Side::Enemy)).map(|u| (u.id, u.hp));
             // A wall, a drop or a second body ends the push early.
             let (mut from, mut to) = (at, Some(to));
             for _ in 0..self.push_distance(at, force) {
@@ -474,7 +475,12 @@ impl Battle {
                 from = next;
             }
             e.shoved = None;
-            if let Some(foe) = foe {
+            if let Some((foe, hp)) = foe {
+                // Into something, or off a ledge.
+                let unharmed = |u: &Unit| u.down.is_none() && u.hp == hp && u.pos.z == at.z;
+                if !self.unit(foe).is_some_and(unharmed) {
+                    self.practise(id, Knack::Judo);
+                }
                 if self.unit(id).is_some_and(|u| u.has_knack(Knack::Bouncer)) {
                     self.trip(e, foe);
                 }
@@ -534,6 +540,7 @@ impl Battle {
             .landing(g, Some(id), to, true, |q| is_standable(g, q))
             .ok_or(BattleError::Blocked)?;
         self.set_ap(id, ap);
+        self.practise(id, Knack::Scrambler);
         self.relocate(g, e, from, land);
         Ok(())
     }

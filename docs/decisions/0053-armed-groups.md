@@ -82,7 +82,7 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **A missed day changes who comes, not how many.** The Tallymen replace whichever group would have been hired, so a debt never adds a gunman. They still do not raid the Reserve.
 - **"Leave one case alone" became a truce of 14 days** in which other groups are hired instead. A case with no enemies would break its own objectives.
 - **Knowing is worth something only until it comes out.** A kept secret ends at the next exposé, by the ordinary heat rules.
-- **Campaign journal 55** records loans, repayments and the choice. Evidence is worked out from the missions already in a journal, so an older save may open with some of it found. Tactical recordings do not change.
+- **Campaign journal 57** records loans, repayments and the choice. Evidence is worked out from the missions already in a journal, so an older save may open with some of it found. Tactical recordings do not change.
 
 ## Consequences
 

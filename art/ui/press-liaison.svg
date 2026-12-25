@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A camera that follows where it is led. -->
+  <path d="M2.4 7H5.6L7 4.6H12L13.4 7H16.6V16.6H2.4Z"/>
+  <circle cx="9.5" cy="11.6" r="2.7" stroke-width="2"/>
+  <path d="M7 20.8H20.4M17.6 17.8L20.8 20.8L17.6 23"/>
+</svg>

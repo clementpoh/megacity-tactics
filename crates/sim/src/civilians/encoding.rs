@@ -34,6 +34,10 @@ impl Crowd {
             h.write_u64(HURT_TAG);
             h.write_u64(self.injured_before_turning as u64);
         }
+        if let Some(unit) = self.led_by {
+            h.write_u64(0x4c454144);
+            h.write_u64(u64::from(unit.0));
+        }
         h.write_u64(self.present().len() as u64);
         for c in self.present() {
             write_civilian(h, c, legacy);
@@ -81,6 +85,7 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
         Movement::Staying => 0,
         Movement::Evacuating => 1,
         Movement::Fleeing => 2,
+        Movement::Sheltering => 3,
     });
     // A shopper's routine home (ADR 0014). Passers-by write nothing, so a battle with no
     // shoppers hashes as it did before routines existed.
