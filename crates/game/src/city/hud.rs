@@ -58,12 +58,30 @@ pub(super) enum Errand {
     Raid(Building, Goal),
 }
 
+impl OfficePage {
+    /// The knacks listed on this page. Seven rows are all a small window can hold.
+    pub(super) fn knacks(self) -> Option<[sim::soldiers::Knack; 7]> {
+        use sim::soldiers::Knack::*;
+        match self {
+            Self::Knacks => Some([
+                Quickdraw, Deadeye, Sentinel, Steady, Spotter, Knifework, Anatomist,
+            ]),
+            Self::Fieldwork => Some([
+                Medic, Bearer, Usher, Breacher, QuietHands, Bouncer, Breakfall,
+            ]),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
 pub(super) enum OfficePage {
     #[default]
     Roster,
     Returnees,
     Knacks,
+    /// The second page of knacks.
+    Fieldwork,
     Rooms(usize),
     Laboratory,
     Research(Shelf),
@@ -1612,7 +1630,7 @@ pub(super) fn show_city(
         {
             return;
         }
-        ui.office(&mut commands, &city, selection.office == OfficePage::Knacks);
+        ui.office(&mut commands, &city, selection.office);
         return;
     }
     if let Screen::Mail(index) = selection.screen {

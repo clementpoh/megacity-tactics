@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- An open hand. -->
+  <path fill="white" stroke="none" d="M6.6 11H18V15.2C18 19.4 15.6 22.4 12.2 22.4C9.4 22.4 7.8 20.8 6.6 18.6L2.9 13.4C1.9 11.8 4 10.2 5.3 11.5L6.6 12.9Z"/>
+  <path stroke-width="2.3" d="M7.8 12V5M10.9 12V2.8M14 12V3.4M16.9 12V6"/>
+</svg>

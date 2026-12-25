@@ -1053,14 +1053,14 @@ impl Campaign {
 
     /// Unselected v13 and v14 dispatches could include a large Stoker, but only four agents.
     pub fn launch_pre_selection(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.launch_current(district, |l| Some(l.pre_selection()))
+        self.launch_current(district, |l| l.pre_selection().pre_fieldcraft())
     }
 
     /// Recorded dispatches through v12 keep the original single-cell patrol.
     pub fn launch_pre_large(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
         self.dispatch(
             district,
-            |l| Some(l.pre_selection()),
+            |l| l.pre_selection().pre_fieldcraft(),
             true,
             self.stoker_intel(district),
         )
@@ -1287,6 +1287,16 @@ impl Campaign {
     pub fn recall_spread(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.spread = false;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the seven knacks that journals through v49 counted.
+    /// Call it before the mission starts.
+    pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_fieldcraft().ok_or(CityError::WrongSquad)?);
+        }
         Ok(*plan)
     }
 

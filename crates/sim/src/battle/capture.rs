@@ -68,6 +68,7 @@ impl Battle {
         let hp = victim.hp;
         let impact = victim.impact_damage(from, SUBDUE_DAMAGE);
         let already_down = victim.down.is_some();
+        let takedown = self.takedown(grid, id, target);
         self.set_ap(id, left);
         face_target(&mut self.units, id, from, at);
         // As quiet and as visible as any other blow (ADR 0025).
@@ -84,9 +85,11 @@ impl Battle {
             return Ok(());
         }
         if !already_down {
-            if impact > 0 {
+            if impact > 0 || takedown {
                 self.assist(id, target);
             }
+        }
+        if !already_down && !takedown {
             let damage = hp.min(self.soak(target, impact, effects));
             effects.events.push(Event::Hit {
                 attacker: id,
@@ -141,6 +144,7 @@ impl Battle {
             u.down = Some(Down::Restrained);
         }
         effects.events.push(Event::Restrained { unit: id, target });
+        self.practise(id, Knack::QuietHands);
         Ok(())
     }
 

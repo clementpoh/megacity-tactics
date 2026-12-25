@@ -90,9 +90,12 @@ impl Landing {
 }
 
 impl Battle {
+    /// Where whoever goes over `hole` comes down, and how hard. A Breakfall agent lands as if
+    /// from one storey fewer; `faller` is `None` for props and civilians.
     pub(super) fn landing(
         &self,
         g: &TileGrid,
+        faller: Option<UnitId>,
         hole: GridPos,
         deliberate: bool,
         fits: impl Fn(GridPos) -> bool,
@@ -105,7 +108,9 @@ impl Battle {
             .map(|z| GridPos { z, ..hole })
             .find(|p| g.get(*p).is_some())?;
         let levels = hole.z - impact.z;
-        let effective_levels = effective_levels(levels, deliberate, g.permanent_pool(impact));
+        let rolls = faller.is_some_and(|id| self.trained(id, Knack::Breakfall));
+        let effective_levels = effective_levels(levels, deliberate, g.permanent_pool(impact))
+            .saturating_sub(u8::from(rolls));
         let damage = FALL_DAMAGE[usize::from(effective_levels)];
         let part = g.get(impact)?;
         let at = if self.occupied(impact) || part.blocks() && part.hp > damage {
@@ -194,7 +199,7 @@ impl Battle {
                 if shock || hard_fall {
                     let _ = self.record_knockdown(e, id);
                 } else if land.effective_levels == 1 {
-                    self.prone(e, id);
+                    self.lay_prone(e, id);
                 }
                 if Self::surface_status(g, to) == Some(Status::Burning) {
                     let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
@@ -239,7 +244,7 @@ impl Battle {
         }
     }
 
-    fn prone(&mut self, e: &mut ActionEffects, id: UnitId) {
+    pub(super) fn lay_prone(&mut self, e: &mut ActionEffects, id: UnitId) {
         if self.unit(id).is_some_and(|u| {
             u.down.is_none() && u.footprint == Footprint::Single && u.kind != UnitKind::Silt
         }) && !self.is_knocked_down(id)
@@ -251,6 +256,7 @@ impl Battle {
             self.clear_kneel(id);
             let _ = self.add_condition(id, Status::Prone, 1);
             e.events.push(Event::Prone { unit: id });
+            self.practise(id, Knack::Breakfall);
         }
     }
 
@@ -286,19 +292,19 @@ impl Battle {
                 Step::Stop => return,
                 Step::Collision(other) => {
                     if let Some(other) = other {
-                        self.prone(e, other);
+                        self.trip(e, other);
                     }
                     break;
                 }
                 Step::Barrier => {
                     if self.unit(id).is_some_and(|u| u.down.is_none()) {
-                        let _ = self.record_knockdown(e, id);
+                        self.topple(e, id);
                     }
                     return;
                 }
             }
         }
-        self.prone(e, id);
+        self.trip(e, id);
     }
 
     fn force(
@@ -366,7 +372,11 @@ impl Battle {
                 },
             );
             if slammed { Step::Barrier } else { Step::Clear }
-        } else if let Some(land) = self.landing(g, to, false, |q| is_standable(g, q)) {
+        } else if let Some(land) =
+            self.landing(g, self.occupant(from).map(Unit::id), to, false, |q| {
+                is_standable(g, q)
+            })
+        {
             self.relocate(g, e, from, land);
             Step::Stop
         } else {
@@ -416,7 +426,7 @@ impl Battle {
             {
                 return Err(BattleError::Blocked);
             }
-            let land = self.landing(g, to, false, |q| g.can_hold_prop(q));
+            let land = self.landing(g, None, to, false, |q| g.can_hold_prop(q));
             let end = land.map_or(to, |l| l.at);
             if let Some(l) = land {
                 // A broken obstruction can leave rubble, fire or flood water.
@@ -452,6 +462,7 @@ impl Battle {
                 .iter()
                 .find(|c| c.pos() == at)
                 .map(Civilian::id);
+            let foe = (self.occupant(at).filter(|u| u.side == Side::Enemy)).map(Unit::id);
             // A wall, a drop or a second body ends the push early.
             let (mut from, mut to) = (at, Some(to));
             for _ in 0..self.push_distance(at, force) {
@@ -463,6 +474,12 @@ impl Battle {
                 from = next;
             }
             e.shoved = None;
+            if let Some(foe) = foe {
+                if self.unit(id).is_some_and(|u| u.has_knack(Knack::Bouncer)) {
+                    self.trip(e, foe);
+                }
+                self.practise(id, Knack::Bouncer);
+            }
         } else {
             e.events.push(Event::TerrainMiss { unit: id, at });
         }
@@ -514,7 +531,7 @@ impl Battle {
         };
         let (_, ap) = self.terrain_actor(id, cost)?;
         let land = self
-            .landing(g, to, true, |q| is_standable(g, q))
+            .landing(g, Some(id), to, true, |q| is_standable(g, q))
             .ok_or(BattleError::Blocked)?;
         self.set_ap(id, ap);
         self.relocate(g, e, from, land);
@@ -552,12 +569,9 @@ impl Battle {
         positions.sort_by_key(|p| (std::cmp::Reverse(manhattan(*p, blast.source)), *p));
         for p in positions {
             if p == blast.source {
-                if let Some((u, _)) = self
-                    .units
-                    .iter()
-                    .find(|(u, _)| u.pos == p && u.down.is_none())
-                {
-                    let _ = self.record_knockdown(e, u.id);
+                let standing = self.units().find(|u| u.pos == p && u.down.is_none());
+                if let Some(id) = standing.map(Unit::id) {
+                    self.topple(e, id);
                 }
             } else if let Some(to) = beyond(blast.source, p) {
                 self.force(g, e, p, to);

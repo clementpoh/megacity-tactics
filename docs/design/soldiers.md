@@ -63,9 +63,9 @@ Apply the matching bonus alongside Aim before the 5–95% limit. An agent with A
 
 ## Knacks (Phase 4B)
 
-Open **B → Knacks** or press **Right** at headquarters to see progress. **Left** returns to the roster. Each agent keeps the first three knacks they earn. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and uses it automatically on their next deployment.
+Open **B → Knacks** or press **Right** at headquarters to see progress. Combat knacks come first and **Right** again shows fieldwork. **Left** goes back towards the roster. Each agent keeps the first three knacks they earn. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and uses it automatically on their next deployment.
 
-The [knack catalogue](knacks.md) lists each playable ability, its milestone and effect, followed by proposals and early ideas.
+The [knack catalogue](knacks.md) lists all fourteen playable abilities with their milestones and effects, followed by early ideas.
 
 Deeds keep counting beyond the mode proficiency limits. If an agent starts a mission with three Quick hits and scores three more, they reach 3 + 3 = 6 for Quickdraw while gaining at most two Quick percentage points. Strays and independent evacuations give no knack credit. A restart discards pending deeds.
 
@@ -96,7 +96,6 @@ For Aim, the accelerated rate ends at +30 ÷ 2 = +15. Starting at zero, two qual
 
 - Whether a later project should let recruits start with some stats (for example a licensed Pax Mutual academy secondment).
 - Whether AP grows too (proposed no: longer turns).
-- Unlearning a knack to make room for another (perhaps at the Amarant clinic).
 - Whether backgrounds carry politics, such as an ex-Pax officer who still reports to Pax Mutual.
 - Ranks or titles for flavour only.
 - Mental exposure's rules (separate ADR).

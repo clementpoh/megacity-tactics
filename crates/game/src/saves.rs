@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 49;
+const VERSION: u8 = 50;
+/// First version that counts deeds towards the second set of knacks (ADR 0037).
+const FIELDCRAFT: u8 = 50;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -108,6 +110,9 @@ struct Attempt {
     /// Whether the squad started in pairs by turn order. Since v46.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     spread: bool,
+    /// Whether deeds counted towards the second set of knacks. Since v50.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fieldcraft: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -146,6 +151,7 @@ impl Attempt {
             belts: !plan.is_opening() && plan.lineup.is_some_and(|l| l.has_belts()),
             salvage: plan.salvage,
             spread: plan.spread,
+            fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -187,6 +193,9 @@ impl Attempt {
         }
         if self.spread && (version < SPREAD || !self.salvage) {
             return Err(invalid("inconsistent starting positions"));
+        }
+        if self.fieldcraft && (version < FIELDCRAFT || !self.specialists) {
+            return Err(invalid("inconsistent knack rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -283,10 +292,18 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.fieldcraft {
+            plan
+        } else {
+            city.campaign
+                .recall_fieldcraft()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
+            || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site

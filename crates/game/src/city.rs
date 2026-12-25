@@ -588,8 +588,10 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
-            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
-                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            if matches!(
+                selection.office,
+                OfficePage::Roster | OfficePage::Knacks | OfficePage::Fieldwork
+            ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
                 selection.office = OfficePage::Rooms(0);
                 return;
@@ -777,7 +779,10 @@ fn city_keys(
             if (click == Some(Action::Returnees) || pressed(Bind::One))
                 && matches!(
                     selection.office,
-                    OfficePage::Roster | OfficePage::Knacks | OfficePage::Laboratory
+                    OfficePage::Roster
+                        | OfficePage::Knacks
+                        | OfficePage::Fieldwork
+                        | OfficePage::Laboratory
                 )
                 && city.campaign.returnees().is_some()
             {
@@ -827,9 +832,12 @@ fn city_keys(
                             .max(1);
                         OfficePage::Memorial((page + if next { 1 } else { pages - 1 }) % pages)
                     }
-                    OfficePage::Knacks if next && city.campaign.roster().losses() > 0 => {
+                    OfficePage::Knacks if next => OfficePage::Fieldwork,
+                    OfficePage::Fieldwork if previous => OfficePage::Knacks,
+                    OfficePage::Fieldwork if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
+                    page @ OfficePage::Fieldwork => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -2017,8 +2025,16 @@ mod tests {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
         click(&mut app, Action::Office);
-        click(&mut app, Action::Next);
-        for knack in sim::soldiers::Knack::ALL {
+        let pages = [OfficePage::Knacks, OfficePage::Fieldwork];
+        let listed = |page: OfficePage| page.knacks().unwrap();
+        let mut every: Vec<_> = pages.into_iter().flat_map(listed).collect();
+        every.sort_by_key(|&k| k as usize);
+        assert_eq!(every, sim::soldiers::Knack::ALL);
+        for (page, knack) in pages.into_iter().flat_map(|p| listed(p).map(|k| (p, k))) {
+            if app.world().resource::<Selection>().office != page {
+                click(&mut app, Action::Next);
+            }
+            assert_eq!(app.world().resource::<Selection>().office, page);
             let world = app.world_mut();
             let count = world
                 .query_filtered::<&Name, With<ImageNode>>()
@@ -2033,7 +2049,7 @@ mod tests {
                     .any(|text| text.as_str() == knack.name())
             );
             let progress = format!("0/{}", knack.threshold());
-            let shared = sim::soldiers::Knack::ALL
+            let shared = listed(page)
                 .into_iter()
                 .filter(|k| k.threshold() == knack.threshold())
                 .count();
@@ -2044,6 +2060,8 @@ mod tests {
                 .count();
             assert_eq!(shown, shared * before.roster().members().len());
         }
+        // There is no third page while nobody has been lost.
+        click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         assert!(
             app.world_mut()
@@ -2899,6 +2917,7 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
             }
@@ -3027,7 +3046,8 @@ mod tests {
         }
         // A version 36 save is rebuilt from this mission, and its squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        let plan = city.campaign.recall_spread().unwrap();
+        city.campaign.recall_spread().unwrap();
+        let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.launch_campaign(plan, &packed);
@@ -3263,7 +3283,8 @@ mod tests {
         click(&mut app, Action::Launch(2));
         // The version 42 journal below repeats this mission, whose squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        let plan = city.campaign.recall_spread().unwrap();
+        city.campaign.recall_spread().unwrap();
+        let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.record_to(records.clone());

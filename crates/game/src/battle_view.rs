@@ -47,7 +47,7 @@ use sim::results::{MissionContext, MissionReport, mission_report};
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
-use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
+use crate::battle_input::{command_for_click, commands_for_click, free_to_shoot, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_finishes, bind_actor_finishes};
 use crate::models::fall::UnitFall;
@@ -607,14 +607,22 @@ fn cross_level(sim: &BattleSim) -> Option<Command> {
 }
 
 /// What the Kneel or Stand button does and costs.
-fn posture_hint(kneeling: bool) -> String {
-    let rise = terrain::ap(sim::battle::RISE_UNITS);
-    if kneeling {
+fn posture_hint(agent: &sim::battle::Unit) -> String {
+    // A Steady agent does both for nothing.
+    let price = |units| {
+        if agent.has_knack(sim::soldiers::Knack::Steady) {
+            terrain::ap(0)
+        } else {
+            terrain::ap(units)
+        }
+    };
+    let rise = price(sim::battle::RISE_UNITS);
+    if agent.kneeling() {
         format!("Stand · {rise}\nWalking stands up first")
     } else {
         format!(
-            "Kneel · {} AP · stand {rise}\nYour shots +{} · Shots at you −{} from {}+ tiles\nMelee always hits you",
-            sim::battle::KNEEL_AP,
+            "Kneel · {} · stand {rise}\nYour shots +{} · Shots at you −{} from {}+ tiles\nMelee always hits you",
+            price(sim::battle::KNEEL_AP * sim::ap::UNITS_PER_AP),
             sim::ranged::KNEEL_AIM,
             sim::ranged::KNEEL_PENALTY,
             sim::ranged::KNEEL_RANGE,
@@ -1963,7 +1971,7 @@ fn draw_highlights(
         charged.area = battle
             .charges()
             .iter()
-            .flat_map(|c| targeting::charge_area(grid, &memory, c.at))
+            .flat_map(|c| targeting::charge_area(grid, &memory, c.at, c.shaped))
             .collect();
     }
     let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
@@ -3245,10 +3253,11 @@ fn mouse_click(
         && !sim.shot_in_progress(Some(&playback))
         && !sim.waiting_for_impact(Some(&playback))
     {
-        if sim
-            .battle()
-            .is_some_and(|b| b.active().is_some_and(|id| b.carrying(id)))
-        {
+        if sim.battle().is_some_and(|b| {
+            b.active()
+                .and_then(|id| b.unit(id))
+                .is_some_and(|u| !free_to_shoot(b, u))
+        }) {
             aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
         } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
             aim.text = Some("No visible enemies".into());
@@ -3260,7 +3269,10 @@ fn mouse_click(
         && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
     {
         aim.revision = Some((sim.generation(), sim.version()));
-        aim.text = Some(posture_hint(actor.kneeling()));
+        if actor.has_knack(sim::soldiers::Knack::Steady) {
+            aim.knacks.push(sim::soldiers::Knack::Steady);
+        }
+        aim.text = Some(posture_hint(actor));
         return;
     }
     if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered

@@ -545,13 +545,15 @@ fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
 /// that what is played from here can stand in for an older journal.
 fn repack(app: &App, path: &std::path::Path) {
     let mut packed = campaign(app).clone();
-    let plan = packed.recall_spread().unwrap();
+    packed.recall_spread().unwrap();
+    let plan = packed.recall_fieldcraft().unwrap();
     let start = state_hash(&packed.start_operation(plan));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let attempt = journal["active"].as_object_mut().unwrap();
     assert!(attempt["commands"].as_array().unwrap().is_empty());
     attempt.remove("spread").unwrap();
+    attempt.remove("fieldcraft");
     attempt.insert("start_hash".into(), start.into());
     attempt.insert("hash".into(), start.into());
     std::fs::write(path, journal.to_string()).unwrap();
@@ -569,6 +571,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("named");
             attempt.remove("salvage");
             attempt.remove("spread");
+            attempt.remove("fieldcraft");
         }
     }
 }
@@ -1002,7 +1005,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 49);
+    assert_eq!(invalid["version"], 50);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();

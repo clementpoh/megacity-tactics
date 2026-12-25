@@ -620,7 +620,7 @@ mod tests {
         let forecast = |sim: &BattleSim, memory: &crate::fog::FogMemory| {
             let mut text = String::new();
             let mut overlay = targeting::Overlay::default();
-            targeting::charge(&mut overlay, sim, memory, wall, &mut text);
+            targeting::charge(&mut overlay, sim, memory, wall, false, &mut text);
             text
         };
         // Nothing is said about floors nobody has looked at.

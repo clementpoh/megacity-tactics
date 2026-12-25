@@ -232,6 +232,9 @@ impl Battle {
         }
         self.deliver_passenger(unit, at);
         let passenger = self.agent_passenger(unit).map(Unit::id);
+        if passenger.is_some() {
+            self.practise(unit, Knack::Bearer);
+        }
         for id in [Some(unit), passenger].into_iter().flatten() {
             if self.objective.courier() == Some(id) {
                 self.objective.visit(id, at);

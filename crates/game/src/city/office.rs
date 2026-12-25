@@ -234,7 +234,7 @@ pub(super) fn camera(size: Vec2, page: OfficePage, below: u8) -> Transform {
         }
         _ => {
             let left = ledger_width(size) + 2. * margin;
-            let right = staff_width(size, page == OfficePage::Knacks, margin) + 2. * margin;
+            let right = staff_width(size, page.knacks().is_some(), margin) + 2. * margin;
             (
                 size.x - left - right,
                 size.y - 2. * margin,
@@ -710,7 +710,12 @@ mod tests {
             ] {
                 let size = Vec2::new(w, h);
                 let margin = if w < 985. { 8. } else { 16. };
-                for page in [OfficePage::Roster, OfficePage::Knacks, OfficePage::Rooms(0)] {
+                for page in [
+                    OfficePage::Roster,
+                    OfficePage::Knacks,
+                    OfficePage::Fieldwork,
+                    OfficePage::Rooms(0),
+                ] {
                     let view = camera(size, page, below).to_matrix().inverse();
                     let focal = h * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
                     let (left, right, bottom) = if page == OfficePage::Rooms(0) {
@@ -718,7 +723,7 @@ mod tests {
                     } else {
                         (
                             ledger_width(size) + margin,
-                            w - staff_width(size, page == OfficePage::Knacks, margin) - margin,
+                            w - staff_width(size, page.knacks().is_some(), margin) - margin,
                             h,
                         )
                     };

@@ -59,7 +59,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     let six = launch(&mut c.clone());
     assert_eq!(six.lineup.unwrap().at(UnitId(6)), Some(sixth));
     let mut old = four;
-    old.lineup = four.lineup.map(Lineup::pre_loadouts);
+    old.lineup = (four.lineup.map(Lineup::pre_loadouts)).and_then(Lineup::pre_fieldcraft);
     old.issue = None;
     old.crew = None;
     old.salvage = false;
@@ -674,6 +674,7 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
     }
 }
 
+mod fieldcraft;
 mod knack_cases;
 
 #[test]
