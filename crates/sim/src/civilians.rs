@@ -213,6 +213,8 @@ pub struct Civilian {
     destination: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
+    /// Immune to the next ring of panic after a Steady Voice order.
+    reassured: bool,
     carrier: Option<UnitId>,
     health: Health,
     burning: u8,
@@ -241,6 +243,7 @@ impl Civilian {
             fear: None,
             destination: None,
             spreading: false,
+            reassured: false,
             carrier: None,
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
@@ -549,6 +552,32 @@ impl Crowd {
         Ok(())
     }
 
+    /// Set a preferred exit. The ordinary route fallback still applies.
+    pub(crate) fn direct_to(&mut self, id: CivilianId, exit: GridPos) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id) {
+            c.destination = Some(exit);
+        }
+    }
+
+    /// Calm fleeing bystanders close enough to see the speaker. An immediate
+    /// hazard can still send them running in the next civilian phase.
+    pub(crate) fn calm(&mut self, grid: &TileGrid, from: GridPos) {
+        for c in &mut self.present {
+            if c.movement == Movement::Fleeing
+                && c.down().is_none()
+                && from.z == c.pos.z
+                && distance(from, c.pos) <= 2
+                && sees(grid, from, c.pos)
+            {
+                c.movement = Movement::Staying;
+                c.reassured = true;
+                c.fear = None;
+                c.destination = None;
+                c.spreading = false;
+            }
+        }
+    }
+
     /// Someone who will do as the squad says.
     fn orderable(&mut self, id: CivilianId) -> Result<&mut Civilian, EvacuateError> {
         let c = self
@@ -691,6 +720,7 @@ impl Crowd {
         &mut self,
         grid: &mut TileGrid,
         (units, guide): (&[GridPos], Option<GridPos>),
+        escorts: &[(CivilianId, GridPos)],
         reserved: Option<GridPos>,
         alarmed: bool,
     ) {
@@ -706,7 +736,7 @@ impl Crowd {
                 c.fear.filter(|_| spreading).map(|f| (c.pos, f))
             })
             .collect();
-        self.run_fleeing_and_evacuation(grid, &unit_at);
+        self.run_fleeing_and_evacuation(grid, &unit_at, escorts);
         self.run_shelter(grid, &unit_at);
         self.run_press(grid, units, guide, reserved);
         self.run_routines(grid, &unit_at);
@@ -727,7 +757,7 @@ impl Crowd {
     /// of the same cell. It starts fleeing in the next civilian phase, and spreads from there.
     fn spread_panic(&mut self, grid: &TileGrid, panicking: &[(GridPos, GridPos)], radius: u16) {
         for c in &mut self.present {
-            if !c.can_be_frightened() {
+            if std::mem::take(&mut c.reassured) || !c.can_be_frightened() {
                 continue;
             }
             let source = panicking.iter().find(|(at, _)| {
@@ -928,6 +958,7 @@ impl Crowd {
         &mut self,
         grid: &mut TileGrid,
         unit_at: &impl Fn(GridPos) -> bool,
+        escorts: &[(CivilianId, GridPos)],
     ) {
         let hazards: Vec<GridPos> = grid
             .iter()
@@ -955,6 +986,22 @@ impl Crowd {
                     break;
                 }
                 let open = |q: GridPos| !is_hazard(grid, q) && !unit_at(q) && !self.occupies(q);
+                // Follow a Familiar Face until the agent reaches an exit or goes down.
+                // A follower in danger always takes the ordinary escape route.
+                if !is_hazard(grid, pos)
+                    && let Some(&(_, guide)) = escorts.iter().find(|(c, _)| *c == id)
+                {
+                    let near = |q: GridPos| guide.z == q.z && distance(guide, q) <= 1;
+                    if near(pos) {
+                        break;
+                    }
+                    if let Some(next) = step_toward(grid, pos, &open, &near) {
+                        self.walk(grid, i, next);
+                    } else {
+                        break;
+                    }
+                    continue;
+                }
                 // A frightened civilian runs away from what it fled: the nearest exit that is
                 // not closer to that cell than it already is, else the nearest exit
                 // (ADR 0025). With no exit reachable, it steps away from that cell.
@@ -1185,12 +1232,12 @@ mod destination_tests {
         let mut crowd = Crowd::new([Civilian::new(id, at(4), Affiliation::Public)]);
         crowd.persistent_exits = true;
         assert_eq!(crowd.order_evacuation(id), Ok(()));
-        crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+        crowd.run_fleeing_and_evacuation(&mut grid, &|_| false, &[]);
         assert_eq!(crowd.get(id).and_then(|c| c.destination), Some(at(0)));
-        crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1));
+        crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1), &[]);
         assert_eq!(crowd.get(id).and_then(|c| c.destination), Some(at(11)));
         for _ in 0..6 {
-            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false, &[]);
         }
         assert_eq!(crowd.evacuated().first().map(Civilian::pos), Some(at(11)));
     }
@@ -1222,7 +1269,7 @@ mod destination_tests {
     fn left_by(queues: bool, people: &[(u16, u16, u16)]) -> Vec<(u16, u16)> {
         let (mut grid, mut crowd) = corridor(queues, people);
         for _ in 0..20 {
-            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false, &[]);
         }
         let mut left: Vec<_> = crowd.evacuated.iter().map(|c| (c.id.0, c.pos.x)).collect();
         left.sort_unstable();
@@ -1245,7 +1292,7 @@ mod destination_tests {
         // A unit in the way stops the whole line, so everyone turns to the other exit.
         let (mut grid, mut crowd) = corridor(true, &[(20, 4, 0), (21, 3, 0)]);
         for _ in 0..20 {
-            crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1));
+            crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1), &[]);
         }
         assert_eq!(crowd.evacuated.len(), 2);
         assert!(crowd.evacuated.iter().all(|c| c.pos == at(11)));

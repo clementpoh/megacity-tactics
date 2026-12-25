@@ -116,6 +116,14 @@ The following values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) exc
 | PROFICIENCY_CAP | 10 | Maximum percentage points per mode over an agent's career |
 | TOUGHNESS_CAP | 10 | Extra HP at one per survival, for 10 + 10 = 20 HP |
 
+## Completing the catalogue (2026-12-25)
+
+Add the remaining 21 ordinary, seven uncanny and five shared abilities from the [catalogue](../design/knacks.md). Keep the three ordinary slots and single uncanny slot. The Morning Shift keeps the original seven. Use the same symbols at headquarters, in debrief and on applicable tactical orders. Check orders in the simulation before presenting them. An impression may draw a symbol in fog but cannot grant sight.
+
+The [pair abilities](../design/knacks.md#shared-knacks) belong to two service IDs. File their deeds only when both return. Count mutual aid once in each direction. Deploying together enables the earned abilities, without reserving personal slots or adding a preparation step. A restart discards unfiled deeds.
+
+For the first playtest, Catfoot removes the cost of crossing doors and rubble since neither makes noise. Keep Bouncer and Follow-through separate. Bearer covers both types of rescue, Fireman’s Lift counts agents and Relay counts civilians. Cold Reader respects the autopsy prerequisite. Use an adjacent encounter for Bad Feeling and a witness site for Déjà Vu until exposure and Afterimages have rules. These substitutions, costs and milestones are provisional.
+
 ## Replay and scope
 
 Campaign journal v6 records whether each staffed attempt tracks proficiency. Replaying the decisions rebuilds the roster. Tactical recording v7 stores the starting Quick, Aimed and Guard values with each agent. The state hash covers the starting bonuses, pending mode credit, identity, growth, general hit credit, wounds and countdowns. Staffed v5 campaign attempts and v6 tactical recordings keep their original hashes and growth rules. New dispatches after an upgrade earn proficiency. A restart repeats the original deployment.
@@ -129,6 +137,8 @@ Journal v11 records whether the dispatch tracks specialists. Tactical recording 
 Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
 
 Journal v56 and recording v47 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
+
+Journal v63 records whether a dispatch tracks the new catalogue. Recording v51 stores 28 additional counts per agent and five flags per possible pair of seats. Include the new orders, pending deeds and temporary effects in deterministic replay. Preserve earlier attempts on reload and restart, including their original hashes.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 

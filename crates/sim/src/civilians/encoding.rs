@@ -66,6 +66,9 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
         h.write_u64(0x4341525259);
         h.write_u64(u64::from(unit.0));
     }
+    if c.reassured {
+        h.write_u64(0x43414C4D);
+    }
     if let Some(p) = c.destination {
         h.write_u64(0x474f414c);
         h.write_u64(u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32);

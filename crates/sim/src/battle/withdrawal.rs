@@ -180,7 +180,17 @@ impl Battle {
         unit: UnitId,
         target: UnitId,
     ) -> Result<(), BattleError> {
-        let (from, left) = self.terrain_actor(unit, rescue::PICK_UP_AP * UNITS_PER_AP)?;
+        self.pick_agent(g, unit, target, rescue::PICK_UP_AP)
+    }
+
+    pub(super) fn pick_agent(
+        &mut self,
+        g: &TileGrid,
+        unit: UnitId,
+        target: UnitId,
+        cost: u16,
+    ) -> Result<(), BattleError> {
+        let (from, left) = self.terrain_actor(unit, cost * UNITS_PER_AP)?;
         let patient = self.unit(target).ok_or(BattleError::UnknownUnit)?;
         if !self.extraction_enabled()
             || patient.side != Side::Squad
@@ -237,7 +247,7 @@ impl Battle {
         self.take_goods_out(unit, goods::Place::Secured);
         let passenger = self.agent_passenger(unit).map(Unit::id);
         if passenger.is_some() {
-            self.practise(unit, Knack::Bearer);
+            self.credit_transport(unit, Knack::FiremansLift);
         }
         for id in [Some(unit), passenger].into_iter().flatten() {
             if self.objective.courier() == Some(id) {

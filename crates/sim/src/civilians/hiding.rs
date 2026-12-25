@@ -125,7 +125,7 @@ mod tests {
         (b.build(), crowd)
     }
     fn run(grid: &mut TileGrid, crowd: &mut Crowd, exit_open: bool) -> Option<GridPos> {
-        crowd.run_fleeing_and_evacuation(grid, &|p| p == EXIT && !exit_open);
+        crowd.run_fleeing_and_evacuation(grid, &|p| p == EXIT && !exit_open, &[]);
         crowd.get(ID).map(Civilian::pos)
     }
 

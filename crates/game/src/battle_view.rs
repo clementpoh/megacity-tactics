@@ -22,6 +22,7 @@ mod pips;
 pub(crate) mod raid;
 pub(crate) mod shift;
 mod streetcraft;
+mod uncanny;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub use hud::HudInput;
 pub(crate) use hud::menu::{Menu, free};
@@ -1748,7 +1749,7 @@ impl Plugin for BattlePlugin {
                         .run_if(free)
                         .run_if(not(resource_exists::<BattlePaused>)),
                     hud::render.in_set(TacticalControls),
-                    (pips::show, callouts::show),
+                    (pips::show, callouts::show, uncanny::show),
                 )
                     .chain(),
             )
