@@ -61,9 +61,9 @@ pub const HAZARD_DETOUR: u32 = 40;
 /// live water (ADR 0022).
 fn is_hazard(grid: &TileGrid, me: &Unit, p: GridPos) -> bool {
     match grid.surface(p) {
-        Some(Surface::Fire { .. }) => true,
+        Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => true,
         Some(Surface::ElectrifiedWater { .. }) => !me.is_insulated(),
-        Some(Surface::Water) | None => false,
+        Some(Surface::Water | Surface::Oil | Surface::Foam { .. }) | None => false,
     }
 }
 

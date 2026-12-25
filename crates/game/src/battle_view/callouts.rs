@@ -85,6 +85,8 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             (Over::Unit(unit), "Armour gone", Tone::Harm, Note)
         }
         Event::Rail { at } => (Over::Cell(at), "Railing gone", Tone::Hazard, Note),
+        Event::GasLeak { at } => (Over::Cell(at), "Gas leak", Tone::Hazard, Note),
+        Event::Sprinkler { at } => (Over::Cell(at), "Foam", Tone::Help, Note),
         Event::Collapsed { to, .. } => (Over::Cell(to), "Collapsed", Tone::Hazard, Note),
         Event::Slam { at, .. } => (Over::Cell(at), "Slammed", Tone::Harm, Note),
         Event::Displaced { from, to, .. } if from.z != to.z => {
@@ -260,6 +262,10 @@ fn broken(old: &TileGrid, new: &TileGrid, seen: &impl Fn(GridPos) -> bool) -> Ve
             Some(EmbeddedSystem::WaterMain) => (&mut systems, "Main burst"),
             Some(EmbeddedSystem::WaterTank) => (&mut systems, "Tank burst"),
             Some(EmbeddedSystem::PowerConduit) => (&mut systems, "Conduit cut"),
+            Some(EmbeddedSystem::OilLine | EmbeddedSystem::OilBarrel) => {
+                (&mut systems, "Oil spill")
+            }
+            Some(EmbeddedSystem::Sprinkler) => (&mut systems, "Foam"),
             None if part.kind == PartKind::Wall => (&mut plain, "Breached"),
             None => (&mut plain, "Destroyed"),
         };
@@ -280,7 +286,7 @@ fn broken(old: &TileGrid, new: &TileGrid, seen: &impl Fn(GridPos) -> bool) -> Ve
 fn hazards(old: &TileGrid, new: &TileGrid, seen: &impl Fn(GridPos) -> bool) -> Vec<Callout> {
     type Kind = fn(Surface) -> bool;
     let kinds: [(&str, Kind); 2] = [
-        ("On fire", |s| matches!(s, Surface::Fire { .. })),
+        ("On fire", Surface::burns),
         ("Electrified", |s| {
             matches!(s, Surface::ElectrifiedWater { .. })
         }),

@@ -322,6 +322,11 @@ impl BattleSim {
         } else {
             state.without_collapse()
         };
+        let state = if start.spills {
+            state
+        } else {
+            state.without_spills()
+        };
         let state = if start.queues_at_exits {
             state
         } else {

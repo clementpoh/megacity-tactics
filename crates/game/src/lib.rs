@@ -6,7 +6,7 @@
 use bevy::prelude::*;
 use std::collections::BTreeMap;
 
-use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, TileGrid};
+use sim::grid::{Cloud, EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, TileGrid};
 
 mod ambience;
 pub use ambience::AmbiencePlugin;
@@ -38,6 +38,7 @@ mod utilities;
 pub mod view;
 mod visual;
 use visual::{Model, Visual};
+mod hazards;
 mod water;
 use models::scenery::Scenery;
 use utilities::{UtilityAssets, animate_utilities, charge_distances};
@@ -114,6 +115,7 @@ impl Plugin for MapViewPlugin {
                             city::fittings::motion::animate,
                             city::fittings::motion::lifts,
                             water::flow,
+                            hazards::animate,
                             city::fittings::orchard::drift,
                             mechanisms::animate,
                         )
@@ -198,6 +200,7 @@ pub enum Look {
     Part(Shape, Shade),
     Surface(SurfaceShade),
     Steam,
+    Gas,
 }
 
 /// Which layer of a cell a look belongs to: each cell draws at most one of each.
@@ -240,6 +243,8 @@ pub enum Shade {
     WaterMain,
     PowerConduit,
     GasLine,
+    OilLine,
+    Sprinkler,
 }
 
 #[derive(
@@ -249,6 +254,9 @@ pub enum SurfaceShade {
     Water,
     Electrified,
     Fire,
+    Oil,
+    BurningOil,
+    Foam,
 }
 
 /// Every look a cell should have now, by layer. Pure, so it is tested headless.
@@ -263,11 +271,18 @@ pub fn cell_looks(grid: &TileGrid, pos: GridPos) -> Vec<(Layer, Look)> {
             Surface::Water => SurfaceShade::Water,
             Surface::ElectrifiedWater { .. } => SurfaceShade::Electrified,
             Surface::Fire { .. } => SurfaceShade::Fire,
+            Surface::Oil => SurfaceShade::Oil,
+            Surface::BurningOil { .. } => SurfaceShade::BurningOil,
+            Surface::Foam { .. } => SurfaceShade::Foam,
         };
         out.push((Layer::Surface, Look::Surface(shade)));
     }
-    if grid.cloud(pos).is_some() {
-        out.push((Layer::Cloud, Look::Steam));
+    if let Some(cloud) = grid.cloud(pos) {
+        let look = match cloud {
+            Cloud::Steam { .. } => Look::Steam,
+            Cloud::Gas { .. } => Look::Gas,
+        };
+        out.push((Layer::Cloud, look));
     }
     out
 }
@@ -279,6 +294,8 @@ pub fn part_look(part: &MapPart) -> (Shape, Shade) {
         EmbeddedSystem::WaterMain | EmbeddedSystem::WaterTank => Shade::WaterMain,
         EmbeddedSystem::PowerConduit => Shade::PowerConduit,
         EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => Shade::GasLine,
+        EmbeddedSystem::OilLine | EmbeddedSystem::OilBarrel => Shade::OilLine,
+        EmbeddedSystem::Sprinkler => Shade::Sprinkler,
     });
     match part.kind {
         PartKind::Floor if part.material == Material::Wood => (Shape::Slab, Shade::WoodFloor),
@@ -325,6 +342,7 @@ struct MapAssets {
     scenes: BTreeMap<Scenery, Handle<WorldAsset>>,
     surface: Handle<Mesh>,
     pools: water::Pools,
+    hazards: hazards::Hazards,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
     utilities: UtilityAssets,
@@ -360,7 +378,30 @@ fn map_assets(
             Look::Surface(SurfaceShade::Fire),
             flat(Color::srgb(1.0, 0.3, 0.0), 0.95),
         ),
-        (Look::Steam, flat(Color::srgb(0.97, 0.97, 0.97), 0.6)),
+        (
+            Look::Surface(SurfaceShade::Oil),
+            StandardMaterial {
+                base_color: Color::srgba(0.05, 0.035, 0.045, 0.93),
+                alpha_mode: AlphaMode::Blend,
+                perceptual_roughness: 0.3,
+                reflectance: 0.2,
+                ..default()
+            },
+        ),
+        (
+            Look::Surface(SurfaceShade::BurningOil),
+            flat(Color::srgb(0.58, 0.10, 0.02), 0.97),
+        ),
+        (
+            Look::Surface(SurfaceShade::Foam),
+            StandardMaterial {
+                base_color: Color::srgb(0.93, 0.96, 0.95),
+                perceptual_roughness: 0.95,
+                ..default()
+            },
+        ),
+        (Look::Steam, flat(Color::srgb(0.97, 0.97, 0.97), 0.42)),
+        (Look::Gas, flat(Color::srgb(0.80, 0.77, 0.22), 0.16)),
     ]
     .into_iter()
     .map(|(look, material)| (look, materials.add(material)))
@@ -377,6 +418,7 @@ fn map_assets(
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
         pools,
+        hazards: hazards::Hazards::new(&mut meshes, &mut materials),
         atmosphere: atmosphere::Details::new(&mut meshes, &mut materials),
         utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
@@ -524,7 +566,7 @@ fn sync_map(
                 Look::Part(_, _) => 0.0,
                 Look::Surface(_) if pool => city::fittings::basins::WATERLINE,
                 Look::Surface(_) => TILE * 0.22,
-                Look::Steam => TILE * 0.7,
+                Look::Steam | Look::Gas => TILE * 0.7,
             };
         let position = Transform::from_xyz(
             f32::from(pos.x) * TILE + TILE / 2.0,
@@ -585,7 +627,7 @@ fn sync_map(
         } else {
             let mesh = match look {
                 _ if pool => assets.pools.sheet(pos),
-                Look::Steam => &assets.cloud,
+                Look::Steam | Look::Gas => &assets.cloud,
                 _ => &assets.surface,
             };
             if pool
@@ -606,6 +648,7 @@ fn sync_map(
                     assets.effects[&look].clone()
                 }),
             ));
+            assets.hazards.dress(&mut entity, look, pos);
         }
         if let Some(motion) = changes.remove(&key) {
             entity.insert(motion);

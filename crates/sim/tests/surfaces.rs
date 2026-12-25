@@ -5,8 +5,9 @@ use proptest::prelude::*;
 use sim::battle::{BURN_DAMAGE, Battle, Command as BattleCommand, Side, Status, Unit};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId};
 use sim::grid::{
-    Cloud, ELECTRIFIED_ROUNDS, Embedded, EmbeddedSystem, FIRE_PART_DAMAGE, FIRE_ROUNDS, FactionId,
-    GridPos, MapPart, Material, PartKind, STEAM_ROUNDS, Surface, TileGrid, TileGridBuilder,
+    Cloud, ELECTRIFIED_ROUNDS, Embedded, EmbeddedSystem, FIRE_PART_DAMAGE, FIRE_ROUNDS,
+    FOAM_ROUNDS, FactionId, GridPos, MapPart, Material, OIL_FIRE_ROUNDS, PartKind, STEAM_ROUNDS,
+    Surface, TileGrid, TileGridBuilder,
 };
 use sim::los::has_line_of_sight;
 use sim::replay::{Command, SimState, replay, state_hash};
@@ -16,6 +17,7 @@ const OWNER: FactionId = FactionId(1);
 const WATER: FactionId = FactionId(2);
 const POWER: FactionId = FactionId(3);
 const GAS: FactionId = FactionId(4);
+const CAISSON: FactionId = FactionId(10);
 
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
@@ -37,7 +39,8 @@ fn wall_with(system: EmbeddedSystem) -> MapPart {
         EmbeddedSystem::WaterMain => WATER,
         EmbeddedSystem::PowerConduit => POWER,
         EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => GAS,
-        EmbeddedSystem::WaterTank => WATER,
+        EmbeddedSystem::WaterTank | EmbeddedSystem::Sprinkler => WATER,
+        EmbeddedSystem::OilLine | EmbeddedSystem::OilBarrel => CAISSON,
     };
     MapPart {
         kind: PartKind::Wall,
@@ -459,7 +462,8 @@ fn steam_keeps_civilians_from_witnessing() {
 /// any change in the surface rules shows up as a reviewed diff.
 #[test]
 fn golden_flood_and_fire() {
-    let s = battle_on(street(), at(6, 2));
+    // Recorded before oil, foam and gas leaks. Old recordings must keep reaching this hash.
+    let s = battle_on(street(), at(6, 2)).without_spills();
     let mut log = vec![
         burst(at(4, 0)),
         burst(at(5, 0)),
@@ -489,6 +493,8 @@ fn system() -> impl Strategy<Value = EmbeddedSystem> {
         Just(EmbeddedSystem::WaterMain),
         Just(EmbeddedSystem::PowerConduit),
         Just(EmbeddedSystem::GasLine),
+        Just(EmbeddedSystem::OilLine),
+        Just(EmbeddedSystem::Sprinkler),
     ]
 }
 
@@ -541,6 +547,11 @@ proptest! {
                         prop_assert!((1..=ELECTRIFIED_ROUNDS).contains(&rounds));
                     }
                     Surface::Fire { rounds } => prop_assert!((1..=FIRE_ROUNDS).contains(&rounds)),
+                    Surface::Oil => {}
+                    Surface::BurningOil { rounds } => {
+                        prop_assert!((1..=OIL_FIRE_ROUNDS).contains(&rounds));
+                    }
+                    Surface::Foam { rounds } => prop_assert!((1..=FOAM_ROUNDS).contains(&rounds)),
                 }
             }
             if let Some(Cloud::Steam { rounds }) = g.cloud(p) {

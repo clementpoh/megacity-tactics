@@ -505,7 +505,7 @@ fn every_device_is_present_in_the_playable_catalogue() {
     }
     println!("{total} sections {counts:?}");
     assert_eq!(counts["Address"], total);
-    assert_eq!(counts.len(), 14);
+    assert_eq!(counts.len(), 15);
 }
 
 #[test]

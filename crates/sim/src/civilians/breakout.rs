@@ -19,10 +19,7 @@ pub(super) fn step(
 }
 
 fn harms(grid: &TileGrid, p: GridPos) -> bool {
-    matches!(
-        grid.surface(p),
-        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. })
-    )
+    grid.surface(p).is_some_and(|s| s.burns() || s.live())
 }
 
 impl Crowd {

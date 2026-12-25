@@ -35,6 +35,14 @@ pub enum Event {
         to: GridPos,
         kind: crate::grid::PartKind,
     },
+    /// A damaged gas line or container started to leak (ADR 0010).
+    GasLeak {
+        at: GridPos,
+    },
+    /// A sprinkler covered the cells around it with foam.
+    Sprinkler {
+        at: GridPos,
+    },
     Slam {
         at: GridPos,
         damage: u16,

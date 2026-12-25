@@ -60,6 +60,10 @@ fn every_creature_surface_and_cloud_has_a_card() {
         Card::of_surface(Surface::ElectrifiedWater { rounds: 1 }),
         Card::of_surface(Surface::Fire { rounds: 1 }),
         Card::of_cloud(Cloud::Steam { rounds: 1 }),
+        Card::of_surface(Surface::Oil),
+        Card::of_surface(Surface::BurningOil { rounds: 1 }),
+        Card::of_surface(Surface::Foam { rounds: 1 }),
+        Card::of_cloud(Cloud::Gas { rounds: 1 }),
         Card::Carbine,
     ])
     .collect();
@@ -214,7 +218,7 @@ fn a_failed_mission_still_files_its_first_sighting() {
     let (mut c, _) = Campaign::prototype();
     let known = c.catalogue();
     assert_eq!(creatures(&c), []);
-    assert_eq!(known.len(), 5, "the carbine and four surfaces");
+    assert_eq!(known.len(), 8, "the carbine and seven hazards");
     assert!(
         known
             .iter()

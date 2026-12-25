@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 55;
+const VARIANTS: usize = 57;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -83,10 +83,12 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Sabotage { .. } => (48, "Sabotage"),
         Event::Healed { .. } => (49, "Healed"),
         Event::HealedCivilian { .. } => (50, "HealedCivilian"),
-        Event::Swapped { .. } => (51, "Swapped"),
-        Event::Climbed { .. } => (52, "Climbed"),
-        Event::Sheltering { .. } => (53, "Sheltering"),
-        Event::PressFollows { .. } => (54, "PressFollows"),
+        Event::GasLeak { .. } => (51, "GasLeak"),
+        Event::Sprinkler { .. } => (52, "Sprinkler"),
+        Event::Swapped { .. } => (53, "Swapped"),
+        Event::Climbed { .. } => (54, "Climbed"),
+        Event::Sheltering { .. } => (55, "Sheltering"),
+        Event::PressFollows { .. } => (56, "PressFollows"),
     }
 }
 
@@ -148,6 +150,8 @@ fn samples() -> Vec<Event> {
             to: at(1, 2),
             kind: PartKind::Floor,
         },
+        Event::GasLeak { at: at(1, 2) },
+        Event::Sprinkler { at: at(1, 2) },
         Event::Slam {
             at: at(1, 2),
             damage: 2,
@@ -346,9 +350,11 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
     match event {
         Event::Displaced { from, to, .. } => !view.contains(from) || !view.contains(to),
         Event::Collapsed { at, to, .. } => !view.contains(at) && !view.contains(to),
-        Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
-            !view.contains(at)
-        }
+        Event::GasLeak { at }
+        | Event::Sprinkler { at }
+        | Event::Slam { at, .. }
+        | Event::StrayCivilian { at }
+        | Event::StrayUnit { at, .. } => !view.contains(at),
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
         Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
         Event::Sabotage { unit, at, .. } => unseen_unit(*unit) && !view.contains(at),

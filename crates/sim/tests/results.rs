@@ -77,7 +77,9 @@ fn fought_mission() -> SimState {
             ],
         ),
         0,
-    );
+    )
+    // Recorded before oil, foam and gas leaks. Old recordings must keep reaching this hash.
+    .without_spills();
     let log = [
         Command::Damage {
             at: at(0, 2),

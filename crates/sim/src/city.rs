@@ -1300,7 +1300,7 @@ impl Campaign {
         Ok(*plan)
     }
 
-    /// Return the current mission to the fourteen knacks that journal v52 counted.
+    /// Return the current mission to the fourteen knacks that journals v52 and v53 counted.
     /// Call it before the mission starts.
     pub fn recall_streetcraft(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
