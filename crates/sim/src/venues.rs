@@ -5,10 +5,12 @@ use crate::{
     battle::{Battle, Side, Unit},
     civilians::{Affiliation, Civilian, CivilianId, Nature},
     fog::Facing,
-    grid::{EmbeddedSystem, FactionId, GridPos, Material, PartKind, TileGridBuilder},
+    grid::{
+        EmbeddedSystem, FactionId, Fixture, GridPos, MapPart, Material, PartKind, TileGridBuilder,
+    },
     prototype_map::{self as pump, POWER_UTILITY, WATER_MONOPOLY, part, wall},
     replay::SimState,
-    sites::{Architecture, Area, Building, Location, RESERVE, SENATE},
+    sites::{Architecture, Area, Building, Location, RESERVE, SENATE, Wing},
     turn::UnitId,
 };
 mod galleries;
@@ -102,7 +104,7 @@ impl Location {
         if p.z != 0 || x.abs().max(y.abs()) > 7 {
             return None;
         }
-        Some(if self.wing() == crate::sites::Wing::Service {
+        Some(if self.wing() == Wing::Service {
             (y, -x)
         } else {
             (x, y)
@@ -185,10 +187,7 @@ impl Location {
         task: crate::objectives::Task,
         team: Option<FactionId>,
     ) -> SimState {
-        let area = self.area();
-        let architecture = area.architecture();
-        let service = self.wing() == crate::sites::Wing::Service;
-        if area == Market && !service {
+        if self.area() == Market && self.wing() != Wing::Service {
             return dispatch(
                 self,
                 pump::prototype_map_owned_by(owner),
@@ -199,64 +198,158 @@ impl Location {
                 team,
             );
         }
-        let ward = self.building().district().0;
-        let mut grid = TileGridBuilder::new(24, 24, self.levels());
-        grid.rooms(rooms);
-        let interior = |x, y| rooms.map_or_else(|| plan(area, x, y), |a| a.mark(x, y));
-        let mut pools = Vec::new();
+        let mut section = Section::new(self, owner);
+        section.lay_ground(rooms);
+        if let Building::Street(lot) = self.building() {
+            section.add_street_bays(lot);
+        }
+        if self.levels() > 1 {
+            section.add_upper_floor();
+        }
+        section.install_fixtures();
+        section.run_services();
+        let (units, beats) = section.squad_and_patrols();
+        let mut battle = Battle::with_civilians(units, section.people());
+        for (id, beat) in beats {
+            let _ = battle.set_beat(id, beat);
+        }
+        let mut grid = section.grid;
+        grid.soften(|p| self.upholstered(rooms, p));
+        dispatch(self, grid.build(), battle, heat, seed, task, team)
+    }
+}
+
+impl Architecture {
+    /// The plan mark for a dividing wall in this style.
+    fn screen(self) -> char {
+        match self {
+            Civic | Works => '#',
+            Garden => 'G',
+            Residential => 'W',
+            Arcade => 'w',
+        }
+    }
+
+    /// The plan mark for low furniture in this style.
+    fn furniture(self) -> char {
+        match self {
+            Civic | Works => 'o',
+            Garden => 'g',
+            Residential | Arcade => 'w',
+        }
+    }
+}
+
+/// Columns of the two lobby stairs and of the third at the far end.
+struct Stairs {
+    left: u16,
+    right: u16,
+    far: u16,
+}
+
+/// The lobby stairs stand in this row.
+const STAIR_ROW: u16 = 4;
+
+/// A section while it is being laid out.
+struct Section {
+    site: Location,
+    owner: FactionId,
+    area: Area,
+    architecture: Architecture,
+    /// The service wing runs back to front, with its upper floor on the other side.
+    service: bool,
+    stairs: Stairs,
+    grid: TileGridBuilder,
+    pools: Vec<GridPos>,
+}
+
+impl Section {
+    fn new(site: Location, owner: FactionId) -> Self {
+        let area = site.area();
+        let architecture = area.architecture();
+        let service = site.wing() == Wing::Service;
+        let (left, right) = match architecture {
+            Civic => (5, 18),
+            Garden => (6, 15),
+            Works => (10, 19),
+            Residential => (5, 14),
+            Arcade => (9, 18),
+        };
+        Self {
+            site,
+            owner,
+            area,
+            architecture,
+            service,
+            stairs: Stairs {
+                left,
+                right,
+                far: if service { 4 } else { 19 },
+            },
+            grid: TileGridBuilder::new(24, 24, site.levels()),
+            pools: Vec::new(),
+        }
+    }
+
+    /// The column on the upper floor, which the service wing mirrors.
+    fn upper(&self, x: u16) -> u16 {
+        if self.service { 23 - x } else { x }
+    }
+
+    /// Place something of the owner's.
+    fn furnish(&mut self, at: GridPos, kind: PartKind, material: Material, value: u32) {
+        self.grid
+            .place(at, part(kind, material, Some(self.owner), value));
+    }
+
+    fn deck(&mut self, x: u16, y: u16) {
+        self.furnish(GridPos { x, y, z: 1 }, PartKind::Floor, Material::Metal, 8);
+    }
+
+    /// What the plan puts on the ground at `p`.
+    fn mark(&self, rooms: Option<crate::assembly::Assembly>, p: GridPos) -> char {
+        let GridPos { x, y, .. } = p;
+        let entrance = self.site.entrance();
+        // Reception furniture flanks the entrance without blocking the lift
+        // or the public aisle. Keep the ward service lines accessible.
+        let jamb = x == entrance - 1 || x == entrance + 2;
+        let beside_entrance = x.abs_diff(entrance);
+        let edge_furniture = (y == 1 && matches!(x, 1 | 6 | 11 | 16 | 21) && beside_entrance > 3)
+            || (y == 20 && matches!(x, 16 | 17))
+            || (x == 21 && matches!(y, 4 | 5 | 8 | 9));
+        if jamb && y == 2 && x != 12 {
+            self.architecture.furniture()
+        } else if x != 12 && beside_entrance == 3 && y == 1 {
+            self.architecture.screen()
+        } else if self.service && y == 20 && matches!(x, 2..=4 | 18..=19) {
+            '#'
+        } else if self.service && y == 21 && matches!(x, 2 | 17 | 19) {
+            'o'
+        } else if x != 12 && edge_furniture {
+            self.architecture.furniture()
+        } else if x == 1 && matches!(y, 3 | 4 | 6 | 13 | 14 | 19 | 20) {
+            self.architecture.screen()
+        } else if let Some((a, b)) = self.site.plan_position(p) {
+            rooms.map_or_else(|| plan(self.area, a, b), |r| r.mark(a, b))
+        } else {
+            '.'
+        }
+    }
+
+    fn lay_ground(&mut self, rooms: Option<crate::assembly::Assembly>) {
+        self.grid.rooms(rooms);
+        let boarded = matches!(
+            self.area,
+            Archives | Nave | Residence | Shop | Beds | Studio
+        );
         for y in 0..24 {
             for x in 0..24 {
                 let p = pos(x, y);
-                let dx = i32::from(x) - 12;
-                let local = self.plan_position(p);
-                // Reception furniture flanks the entrance without blocking the lift
-                // or the public aisle. Keep the ward service lines accessible.
-                let jamb = x == self.entrance() - 1 || x == self.entrance() + 2;
-                let mark = if jamb && y == 2 && x != 12 {
-                    match architecture {
-                        Garden => 'g',
-                        Residential | Arcade => 'w',
-                        Civic | Works => 'o',
-                    }
-                } else if x != 12 && x.abs_diff(self.entrance()) == 3 && y == 1 {
-                    match architecture {
-                        Civic | Works => '#',
-                        Garden => 'G',
-                        Residential => 'W',
-                        Arcade => 'w',
-                    }
-                } else if service && y == 20 && matches!(x, 2..=4 | 18..=19) {
-                    '#'
-                } else if service && y == 21 && matches!(x, 2 | 17 | 19) {
-                    'o'
-                } else if x != 12
-                    && ((y == 1
-                        && matches!(x, 1 | 6 | 11 | 16 | 21)
-                        && x.abs_diff(self.entrance()) > 3)
-                        || (y == 20 && matches!(x, 16 | 17))
-                        || (x == 21 && matches!(y, 4 | 5 | 8 | 9)))
-                {
-                    match architecture {
-                        Civic | Works => 'o',
-                        Garden => 'g',
-                        Residential | Arcade => 'w',
-                    }
-                } else if x == 1 && matches!(y, 3 | 4 | 6 | 13 | 14 | 19 | 20) {
-                    match architecture {
-                        Civic | Works => '#',
-                        Garden => 'G',
-                        Residential => 'W',
-                        Arcade => 'w',
-                    }
-                } else if let Some((a, b)) = local {
-                    interior(a, b)
-                } else {
-                    '.'
-                };
-                let landlord = if area == Plaza && dx.abs() > 3 {
-                    if dx < 0 { SENATE } else { RESERVE }
-                } else {
-                    owner
+                let mark = self.mark(rooms, p);
+                let landlord = match x {
+                    0..=8 if self.area == Plaza => SENATE,
+                    16.. if self.area == Plaza => RESERVE,
+                    _ => self.owner,
                 };
                 let (kind, material, value) = match mark {
                     '#' => (PartKind::Wall, Material::Concrete, 60),
@@ -265,171 +358,150 @@ impl Location {
                     'o' => (PartKind::Prop, Material::Metal, 35),
                     'g' => (PartKind::Prop, Material::Glass, 55),
                     'w' => (PartKind::Prop, Material::Wood, 30),
-                    _ => (
-                        PartKind::Floor,
-                        if local.is_some()
-                            && matches!(area, Archives | Nave | Residence | Shop | Beds | Studio)
-                        {
-                            Material::Wood
-                        } else {
-                            Material::Concrete
-                        },
-                        5,
-                    ),
+                    _ if boarded && self.site.plan_position(p).is_some() => {
+                        (PartKind::Floor, Material::Wood, 5)
+                    }
+                    _ => (PartKind::Floor, Material::Concrete, 5),
                 };
                 let mut cell = part(kind, material, Some(landlord), value);
                 if material == Material::Wood {
                     cell.hp = pump::WOOD_HP;
                 }
-                grid.place(p, cell);
+                self.grid.place(p, cell);
                 if mark == '~' {
-                    grid.water(p);
-                    pools.push(p);
+                    self.grid.water(p);
+                    self.pools.push(p);
                 }
             }
         }
-        // Boulevard setbacks determine
-        // the side entrance. Each block and plot has its own pair of service bays.
-        // Leave the cross-shaped aisle to the four public exits clear.
-        if let Building::Street(lot) = self.building() {
-            let ring = lot.ring() as u16;
-            let plot = lot.plot() as u16;
-            let off_axis = |n| if n >= 12 { n + 1 } else { n };
-            let side = off_axis(6 + ring);
-            let loading = off_axis(3 + plot % 12);
-            let store = off_axis(6 + plot / 12);
-            for y in [side - 2, side + 2] {
-                if y != 12 {
-                    grid.place(
-                        pos(2, y),
-                        part(PartKind::Wall, Material::Concrete, Some(owner), 60),
-                    );
-                }
-            }
-            let (material, hp) = match area {
-                Factory => (Material::Metal, pump::PART_HP),
-                Hospital => (Material::Glass, pump::PART_HP),
-                _ => (Material::Wood, pump::WOOD_HP),
-            };
-            for (x, y) in [(2, side), (loading, 21), (store, 20)] {
-                grid.place(
-                    pos(x, y),
-                    crate::grid::MapPart {
-                        hp,
-                        ..part(PartKind::Prop, material, Some(owner), 30)
-                    },
-                );
+    }
+
+    /// Boulevard setbacks determine the side entrance. Each block and plot has its own pair
+    /// of service bays. Leave the cross-shaped aisle to the four public exits clear.
+    fn add_street_bays(&mut self, lot: crate::sites::Lot) {
+        let ring = lot.ring() as u16;
+        let plot = lot.plot() as u16;
+        let off_axis = |n| if n >= 12 { n + 1 } else { n };
+        let side = off_axis(6 + ring);
+        let loading = off_axis(3 + plot % 12);
+        let store = off_axis(6 + plot / 12);
+        for y in [side - 2, side + 2] {
+            if y != 12 {
+                self.furnish(pos(2, y), PartKind::Wall, Material::Concrete, 60);
             }
         }
-        // Two stairs from the lobby and a third at the far end. Leave the
-        // centre open to the room below. The service return uses the other side.
-        let back = 3;
-        let (left, right): (u16, u16) = match architecture {
-            Civic => (5, 18),
-            Garden => (6, 15),
-            Works => (10, 19),
-            Residential => (5, 14),
-            Arcade => (9, 18),
+        let (material, hp) = match self.area {
+            Factory => (Material::Metal, pump::PART_HP),
+            Hospital => (Material::Glass, pump::PART_HP),
+            _ => (Material::Wood, pump::WOOD_HP),
         };
-        let far = if service { 4 } else { 19 };
-        if self.levels() > 1 {
-            let mut deck = |x, y| {
-                grid.place(
-                    GridPos { x, y, z: 1 },
-                    part(PartKind::Floor, Material::Metal, Some(owner), 8),
-                );
-            };
-            for y in back..=4 {
-                for x in left.min(far)..=right.max(far) {
-                    if y == 4
-                        || match architecture {
-                            Civic => x >= right - 4,
-                            Works => x > left + 3,
-                            Residential => x < left + 5,
-                            Garden => x >= right - 3 || x == left,
-                            Arcade => x < left + 3 || x > right - 3,
-                        }
-                    {
-                        deck(x, y);
-                    }
-                }
-            }
-            for y in 5..=17 {
-                let (inner, outer) = match architecture {
-                    // A private box, hanging paths, a narrow gantry, shared
-                    // landings, or a bridge over the trading floor.
-                    Civic if (9..=14).contains(&y) => (14, 19),
-                    Garden if y == 10 || y == 11 => (8, 19),
-                    Works if y == 9 => (12, 19),
-                    Residential if matches!(y, 7..=9 | 15..=17) => (15, 19),
-                    Arcade if y == 13 || y == 14 => (4, 19),
-                    Works | Garden => (19, 19),
-                    _ => (18, 19),
-                };
-                for x in inner..=outer {
-                    deck(if service { 23 - x } else { x }, y);
-                }
-            }
-            // The meter booth shields the duty worker from the patrol below.
-            if area == Tunnels {
-                for x in 12..=14 {
-                    for y in 8..=10 {
-                        deck(if service { 23 - x } else { x }, y);
-                    }
-                }
-                for x in 11..=14 {
-                    for y in 7..=11 {
-                        if y == 7 || y == 11 || x == 11 {
-                            grid.place(
-                                GridPos {
-                                    x: if service { 23 - x } else { x },
-                                    y,
-                                    z: 1,
-                                },
-                                wall(Some(owner), 50, None),
-                            );
-                        }
-                    }
-                }
-            }
-            for (x, y) in [(left, 4), (right, 4), (far, 17)] {
-                grid.place(
-                    pos(x, y),
-                    part(PartKind::Stairs, Material::Metal, Some(owner), 20),
-                );
-            }
-            if area == Tunnels {
-                grid.place(
-                    pos(if service { 11 } else { 12 }, 8),
-                    part(PartKind::Stairs, Material::Metal, Some(owner), 20),
-                );
-            }
-            galleries::build(self, &mut grid, owner);
+        for (x, y) in [(2, side), (loading, 21), (store, 20)] {
+            self.grid.place(
+                pos(x, y),
+                MapPart {
+                    hp,
+                    ..part(PartKind::Prop, material, Some(self.owner), 30)
+                },
+            );
         }
-        use crate::grid::Fixture;
+    }
+
+    /// Two stairs from the lobby and a third at the far end. Leave the
+    /// centre open to the room below. The service return uses the other side.
+    fn add_upper_floor(&mut self) {
+        let Stairs { left, right, far } = self.stairs;
+        for y in [STAIR_ROW - 1, STAIR_ROW] {
+            for x in left.min(far)..=right.max(far) {
+                let landing = match self.architecture {
+                    Civic => x >= right - 4,
+                    Works => x > left + 3,
+                    Residential => x < left + 5,
+                    Garden => x >= right - 3 || x == left,
+                    Arcade => x < left + 3 || x > right - 3,
+                };
+                if y == STAIR_ROW || landing {
+                    self.deck(x, y);
+                }
+            }
+        }
+        for y in 5..=17 {
+            let (inner, outer) = match self.architecture {
+                // A private box, hanging paths, a narrow gantry, shared
+                // landings, or a bridge over the trading floor.
+                Civic if (9..=14).contains(&y) => (14, 19),
+                Garden if y == 10 || y == 11 => (8, 19),
+                Works if y == 9 => (12, 19),
+                Residential if matches!(y, 7..=9 | 15..=17) => (15, 19),
+                Arcade if y == 13 || y == 14 => (4, 19),
+                Works | Garden => (19, 19),
+                _ => (18, 19),
+            };
+            for x in inner..=outer {
+                self.deck(self.upper(x), y);
+            }
+        }
+        if self.area == Tunnels {
+            self.add_meter_booth();
+        }
+        for (x, y) in [(left, STAIR_ROW), (right, STAIR_ROW), (far, 17)] {
+            self.furnish(pos(x, y), PartKind::Stairs, Material::Metal, 20);
+        }
+        if self.area == Tunnels {
+            let foot = pos(self.upper(12), 8);
+            self.furnish(foot, PartKind::Stairs, Material::Metal, 20);
+        }
+        galleries::build(self.site, &mut self.grid, self.owner);
+    }
+
+    /// The meter booth shields the duty worker from the patrol below.
+    fn add_meter_booth(&mut self) {
+        for x in 12..=14 {
+            for y in 8..=10 {
+                self.deck(self.upper(x), y);
+            }
+        }
+        for x in 11..=14 {
+            for y in 7..=11 {
+                if y == 7 || y == 11 || x == 11 {
+                    let x = self.upper(x);
+                    self.grid
+                        .place(GridPos { x, y, z: 1 }, wall(Some(self.owner), 50, None));
+                }
+            }
+        }
+    }
+
+    fn install_fixtures(&mut self) {
         let door = pos(17, 4);
-        grid.place(door, part(PartKind::Wall, Material::Metal, Some(owner), 40));
-        grid.install(door, Fixture::Door);
-        let terminal = pos(self.entrance() + 2, 2);
-        let machine = pos(if architecture == Arcade { 6 } else { 9 }, 4);
+        self.furnish(door, PartKind::Wall, Material::Metal, 40);
+        self.grid.install(door, Fixture::Door);
+        let terminal = pos(self.site.entrance() + 2, 2);
+        let machine = pos(if self.architecture == Arcade { 6 } else { 9 }, 4);
         for (p, f) in [
             (terminal, Fixture::Console { door }),
             (machine, Fixture::Vent),
         ] {
-            grid.place(p, part(PartKind::Prop, Material::Metal, Some(owner), 35));
-            grid.install(p, f);
+            self.furnish(p, PartKind::Prop, Material::Metal, 35);
+            self.grid.install(p, f);
         }
-        if self.levels() > 1 {
+        if self.site.levels() > 1 {
             for z in [0, 1] {
-                grid.install(GridPos { x: 13, y: 4, z }, Fixture::Lift);
+                self.grid.install(GridPos { x: 13, y: 4, z }, Fixture::Lift);
             }
         }
         for p in pump::EXITS {
-            grid.exit(p);
+            self.grid.exit(p);
         }
-        // District service runs. The shell belongs to the site, the line to its utility.
+    }
+
+    fn ward(&self) -> u8 {
+        self.site.building().district().0
+    }
+
+    /// District service runs. The shell belongs to the site, the line to its utility.
+    fn run_services(&mut self) {
         use EmbeddedSystem::*;
-        let services = match ward {
+        let services = match self.ward() {
             0 => [PowerConduit, PowerConduit, WaterMain],
             1 => [WaterMain, PowerConduit, WaterMain],
             2 => [WaterMain, GasLine, WaterMain],
@@ -442,35 +514,39 @@ impl Location {
                 GasLine | GasTank => (POWER_UTILITY, 120),
                 OilLine | OilBarrel => (crate::sites::CAISSON, 100),
             };
-            grid.place(
+            self.grid.place(
                 pos(x, 4),
-                wall(Some(owner), 50, Some((system, utility, value))),
+                wall(Some(self.owner), 50, Some((system, utility, value))),
             );
         }
-        match ward {
+        match self.ward() {
             0 => {
-                grid.water(pos(8, 3));
+                self.grid.water(pos(8, 3));
             }
             1 => {
                 for x in 5..=17 {
-                    grid.water(pos(x, 3));
+                    self.grid.water(pos(x, 3));
                 }
-                pools.push(pos(11, 3));
+                self.pools.push(pos(11, 3));
             }
             2 | 3 => {
                 for x in 6..11 {
-                    grid.place(
+                    self.grid.place(
                         pos(x, 3),
-                        crate::grid::MapPart {
+                        MapPart {
                             hp: pump::WOOD_HP,
-                            ..part(PartKind::Floor, Material::Wood, Some(owner), 5)
+                            ..part(PartKind::Floor, Material::Wood, Some(self.owner), 5)
                         },
                     );
                 }
             }
             _ => {}
         }
-        let entrance = self.entrance();
+    }
+
+    /// Everyone who takes turns, and the route each patrol walks.
+    fn squad_and_patrols(&self) -> (Vec<Unit>, Vec<(UnitId, Vec<GridPos>)>) {
+        let entrance = self.site.entrance();
         let facing = match entrance {
             0..=6 => Facing::SouthEast,
             7..=13 => Facing::South,
@@ -480,7 +556,7 @@ impl Location {
         let mut beats = Vec::new();
         // Patrols turn along the rear and side aisles. A service team
         // approaches from the opposite end of its route.
-        let lanes = match architecture {
+        let lanes = match self.architecture {
             Civic => [(20, 11), (21, 16), (14, 22)],
             Garden => [(21, 13), (20, 18), (8, 22)],
             Works => [(20, 15), (21, 11), (6, 22)],
@@ -489,7 +565,8 @@ impl Location {
         };
         for (i, ((x, y), initiative)) in lanes.into_iter().zip([8, 5, 4]).enumerate() {
             let id = UnitId(10 + i as u16);
-            let mut beat = if y >= 21 {
+            let rear = y >= 21;
+            let mut beat = if rear {
                 (x..=x + 3).map(|u| pos(u, 22)).collect::<Vec<_>>()
             } else {
                 vec![
@@ -500,7 +577,7 @@ impl Location {
                     pos(x, y + 2),
                 ]
             };
-            if service {
+            if self.service {
                 beat.reverse();
             }
             units.push(Unit::with_facing(
@@ -509,76 +586,77 @@ impl Location {
                 beat[0],
                 8,
                 initiative,
-                if y >= 21 { Facing::North } else { Facing::West },
+                if rear { Facing::North } else { Facing::West },
             ));
             beats.push((id, beat));
         }
-        if let Some(&water) = pools.last() {
+        if let Some(&water) = self.pools.last() {
             units.push(crate::silt::silt(UnitId(13), water, 3));
         }
-        let mut people = Vec::new();
+        (units, beats)
+    }
+
+    /// The locals on the ground floor and the owner's staff.
+    fn people(&self) -> Vec<Civilian> {
+        let ward = self.ward();
         let locals = match ward {
             0 => 3,
             1 => 2,
             2 => 5,
             _ => 7,
         };
-        for i in 0..locals {
-            let (x, y) = [(4, 6), (3, 11), (4, 14), (4, 18), (3, 15), (1, 17), (3, 7)]
-                [(usize::from(i) + usize::from(entrance)) % 7];
-            let p = if i == 0 && architecture == Residential {
-                pos(12, 10)
-            } else if i == 0 && architecture == Civic {
-                pos(12, 1)
-            } else if i == 2 && architecture == Arcade {
-                pos(12, 20)
-            } else {
-                pos(x, y)
-            };
-            let id = CivilianId(1 + i);
-            let c = if ward >= 2 {
-                Civilian::with_home(id, p, Affiliation::Public, p)
-            } else {
-                Civilian::new(id, p, Affiliation::Public)
-            };
-            people.push(if i == 1 && !pools.is_empty() {
-                c.with_nature(Nature::Window)
-            } else {
-                c
-            });
-        }
-        let staff_start = match architecture {
-            Civic | Garden | Works => right - 3,
-            Residential | Arcade => left,
+        let staff = if ward == 1 { 4 } else { 2 };
+        (0..locals)
+            .map(|i| self.local(i))
+            .chain((0..staff).map(|i| {
+                Civilian::new(
+                    CivilianId(20 + i),
+                    self.staff_post(i),
+                    Affiliation::Faction(self.owner),
+                )
+            }))
+            .collect()
+    }
+
+    fn local(&self, i: u16) -> Civilian {
+        let spots = [(4, 6), (3, 11), (4, 14), (4, 18), (3, 15), (1, 17), (3, 7)];
+        let (x, y) = match (i, self.architecture) {
+            (0, Residential) => (12, 10),
+            (0, Civic) => (12, 1),
+            (2, Arcade) => (12, 20),
+            _ => spots[usize::from(i + self.site.entrance()) % spots.len()],
         };
-        for i in 0..if ward == 1 { 4 } else { 2 } {
-            let p = if self.levels() == 1 {
-                pos(22, 5 + i)
-            } else if area == Tunnels && i == 0 {
-                GridPos {
-                    x: if service { 11 } else { 12 },
-                    y: 9,
-                    z: 1,
-                }
-            } else {
-                GridPos {
-                    x: if i == 0 { far } else { staff_start + i - 1 },
-                    y: if i == 0 { 14 } else { back },
-                    z: 1,
-                }
-            };
-            people.push(Civilian::new(
-                CivilianId(20 + i),
-                p,
-                Affiliation::Faction(owner),
-            ));
+        let p = pos(x, y);
+        let id = CivilianId(1 + i);
+        let person = if self.ward() >= 2 {
+            Civilian::with_home(id, p, Affiliation::Public, p)
+        } else {
+            Civilian::new(id, p, Affiliation::Public)
+        };
+        if i == 1 && !self.pools.is_empty() {
+            person.with_nature(Nature::Window)
+        } else {
+            person
         }
-        let mut battle = Battle::with_civilians(units, people);
-        for (id, beat) in beats {
-            let _ = battle.set_beat(id, beat);
+    }
+
+    fn staff_post(&self, i: u16) -> GridPos {
+        let Stairs { left, right, far } = self.stairs;
+        if self.site.levels() == 1 {
+            return pos(22, 5 + i);
         }
-        grid.soften(|p| self.upholstered(rooms, p));
-        dispatch(self, grid.build(), battle, heat, seed, task, team)
+        let (x, y) = match i {
+            0 if self.area == Tunnels => (self.upper(12), 9),
+            0 => (far, 14),
+            _ => {
+                let start = match self.architecture {
+                    Civic | Garden | Works => right - 3,
+                    Residential | Arcade => left,
+                };
+                (start + i - 1, STAIR_ROW - 1)
+            }
+        };
+        GridPos { x, y, z: 1 }
     }
 }
 
