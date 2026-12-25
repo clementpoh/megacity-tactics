@@ -88,6 +88,18 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             let left = left.map_or(String::new(), |old| format!(" · left {}", name(old)));
             format!("{} took {}{left}", tag(units, *unit), name(*item))
         }
+        Event::Prize { prize, custody } => {
+            use sim::battle::raid::Custody;
+            let name = crate::battle_view::raid::prize(*prize);
+            match custody {
+                Custody::Kept(_) => format!("Raiders want {name}"),
+                Custody::Taken { by, .. } => format!("{} has {name}", tag(units, *by)),
+                Custody::Dropped(_) => format!("Raiders dropped {name}"),
+                Custody::Recovered => format!("You have {name} back · raiders leaving"),
+                Custody::Lost => format!("Raiders got away with {name}"),
+            }
+        }
+        Event::RaiderLeft { unit } => format!("{} left the building", tag(units, *unit)),
         Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
         Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {

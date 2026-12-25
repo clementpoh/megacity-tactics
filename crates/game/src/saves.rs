@@ -21,11 +21,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 47;
+const VERSION: u8 = 48;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
 const SPREAD: u8 = 46;
 /// First version whose opening takes nobody and casts a changed worker (ADR 0054).
 const CHANGED: u8 = 42;
+/// First version whose office can be raided (ADR 0017).
+const RAIDS: u8 = 48;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -417,6 +419,8 @@ enum Decision {
     /// A leased room, by its code, such as "clinic".
     Lease(String),
     EndLease(String),
+    /// Let raiders take what they came for.
+    StandAside,
     /// A finding's number, and the faction it went to.
     Share {
         finding: String,
@@ -481,6 +485,9 @@ struct Journal {
     escape_from: Option<u64>,
     #[serde(default)]
     breach_from: Option<u64>,
+    /// The first day a raid can be planned, in a journal older than raids.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raids_from: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -618,6 +625,16 @@ impl Journal {
             24,
             sim::city::BREACH_DAY,
         )?);
+        if self.version < RAIDS {
+            // The first letter comes after everything already in the journal.
+            self.raids_from = Some(elapsed + 2);
+        }
+        if let Some(day) = self.raids_from {
+            if day > elapsed + 2 {
+                return Err(invalid("invalid raid boundary"));
+            }
+            city.campaign.preserve_raids_from(day);
+        }
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -783,6 +800,11 @@ impl Journal {
                         .map_err(|_| invalid("invalid lease"))?;
                     continue;
                 }
+                Decision::StandAside => {
+                    let taken = city.campaign.stand_aside();
+                    city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
+                    continue;
+                }
                 Decision::Graft(id) => {
                     if self.version < GRAFTS {
                         return Err(invalid("unknown operation"));
@@ -816,7 +838,8 @@ impl Journal {
                     continue;
                 }
                 Decision::Wait => {
-                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?;
+                    let news = city.campaign.wait();
+                    city.report(news.map_err(|_| invalid("invalid wait"))?);
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -880,10 +903,8 @@ impl Journal {
                     sim::city::SpecimenChoice::Return
                 }
             });
-            city.news = city
-                .campaign
-                .file_report(&report, filing, custody)
-                .map_err(|_| invalid("unfinished debrief"))?;
+            let news = city.campaign.file_report(&report, filing, custody);
+            city.report(news.map_err(|_| invalid("unfinished debrief"))?);
         }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {
@@ -942,6 +963,9 @@ impl Slot {
     pub fn end_lease(&mut self, outpost: sim::outposts::Outpost) {
         let code = outpost.code().into();
         self.journal.history.push(Decision::EndLease(code));
+    }
+    pub fn stand_aside(&mut self) {
+        self.journal.history.push(Decision::StandAside);
     }
     pub fn share(
         &mut self,
@@ -1063,6 +1087,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         pre_team_days: Some(0),
         escape_from: Some(sim::city::ESCAPE_DAY),
         breach_from: Some(sim::city::BREACH_DAY),
+        raids_from: None,
         history: vec![],
         active: None,
         explored: Vec::new(),

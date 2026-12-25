@@ -55,7 +55,8 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 ## Quiet Hours built (2026-12-24)
 
 - **They hold a place, never chase, keep the last shot for Guard, and walk out once at least half are down.** That is the behaviour in the agreed list, made exact. The full rules are in [Quiet Hours](../design/armed-groups.md#quiet-hours).
-- **One of them guards the objective** (Claude's pick). With everybody at their starting places the script lost 1.4% of missions, and with all three at the objective 29.8%. One gave 12.8%, against 13.6% for an ordinary patrol. With the spaced starting pairs that merged later, the figures are 11.3% and 15.4%.
+- **One of them guards the objective** (Claude's pick). With everybody at their starting places the script lost 1.4% of missions, and with all three at the objective 29.8%. One gave 12.8%, against 13.6% for an ordinary patrol. With the changes that merged by 2026-12-25, the figures are 7.8% and 17.0%.
+- **Nobody holds a place on an office raid.** They came to take something ([ADR 0017](0017-headquarters-and-outposts.md)).
 - **They walk to that place** instead of starting there, so missions already under way keep their starting positions.
 - **Leaving is not a death.** The guard who leaves is no longer on the patrol, so the squad can secure the field or win a combat case. It adds nothing to the harm the press counts.
 - **No new save version.** Enemy orders are already recorded, so an old recording replays the orders it was played with. A guard's place and who has left are worked out from those orders and are not in the state hash.

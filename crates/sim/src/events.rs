@@ -184,6 +184,15 @@ pub enum Event {
         item: Item,
         left: Option<Item>,
     },
+    /// What the raiders came for changed hands (ADR 0017).
+    Prize {
+        prize: crate::battle::raid::Prize,
+        custody: crate::battle::raid::Custody,
+    },
+    /// A raider gave up and left by the street.
+    RaiderLeft {
+        unit: UnitId,
+    },
 }
 
 /// Apply `command` and return the events it caused, in the order they happened. A refused

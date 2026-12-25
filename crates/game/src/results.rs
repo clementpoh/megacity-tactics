@@ -243,6 +243,25 @@ pub(crate) fn gear_lines(gear: &sim::battle::GearReport) -> Vec<String> {
     lines.into_iter().flatten().collect()
 }
 
+/// What a raid did to the Bureau's own building and staff.
+fn house_losses(after: &sim::office::Aftermath) -> Vec<String> {
+    let rooms: Vec<_> = after.wrecked.iter().map(|room| room.name()).collect();
+    let mut lines = vec![
+        if rooms.is_empty() {
+            "No room was wrecked".into()
+        } else {
+            format!("Wrecked: {}", rooms.join(", "))
+        },
+        format!(
+            "Staff killed {}  /  wounded {}",
+            after.dead.len(),
+            after.hurt.len()
+        ),
+    ];
+    lines.push("Damage here costs no standing.".into());
+    lines
+}
+
 /// Sections of figures, split by empty lines.
 fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     let mut lines = Vec::new();
@@ -257,6 +276,11 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     if !gear.is_empty() {
         lines.extend(gear.into_iter().map(Detail::plain));
         lines.push(Detail::plain(""));
+    }
+    // Nobody outside owns the office or hears about a fight in it.
+    if let Some(after) = &report.raid {
+        lines.extend(house_losses(after).into_iter().map(Detail::plain));
+        return lines;
     }
     lines.push(Detail::plain("Collateral damage by faction"));
     if report.collateral.is_empty() {
@@ -545,6 +569,11 @@ pub fn show_results(
             }
         }
 
+        if let Some(raid) = sim.as_deref().and_then(|s| s.battle()?.raid()) {
+            lines[0] = "MISSION RESULTS  /  Raid on the office".into();
+            lines[2] = crate::battle_view::raid::outcome(raid, report.outcome);
+        }
+
         if let Some(sim) = sim.as_deref()
             && let Some(location) = sim.location()
         {
@@ -710,6 +739,7 @@ mod tests {
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
             teams: Vec::new(),
+            raid: None,
             protection: None,
             injury_cost: 0,
             civilians_hurt: 0,

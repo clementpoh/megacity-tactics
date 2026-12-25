@@ -1,6 +1,6 @@
 //! Renders the prototype battle after the squad's second unit fires at the enemy it can see
 //! from the start, so the frame shows the shot and the log shows its line.
-//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn]
+//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn|office]
 //! Append `walk` after bulwark or stoker-large to capture a moving creature,
 //! one frame per file. Disable the Stoker organ first so steam cannot hide it.
 //! Append `actions` to capture plate deflection and collapse, or a live breach and vent.
@@ -104,6 +104,8 @@ fn main() {
         sim::battle::large_stoker_study()
     } else if std::env::args().nth(2).as_deref() == Some("stoker") {
         sim::battle::stoker_study()
+    } else if std::env::args().nth(2).as_deref() == Some("office") {
+        sim::office::mission(sim::office::SEED)
     } else if std::env::args().nth(2).as_deref() == Some("vatborn") {
         sim::battle::vatborn_study()
     } else if cover {
@@ -264,6 +266,27 @@ fn drive(
                 );
             }
             exit.write(AppExit::Success);
+        }
+        return;
+    }
+    if sim.start().battle().is_some_and(|b| b.raid().is_some()) {
+        keys.reset_all();
+        match *frame {
+            1 => sim.launch_study(megacity_tactics::playtest::Study::Office),
+            // Follow the captive, then let two rounds pass without an answer.
+            44 | 170 => keys.press(KeyCode::KeyO),
+            110..=150 if *frame % 10 == 0 => keys.press(KeyCode::Space),
+            40 | 100 | 160 | 200 => {
+                if let RenderTarget::Image(image) = camera.2 {
+                    commands
+                        .spawn(Screenshot::image(image.handle.clone()))
+                        .observe(save_to_disk(format!("{}/office-{}.png", out.0, *frame)));
+                }
+            }
+            212 => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
         }
         return;
     }

@@ -29,13 +29,15 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 41;
+const VERSION: u8 = 42;
 /// The first version whose squad starts in pairs by turn order.
 const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
 const CHANGED: u8 = 37;
 /// The first recording whose patrols can use what the Bureau shared (ADR 0016).
 const GIFTS: u8 = 39;
+/// The raid on the office joined the standalone cases.
+const OFFICE_RAID: u8 = 42;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
 /// The first version whose patrols have a name.
@@ -81,11 +83,12 @@ pub enum Study {
     Orchard,
     OrchardSearch,
     Founders,
+    Office,
 }
 
 impl Study {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
@@ -93,12 +96,14 @@ impl Study {
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
+        Self::Office,
     ];
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(Party::Four),
             Self::OrchardSearch => sim::orchard::search(Party::Four),
             Self::Founders => sim::orchard::campaign_search(Party::Four),
+            Self::Office => sim::office::mission(sim::office::SEED),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Stoker => sim::battle::stoker_study(),
@@ -129,6 +134,7 @@ impl Study {
             (Self::OrchardSearch, Party::Four) => "orchard-four-search",
             (Self::Founders, Party::Four) => "orchard-four-founders",
             (Self::Bulwark, _) => "bulwark",
+            (Self::Office, _) => "office",
             (Self::Vatborn, _) => "vatborn",
             (Self::Stoker | Self::LargeStoker, _) => "stoker",
         }
@@ -142,6 +148,7 @@ impl Study {
             "orchard-four-search" => (Self::OrchardSearch, Party::Four),
             "orchard-four-founders" => (Self::Founders, Party::Four),
             "bulwark" => (Self::Bulwark, Party::Four),
+            "office" => (Self::Office, Party::Four),
             "vatborn" => (Self::Vatborn, Party::Four),
             "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
             "stoker" => (Self::Stoker, Party::Four),
@@ -151,6 +158,7 @@ impl Study {
     fn seed(self) -> u64 {
         match self {
             Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
+            Self::Office => sim::office::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             Self::Vatborn => sim::battle::VATBORN_SEED,
             _ => sim::battle::STUDY_SEED,
@@ -223,6 +231,7 @@ impl Layout {
         let state = if plan.is_opening() && !self.lift_shutters {
             plan.start_unguarded_opening()
         } else if plan.is_opening()
+            || plan.raid.is_some()
             || plan.early_ward.is_some()
             || plan.two_taps.is_some()
             || plan.third_shift.is_some()
@@ -479,6 +488,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         two_taps: None,
         contact: None,
         graft: None,
+        raid: None,
         stoker: None,
         large_stoker: false,
         conditions: Some(Default::default()),
@@ -517,6 +527,52 @@ struct RecordedSoldier(
     // standard issue.
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
+
+#[derive(Clone, Serialize, Deserialize)]
+struct RecordedRaid {
+    /// They came for papers, not for a captive.
+    papers: bool,
+    /// Which of `Room::ALL` were restored.
+    rooms: [bool; 4],
+    /// Staff in the building, by file number and by place in `Profession::ALL`.
+    staff: Vec<(u64, u8)>,
+}
+impl From<sim::office::Defence> for RecordedRaid {
+    fn from(defence: sim::office::Defence) -> Self {
+        use sim::battle::raid::Prize;
+        Self {
+            papers: defence.prize == Prize::Papers,
+            rooms: defence.rooms,
+            staff: defence
+                .staff
+                .into_iter()
+                .flatten()
+                .map(|e| (e.id.0, e.profession as u8))
+                .collect(),
+        }
+    }
+}
+impl RecordedRaid {
+    fn defence(&self) -> Option<sim::office::Defence> {
+        use sim::{battle::raid::Prize, soldiers::SoldierId, staff::*};
+        let mut staff = [None; sim::office::HOUSE_STAFF];
+        for (i, &(id, job)) in self.staff.iter().enumerate() {
+            *staff.get_mut(i)? = Some(Employee {
+                id: SoldierId(id),
+                profession: *Profession::ALL.get(usize::from(job))?,
+            });
+        }
+        Some(sim::office::Defence {
+            prize: if self.papers {
+                Prize::Papers
+            } else {
+                Prize::Captive
+            },
+            rooms: self.rooms,
+            staff,
+        })
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 struct RecordedIssue {
@@ -572,6 +628,9 @@ struct Header {
     /// The gang or private force on the patrol (ADR 0053), by its fixed name. Since v36.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     crew: Option<String>,
+    /// The Bureau's own office as raiders found it (ADR 0017). Since v38.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raid: Option<RecordedRaid>,
     /// Whether the dead drop their gear (ADR 0024). Since v35.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
@@ -953,6 +1012,7 @@ impl Recorder {
         self.header = Some(Header {
             issue: None,
             crew: None,
+            raid: None,
             salvage: false,
             spread: false,
             east_ward: false,
@@ -990,6 +1050,7 @@ impl Recorder {
         self.header = Some(Header {
             issue: mission.issue.map(Into::into),
             crew: mission.crew.map(|c| c.key().into()),
+            raid: mission.raid.map(Into::into),
             salvage: mission.salvage,
             spread: mission.spread,
             east_ward: false,
@@ -1197,6 +1258,7 @@ fn read_recording(
     let Header {
         issue,
         crew,
+        raid,
         salvage,
         spread,
         east_ward,
@@ -1238,6 +1300,20 @@ fn read_recording(
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid patrol"))
         })
         .transpose()?;
+    let house = site.as_ref() == Some(&sim::sites::Location::OFFICE.key());
+    let raid = raid
+        .map(|raid| {
+            raid.defence()
+                .filter(|_| version >= OFFICE_RAID && house && squad.is_some() && trial.is_none())
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid raid"))
+        })
+        .transpose()?;
+    if house && raid.is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "missing raid on the office",
+        ));
+    }
     let standalone = site
         .as_deref()
         .and_then(|site| Study::from_site(site, large_stoker));
@@ -1366,10 +1442,12 @@ fn read_recording(
             || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
             || (kind == Study::Bulwark && version < 15)
             || (kind == Study::Vatborn && version < 16)
+            || (kind == Study::Office && version < OFFICE_RAID)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
             || crew.is_some()
+            || raid.is_some()
             || salvage
             || spread
             || task.is_some()
@@ -1565,6 +1643,7 @@ fn read_recording(
             }),
             contact: None,
             graft,
+            raid,
             large_stoker,
             stoker: stoker_known.map(|known| {
                 if known {

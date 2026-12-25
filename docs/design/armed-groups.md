@@ -57,9 +57,10 @@ Only Quiet Hours have their own behaviour so far. The other four fight the same 
 - **The last shot is for Guard.** A guard with a gun always keeps it for whoever moves next.
 - **They leave together.** Once at least half of the people who came are dead, out cold or gone, the rest walk to the easiest exit, giving the squad a wide berth. Leaving is not a death, and nobody is counted as harmed. You can let them go or stop them. If every way out is shut, they fight on.
 - **You can see it.** Hovering over a guard says "Holds their ground", and later "Walking out". The battle log and a callout say when one has walked out.
+- **A raid is different.** When they [raid the office](headquarters-raid.md) they came to take something, so nobody stands guard and the raid's own rules decide when they leave.
 - **Turned members and creatures ignore all this.** Only people have a contract.
 
-**They are a little easier than an ordinary patrol.** With Quiet Hours on every patrol, the scripted squad lost 262 of 2,320 decided missions (11.3%), against 358 of 2,325 (15.4%) for the usual behaviour. One guard at the objective is what makes it work. In an earlier run, the squad lost 1.4% with none there and 29.8% with all three ([results](playtests/campaign-results.md#quiet-hours-on-2026-12-24)).
+**They are easier than an ordinary patrol.** With Quiet Hours on every patrol, the scripted squad lost 184 of 2,357 decided missions (7.8%), against 397 of 2,331 (17.0%) for the usual behaviour. How many guard the objective matters most. In an earlier run, the squad lost 1.4% with none there, 12.8% with one and 24.8% with two ([results](playtests/campaign-results.md#quiet-hours-on-2026-12-24)).
 
 ## Who sent them
 

@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, bureau, live_finding, research, sharing};
+pub(super) use files::{board, bureau, live_finding, raid, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -189,6 +189,8 @@ pub(super) enum Action {
     Specimen(sim::city::SpecimenChoice),
     ChangeSpecimen,
     Restore(sim::headquarters::Room),
+    /// Let raiders take what they came for.
+    StandAside,
     Dig,
     Build(u8, sim::headquarters::Room),
     File(Building),
@@ -612,8 +614,11 @@ impl Layout {
         selected: bool,
     ) {
         let incident = c.incident(d.id);
+        let raided = raid::at_door(c, d.id).is_some();
         let closed = c.closed_for(d.id);
-        let (status, tint) = if let Some(days) = closed {
+        let (status, tint) = if raided {
+            ("Raid today".to_owned(), CORAL)
+        } else if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
             if a.early_ward.is_some() {
@@ -761,6 +766,11 @@ impl Layout {
         commands.spawn(plate(panel)).with_children(|p| {
             if let Some(d) = c.districts().get(i) {
                 p.spawn(row(m)).with_children(|p| {
+                    if let Some(raid) = raid::at_door(c, d.id) {
+                        self.raid_details(p, city, raid);
+                        self.button(p, Action::File(Building::Office), "Go to the door");
+                        return;
+                    }
                     self.details(p, city, d, names);
                     if let Some(site) = c
                         .incident(d.id)
@@ -1220,6 +1230,25 @@ pub(super) fn show_city(
             .with_children(|p| {
                 if selection.recipients {
                     ui.button(p, Action::Back, "Back");
+                } else if plan.raid.is_some() {
+                    let mut after = city.campaign.clone();
+                    let events = after
+                        .file_report(report, Disclosure::Suppress, None)
+                        .unwrap_or_default();
+                    p.spawn(column(3.)).with_children(|p| {
+                        for event in &events {
+                            use CityEvent::*;
+                            if matches!(
+                                event,
+                                RaidOver { .. } | StaffKilled(_) | StaffWounded(_) | RoomWrecked(_)
+                            ) {
+                                let line = super::event_line(event, &after, &names);
+                                p.spawn(ui.label(line, 14., WHITE, false));
+                            }
+                        }
+                    });
+                    ui.button(p, Action::Debrief(Disclosure::Suppress), "Close the file");
+                    return;
                 } else if plan.recovers_vatborn(report) {
                     use sim::city::SpecimenChoice::*;
                     // Taken alive, it is a prisoner rather than a body.

@@ -19,6 +19,7 @@ pub mod issue;
 pub mod los;
 pub mod makers;
 pub mod objectives;
+pub mod office;
 pub mod orchard;
 pub mod outposts;
 pub mod path;

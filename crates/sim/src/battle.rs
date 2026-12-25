@@ -31,6 +31,7 @@ pub use footprint::Footprint;
 mod knacks;
 mod kneeling;
 mod patrol;
+pub mod raid;
 mod salvage;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
@@ -745,6 +746,7 @@ pub struct Battle {
     early_ward: Option<early_ward::Ward>,
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
+    raid: Option<raid::Raid>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
     encounters: crate::catalogue::Encounters,
@@ -836,6 +838,7 @@ impl Battle {
             early_ward: None,
             shift: None,
             taps: None,
+            raid: None,
             withdrawal: None,
             trial: None,
             encounters: Default::default(),
@@ -1150,6 +1153,9 @@ impl Battle {
         }
     }
     pub fn outcome(&self) -> Option<Outcome> {
+        if let Some(raid) = self.raid {
+            return raid.result(self);
+        }
         match &self.withdrawal {
             Some(w) => self.withdrawal_result(w),
             None => self.objective.result(self),
@@ -1472,6 +1478,8 @@ impl Battle {
             self.visit_lift(grid, at);
             self.visit_reception(at);
         }
+        let finished = initial.filter(|_| command == Command::EndTurn);
+        self.advance_raid(grid, finished, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
             if self.unit(id).is_none()

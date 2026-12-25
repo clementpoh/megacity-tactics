@@ -162,6 +162,7 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                     format!("Work in progress   ·   {} left", super::days_text(days))
                 }
                 RoomStatus::Sealed(r) => format!("Needs {}", r.name()),
+                RoomStatus::Wrecked => "Wrecked in the raid   ·   Closed until repaired".into(),
                 RoomStatus::Open if room == Room::Quarters && lost_tomas(c) => {
                     "Tomas’s bunk is empty".into()
                 }

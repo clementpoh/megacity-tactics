@@ -107,9 +107,10 @@ impl Battle {
             .map(|u| (u.id, u.pos))
     }
 
-    /// Where this unit stands guard, if its group holds a place instead of hunting.
+    /// Where this unit stands guard, if its group holds a place instead of hunting. Nobody
+    /// does on a raid, because they came to take something away.
     pub fn guard_post(&self, id: UnitId) -> Option<GridPos> {
-        let holds = self.crew.is_some_and(Crew::holds_ground);
+        let holds = self.crew.is_some_and(Crew::holds_ground) && self.raid.is_none();
         let standard = |u: &Unit| u.side == Side::Enemy && u.kind == UnitKind::Standard;
         self.posts
             .get(&id)
