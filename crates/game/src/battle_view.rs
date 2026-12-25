@@ -309,6 +309,11 @@ impl BattleSim {
         } else {
             state.without_unrest()
         };
+        let state = if start.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
+        };
         self.begin(
             plan,
             if start.extraction {
@@ -3528,7 +3533,10 @@ fn mouse_click(
             target: patient.id(),
         };
         aim.prompts.clear();
-        aim.text = match patient.down() {
+        aim.text = match b.care_deadline(grid, patient.id()) {
+            Some(Down::Unconscious(_)) if b.threatened_by_fire(grid, patient.id()) => {
+                Some("Stable · the fire will restart the bleeding".into())
+            }
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Restrained) => Some("Restrained".into()),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {

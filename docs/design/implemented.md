@@ -89,7 +89,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
-| 0017.hq | One dug-out headquarters that grows by digging down | Not built | none | none | 2026-12-19 |
+| 0017.hq | One dug-out headquarters that grows by digging down (rules in 0033.dig) | Built | `headquarters.rs` | `digging_reaches_the_archive_through_chosen_bays_and_a_records_stack` | 2026-12-24 |
 | 0017.outposts | Up to two leases from three landlords, each a second bench that stands in for a closed room or a clinic. Home comes first and creature studies stay there | Built | `outposts.rs`, `city/bureau.rs`, `city/hud/files/bureau.rs` | `a_lease_needs_a_willing_landlord_and_there_is_a_limit`, `a_leased_room_is_a_second_bench_and_its_landlord_reads_the_result`, `creature_studies_never_leave_the_building`, `staff_and_leases_survive_a_reload` | 2026-12-24 |
 | 0017.leaks | A landlord learns what is finished in its room, with the same consequences as a trade, and minds its own design being copied there. Horror work and clinic patients cost secrecy | Built | `city/bureau.rs` | `a_leak_costs_what_a_trade_would`, `a_landlord_minds_its_own_design_being_copied_under_its_roof`, `a_leased_room_is_a_second_bench_and_its_landlord_reads_the_result`, `a_medic_and_the_clinic_each_save_a_day` | 2026-12-24 |
 | 0017.rent | Rent and wages build up by the day and are paid weekly. Rent paid into debt costs standing | Built | `city/bureau.rs` | `wages_and_rent_build_up_by_the_day_and_are_paid_weekly`, `rent_paid_out_of_debt_counts_as_late`, `the_books_balance_whatever_is_signed` | 2026-12-24 |
@@ -369,7 +369,9 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Built | `civilians/breakout.rs`, `scrutiny.rs` | `every_second_runaway_draws_scrutiny_and_evacuees_draw_none` | 2026-12-23 |
 | 0028.hazard | Civilians caught in a hazard leave by the shortest way out, the press included, and through fire only from fire or live water with no other way | Built | `civilians/breakout.rs` | `people_run_through_fire_only_when_already_in_it_with_no_other_way`, `nobody_outside_a_fire_runs_into_it_to_reach_an_exit`, `someone_caught_in_a_flood_wades_out_the_short_way_and_leaves`, `the_press_steps_out_of_a_hazard_it_was_filming` | 2026-12-23 |
 | 0028.unrest.legacy | Earlier recordings and missions in progress keep people inside a hazard and never count who fled | Built | `playtest.rs`, `replay.rs` | `earlier_dispatches_stay_put_inside_a_hazard`, `attempts_from_before_unrest_keep_their_crowd_rules` | 2026-12-23 |
-| 0028.order | One fixed order for the end of a round | Not built | `battle.rs` `start_new_round` runs some phases, but no test pins the order | none | 2026-12-19 |
+| 0028.order | One fixed order for the end of a round: casualties, Windows, movement, surfaces | Built | `battle.rs` `start_new_round` | `the_end_of_a_round_runs_in_one_fixed_order` | 2026-12-24 |
+| 0028.fire | A burn costs a downed agent an extra turn or restarts the bleeding, and first aid puts it out. Earlier attempts keep the old rule | Built | `battle/casualties.rs` `burn_down_agent` | `a_burn_costs_a_downed_agent_an_extra_turn_and_first_aid_puts_it_out`, `a_fire_restarts_the_bleeding_of_a_stable_agent`, `a_burning_agent_still_dies_at_once_under_the_earlier_rules`, `attempts_from_before_even_rescue_keep_their_fire_and_reach_rules` | 2026-12-24 |
+| 0028.reach | Evacuation orders reach the eight neighbours past an open corner, like every other close action | Built | `battle.rs` `in_order_reach`, `battle/responders.rs` | `an_evacuation_order_reaches_diagonally_past_an_open_corner`, `clicking_a_diagonal_civilian_evacuates_them` | 2026-12-24 |
 
 Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise heard (crashes, shots, explosions) both frighten civilians, each with its own test. Built 2026-12-19 when ADR 0025 was amended.
 
@@ -461,11 +463,11 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
-| 0018.kinds | Enemies have kinds, and creatures are the bulk of fights | Partly | `battle.rs` `UnitKind`: Standard, Silt, Window only | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
-| 0018.roster | The creature roster: strange kinds with a verb weakness each | Not built | none | none | 2026-12-19 |
+| 0018.kinds | Enemies have kinds, and creatures are the bulk of fights | Partly | `battle.rs` `UnitKind`: Standard, Silt, Window, Stoker, Bulwark, Vatborn | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
+| 0018.roster | The creature roster: strange kinds with a verb weakness each. Silt, Windows, Stokers, Bulwarks and Vatborn are built, the rest of the roster is not | Partly | `silt.rs`, `windows.rs`, `battle/stoker.rs`, `battle/bulwark.rs`, `battle/vatborn.rs` | `a_silt_that_steps_into_live_water_dies_and_the_next_turn_starts`, `bulwark_plate_stops_melee_before_damage_and_flank_bypasses_it` | 2026-12-24 |
 | 0018.swarm | Swarms that die fast and act as one group | Not built | none (silt swarm pacing is ADR 0020's) | none | 2026-12-19 |
-| 0018.large | Large enemies with weak points | Partly | Stoker in `battle/stoker.rs` | `large_study_breaks_a_narrow_passage_and_replays_as_one_creature` | 2026-12-20 |
-| 0018.evidence | Every kind drops evidence for the research web | Partly | Stoker tissue in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
+| 0018.large | Large enemies with weak points | Partly | Stoker in `battle/stoker.rs`, Bulwark in `battle/bulwark.rs` | `large_study_breaks_a_narrow_passage_and_replays_as_one_creature` | 2026-12-20 |
+| 0018.evidence | Every kind drops evidence for the research web | Partly | Stoker tissue in `city/research.rs`, first bodies in `city/web.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab`, `the_first_body_of_each_kind_opens_one_study` | 2026-12-24 |
 | 0018.sleeper | The sleeper is never fought | Not built | none | none | 2026-12-19 |
 | 0020.kind | A unit has a kind, Standard or Silt; existing units are Standard | Built | `battle.rs` `UnitKind` | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
 | 0020.water | Dry steps cost double. Wet steps and attacks keep their usual cost | Built | `battle/rescue.rs` | `dry_steps_double_the_normal_cost_and_water_restores_speed`, `a_dry_silt_can_still_attack_and_old_recordings_stay_water_bound` | 2026-12-22 |

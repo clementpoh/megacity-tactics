@@ -48,7 +48,7 @@ Open **B** and choose **File** beside a name or hiring offer. From the roster, *
 
 Rin is the first applicant. The background described here belongs to the documented campaign (seed 1). Other seeds deal different ones. Each job entry connects a workplace and training to a memory and a reason to apply. The campaign seed shuffles jobs, households and interests separately. Each group of six consecutive application IDs starting at 5 gets each job and household once. Interests repeat after a group of eight. The service ID also fixes a residential tower, age, tenure, reference, temperament, two distinct values and an optional flaw. Everyone finishes training at 21 or older. The four prototype starters use hand-picked entries.
 
-Each file names a workplace reference and a childhood friend. Both have a job and a workplace. Their identities follow the employee's service ID and the connection, even if two employees worked at the same site. The six-person campaign opening, relatives in the city and relationships beyond earned trust remain future work.
+Each file names a workplace reference and a childhood friend. Both have a job and a workplace. Their identities follow the employee's service ID and the connection, even if two employees worked at the same site. Relatives in the city and relationships beyond earned trust remain future work.
 
 ### A call from the tunnels
 

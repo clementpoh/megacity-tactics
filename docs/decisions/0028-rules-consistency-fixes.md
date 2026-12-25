@@ -13,7 +13,17 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 ## Implementation status
 
-[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Armour, direct attacks on civilians and restraint remain proposals.
+[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Restraint is built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md), and armour soaks hits under [ADR 0024](0024-equipment-and-loadouts.md). A flank that ignores armour (section 4) and shooting civilians on purpose remain proposals.
+
+### One rule for fire, reach and the end of a round, 2026-12-24
+
+Clement asked that the rules be coherent and not contradictory. The check found the same fire treating two people differently, and one action with a shorter reach than the rest. Claude picked these two fixes from the proposals below, and they wait for Clement's approval of the pull request.
+
+- **A burning agent can be saved (section 5).** A burn takes one extra turn off a bleeding agent, or restarts the bleeding of a stable one. First aid puts the fire out. An agent still lying in a fire catches light again. This is the rule civilians already had. Before, an agent who went down burning died at their next turn, even after first aid. A direct hit on someone who is down is still fatal. So is fire to an enemy who has been knocked out. A field stim wakes an agent but does not put them out.
+- **Evacuation orders reach all eight neighbours (section 11),** refused only past a corner sealed by two walls. Faction officers who help civilians use the same reach.
+- **The end of a round (section 10)** is pinned by a test: casualties bleed or wake, Windows turn, people take fright and move, crews act, then surfaces tick.
+
+Each recorded dispatch stores `even_rescue`. When it is missing, a save or recording keeps the earlier fire and reach rules.
 
 ### Fleeing and hazards, 2026-12-23
 
