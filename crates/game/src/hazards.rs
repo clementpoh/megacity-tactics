@@ -27,6 +27,15 @@ enum Kind {
     Steam,
 }
 
+/// Parts alike: their kind, how many, how big, and what they are made of.
+type Group<'a> = (
+    Kind,
+    u32,
+    f32,
+    &'a Handle<Mesh>,
+    &'a Handle<StandardMaterial>,
+);
+
 #[derive(Component)]
 pub(super) struct Wisp {
     kind: Kind,
@@ -85,7 +94,7 @@ impl Hazards {
 
     pub(super) fn dress(&self, cell: &mut EntityCommands, look: Look, p: GridPos) {
         use Kind::*;
-        let parts: &[(Kind, u32, f32, &Handle<Mesh>, &Handle<StandardMaterial>)] = match look {
+        let parts: &[Group] = match look {
             Look::Surface(SurfaceShade::Fire) => &[
                 (Flame, 4, 0.44, &self.tongue, &self.flame),
                 (Flame, 3, 0.27, &self.tongue, &self.core),
