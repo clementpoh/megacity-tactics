@@ -385,6 +385,44 @@ impl Stance {
         );
     }
 
+    /// Layer weight shifts on this frame’s keyed pose. The marker stays
+    /// planted, including when the camera follows a reaction shot.
+    pub(super) fn follow_through(
+        &self,
+        transforms: &mut Query<&mut Transform, With<Pivot>>,
+        pose: super::CombatPose,
+        t: f32,
+        standing: f32,
+    ) {
+        let [body, neck, lead, rear, _] = self.pivots;
+        let Ok([mut body, mut neck, mut lead, mut rear, mut hips]) =
+            transforms.get_many_mut([body, neck, lead, rear, self.kneel[0]])
+        else {
+            return;
+        };
+        let (pitch, turn, step) = effort(pose, t);
+        let pitch = pitch * standing;
+        let step = step * standing * (1. - self.kneeling);
+        *body = *body
+            * around(
+                Vec3::Y * 0.071,
+                Quat::from_euler(EulerRot::YZX, turn * standing, pitch, -0.35 * pitch),
+            );
+        *neck = *neck
+            * around(
+                Vec3::new(-0.012, 0.254, 0.),
+                Quat::from_rotation_z(-0.58 * pitch),
+            );
+        // The swing is authored on the spot. Transfer weight to the lead
+        // foot while the trailing boot rolls onto its toe.
+        let stride = 0.68 * step;
+        hips.translation += Vec3::new(0.43 * step, 0.35 * (stride.cos() - 1.), 0.);
+        for (leg, angle) in [(&mut *lead, stride), (&mut *rear, -stride)] {
+            *leg = *leg * around(Vec3::new(-0.008, 0.01, 0.), Quat::from_rotation_z(angle));
+        }
+        lead.translation.y += 0.046 * (step * std::f32::consts::PI).sin();
+    }
+
     pub(super) fn pose(
         &self,
         transforms: &mut Query<&mut Transform, With<Pivot>>,
@@ -470,5 +508,61 @@ impl Stance {
         };
         // Reduce clearance only during the middle of the free foot's swing.
         left.translation.y -= 0.028 * self.injury * gait * (-phase).max(0.).powi(2);
+    }
+}
+
+// Pitch, shoulder turn and lead foot travel. A short attack and a longer
+// recovery keep the peak tied to contact even at different playback rates.
+fn effort(pose: super::CombatPose, t: f32) -> (f32, f32, f32) {
+    use super::{ATTACK_SECONDS, CONTACT_SECONDS, CombatPose, FIRE_SECONDS};
+    let ramp = |v: f32| {
+        let x = v.clamp(0., 1.);
+        x * x * (3. - 2. * x)
+    };
+    let pulse =
+        |start, peak, end| ramp((t - start) / (peak - start)) * ramp((end - t) / (end - peak));
+    match pose {
+        CombatPose::Shot => {
+            let kick = pulse(FIRE_SECONDS, FIRE_SECONDS + 0.052, FIRE_SECONDS + 0.22);
+            let settle = pulse(
+                FIRE_SECONDS + 0.145,
+                FIRE_SECONDS + 0.23,
+                FIRE_SECONDS + 0.39,
+            );
+            (0.107 * kick - 0.034 * settle, -0.047 * kick, 0.)
+        }
+        CombatPose::Attack => {
+            let load = pulse(0., 0.115, CONTACT_SECONDS);
+            let strike = pulse(0.022, CONTACT_SECONDS, ATTACK_SECONDS);
+            (
+                0.105 * load - 0.22 * strike,
+                0.14 * load - 0.22 * strike,
+                strike,
+            )
+        }
+        CombatPose::Hit => {
+            let jolt = pulse(0., 0.065, 0.21);
+            let curl = pulse(0.085, 0.19, super::HIT_SECONDS);
+            (0.22 * jolt - 0.14 * curl, 0.16 * jolt, 0.)
+        }
+    }
+}
+
+#[cfg(test)]
+mod effort_tests {
+    use super::effort;
+    use crate::models::motion::{CONTACT_SECONDS, CombatPose::*, FIRE_SECONDS};
+
+    #[test]
+    fn the_step_peaks_at_contact_and_the_jolt_follows_the_flash() {
+        for pose in [Shot, Attack, Hit] {
+            for t in [0., pose.duration()] {
+                assert_eq!(effort(pose, t), (0., 0., 0.));
+            }
+        }
+        assert_eq!(effort(Attack, CONTACT_SECONDS).2, 1.);
+        assert_eq!(effort(Shot, FIRE_SECONDS).0, 0.);
+        assert!(effort(Shot, FIRE_SECONDS + 0.05).0 > 0.09);
+        assert!(effort(Hit, 0.06).0 > 0.2 && effort(Hit, 0.19).0 < 0.);
     }
 }
