@@ -1,12 +1,15 @@
 //! Daymark, from the ring wall down to individual rooftop gardens.
 use super::{geometry::*, landmarks, texture::Finish};
 use bevy::prelude::*;
-use sim::sites::{Lot, RINGS, lots};
+use sim::{
+    heat::DistrictId,
+    sites::{Building, Lot, RINGS, lots},
+};
 use std::f32::consts::{PI, TAU};
 
 pub(super) const BASIN: Vec3 = Vec3::new(-10.4, 0., 2.1);
 pub(super) const FARM: Vec3 = Vec3::new(10.5, 0., 1.6);
-const MARKET: Vec3 = Vec3::new(0., 0., 10.9);
+pub(super) const MARKET: Vec3 = Vec3::new(0., 0., 10.9);
 pub(super) const TRANSIT: f32 = 7.35;
 pub(super) const TRACK_Y: f32 = 1.54;
 pub(super) const LANDMARKS: [Vec3; 4] = [
@@ -321,6 +324,109 @@ pub(super) fn address(lot: Lot) -> (Vec3, f32, f32) {
     (p, a, h)
 }
 
+fn ward(id: DistrictId, outer: bool) -> impl Iterator<Item = Lot> {
+    lots().filter(move |l| l.outer() == outer && Building::Street(*l).district() == id)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Home {
+    Rotunda,
+    Tower,
+    Block,
+}
+
+fn home(lot: Lot) -> Home {
+    let (p, ..) = address(lot);
+    let seed = lot.style();
+    if lot.outer() {
+        // Leave a gap behind the Wellspring crown in the overview.
+        if seed.is_multiple_of(6) && (landmarks::rim_rotation() * p).x.abs() > 3. {
+            return Home::Tower;
+        }
+    } else if seed.is_multiple_of(8) {
+        return Home::Rotunda;
+    } else if seed.is_multiple_of(13) && p.x.abs() > 2. {
+        return Home::Tower;
+    }
+    Home::Block
+}
+
+/// The height of a lot's roofline, clear of its gardens and finials.
+pub(super) fn roof(lot: Lot) -> f32 {
+    let (_, _, h) = address(lot);
+    match (home(lot), lot.outer()) {
+        (Home::Tower, true) => h * 1.55 * 1.08,
+        (Home::Tower, false) => h * 1.9 * 1.08,
+        (Home::Rotunda, _) => h + 1.3,
+        (Home::Block, true) => h + 1.3,
+        (Home::Block, false) => h + 0.75,
+    }
+}
+
+/// The houses inside one ward's boulevards. Each ward is its own batch so it can fade alone.
+pub(super) fn homes(id: DistrictId) -> Batch {
+    let mut m = Batch::default();
+    for lot in ward(id, false) {
+        let (p, a, h) = address(lot);
+        let seed = lot.style();
+        match home(lot) {
+            Home::Rotunda => {
+                arcade(&mut m, p, 0.88, h, 12);
+                dome(&mut m, p + up(h + 0.14), 0.83);
+            }
+            Home::Tower => tower(&mut m, p, 0.65, h * 1.9),
+            Home::Block => {
+                residence(&mut m, p, a, 1.58, h, seed);
+                m.tree(p + radial(a) * 0.89, 0.65, seed);
+            }
+        }
+    }
+    m
+}
+
+/// The same windows lit on every house in a lost ward, whoever lives there. The first step
+/// lights one pane under the eaves of some houses, the second a whole column of all of them.
+pub(super) fn wrong_lights(id: DistrictId, outer: bool, step: usize) -> Option<Batch> {
+    let mut m = Batch::enamel();
+    let mut any = false;
+    for lot in ward(id, outer) {
+        let some = lot.style().is_multiple_of(3);
+        if home(lot) != Home::Block || (step == 2 && !some) {
+            continue;
+        }
+        let (p, a, h) = address(lot);
+        let (half, pane) = if outer {
+            (Vec2::new(1.06, 1.21), Vec2::new(0.3, 0.27))
+        } else {
+            (Vec2::new(0.81, 0.62), Vec2::new(0.2, 0.17))
+        };
+        let floors = (h / 0.53).clamp(1., 6.) as usize;
+        for j in 0..floors {
+            let top = j + 1 == floors;
+            // The second step adds to the first, so leave out what is already lit.
+            if (step == 2) != (top && some) {
+                continue;
+            }
+            let y = up(h * (j as f32 + 0.54) / floors as f32);
+            for (out, side, reach, across) in [
+                (radial(a), tangent(a), half.y, half.x),
+                (-radial(a), -tangent(a), half.y, half.x),
+                (tangent(a), -radial(a), half.x, half.y),
+                (-tangent(a), radial(a), half.x, half.y),
+            ] {
+                any = true;
+                let mid = p + y + out * (reach + 0.02) + side * across * 0.62;
+                let (x, z) = (side * pane.x * 0.5, up(pane.y * 0.5));
+                m.quad(
+                    [mid - x - z, mid + x - z, mid + x + z, mid - x + z],
+                    SUN.tint(0xffffff),
+                );
+            }
+        }
+    }
+    any.then_some(m)
+}
+
 pub(super) fn district() -> Batch {
     let mut m = Batch::default();
     m.disk(up(-0.35), 27., 0.41, Paint(Finish::Paving, 0xd8c79e));
@@ -341,19 +447,6 @@ pub(super) fn district() -> Batch {
             if !landmarks::reserved(p, 0.4) {
                 m.tree(p, 0.67, (i + j) * 3);
             }
-        }
-    }
-    for lot in lots().filter(|l| !l.outer()) {
-        let (p, a, h) = address(lot);
-        let seed = lot.style();
-        if seed.is_multiple_of(8) {
-            arcade(&mut m, p, 0.88, h, 12);
-            dome(&mut m, p + up(h + 0.14), 0.83);
-        } else if seed.is_multiple_of(13) && p.x.abs() > 2. {
-            tower(&mut m, p, 0.65, h * 1.9);
-        } else {
-            residence(&mut m, p, a, 1.58, h, seed);
-            m.tree(p + radial(a) * 0.89, 0.65, seed);
         }
     }
     for (j, r) in [8.5, 11.26, 14.14, 17.92].into_iter().enumerate() {
@@ -389,15 +482,14 @@ pub(super) fn district() -> Batch {
     m
 }
 
-pub(super) fn rim() -> Batch {
+/// One ward's share of the outer crescents, before the Rim's rotation.
+pub(super) fn towers(id: DistrictId) -> Batch {
     let mut m = Batch::default();
-    landmarks::rim_section(&mut m);
-    for lot in lots().filter(|l| l.outer()) {
+    for lot in ward(id, true) {
         let (p, a, h) = address(lot);
         let seed = lot.style();
         let i = lot.plot();
-        // Leave a gap behind the Wellspring crown in the overview.
-        if seed.is_multiple_of(6) && (landmarks::rim_rotation() * p).x.abs() > 3. {
+        if home(lot) == Home::Tower {
             tower(&mut m, p, 0.93, h * 1.55);
         } else {
             m.block(
@@ -445,6 +537,12 @@ pub(super) fn rim() -> Batch {
             }
         }
     }
+    m
+}
+
+pub(super) fn rim() -> Batch {
+    let mut m = Batch::default();
+    landmarks::rim_section(&mut m);
     m.ring(Vec3::ZERO, 59., 2., 11., SHADE);
     // Continuous observation gallery below the Canopy.
     m.ring(up(8.73), 59., 2.1, 1.42, GLASS);

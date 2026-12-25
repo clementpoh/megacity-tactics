@@ -75,7 +75,10 @@ fn caption(menu: &Menu, action: Action, preferences: &Preferences, fullscreen: b
             format!("{name}    /    {}", file.description)
         }
         Action::Sound => format!("Sound     ·     {}", on(!preferences.muted)),
-        Action::Motion => format!("Title animation     ·     {}", on(!preferences.still)),
+        Action::Motion => format!(
+            "Title and map animation     ·     {}",
+            on(!preferences.still)
+        ),
         Action::Display => format!("Fullscreen     ·     {}", on(fullscreen)),
     }
 }

@@ -62,6 +62,15 @@ All numbers are named constants in `crates/sim/src/city.rs`.
 - Campaign length and the calendar anchors (bicentennial day 30) are not wired in.
 - [ADR 0034](0034-section-operations.md) adds a campaign journal alongside tactical replays.
 
+## Amendment (2026-12-25): the map shows the day and the wards
+
+Clement asked how to make the city feel alive and picked two steps. Neither changes a rule.
+
+- **A day passes on screen.** Waiting still advances the campaign at once. The map then plays a short night and points out each new case. Any key skips it. This gives some of the pace of a running clock without the speed controls and pauses of ADR 0002, which stays the later direction.
+- **Wards show their condition.** Spread, heat and an inquiry change the streets, houses and vehicles, at the same thresholds that change missions. The numbers stay on the panel, and the map adds nothing hidden.
+
+[The campaign guide](../design/campaign.md#watching-a-day-pass) has the details.
+
 ## Implemented (2026-12-12)
 
 - `crates/sim/src/city.rs`: `Campaign` (`wait`, `launch`, `debrief`), placeholder roster, events and refusals. Tests in `crates/sim/tests/city.rs`, including properties: the same seed and choices give the same campaign, funding is fully accounted for by grants, victory payments, compensation, cover-ups and exposés, and closed districts never have incidents.

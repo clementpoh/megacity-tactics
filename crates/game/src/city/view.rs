@@ -1,6 +1,6 @@
 //! Share a single camera with battle picking and UI. The miniature sits
 //! beyond the tactical far plane and has no entities in the battle grid.
-use super::{CityLayer, landmarks, skyline, texture::Finish};
+use super::{CityLayer, day::Passing, landmarks, skyline, texture::Finish, wards};
 use crate::battle_view::BattlePaused;
 use bevy::prelude::*;
 use sim::heat::DistrictId;
@@ -13,6 +13,8 @@ const DURATION: f32 = 1.65;
 pub(super) struct Flight {
     target: Vec3,
     elapsed: f32,
+    /// The new cases to point out once the camera is home.
+    pub then: Option<Passing>,
 }
 
 impl Flight {
@@ -20,6 +22,7 @@ impl Flight {
         Self {
             target: landmarks::address(building).target(),
             elapsed: 0.,
+            then: None,
         }
     }
     fn progress(&self, inbound: bool) -> f32 {
@@ -44,6 +47,8 @@ pub(super) fn advance(
     if flight.elapsed >= DURATION {
         if city.campaign.mission().is_some() {
             commands.remove_resource::<BattlePaused>();
+        } else if let Some(day) = flight.then.take() {
+            commands.insert_resource(day);
         }
         commands.remove_resource::<Flight>();
     } else {
@@ -54,7 +59,7 @@ pub(super) fn advance(
 #[derive(Component)]
 pub(super) struct Haze;
 
-fn smooth(t: f32) -> f32 {
+pub(super) fn smooth(t: f32) -> f32 {
     let k = t.clamp(0., 1.);
     k * k * (3. - 2. * k)
 }
@@ -72,6 +77,15 @@ fn approach(size: Vec2, target: Vec3, progress: f32) -> Transform {
         start.translation.lerp(end, t) + Vec3::Y * (target.length() * 0.18 * 4. * t * (1. - t));
     let look = FOCUS.lerp(target, smooth(progress / 0.51));
     Transform::from_translation(from).looking_at(look, Vec3::Y)
+}
+
+/// Step towards a case without leaving the overview's side of the city.
+fn lean(size: Vec2, target: Vec3, by: f32) -> Transform {
+    let start = overview(size);
+    let close = target + Vec3::new(0., 5., 5.6) - start.translation;
+    let step = close * (19. / close.length().max(19.)).min(0.6);
+    Transform::from_translation(start.translation + step * by)
+        .looking_at(FOCUS.lerp(target, 0.85 * by), Vec3::Y)
 }
 
 const FOCUS: Vec3 = Vec3::new(0., 1.67, 1.);
@@ -121,6 +135,16 @@ pub(super) fn build(
             .clone()
     };
     super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
+    for finish in [
+        Finish::Limestone,
+        Finish::Windows,
+        Finish::Copper,
+        Finish::Brass,
+        Finish::Leaves,
+        Finish::Canvas,
+    ] {
+        material(finish);
+    }
     landmarks::hall_lights(&mut commands, root);
     super::office::build(&mut commands, root, &mut meshes, &mut material, mist);
     for (label, batch, rotation) in [
@@ -146,6 +170,7 @@ pub(super) fn build(
         glass: material(Finish::Windows),
         canopy: material(Finish::Canopy),
     });
+    wards::populate(&mut commands, root, &mut meshes, &mut materials, &finishes);
 }
 
 #[derive(Resource)]
@@ -154,39 +179,54 @@ pub(super) struct Dusk {
     canopy: Handle<StandardMaterial>,
 }
 
-// Limit dusk to the miniature. Restore both shared finishes on leaving the title.
+// Limit dusk to the miniature. Restore the shared finishes on leaving the title or at dawn.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn dusk(
     title: Option<Res<super::title::Menu>>,
     preferences: Option<Res<super::title::Preferences>>,
     time: Res<Time>,
     handles: Res<Dusk>,
+    (facades, city, passing): (Res<wards::Facades>, Res<CityLayer>, Option<Res<Passing>>),
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut active: Local<bool>,
 ) {
-    if title.is_none() && !*active {
+    if title.is_none() && passing.is_none() && !*active {
         return;
     }
-    *active = title.is_some();
+    *active = title.is_some() || passing.is_some();
+    let night = passing.map_or(0., |p| p.night());
     let t = if preferences.is_some_and(|p| p.still) {
         0.
     } else {
         time.elapsed_secs()
     };
-    let glow = if *active {
+    let glow = if title.is_some() {
         0.16 + 0.34 * (t / 14.).min(1.)
     } else {
-        0.
+        3.2 * night
     };
-    if let Some(mut glass) = materials.get_mut(&handles.glass) {
-        glass.emissive = LinearRgba::rgb(glow, 0.52 * glow, 0.14 * glow);
+    let shared = std::iter::once((&handles.glass, 1.));
+    let wards = facades.windows().map(|(ward, handle)| {
+        let gloom = wards::Mood::of(&city.campaign, wards::WARDS[ward]).gloom;
+        (handle, wards::lamps(gloom))
+    });
+    for (handle, lit) in shared.chain(wards) {
+        let glow = glow * lit;
+        if let Some(mut glass) = materials.get_mut(handle) {
+            // By night the frames stay dark and each pane keeps its own brightness.
+            glass.emissive_texture = glass.base_color_texture.clone().filter(|_| night > 0.);
+            glass.emissive = LinearRgba::rgb(glow, 0.52 * glow, 0.14 * glow);
+        }
     }
     if let Some(mut canopy) = materials.get_mut(&handles.canopy) {
         let blink =
             1. - 0.085 * (t * 3.3).cos().max(0.).powi(36) * (t * 0.38).sin().max(0.).powi(8);
-        canopy.base_color = if *active {
+        canopy.base_color = if title.is_some() {
             Color::srgb(0.99 * blink, 0.72 * blink, 0.74 * blink)
         } else {
-            Color::WHITE
+            // The city makes its own daylight, so night is the Canopy turned down.
+            let sky = Vec3::ONE.lerp(Vec3::new(0.035, 0.05, 0.12), night);
+            Color::linear_rgb(sky.x, sky.y, sky.z)
         };
     }
 }
@@ -216,11 +256,15 @@ pub(super) fn overview(size: Vec2) -> Transform {
 pub(super) struct Street {
     dusk: bool,
     indoors: bool,
+    night: bool,
+    // The ambient and reflected light at noon.
+    fill: Option<(f32, f32)>,
     saved: Option<(DistanceFog, Transform, Color, f32)>,
 }
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame(
-    flight: Option<Res<Flight>>,
+    (flight, passing): (Option<Res<Flight>>, Option<Res<Passing>>),
+    ambient: Option<ResMut<GlobalAmbientLight>>,
     selection: Res<super::Selection>,
     trial: Option<Res<super::PlayingTrial>>,
     mut veil: Query<&mut BackgroundColor, With<Haze>>,
@@ -228,13 +272,20 @@ pub(super) fn frame(
     city: Res<CityLayer>,
     windows: Query<&Window>,
     mut roots: Query<&mut Visibility, With<CityRoot>>,
-    mut cameras: Query<(&mut Transform, &mut DistanceFog), With<Camera3d>>,
+    mut cameras: Query<
+        (
+            &mut Transform,
+            &mut DistanceFog,
+            Option<&mut EnvironmentMapLight>,
+        ),
+        With<Camera3d>,
+    >,
     mut lights: Query<(&mut Transform, &mut DirectionalLight), Without<Camera3d>>,
     mut street: Local<Street>,
     title: Option<Res<super::title::Menu>>,
     preferences: Option<Res<super::title::Preferences>>,
 ) {
-    let (Ok((mut camera, mut fog)), Ok((mut sun, mut light)), Ok(window)) =
+    let (Ok((mut camera, mut fog, reflection)), Ok((mut sun, mut light)), Ok(window)) =
         (cameras.single_mut(), lights.single_mut(), windows.single())
     else {
         return;
@@ -284,7 +335,9 @@ pub(super) fn frame(
             return;
         }
         let indoors = selection.screen == super::hud::Screen::Office;
-        if entering || street.dusk || indoors != street.indoors {
+        let night = passing.as_ref().map_or(0., |p| p.night());
+        if entering || street.dusk || street.night || indoors != street.indoors {
+            street.night = false;
             street.indoors = indoors;
             street.dusk = false;
             *fog = DistanceFog {
@@ -300,6 +353,32 @@ pub(super) fn frame(
             *sun = Transform::from_xyz(-14., 10., -3.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
+        if let (Some(mut ambient), Some(mut reflection)) = (ambient, reflection)
+            && (night > 0. || street.fill.is_some())
+        {
+            let noon = *street
+                .fill
+                .get_or_insert((ambient.brightness, reflection.intensity));
+            ambient.brightness = noon.0 * (1. - 0.72 * night);
+            reflection.intensity = noon.1 * (1. - 0.86 * night);
+            if night == 0. {
+                street.fill = None;
+            }
+        }
+        if night > 0. {
+            // Redraw the daylight from scratch on the next frame, whatever the hour.
+            street.night = true;
+            let mix = |day: Vec3, dark: Vec3| {
+                let c = day.lerp(dark, night);
+                Color::linear_rgb(c.x, c.y, c.z)
+            };
+            light.illuminance *= 1. - 0.955 * night;
+            light.color = mix(light.color.to_linear().to_vec3(), Vec3::new(0.30, 0.45, 1.));
+            fog.color = mix(
+                fog.color.to_linear().to_vec3(),
+                Vec3::new(0.018, 0.028, 0.065),
+            );
+        }
         let mut pose = if indoors {
             // The undercity is lit by the room lamps. Keep some fill on the stone frame.
             light.illuminance = 2800.;
@@ -320,6 +399,8 @@ pub(super) fn frame(
             camera
         } else if let super::hud::Screen::Tour(index) = selection.screen {
             landmarks::SITES[index].camera(window.size())
+        } else if let Some((target, by)) = passing.as_ref().and_then(|p| p.lean()) {
+            lean(window.size(), target, by)
         } else {
             approach(
                 window.size(),
@@ -348,6 +429,19 @@ pub(super) fn frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_lean_starts_at_the_overview_and_stays_above_the_roofs() {
+        let size = Vec2::new(1280., 720.);
+        let start = overview(size);
+        for building in sim::sites::Building::all() {
+            let target = landmarks::address(building).target();
+            assert_eq!(lean(size, target, 0.), start);
+            let close = lean(size, target, 1.);
+            assert!(close.translation.distance(target) < start.translation.distance(target));
+            // In front of the Hub's towers and over the houses.
+            assert!(close.translation.y > 5. && close.translation.z > 14.);
+        }
+    }
     #[test]
     fn each_flight_reverses_to_the_same_overview_and_hides_the_camera_cut() {
         let size = Vec2::new(1280., 720.);

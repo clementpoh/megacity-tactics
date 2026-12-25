@@ -1,6 +1,6 @@
 //! City controls share the street HUD's typography and hit-test the rendered controls.
 use super::{
-    CityLayer, CityPanel, days_text, event_line, explain, hub,
+    CityLayer, CityPanel, day, days_text, event_line, explain, hub,
     landmarks::{HOUSE, PALACE, SITES},
     signed, view,
 };
@@ -507,7 +507,7 @@ impl Layout {
                 ..row(8.)
             }))
             .with_children(|p| {
-                if self.size.x > 1270. {
+                if self.size.x > 1340. {
                     p.spawn(self.label(
                         format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
                         16.,
@@ -524,6 +524,53 @@ impl Layout {
                 ] {
                     self.button(p, action, label);
                 }
+            });
+    }
+
+    /// The caption while a day goes by: the date, then each new case as the camera finds it.
+    fn passing(
+        &self,
+        commands: &mut Commands,
+        c: &Campaign,
+        caption: day::Caption,
+        names: &FactionNames,
+    ) {
+        let m = self.margin;
+        commands
+            .spawn(plate(Node {
+                bottom: px(m),
+                left: px(m),
+                right: px(m),
+                padding: UiRect::all(px(m)),
+                ..row(m)
+            }))
+            .with_children(|p| {
+                p.spawn(self.label(format!("Day {}", c.day()), 23., GOLD, true));
+                let fill = Node {
+                    flex_grow: 1.,
+                    min_width: px(0),
+                    ..row(m * 0.7)
+                };
+                p.spawn(fill).with_children(|p| {
+                    let day::Caption::Case(event, building) = caption else {
+                        return;
+                    };
+                    let district = building.district();
+                    if let Some(case) = c.incident(district) {
+                        let symbol = incident_symbol(c, district, case);
+                        p.spawn(self.symbols.symbol(symbol, 26., GOLD));
+                    }
+                    let line = Node {
+                        flex_grow: 1.,
+                        min_width: px(0),
+                        ..default()
+                    };
+                    p.spawn((
+                        line,
+                        self.label(event_line(&event, c, names), 17., WHITE, true),
+                    ));
+                });
+                p.spawn(self.label("Any key to skip", 14., MUTED, false));
             });
     }
 
@@ -1175,7 +1222,7 @@ pub(super) fn show_city(
     results: Res<MissionResults>,
     names: Res<FactionNames>,
     selection: Res<Selection>,
-    flight: Option<Res<view::Flight>>,
+    (flight, passing): (Option<Res<view::Flight>>, Option<Res<day::Passing>>),
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     (icons, symbols): (Res<crate::knack_icons::KnackIcons>, Res<Symbols>),
@@ -1183,12 +1230,13 @@ pub(super) fn show_city(
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
     images: Option<Res<Assets<Image>>>,
-    mut last: Local<Option<(Vec2, bool)>>,
+    mut last: Local<Option<(Vec2, bool, Option<day::Caption>)>>,
 ) {
     let size = windows
         .single()
         .map_or(Vec2::new(1280., 720.), Window::size);
-    let state = (size, flight.is_some() || trial.is_some());
+    let caption = passing.map(|p| p.caption());
+    let state = (size, flight.is_some() || trial.is_some(), caption);
     if *last == Some(state)
         && !bindings.is_changed()
         && !city.is_changed()
@@ -1228,6 +1276,10 @@ pub(super) fn show_city(
         regular: font("fonts/FiraSans-Regular.ttf"),
         bold: font("fonts/FiraSans-Bold.ttf"),
     };
+    if let Some(caption) = caption {
+        ui.passing(&mut commands, &city.campaign, caption, &names);
+        return;
+    }
     if let Some(plan) = city.campaign.mission() {
         let Some(report) = results.0.as_ref() else {
             return;
