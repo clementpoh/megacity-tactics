@@ -28,7 +28,9 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         (Senate, true) => (Marble, 0xffdeb5),
         (Skyward, false) => (Marble, 0xd5edf8),
         (Skyward, true) => (Porcelain, 0x90c9ed),
-        (Reserve, false) => (Marble, 0xffebcc),
+        (Reserve, false) if site.area() == Area::Offices => (Oak, WHITE),
+        (Reserve, false) if site.area() == Area::Vault => (Steel, WHITE),
+        (Reserve, false) => (Marble, WHITE),
         // The black galleries need a lighter stone where only lamps reach.
         (Reserve, true) if site.floor() < 0 => (Marble, 0xada3ae),
         (Reserve, true) => (Marble, 0x817986),

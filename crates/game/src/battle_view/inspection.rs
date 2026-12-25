@@ -232,8 +232,9 @@ pub(super) fn describe(
         .battle()
         .and_then(|b| b.chalked().find(|&(at, _)| at == p))
     {
+        let s = if rounds == 1 { "" } else { "s" };
         facts.push(format!(
-            "Warded · no horror walks through · {rounds} rounds"
+            "Warded · no horror walks through · {rounds} round{s}"
         ));
     }
     if let Some(rounds) = g.leaking(p) {

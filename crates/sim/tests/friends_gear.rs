@@ -8,6 +8,7 @@ use sim::{
         PLACE_AP, STRAIGHT_STEP_UNITS, Side, Status, THROW_AP, Unit, UnitKind,
     },
     civilians::{Affiliation, Awareness, Civilian, CivilianId, Noise},
+    enemy_ai::plan_turn,
     equipment::{Armour, BULK_STEP, Backpack, Belt, Item, Loadout, MainWeapon, Pouch, Secondary},
     events::{Event, apply_with_events_decided},
     fog::{Facing, squad_view},
@@ -465,6 +466,95 @@ fn a_drone_comes_down_with_its_owner() {
         }
     }
     assert_eq!(battle(&s).drones().count(), 0);
+}
+
+fn fly_to(x: u16) -> Command {
+    Command::Fly {
+        unit: AGENT,
+        to: at(x, 2),
+    }
+}
+
+/// The agent has sent the drone to (8, 2), and it is `enemy`'s turn.
+fn drone_over(enemy: Unit) -> SimState {
+    let pack = agent(Item::Backpack(Backpack::SpotterDrone));
+    let mut s = mission(two_rooms(), vec![pack, enemy], vec![]);
+    give(&mut s, fly_to(8));
+    give(&mut s, Command::EndTurn);
+    assert_eq!(battle(&s).active(), Some(ENEMY));
+    s
+}
+
+const SHOOT_DRONE: Command = Command::ShootDrone {
+    unit: ENEMY,
+    owner: AGENT,
+};
+
+#[test]
+fn a_drone_that_is_shot_down_stays_down_for_the_mission() {
+    let mut s = drone_over(enemy(12).with_weapon(PISTOL));
+    let shot = |down| Event::ShotDrone {
+        attacker: ENEMY,
+        owner: AGENT,
+        at: at(8, 2),
+        down,
+    };
+    let left = battle(&s).ap_units(ENEMY);
+    assert!(
+        roll(&mut s, SHOOT_DRONE, false)
+            .unwrap()
+            .contains(&shot(false))
+    );
+    assert_eq!(
+        left - battle(&s).ap_units(ENEMY),
+        ShotMode::Standard.ap_units(PISTOL)
+    );
+    assert_eq!(battle(&s).drones().count(), 1);
+    give(&mut s, Command::EndTurn);
+    give(&mut s, fly_to(8));
+    give(&mut s, Command::EndTurn);
+    assert!(give(&mut s, SHOOT_DRONE).contains(&shot(true)));
+    assert_eq!(battle(&s).drones().count(), 0);
+    assert!(!squad_view(s.grid(), battle(&s)).contains(&at(8, 4)));
+    assert_eq!(refused(&s, SHOOT_DRONE), BattleError::Unavailable);
+    next_turn(&mut s);
+    assert_eq!(refused(&s, fly_to(8)), BattleError::Unavailable);
+    // The broken pack stays the agent's, so it goes home to be repaired.
+    let pack = unit(&s, AGENT).loadout().unwrap().backpack;
+    assert_eq!(pack, Backpack::SpotterDrone);
+}
+
+#[test]
+fn a_gunman_shoots_at_a_drone_only_with_no_agent_in_sight() {
+    let orders = |unit| {
+        let s = drone_over(unit);
+        plan_turn(s.grid(), battle(&s))
+    };
+    let armed = |x| enemy(x).with_weapon(PISTOL);
+    assert_eq!(orders(armed(12)).first(), Some(&SHOOT_DRONE));
+    // Nobody without a gun can reach it, and no creature cares.
+    assert!(!orders(enemy(12)).contains(&SHOOT_DRONE));
+    let window = armed(12).with_kind(UnitKind::Window);
+    assert!(!orders(window).contains(&SHOOT_DRONE));
+    // It looks the other way.
+    let turned = Unit::with_facing(ENEMY, Side::Enemy, at(12, 2), 30, 5, Facing::East);
+    assert_ne!(
+        orders(turned.with_weapon(PISTOL)).first(),
+        Some(&SHOOT_DRONE)
+    );
+    // An agent in the open is the better target.
+    let near = orders(armed(9));
+    assert!(!near.contains(&SHOOT_DRONE));
+    assert!(near.iter().any(|c| matches!(c, Command::Shoot { .. })));
+    // The order belongs to the other side.
+    let pack = agent(Item::Backpack(Backpack::SpotterDrone));
+    let mut s = mission(two_rooms(), vec![pack, enemy(12)], vec![]);
+    give(&mut s, fly_to(8));
+    let own = Command::ShootDrone {
+        unit: AGENT,
+        owner: AGENT,
+    };
+    assert_eq!(refused(&s, own), BattleError::FriendlyFire);
 }
 
 #[test]

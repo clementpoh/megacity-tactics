@@ -35,7 +35,8 @@ Details that Claude chose while building. Clement has not confirmed them:
 - **Water canister.** It makes ordinary flood water, so Silt can cross it too.
 - **Shaped charge.** The same cost, timing and noise as a breaching charge. It works like one set by a Breacher.
 - **Sedative pistol.** It works on people and Vatborn. Any armour left stops the dart, and other creatures ignore it. A miss harms nothing. It adds no scrutiny.
-- **Spotter drone.** 2 AP, as often as you like, through open cells on the agent's level. It sees all round. Nobody can shoot at what only the drone sees, and nobody shoots it down.
+- **Spotter drone.** 2 AP, as often as you like, through open cells on the agent's level. It sees all round. Nobody can shoot at what only the drone sees.
+- **Shooting down the drone** (Clement, 2026-12-25: "But why not be able to disable the drone?"). An armed enemy who sees the drone and no agent takes standard shots at it, at the usual chance. Any hit breaks it for the rest of the mission, and the stores repair it free of charge like other gear. A dropped pack stays broken. Creatures ignore it, armed Windows included. The Ferrymen ignore it while they are ignoring the squad.
 - **Warding chalk.** A doorway is a door, or a gap with a wall on both sides. Horrors can't walk through, but can be thrown or pushed through. Each mark adds 1 spread to the district at the debrief.
 - **Heavy gun.** The numbers and limits already in [Equipment](../design/equipment.md#choosing-a-gun). Its ammunition fills Belt 2, so what was there goes back to the stores, or to the floor in a fight.
 - **Findings don't buy friends-only items.** A faction never offers one in a trade for research.
@@ -50,7 +51,7 @@ Details that Claude chose while building. Clement has not confirmed them:
 
 - Every faction's price now matters from the first day.
 - An agent has more choices for the same two belt slots. The belt page shows up to 14 cards, in rows of five, and leaves the description to the line below.
-- Campaigns saved before version 59 load as before, and can buy the new items once they go on. The items for friends came in version 63.
+- Campaigns saved before version 59 load as before, and can buy the new items once they go on. The items for friends came in version 64.
 - The equipment screen lists the items for friends from the first day, with the standing they need, so the player knows what a friendship is worth.
 - Scripted campaigns never buy gear, so nothing here is measured for balance.
 - The pictures are stand-ins until they are [painted](../../art/equipment/README.md#still-to-paint).

@@ -122,6 +122,17 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             if *asleep { "" } else { " · no effect" }
         ),
         Event::Flew { unit, .. } => format!("{} sent up a drone", tag(units, *unit)),
+        Event::ShotDrone {
+            attacker,
+            owner,
+            down,
+            ..
+        } => format!(
+            "{} {} {}’s drone",
+            tag(units, *attacker),
+            if *down { "shot down" } else { "missed" },
+            tag(units, *owner)
+        ),
         Event::Chalked { unit, .. } => format!(
             "{} warded a doorway · {} rounds",
             tag(units, *unit),

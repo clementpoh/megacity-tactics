@@ -634,15 +634,23 @@ fn drive_friends_battle(
     };
     let (door, lead) = doorway();
     let unit = UnitId(1);
-    // Fly to the furthest tile the drone can reach.
+    // Fly to the nearest tile the drone can reach that the gunman sees.
     if *frame == 180 {
         let grid = sim.state().grid();
         let reach = sim.battle().unwrap().drone_reach(grid, unit);
         let far = |p: &GridPos| p.x.abs_diff(lead.x) + p.y.abs_diff(lead.y);
-        let to = reach.into_iter().max_by_key(far).unwrap();
+        let gunman = sim.battle().unwrap().unit(UnitId(11)).unwrap();
+        let seen = |p: &GridPos| sim::ranged::sight(grid, gunman, *p).is_ok();
+        let to = reach.into_iter().filter(seen).min_by_key(far).unwrap();
         sim.send(Command::Fly { unit, to });
     } else if *frame == 181 {
         sim.send(Command::Chalk { unit, at: door });
+    } else if *frame == 214 {
+        sim.send(Command::EndTurn);
+        sim.send(Command::ShootDrone {
+            unit: UnitId(11),
+            owner: unit,
+        });
     }
     let steps = [
         (KeyY, None),
@@ -654,7 +662,8 @@ fn drive_friends_battle(
         (Escape, None),
         (F24, None),
         (F24, Some("4-drone-and-chalk")),
-        (Tab, Some("5-dart")),
+        (F24, Some("5-drone-shot")),
+        (F24, Some("6-drone-after")),
     ];
     let point = sim.storey().centre(door);
     window.set_cursor_position(camera.world_to_viewport(eye, point).ok());

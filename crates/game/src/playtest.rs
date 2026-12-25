@@ -1159,6 +1159,12 @@ enum CommandDef {
         #[serde(with = "GridPosDef")]
         to: GridPos,
     },
+    ShootDrone {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        owner: UnitId,
+    },
     Chalk {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -2795,6 +2801,10 @@ mod targeting_recordings {
             Command::Fly {
                 unit,
                 to: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::ShootDrone {
+                unit: target,
+                owner: unit,
             },
             Command::Chalk {
                 unit,

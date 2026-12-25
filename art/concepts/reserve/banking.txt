@@ -1,0 +1,5 @@
+Use: Original architectural concept painting for a retrofuture civic bank.
+Scene: A monumental public banking hall in a hopeful mid-century city. View from a queue, looking along a row of black marble teller counters, brass sunburst grilles fanning over small arched transaction windows. Amber queue numerals glow above each window on black enamel tablets. An open window with a green light, all others shut. In the foreground one dark marble counter with an open brass stamp press, red ink and a fan of cancelled cream bond certificates, a small brass service bell. Winged gold lozenges inlaid down a warm ivory marble aisle. Afternoon sunlight from tall windows glances off the brass. Two distant clerks for scale.
+Finish: Luminous traditional gouache on warm ivory paper. Strong perspective, confident shapes with crisp silhouettes, delicate brushwork, human warmth with a hint of unease.
+Exclude: legible words, signage other than small numerals, logos, watermarks, borders, neon, photorealism, collage, interfaces.
+Output: One 16:9 landscape painting.

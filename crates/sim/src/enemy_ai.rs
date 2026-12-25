@@ -229,6 +229,16 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let seen = nearest_enemy(grid, &work, me_id, me_side).filter(|_| !hurrying);
         let calm = work.minds_its_business(me_id);
         let lead = work.lead(me_id).filter(|_| errand.is_none() && !calm);
+        if seen.is_none()
+            && !calm
+            && !hurrying
+            && let Some(order) = gunner::swat(grid, &work, me_id)
+        {
+            if !take(&mut work, &mut plan, order) {
+                return plan;
+            }
+            continue;
+        }
         if let Some(post) = work.guard_post(me_id)
             && !seen.is_some_and(|at| guards::within_reach(post, at))
         {
