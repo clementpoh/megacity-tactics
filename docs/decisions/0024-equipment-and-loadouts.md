@@ -218,3 +218,35 @@ Claude's choices, open to review:
 - **Panorama can now pay for a finding in gear** ([ADR 0016](0016-research-structure.md)), because it makes something the Bureau can run out of.
 
 **Not built:** the jetpack, cell pack, ammo pack and cordon kit, drones for the jammer to hide from, and the research that would let the Bureau make its own of either.
+
+## Proposed amendment (2026-12-25): a helmet slot
+
+- Status: proposed. Clement agreed to the slot and its principle on 2026-12-25. The details await his review.
+- Amends: section 1 (six slots).
+
+### Context
+
+Clement asked on 2026-12-25 whether the game should have helmets. Section 2 rules out location damage, so a helmet cannot protect the head as such.
+
+### Decision (proposed)
+
+1. **A seventh slot holds one helmet.** The standard one is free and does nothing.
+2. **A helmet changes what its wearer senses and never adds armour.** Every helmet but the standard one also costs the wearer something.
+3. **Sight distance and arc can differ between units.** Until now everyone sees `SIGHT_RADIUS`, apart from horrors looking at a Watcher's coat.
+4. **The squad can hear.** Only through a listening headset, and only as marked tiles that name nobody.
+5. **No helmet reveals a hidden Window** ([ADR 0021](0021-windows-turning-and-shared-sight.md)).
+
+[Helmets](../design/helmets.md) has the six helmets, their makers and prices.
+
+### Options considered
+
+- **Helmets that add armour points.** Easy to build, but it is a second armour slot with one best answer.
+- **Helmets that prevent head hits.** It needs the location damage that section 2 rejected.
+- **Visors as backpack or belt items.** No new slot, but they would compete with canisters and packs, and an agent's head is where a player would look for them.
+- **Looks only.** No cost to the player, and no choice either.
+
+### Consequences
+
+- `Loadout` gains a slot, so the campaign journal and the recordings need new versions, and older ones keep their state hashes.
+- `fog::sees` reads a fixed radius. Its callers need the viewer's own distance and arc instead, in the simulation and in the previews.
+- Civilians and enemies keep today's sight.
