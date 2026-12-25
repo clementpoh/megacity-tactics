@@ -33,6 +33,21 @@ Friends and allies pay less, on the [usual scale](gear-range.md#prices). The sta
 - **Listening headset: the quiet mission.** It works for as long as the squad keeps to knives, batons and suppressed pistols.
 - **Thermal visor: the steam user.** Everyone already carries a steam canister. The wearer can shoot out of the cloud while people outside can't see in.
 
+## How they look
+
+Every agent wears the patrol model today. Three more are finished and unused, in `art/sculta/gear/`. Clement suggested on 2026-12-25 that one helmet should use the scout model. The matches are Claude's proposal.
+
+| Helmet | Model | Why it fits |
+| --- | --- | --- |
+| **Standard helmet** | `helmet-patrol` | What the squad already wears |
+| **Range visor** | `helmet-recon`, the scout helmet | It is the scout's helmet, and its narrow slit suits a view that only looks ahead |
+| **Tunnel helmet** | `helmet-ember` | A broad brim and a ridged top, like a miner's hard hat. It needs small mirrors under the brim |
+| **Listening headset** | `helmet-iris` | It has a large disc over one ear |
+| **Flash visor** | New | The patrol helmet with a dark, mirrored visor would do |
+| **Thermal visor** | New | The patrol helmet with a single amber lens would do |
+
+A different shape shows from the tactical camera who can see what, without opening a panel.
+
 ## Finer rules
 
 **Sight**
@@ -68,9 +83,9 @@ The first four came from the chat on 2026-12-25. Checking them against the rules
 ## What it touches
 
 - **The equipment screen** gets a seventh frame, and [saved kits](equipment.md#the-equipment-screen) remember the helmet. Kits and agents from older saves get the standard one.
-- **The figure already wears a helmet,** and three other helmet models are waiting unused in the game's files. Five new item pictures are needed, plus one for the standard helmet.
+- **Two models are new,** the flash visor and the thermal visor. The other four [exist](#how-they-look). All six helmets need item pictures.
 - **A helmet is ordinary gear otherwise.** It drops when its wearer dies, can be taken for 1 AP and can be lost. A downed agent sees and hears nothing.
-- **Two knack ideas come close:** [Heat Sense and Bad Feeling](knacks.md#unsettling-veterans). If Heat Sense is built, it should do something the thermal visor can't.
+- **Two uncanny knacks come close:** [Heat Sense and Bad Feeling](knacks.md#unsettling-veterans). They stay different. Heat Sense outlines a Stoker in its own steam and Bad Feeling warns of a horror nearby, but neither gives a target to shoot at. The thermal visor does, within 4 tiles.
 - **Patrols don't wear them at first.** A Pax patrol with flash visors would be a fair answer to a squad that relies on flashes, once patrols carry flash canisters themselves.
 
 ## Risks
