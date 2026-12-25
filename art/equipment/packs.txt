@@ -1,0 +1,17 @@
+Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly two separate backpacks side by side, one per half of the image. They belong with the field kit in Image 1.
+
+Subject, from left to right:
+1. A field medical pack: a sturdy upright backpack of warm ivory canvas over a hard shell, with dark navy shoulder straps folded behind it. The front pocket is unzipped and open, showing two clear vials of green liquid, a rolled white bandage and steel scissors. A leaf-shaped brass clasp and moss green trim.
+2. A signal jammer: a compact blue-grey metal box worn as a backpack, with dark navy shoulder straps folded behind it. Two short thick black antennas stand on top. The front has a round steel speaker-like grille, a row of three small glowing amber lamps and one coiled black cable.
+
+Composition: strict front view, upright and level. Each pack is centred in its half, about as tall as two thirds of the image, with wide empty space around it. Nothing touches or crosses the middle. No grid lines, frames, shadows on the ground, hands or people.
+
+Finish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.
+
+Light and palette: even front light. Warm ivory, moss green, blue-grey, dark navy, steel, brass, amber. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, labels, medical crosses, red crosses, real-world brand shapes, weapons, extra items.
+
+Output: one wide image, 16:9.

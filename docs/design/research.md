@@ -211,7 +211,7 @@ A project appears when the agency first gets the family's item by any route (ADR
 | C8 | Field stims | Medicine | First Amarant medkit | Gets a downed soldier up in the field (ADR 0027) |
 | C9 | Sedative darts | Biotech | C8 | A ranged stun, so captives can be taken without melee |
 | C10 | Spotter drone | Drones | First Panorama drone | Sight from a cell no soldier stands on |
-| C11 | Feed jammer | Broadcast | C10 | Stops the press crew's footage airing; lowers end-of-mission scrutiny |
+| C11 | Feed jammer | Broadcast | C10 | The [jammer](equipment.md#what-you-can-play) Panorama sells already stops cameras near its wearer. This would go further: it stops the press crew's footage airing; lowers end-of-mission scrutiny |
 | C12 | Foam projector | Foam | First Conservancy foam unit | Puts out fire and leaves a foam barrier |
 | C13 | Portable pump | Pumps | C12 | Drains or moves flood water |
 

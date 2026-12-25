@@ -14,6 +14,8 @@ const SUIT_TAG: u64 = 0x5355_4954;
 const DRILL_TAG: u64 = 0x4452_494C;
 /// Marks what is left on a belt (ADR 0024).
 const BELT_TAG: u64 = 0x4245_4C54;
+/// Marks the treatments left in a field medical pack (ADR 0024).
+const PACK_TAG: u64 = 0x5041_434B;
 /// Marks the shots left in a cell carbine, and an agent with muscle grafts (ADR 0016).
 const CHARGE_TAG: u64 = 0x4345_4C4C;
 const GRAFT_TAG: u64 = 0x4752_4654;
@@ -134,6 +136,10 @@ impl Unit {
                 for item in self.belt {
                     h.write_u64(item as u64);
                 }
+            }
+            if self.pack_uses > 0 {
+                h.write_u64(PACK_TAG);
+                h.write_u64(self.pack_uses.into());
             }
         }
         if self.worn != crate::equipment::Armour::None {

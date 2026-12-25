@@ -1290,7 +1290,7 @@ impl Campaign {
         Ok(*plan)
     }
 
-    /// Return the current mission to the seven knacks that journals through v49 counted.
+    /// Return the current mission to the seven knacks that journals through v51 counted.
     /// Call it before the mission starts.
     pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;

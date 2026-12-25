@@ -111,7 +111,7 @@ Journal v9 records whether a dispatch tracks spotting. Recording v10 appends an 
 
 Journal v11 records whether the dispatch tracks specialists. Tactical recording v12 appends the pair of Deadeye and Anatomist counts after Spotter. Include both starting and pending counts in the new hash. Older attempts retain their previous growth rules and encoding, including campaign Stokers from journal v10.
 
-Journal v50 records whether a dispatch counts the second set of knacks. Recording v43 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
+Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 

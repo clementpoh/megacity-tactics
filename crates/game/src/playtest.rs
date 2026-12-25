@@ -29,9 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 43;
+const VERSION: u8 = 45;
 /// The first version that counts deeds towards the second set of knacks.
-const FIELDCRAFT: u8 = 43;
+const FIELDCRAFT: u8 = 45;
 /// The first version whose squad starts in pairs by turn order.
 const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
@@ -42,6 +42,8 @@ const GIFTS: u8 = 39;
 const OFFICE_RAID: u8 = 42;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
+/// The first version to record what is on the back.
+const BACKPACKS: u8 = 44;
 /// The first version whose patrols have a name.
 const NAMED: u8 = 36;
 /// The first version whose dead drop their gear.
@@ -525,8 +527,8 @@ struct RecordedSoldier(
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
     #[serde(default)] Option<u8>,      // Reflex since v17
-    // Main, secondary and armour since v29, and two belt items since v33. None for the
-    // standard issue.
+    // Main, secondary and armour since v29, and two belt items since v33 and a
+    // backpack since v43. None for the standard issue.
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<Vec<String>>,
 );
 
@@ -663,7 +665,7 @@ struct Header {
     /// Agents with muscle grafts, by number. Since v38.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     grafted: Vec<u64>,
-    /// Counts towards the second set of knacks, in squad order. Since v43.
+    /// Counts towards the second set of knacks, in squad order. Since v45.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fieldcraft: Option<Vec<[u8; 7]>>,
     layout: Option<Layout>,
@@ -977,6 +979,18 @@ enum CommandDef {
         at: GridPos,
         #[serde(with = "item_key")]
         item: sim::equipment::Item,
+    },
+    Heal {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    HealCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
     },
 }
 
@@ -1576,7 +1590,11 @@ fn read_recording(
                     }
                     if let Some(keys) = kit {
                         use sim::equipment::{Item, Loadout, Slot};
-                        let slots = if version < BELTS { 3 } else { Slot::ALL.len() };
+                        let slots = match version {
+                            ..BELTS => 3,
+                            BELTS..BACKPACKS => 5,
+                            _ => Slot::ALL.len(),
+                        };
                         let items = keys.iter().map(|k| Item::from_key(k));
                         let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
                         let kit = Loadout::from_items(&items).filter(|_| items.len() == slots);
@@ -1874,6 +1892,11 @@ mod targeting_recordings {
         assert_eq!(header["salvage"], true);
         assert_eq!(header["spread"], true);
         header["version"] = 34.into();
+        // Nor could it name a backpack.
+        for agent in header["squad"].as_array_mut().unwrap() {
+            let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
+            assert_eq!(kit.as_array_mut().unwrap().pop().unwrap(), "no-backpack");
+        }
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
@@ -1934,7 +1957,7 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err(), "older games had no grafts");
     }
 
-    /// Version 42 counted deeds towards the first seven knacks only.
+    /// Version 44 counted deeds towards the first seven knacks only.
     #[test]
     fn a_recording_keeps_the_second_set_of_knacks() {
         use sim::soldiers::{FIELD_SIZE, Knack, Knacks, Lineup, Soldier};
@@ -1971,7 +1994,7 @@ mod targeting_recordings {
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
         let mut old = header.clone();
-        old["version"] = 42.into();
+        old["version"] = 44.into();
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
@@ -2345,6 +2368,11 @@ mod targeting_recordings {
             },
             Command::Subdue { unit, target },
             Command::Stim { unit, target },
+            Command::Heal { unit, target },
+            Command::HealCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
             Command::Restrain { unit, target },
             Command::SubdueCivilian {
                 unit,

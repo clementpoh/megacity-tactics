@@ -5,12 +5,15 @@ pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
     battle::{
-        ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, STIM_AP, STIM_HP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP,
-        THROW_RANGE,
+        ATTACK_AP, ATTACK_DAMAGE, HEAL_AP, HEAL_HP, JAM_RADIUS, PLACE_AP, STIM_AP, STIM_HP,
+        SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
     },
     city::{CityError, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
-    equipment::{Armour, BULK_STEP, Belt, Item, Loadout, Pouch, Secondary, Slot, UNARMED_DAMAGE},
+    equipment::{
+        Armour, BULK_STEP, Backpack, Belt, Item, Loadout, PACK_USES, Pouch, Secondary, Slot,
+        UNARMED_DAMAGE,
+    },
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
     makers::{self, Maker},
     projects::Project,
@@ -85,6 +88,13 @@ fn effect(c: &Campaign, item: Item) -> String {
         Item::Belt(_, Belt::FieldStim) => format!(
             "Use on a downed agent beside you · {STIM_AP} AP · Back up at once at {STIM_HP} HP"
         ),
+        Item::Backpack(Backpack::None) => "Nothing in this slot".into(),
+        Item::Backpack(Backpack::MedicalPack) => format!(
+            "Heal someone beside you by {HEAL_HP} HP · {HEAL_AP} AP · {PACK_USES} uses a mission"
+        ),
+        Item::Backpack(Backpack::Jammer) => {
+            format!("Press cameras within {JAM_RADIUS} tiles film nothing · Always on")
+        }
     }
 }
 
@@ -167,6 +177,18 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
                 Belt::SteamCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
                 Belt::BreachingCharge => (PLACE_AP.to_string(), "adjacent".into()),
                 Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
+            };
+            vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
+        }
+        Item::Backpack(pack) => {
+            let (ap, reach, target) = match pack {
+                Backpack::None => ("none".into(), "none".into(), "nothing"),
+                Backpack::MedicalPack => (HEAL_AP.to_string(), "adjacent".into(), "a hurt person"),
+                Backpack::Jammer => (
+                    "always on".into(),
+                    format!("{JAM_RADIUS} tiles"),
+                    "press cameras",
+                ),
             };
             vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
         }
@@ -288,6 +310,7 @@ fn title(slot: Slot) -> &'static str {
         Slot::Armour => "ARMOUR",
         Slot::Belt(Pouch::First) => "BELT 1",
         Slot::Belt(Pouch::Second) => "BELT 2",
+        Slot::Backpack => "BACKPACK",
     }
 }
 
@@ -417,12 +440,15 @@ impl Layout {
             p.spawn(column(12.)).with_children(|p| {
                 self.gear_slot(p, city, worn, rack, Slot::Main);
                 self.gear_slot(p, city, worn, rack, Slot::Secondary);
+                if !self.small {
+                    self.gear_slot(p, city, worn, rack, Slot::Backpack);
+                }
             });
             self.figure(p, worn);
             let belt = Pouch::ALL.map(Slot::Belt);
             // A small window is too short for three frames in one column.
             let columns: &[&[Slot]] = if self.small {
-                &[&[Slot::Armour], &belt]
+                &[&[Slot::Armour, Slot::Backpack], &belt]
             } else {
                 &[&[Slot::Armour, belt[0], belt[1]]]
             };
@@ -518,8 +544,8 @@ impl Layout {
             });
             let old = worn.item(rack.slot);
             let (heading, detail) = match rack.card {
-                // The two belt items do different jobs, so their numbers say little.
-                Some(card @ Item::Belt(..)) if card != old => {
+                // Belt items and backpacks do different jobs, so their numbers say little.
+                Some(card @ (Item::Belt(..) | Item::Backpack(_))) if card != old => {
                     (branded(&city.campaign, card), effect(&city.campaign, card))
                 }
                 Some(card) if card != old => (
@@ -530,7 +556,11 @@ impl Layout {
                     ),
                     difference(old, card).join(" · "),
                 ),
-                _ if matches!(old, Item::Belt(_, Belt::None)) => (
+                _ if matches!(
+                    old,
+                    Item::Belt(_, Belt::None) | Item::Backpack(Backpack::None)
+                ) =>
+                (
                     "Empty slot".to_owned(),
                     "Choose an item to fill it.".to_owned(),
                 ),
@@ -557,6 +587,17 @@ impl Layout {
                     "One use each mission. Used items come back free before the next one."
                         .to_owned(),
                 ),
+                Slot::Backpack => match rack.card.unwrap_or(old) {
+                    Item::Backpack(Backpack::MedicalPack) => Some(
+                        "For agents and civilians who are still standing. It does not wake anyone."
+                            .to_owned(),
+                    ),
+                    Item::Backpack(Backpack::Jammer) => Some(
+                        "The crew films again once you walk away. It hides nothing from anyone else."
+                            .to_owned(),
+                    ),
+                    _ => None,
+                },
             };
             if let Some(note) = note {
                 p.spawn(self.label(note, 14., INK, false));
@@ -619,9 +660,7 @@ impl Layout {
                 }
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
-            _ if matches!(item, Item::Armour(Armour::None) | Item::Belt(_, Belt::None)) => {
-                (String::new(), INK)
-            }
+            _ if item.is_empty() => (String::new(), INK),
             Supply::Unlimited | Supply::Locked(_) => ("In stock".to_owned(), INK),
         };
         p.spawn((

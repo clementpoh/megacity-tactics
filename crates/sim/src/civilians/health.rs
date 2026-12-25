@@ -39,8 +39,9 @@ impl Civilian {
         }
     }
 
+    /// Hurt at any time, treated or not. An injury makes news even once it is dressed.
     pub fn is_hurt(&self) -> bool {
-        self.health != Health::Active(CIVILIAN_HP)
+        self.treated || self.health != Health::Active(CIVILIAN_HP)
     }
 
     pub fn burning(&self) -> u8 {
@@ -182,6 +183,22 @@ impl Crowd {
         c.health = Health::Down(Down::Unconscious(WAKE_TURNS));
         c.burning = 0;
         true
+    }
+
+    /// Give someone who is standing up to `most` hit points back. Returns how many, or
+    /// `None` if nothing is wrong with them.
+    pub(crate) fn heal(&mut self, id: CivilianId, most: u16) -> Option<u16> {
+        let c = self.present.iter_mut().find(|c| c.id == id)?;
+        let Health::Active(hp) = c.health else {
+            return None;
+        };
+        let gained = CIVILIAN_HP.saturating_sub(hp).min(most);
+        if gained == 0 {
+            return None;
+        }
+        c.health = Health::Active(hp + gained);
+        c.treated = true;
+        Some(gained)
     }
 
     /// Put someone out on purpose, or keep them out for longer. Deliberate harm, charged

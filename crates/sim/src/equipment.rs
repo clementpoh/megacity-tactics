@@ -1,5 +1,5 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
-//! of armour and two belt items. Backpacks are not built.
+//! of armour, two belt items and one backpack.
 use crate::projects::Project;
 use crate::ranged::{CARBINE, CELL_CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
 
@@ -13,6 +13,8 @@ pub const COMPOSITE_POINTS: u16 = 4;
 pub const BULWARK_POINTS: u16 = 6;
 /// Extra quarter-points per step in plate, before rubble doubles it.
 pub const BULK_STEP: u16 = 1;
+/// Treatments in a field medical pack, for each mission.
+pub const PACK_USES: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MainWeapon {
@@ -127,6 +129,27 @@ impl Belt {
     ];
 }
 
+/// One piece of equipment worn on the back. `battle/pack.rs` holds what each one does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Backpack {
+    #[default]
+    None,
+    MedicalPack,
+    Jammer,
+}
+
+impl Backpack {
+    pub const ALL: [Self; 3] = [Self::None, Self::MedicalPack, Self::Jammer];
+
+    /// Times it can be used in one mission. Zero for a pack that works by itself.
+    pub fn uses(self) -> u8 {
+        match self {
+            Self::MedicalPack => PACK_USES,
+            Self::None | Self::Jammer => 0,
+        }
+    }
+}
+
 /// The two belt slots work the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pouch {
@@ -146,15 +169,17 @@ pub enum Slot {
     Secondary,
     Armour,
     Belt(Pouch),
+    Backpack,
 }
 
 impl Slot {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Main,
         Self::Secondary,
         Self::Armour,
         Self::Belt(Pouch::First),
         Self::Belt(Pouch::Second),
+        Self::Backpack,
     ];
 }
 
@@ -166,6 +191,7 @@ pub enum Item {
     Armour(Armour),
     /// A belt item names its slot, so an order says which one it fills.
     Belt(Pouch, Belt),
+    Backpack(Backpack),
 }
 
 impl Item {
@@ -176,7 +202,11 @@ impl Item {
         let belt = Pouch::ALL
             .into_iter()
             .flat_map(|pouch| Belt::ALL.map(|item| Self::Belt(pouch, item)));
-        main.chain(secondary).chain(armour).chain(belt)
+        let backpack = Backpack::ALL.into_iter().map(Self::Backpack);
+        main.chain(secondary)
+            .chain(armour)
+            .chain(belt)
+            .chain(backpack)
     }
 
     pub fn slot(self) -> Slot {
@@ -185,12 +215,16 @@ impl Item {
             Self::Secondary(_) => Slot::Secondary,
             Self::Armour(_) => Slot::Armour,
             Self::Belt(pouch, _) => Slot::Belt(pouch),
+            Self::Backpack(_) => Slot::Backpack,
         }
     }
 
     /// An empty slot, not a thing.
     pub fn is_empty(self) -> bool {
-        matches!(self, Self::Armour(Armour::None) | Self::Belt(_, Belt::None))
+        matches!(
+            self,
+            Self::Armour(Armour::None) | Self::Belt(_, Belt::None) | Self::Backpack(Backpack::None)
+        )
     }
 
     /// The same item as the stores count it: either belt slot draws on one shelf.
@@ -205,7 +239,7 @@ impl Item {
         match self {
             Self::Main(main) => Some(main.weapon()),
             Self::Secondary(secondary) => secondary.sidearm(),
-            Self::Armour(_) | Self::Belt(..) => None,
+            Self::Armour(_) | Self::Belt(..) | Self::Backpack(_) => None,
         }
     }
 
@@ -214,7 +248,8 @@ impl Item {
         Self::all().find(|item| item.weapon() == Some(weapon))
     }
 
-    /// What fills a slot when the stores run short: ordinary issue, or nothing on the belt.
+    /// What fills a slot when the stores run short: ordinary issue, or nothing on
+    /// the belt or back.
     pub fn plain(slot: Slot) -> Self {
         Loadout::default().without_belt().item(slot)
     }
@@ -226,6 +261,7 @@ impl Item {
             Self::Secondary(i) => 1 << 8 | i as u64,
             Self::Armour(i) => 2 << 8 | i as u64,
             Self::Belt(pouch, i) => (3 + pouch as u64) << 8 | i as u64,
+            Self::Backpack(i) => 5 << 8 | i as u64,
         }
     }
 
@@ -253,6 +289,9 @@ impl Item {
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
             Self::Belt(Pouch::Second, Belt::FieldStim) => "belt-2-field-stim",
+            Self::Backpack(Backpack::None) => "no-backpack",
+            Self::Backpack(Backpack::MedicalPack) => "medical-pack",
+            Self::Backpack(Backpack::Jammer) => "jammer",
         }
     }
 
@@ -294,11 +333,13 @@ impl Item {
             Self::Armour(Armour::Plate) => Some(1),
             Self::Armour(Armour::Composite) => Some(3),
             Self::Armour(Armour::SealedSuit | Armour::BulwarkPlate)
-            | Self::Belt(_, Belt::BreachingCharge) => Some(2),
+            | Self::Belt(_, Belt::BreachingCharge)
+            | Self::Backpack(Backpack::MedicalPack | Backpack::Jammer) => Some(2),
             Self::Main(MainWeapon::Carbine)
             | Self::Secondary(Secondary::Knife | Secondary::Baton | Secondary::Pistol)
             | Self::Armour(Armour::None | Armour::Vest)
-            | Self::Belt(_, Belt::None | Belt::SteamCanister) => None,
+            | Self::Belt(_, Belt::None | Belt::SteamCanister)
+            | Self::Backpack(Backpack::None) => None,
         }
     }
 }
@@ -309,6 +350,7 @@ pub struct Loadout {
     pub secondary: Secondary,
     pub armour: Armour,
     pub belt: [Belt; 2],
+    pub backpack: Backpack,
 }
 
 /// What a new agent is issued.
@@ -319,6 +361,7 @@ impl Default for Loadout {
             secondary: Secondary::default(),
             armour: Armour::default(),
             belt: [Belt::SteamCanister, Belt::None],
+            backpack: Backpack::None,
         }
     }
 }
@@ -332,7 +375,7 @@ impl Loadout {
         }
     }
 
-    pub fn items(self) -> [Item; 5] {
+    pub fn items(self) -> [Item; 6] {
         Slot::ALL.map(|slot| self.item(slot))
     }
 
@@ -342,16 +385,17 @@ impl Loadout {
             Slot::Secondary => Item::Secondary(self.secondary),
             Slot::Armour => Item::Armour(self.armour),
             Slot::Belt(pouch) => Item::Belt(pouch, self.belt[pouch as usize]),
+            Slot::Backpack => Item::Backpack(self.backpack),
         }
     }
 
     /// `None` unless `items` fill the slots in order. A recording from before belts names
-    /// only the first three, and its belt is empty.
+    /// only the first three, and one from before backpacks the first five. The rest are empty.
     pub fn from_items(items: &[Item]) -> Option<Self> {
         let empty = Self::default().without_belt();
         let loadout = items.iter().copied().fold(empty, Self::with);
         let all = loadout.items();
-        let named = [3, all.len()].contains(&items.len());
+        let named = [3, 5, all.len()].contains(&items.len());
         (named && all.starts_with(items)).then_some(loadout)
     }
 
@@ -361,6 +405,7 @@ impl Loadout {
             Item::Secondary(i) => self.secondary == i,
             Item::Armour(i) => self.armour == i,
             Item::Belt(pouch, i) => self.belt[pouch as usize] == i,
+            Item::Backpack(i) => self.backpack == i,
         }
     }
 
@@ -371,6 +416,7 @@ impl Loadout {
             Item::Secondary(i) => self.secondary = i,
             Item::Armour(i) => self.armour = i,
             Item::Belt(pouch, i) => self.belt[pouch as usize] = i,
+            Item::Backpack(i) => self.backpack = i,
         }
         self
     }
@@ -378,6 +424,9 @@ impl Loadout {
     /// Fixed for the replay hash. Append new items to keep existing codes stable. The belt is
     /// hashed as what is left of it, with the unit.
     pub(crate) fn code(self) -> u64 {
-        self.main as u64 | (self.secondary as u64) << 8 | (self.armour as u64) << 16
+        self.main as u64
+            | (self.secondary as u64) << 8
+            | (self.armour as u64) << 16
+            | (self.backpack as u64) << 24
     }
 }

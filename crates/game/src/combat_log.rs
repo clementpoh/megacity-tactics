@@ -266,6 +266,14 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *target),
             sim::battle::STIM_HP
         ),
+        Event::Healed { unit, target, hp } => format!(
+            "{} treated {} · +{hp} HP",
+            tag(units, *unit),
+            tag(units, *target)
+        ),
+        Event::HealedCivilian { unit, hp, .. } => {
+            format!("{} treated a civilian · +{hp} HP", tag(units, *unit))
+        }
         Event::WaterLive { cells: 1, .. } => "The shot makes the water live · 1 tile".into(),
         Event::WaterLive { cells, .. } => {
             format!("The shot makes the water live · {cells} tiles")

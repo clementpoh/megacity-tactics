@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/equipment"
 OUT = ROOT / "crates/game/assets/ui"
 GUTTER = 2
+OUTLINE = 233  # Height an empty slot's shape is drawn at, before it is fitted to its cell.
 
 # Painting, columns, rows, cell, and how much of the game's cell the item may fill.
 ITEMS = [
@@ -34,6 +35,9 @@ ITEMS = [
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
     ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
     ("cells-v1-local.png", 2, 1, 1, 0.8),  # FieldStim
+    ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
+    ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
+    ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
 ]
 
 
@@ -94,6 +98,8 @@ def resized(image, size):
 
 def outline(image):
     """The item's shape as a faint line, for a slot with nothing in it."""
+    # One size for every item, so the lines come out equally heavy.
+    image = resized(image, (round(image.width * OUTLINE / image.height), OUTLINE))
     shape = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
     shape = ImageOps.expand(shape, 4)
     line = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(7)))
@@ -167,8 +173,8 @@ def figures(names, size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    empty = 13
-    pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
+    for empty in (13, 17):
+        pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.
     sheet(pictures, 4, (64, 48), OUT / "equipment-small.png")

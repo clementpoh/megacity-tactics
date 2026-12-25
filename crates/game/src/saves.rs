@@ -21,9 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 50;
+const VERSION: u8 = 52;
 /// First version that counts deeds towards the second set of knacks (ADR 0037).
-const FIELDCRAFT: u8 = 50;
+const FIELDCRAFT: u8 = 52;
 /// First version in which the Bureau can raid a building (ADR 0056).
 const FORAYS: u8 = 49;
 /// First version whose squad starts in pairs by turn order (ADR 0037).
@@ -51,6 +51,8 @@ const QUESTIONS: u8 = 37;
 const LOADOUTS: u8 = 31;
 /// First version with belt items, and with buying more of them (ADR 0024).
 const BELTS: u8 = 36;
+/// First version with backpacks (ADR 0024).
+const BACKPACKS: u8 = 51;
 /// The first version whose missions can cost the Bureau gear.
 const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
@@ -110,7 +112,7 @@ struct Attempt {
     /// Whether the squad started in pairs by turn order. Since v46.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     spread: bool,
-    /// Whether deeds counted towards the second set of knacks. Since v50.
+    /// Whether deeds counted towards the second set of knacks. Since v52.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fieldcraft: bool,
     layout: Layout,
@@ -754,8 +756,13 @@ impl Journal {
                 Decision::Equip { id, item } => {
                     let item = sim::equipment::Item::from_key(item)
                         .filter(|item| {
-                            let belt = matches!(item, sim::equipment::Item::Belt(..));
-                            self.version >= if belt { BELTS } else { LOADOUTS }
+                            use sim::equipment::Item;
+                            self.version
+                                >= match item {
+                                    Item::Backpack(_) => BACKPACKS,
+                                    Item::Belt(..) => BELTS,
+                                    _ => LOADOUTS,
+                                }
                         })
                         .ok_or_else(|| invalid("unknown equipment"))?;
                     city.campaign
@@ -776,7 +783,10 @@ impl Journal {
                 }
                 Decision::Purchase(item) => {
                     let item = sim::equipment::Item::from_key(item)
-                        .filter(|_| self.version >= MAKERS)
+                        .filter(|item| {
+                            let pack = matches!(item, sim::equipment::Item::Backpack(_));
+                            self.version >= if pack { BACKPACKS } else { MAKERS }
+                        })
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign
                         .buy(item)
