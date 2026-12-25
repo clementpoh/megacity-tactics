@@ -15,6 +15,8 @@ use sim::{
 
 #[path = "../../sim/examples/support/route.rs"]
 mod route;
+#[path = "../../sim/examples/support/shot.rs"]
+mod shot;
 mod support;
 
 fn investigation(dir: &tempfile::TempDir) -> App {
@@ -311,7 +313,10 @@ fn dispatch(app: &mut App) {
         let orders = if b.unit(unit).unwrap().side() == Side::Enemy {
             sim::enemy_ai::plan_turn(grid, b)
         } else {
-            vec![route::order(grid, b, unit)]
+            // Shooting back brings all four home from the opening. Later calls keep the plain route.
+            let opening = b.objective().search().is_some();
+            let shot = opening.then(|| shot::shot(grid, b, unit)).flatten();
+            vec![shot.unwrap_or_else(|| route::order(grid, b, unit))]
         };
         for order in orders {
             if sim.battle().unwrap().outcome().is_some() {

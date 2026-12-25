@@ -116,6 +116,14 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 - **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
 - **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
 
+## The first mission (2026-12-24)
+
+Clement asked that the rules agree with each other. Orchard Row, the map of The Morning Shift, still had the crowd rules from before 2026-12-21, so people there behaved differently from everyone the player meets later. It now uses the same rules: a frightened person keeps to one exit, hides when there is no way out, runs out through a hazard, and draws scrutiny by fleeing. Attempts and recordings from before the change keep the old ones.
+
+Scripted runs of the four-agent search (400 per setting, with some turns skipped at random) all still win. With a squad that shoots back, runs that lose an agent go from 29% to 31% with 5% of turns skipped, and from 13% to 15% with 20%. A squad that never shoots loses someone much more often than before at 5% (22% to 82%). With the shooting squad, about half to one fewer bystander gets out per run.
+
+Known flaw in the shared rule: someone whose exit is blocked for a moment by another evacuee turns round and commits to the far one.
+
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
 ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Until it is accepted, the text above stands.

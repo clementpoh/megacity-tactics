@@ -14,6 +14,8 @@ use sim::{
 
 #[path = "../../sim/examples/support/route.rs"]
 mod route;
+#[path = "../../sim/examples/support/shot.rs"]
+mod shot;
 use route::order;
 
 /// Play up to 30 rounds, with the squad waiting or following the scout's route. Returns how
@@ -421,7 +423,8 @@ fn evacuate_orchard(
         let orders = if battle.unit(unit).unwrap().side() == Side::Enemy {
             plan_turn(grid, battle)
         } else {
-            vec![order(grid, battle, unit)]
+            let shot = shot::shot(grid, battle, unit);
+            vec![shot.unwrap_or_else(|| order(grid, battle, unit))]
         };
         for command in orders {
             if sim.battle().unwrap().outcome().is_some() {

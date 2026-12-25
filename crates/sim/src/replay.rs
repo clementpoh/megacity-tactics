@@ -129,6 +129,16 @@ impl SimState {
             b.set_persistent_exits(enabled);
         }
     }
+    /// Restore a dispatch from before people committed to one exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_persistent_exits(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_exits();
+        }
+        self
+    }
     /// Restore a dispatch from before people used cover on their own. Only a starting
     /// state can select old rules.
     pub fn without_cover_seeking(mut self) -> Self {
