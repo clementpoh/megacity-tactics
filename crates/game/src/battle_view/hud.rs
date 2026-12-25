@@ -1746,7 +1746,12 @@ impl Layout<'_> {
                                 p.spawn(f.label("Jammer", 13., WHITE, true));
                             }
                             Backpack::SpotterDrone => {
-                                p.spawn(f.label("Spotter drone", 13., WHITE, true));
+                                let (state, tint) = if unit.pack_uses() > 0 {
+                                    ("Spotter drone", WHITE)
+                                } else {
+                                    ("Spotter drone · shot down", MUTED)
+                                };
+                                p.spawn(f.label(state, 13., tint, true));
                             }
                             Backpack::None => {}
                         }

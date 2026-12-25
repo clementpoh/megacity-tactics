@@ -114,6 +114,10 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Darted { asleep: true, .. } => return None,
         Event::Darted { target, .. } => (Over::Unit(target), "No effect", Tone::Plain, Note),
         Event::Flew { to, .. } => (Over::Cell(to), "Drone", Tone::Help, Note),
+        Event::ShotDrone { at, down: true, .. } => {
+            (Over::Cell(at), "Drone shot down", Tone::Harm, Note)
+        }
+        Event::ShotDrone { at, .. } => (Over::Cell(at), "Miss", Tone::Plain, Note),
         Event::Chalked { at, .. } => (Over::Cell(at), "Warded", Tone::Help, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
         Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),

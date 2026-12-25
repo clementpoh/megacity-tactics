@@ -52,7 +52,7 @@ They are on the equipment screen from the first day. Until their maker is friend
 - **Water canister.** The puddle also puts out ordinary fire. Silt can cross it.
 - **Shaped charge.** It costs 1 AP and goes off next turn, like a breaching charge. Nobody beside it is hurt.
 - **Sedative pistol.** 2 AP, 70%, best within 3 tiles and out of range past 5. The target sleeps for three turns, so somebody still has to restrain them. Armour stops the dart.
-- **Spotter drone.** 2 AP. Click any tile within 8 steps, including one you only remember. It shows the squad what it sees until its owner's next turn. Nobody can shoot from it.
+- **Spotter drone.** 2 AP. Click any tile within 8 steps, including one you only remember. It shows the squad what it sees until its owner's next turn. Nobody can shoot from it. An enemy with a gun who sees it and no agent shoots at it, and any hit breaks it until the mission ends. Creatures ignore it.
 - **Warding chalk.** 1 AP, on a doorway beside the agent or under them. People still walk through.
 - **Heavy gun.** 3 AP, 65%, best within 5 tiles and out of range past 8. It can't fire at anyone beside the agent, each step costs a quarter AP more, and it fills Belt 2.
 

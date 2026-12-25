@@ -280,6 +280,13 @@ pub enum Event {
         unit: UnitId,
         to: GridPos,
     },
+    /// `attacker` shot at `owner`'s drone over `at`, and it is `down` for good or still flying.
+    ShotDrone {
+        attacker: UnitId,
+        owner: UnitId,
+        at: GridPos,
+        down: bool,
+    },
     /// The doorway at `at` was marked against horrors.
     Chalked {
         unit: UnitId,
