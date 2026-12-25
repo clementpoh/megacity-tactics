@@ -259,6 +259,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             crew: None,
             salvage: false,
             spread: false,
+            goods: false,
             city_seed,
             seed,
             location,

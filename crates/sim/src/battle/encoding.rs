@@ -232,6 +232,9 @@ impl Battle {
         if let Some(raid) = self.raid() {
             raid.encode(h);
         }
+        if let Some(goods) = self.goods() {
+            goods.encode(h);
+        }
         if let Some(w) = &self.withdrawal {
             h.write_u64(0x45584954);
             h.write_u64(w.closed.into());

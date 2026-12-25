@@ -280,6 +280,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         BaselineFiled => c.returnees().map_or_else(String::new, |account|
             format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
+        GoodsSold(funds) => format!(
+            "The crate you took from the Ferrymen had no owner's name on it, and nobody has come to claim it. The auction house paid {funds} funds and asked no questions either."
+        ),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
         GearLost { item, count } => format!(
@@ -1374,6 +1377,7 @@ impl Layout {
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
+            Some(GoodsSold(_)) => (desk("Bureau stores"), "PAID"),
             Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
                 (desk("Field recovery"), "RECEIVED")
             }

@@ -32,6 +32,8 @@ pub(crate) mod checkpoints;
 const VERSION: u8 = 49;
 /// The first version with an item from every faction that anyone can buy (ADR 0058).
 const OPEN_RANGE: u8 = 49;
+/// The first version whose Ferrymen come for a crate.
+const GOODS: u8 = 48;
 /// The first version that counts deeds towards the third set of knacks.
 const STREETCRAFT: u8 = 47;
 /// The first version that counts deeds towards the second set of knacks.
@@ -513,6 +515,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         crew: None,
         salvage: false,
         spread: false,
+        goods: false,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -654,6 +657,9 @@ struct Header {
     /// Whether the squad starts in pairs by turn order (ADR 0037). Since v40.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     spread: bool,
+    /// Whether the Ferrymen come for a crate (ADR 0053). Since v48.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    goods: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -988,6 +994,14 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         target: UnitId,
     },
+    LiftGoods {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    LowerGoods {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
     Take {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -1125,6 +1139,7 @@ impl Recorder {
             raid: None,
             salvage: false,
             spread: false,
+            goods: false,
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -1165,6 +1180,7 @@ impl Recorder {
             raid: mission.raid.map(Into::into),
             salvage: mission.salvage,
             spread: mission.spread,
+            goods: mission.goods,
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -1391,6 +1407,7 @@ fn read_recording(
         raid,
         salvage,
         spread,
+        goods,
         east_ward,
         trial,
         reserved,
@@ -1557,6 +1574,7 @@ fn read_recording(
         })
         || (salvage && (version < SALVAGE || squad.is_none()))
         || (spread && (version < SPREAD || squad.is_none()))
+        || (goods && (version < GOODS || crew != Some(sim::crews::Crew::Ferrymen)))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1592,6 +1610,7 @@ fn read_recording(
             || raid.is_some()
             || salvage
             || spread
+            || goods
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1814,6 +1833,7 @@ fn read_recording(
             crew,
             salvage,
             spread,
+            goods,
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -2007,9 +2027,11 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
         header.as_object_mut().unwrap().remove("streetcraft");
+        header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
+            goods: false,
             lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
@@ -2109,10 +2131,12 @@ mod targeting_recordings {
         prior["version"] = 46.into();
         let mut third = header.clone();
         third.as_object_mut().unwrap().remove("streetcraft");
+        third.as_object_mut().unwrap().remove("goods");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
         lost.as_object_mut().unwrap().remove("streetcraft");
+        lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("fieldcraft");
         for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();

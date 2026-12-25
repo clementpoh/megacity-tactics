@@ -77,6 +77,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
         civilians_hurt: 0,
         civilians_dead: 0,
         civilians_taken: 0,
+        goods: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,

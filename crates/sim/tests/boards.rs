@@ -48,6 +48,7 @@ fn report(plan: &MissionPlan, outcome: Outcome) -> MissionReport {
         civilians_hurt: 0,
         civilians_dead: 0,
         civilians_taken: 0,
+        goods: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,

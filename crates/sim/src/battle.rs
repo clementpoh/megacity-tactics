@@ -35,6 +35,7 @@ mod insight;
 pub mod rescue;
 pub mod withdrawal;
 pub use footprint::Footprint;
+pub mod goods;
 mod knacks;
 mod kneeling;
 mod patrol;
@@ -675,6 +676,14 @@ pub enum Command {
         unit: UnitId,
         civilian: CivilianId,
     },
+    /// Pick up the crate the Ferrymen came for, from beside it (ADR 0053).
+    LiftGoods {
+        unit: UnitId,
+    },
+    /// Put the crate down where the unit stands.
+    LowerGoods {
+        unit: UnitId,
+    },
     /// After You: delay, but act straight after `after` instead of last.
     DelayAfter {
         unit: UnitId,
@@ -836,6 +845,7 @@ pub struct Battle {
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
     raid: Option<raid::Raid>,
+    goods: Option<goods::Goods>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
     encounters: crate::catalogue::Encounters,
@@ -928,6 +938,7 @@ impl Battle {
             shift: None,
             taps: None,
             raid: None,
+            goods: None,
             withdrawal: None,
             trial: None,
             encounters: Default::default(),
@@ -1459,6 +1470,7 @@ impl Battle {
         // A deliberate drop can itself incapacitate its actor before the
         // hazard queue runs. Ordinary end-turn commands have already advanced.
         let initial = self.active();
+        let ferrymen = self.ferry_state(command);
         let start = self.before();
         self.check_hands(grid, command)?;
         self.check_posture(command)?;
@@ -1580,6 +1592,7 @@ impl Battle {
         let finished = initial.filter(|_| command == Command::EndTurn);
         self.advance_raid(grid, finished, &mut effects);
         self.free_the_held(grid, &mut effects);
+        self.settle_goods(grid, initial, ferrymen, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
             if self.unit(id).is_none()
@@ -1698,6 +1711,8 @@ impl Battle {
             Command::Hail { unit } => self.hail(effects, unit),
             Command::Reload { unit } => self.reload(effects, unit),
             Command::Dose { unit } => self.dose(effects, unit),
+            Command::LiftGoods { unit } => self.lift_goods(grid, effects, unit),
+            Command::LowerGoods { unit } => self.lower_goods(effects, unit),
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {

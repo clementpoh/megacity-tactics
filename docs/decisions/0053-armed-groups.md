@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen and the Sumpers built, and the lender
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks, and the behaviour of Quiet Hours, the Tallymen, the Sumpers and the Ferrymen built, and the lender
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -83,6 +83,14 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **"Leave one case alone" became a truce of 14 days** in which other groups are hired instead. A case with no enemies would break its own objectives.
 - **Knowing is worth something only until it comes out.** A kept secret ends at the next exposé, by the ordinary heat rules.
 - **Campaign journal 57** records loans, repayments and the choice. Evidence is worked out from the missions already in a journal, so an older save may open with some of it found. Tactical recordings do not change.
+
+## Ferrymen built (2026-12-25)
+
+- **They want one crate, fight only whoever is in the way or starts it, and leave once it is gone.** That is the behaviour in the agreed list, made exact. The full rules are in [Ferrymen](../design/armed-groups.md#ferrymen).
+- **"In the way" means within 3 tiles** (Claude's pick), and a quarrel lasts for the rest of the mission. Both can be seen before you act.
+- **The crate is worth 15 funds and letting it go costs nothing** (proposed). A penalty would make it another objective instead of a temptation.
+- **They are the easiest group, at 0.9% of missions lost against 13.4%.** That follows from the agreed behaviour, because a patrol that ignores the squad rarely hurts it.
+- **Campaign journal 58 and tactical recording 48.** The crate is part of the starting state, so an older save or recording plays on without one.
 
 ## Consequences
 

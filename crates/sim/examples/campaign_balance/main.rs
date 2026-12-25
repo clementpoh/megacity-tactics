@@ -119,6 +119,7 @@ enum Variant {
     PreSpread,
     PreCollapse,
     PreSpills,
+    PreGoods,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -194,6 +195,11 @@ impl Variant {
     fn pre_spills(self) -> bool {
         self.pre_collapse() || self == Self::PreSpills
     }
+
+    /// Rules from before the Ferrymen came for a crate.
+    fn pre_goods(self) -> bool {
+        self.pre_spills() || self == Self::PreGoods
+    }
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -258,6 +264,8 @@ struct Metrics {
     witnesses: u64,
     civilians_dead: u32,
     civilians_hurt: u32,
+    crates: u32,
+    crates_kept: u32,
     evacuated: u32,
     forays: u32,
     forays_won: u32,
@@ -599,6 +607,11 @@ fn simulate(
             let plan = match variant {
                 Variant::Hired(crew) => sim::city::MissionPlan {
                     crew: plan.crew.map(|_| crew),
+                    goods: plan.crew.is_some() && plan.raid.is_none() && crew.fetches_goods(),
+                    ..plan
+                },
+                _ if variant.pre_goods() => sim::city::MissionPlan {
+                    goods: false,
                     ..plan
                 },
                 _ => plan,
@@ -631,6 +644,7 @@ fn simulate(
                 | Variant::PreSpread
                 | Variant::PreCollapse
                 | Variant::PreSpills
+                | Variant::PreGoods
                 | Variant::PreLoadouts => start,
             };
             let start = if variant.pre_collapse() {
@@ -680,6 +694,8 @@ fn simulate(
                     .sum::<u64>();
                 m.civilians_dead += report.civilians_dead;
                 m.civilians_hurt += report.civilians_hurt;
+                m.crates += u32::from(plan.goods);
+                m.crates_kept += u32::from(report.goods);
                 m.evacuated += report.evacuated;
                 m.witnesses += u64::from(report.public_witnesses + report.press_witnesses)
                     + report
@@ -746,6 +762,7 @@ fn simulate(
                 CityEvent::FindingSoldOn { .. } => m.resold += 1,
                 CityEvent::LicencePaid { amount, .. } => m.traded += i64::from(amount),
                 CityEvent::LoanRepaid { amount } => m.traded -= i64::from(amount),
+                CityEvent::GoodsSold(amount) => m.traded += i64::from(amount),
                 CityEvent::LoanMissed { .. } => m.missed += 1,
                 CityEvent::LenderProven => m.proven = day,
                 _ => {}
@@ -782,7 +799,7 @@ fn main() -> Result<(), String> {
     if args.peek().map(String::as_str) == Some("senate") {
         return senate::run(args.skip(1));
     }
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -817,6 +834,7 @@ fn main() -> Result<(), String> {
         "pre-spread" => Variant::PreSpread,
         "pre-collapse" => Variant::PreCollapse,
         "pre-spills" => Variant::PreSpills,
+        "pre-goods" => Variant::PreGoods,
         "research" => Variant::Research,
         "bureau" => Variant::Bureau,
         "captives" => Variant::Captives,
@@ -974,6 +992,8 @@ fn main() -> Result<(), String> {
                 ("evictions", m.evictions.to_string()),
                 ("civilians_dead", m.civilians_dead.to_string()),
                 ("civilians_hurt", m.civilians_hurt.to_string()),
+                ("crates", m.crates.to_string()),
+                ("crates_kept", m.crates_kept.to_string()),
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),
@@ -1114,13 +1134,13 @@ mod tests {
         let (_, team) = run(Variant::Team)?;
         assert_eq!(
             (team.extracted, team.secured, team.left, team.listed),
-            (12, 4, 0, 4)
+            (8, 8, 0, 4)
         );
 
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (7, 4, 7)
+            (6, 3, 6)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;
