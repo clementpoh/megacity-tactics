@@ -339,6 +339,20 @@ fn a_headset_marks_whoever_moved_out_of_sight() {
 }
 
 #[test]
+fn a_headset_works_from_the_start_of_the_mission() {
+    let mut s = beyond_the_wall(Helmet::ListeningHeadset, None);
+    assert_eq!(
+        battle(&s).active(),
+        Some(AGENT),
+        "the wearer opens the round"
+    );
+    give(&mut s, Command::EndTurn);
+    walk(&mut s, at(12, 5));
+    until(&mut s, AGENT);
+    assert_eq!(battle(&s).footsteps(), [at(12, 5)]);
+}
+
+#[test]
 fn nobody_in_view_or_out_of_earshot_is_marked() {
     let far = 8 + FOOTSTEP_RADIUS;
     for (walls, x, heard) in [

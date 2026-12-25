@@ -191,6 +191,18 @@ impl Battle {
             .collect()
     }
 
+    /// The start of a mission, so that a headset already works on its wearer's next turn.
+    pub(crate) fn put_on_headsets(&mut self) {
+        let wearers: Vec<_> = self
+            .units()
+            .filter(|u| u.helmet() == Helmet::ListeningHeadset)
+            .map(Unit::id)
+            .collect();
+        for id in wearers {
+            self.ears.entry(id).or_default().stood = self.walkers();
+        }
+    }
+
     /// The start of a turn: what a headset picked up, and the AP its wearer has left of `ap`.
     pub(super) fn listen_in(
         &mut self,

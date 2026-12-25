@@ -994,7 +994,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     );
     let mut pack = only(r#""item":"medical-pack""#);
     pack["version"] = 49.into();
-    let mut visor = only(r#""item":"range-visor""#);
+    let mut visor = only(r#""Purchase":"range-visor""#);
     visor["version"] = 66.into();
     // Version 36 wrote belt purchases under another name, and they still load.
     let mut v36 = buy.clone();
@@ -1179,7 +1179,7 @@ fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
     let recording = recording.unwrap().path();
     assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
     let text = std::fs::read_to_string(&recording).unwrap();
-    let old = text.replacen(r#""version":52"#, r#""version":51"#, 1);
+    let old = text.replacen(r#""version":54"#, r#""version":51"#, 1);
     assert_ne!(old, text);
     std::fs::write(&recording, old).unwrap();
     assert!(replay_file(&recording).is_err());
@@ -1917,6 +1917,7 @@ fn disclosure_controls_and_reload_match_the_simulation() {
                 .remove("fieldcraft");
             std::fs::write(&path, old.to_string()).unwrap();
             let mut legacy = original.clone();
+            legacy.preserve_pre_helmets();
             legacy
                 .debrief_with(&report, sim::results::Disclosure::Selective)
                 .unwrap();
@@ -2825,6 +2826,7 @@ fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
         .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
     expected.preserve_pre_contract_days(days as u64);
+    expected.preserve_pre_helmets();
     expected.preserve_escape_from(days as u64 + 3);
     for _ in 0..days {
         expected.wait().unwrap();
@@ -2908,6 +2910,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
     )
     .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
+    expected.preserve_pre_helmets();
     expected.wait().unwrap();
     for _ in 0..2 {
         let mut game = app();
@@ -2928,7 +2931,9 @@ fn the_first_campaign_slot_opens_the_documented_campaign() {
     std::fs::write(&path, include_str!("fixtures/first-campaign.json")).unwrap();
     let mut game = app();
     megacity_tactics::saves::install_seeded(&mut game, path, false, 99).unwrap();
-    assert_eq!(city(&game).campaign, sim::city::Campaign::prototype().0);
+    let mut expected = sim::city::Campaign::prototype().0;
+    expected.preserve_pre_helmets();
+    assert_eq!(city(&game).campaign, expected);
 }
 
 #[test]
@@ -3153,6 +3158,7 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
         KeyCode::KeyE,
         KeyCode::ArrowDown,
         KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
         KeyCode::Enter,
         KeyCode::ArrowRight,
         KeyCode::Enter,
@@ -3191,6 +3197,7 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
     for key in [
         KeyCode::Escape,
         KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
         KeyCode::ArrowDown,
         KeyCode::ArrowDown,
         KeyCode::Enter,
