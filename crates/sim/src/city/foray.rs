@@ -141,7 +141,11 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.door_clear()?;
         self.cells_ready()?;
+        if site == Building::Office {
+            return Err(CityError::UnknownDistrict);
+        }
         let district = site.district();
         let owner = self.owner_of(site).ok_or(CityError::UnknownDistrict)?;
         if self.closed.contains_key(&district) {
@@ -287,5 +291,29 @@ mod tests {
         assert!(plan.context.stance.raid().unwrap().justified);
         let left: Vec<_> = c.statements().iter().map(|s| s.id).collect();
         assert_eq!(left, [horror]);
+    }
+
+    #[test]
+    fn nobody_goes_raiding_while_raiders_are_at_the_office() {
+        let (mut c, _) = Campaign::prototype();
+        let mut sites = Building::all().filter(|&b| c.can_raid(b, Goal::Evidence).is_ok());
+        let site = sites.next().unwrap();
+        assert_eq!(
+            c.can_raid(Building::Office, Goal::Evidence),
+            Err(CityError::UnknownDistrict)
+        );
+        c.raids.coming = Some(Raiders {
+            target: Target::Captive(CaptiveId(1)),
+            crew: crate::crews::Crew::Tallymen,
+            client: PAX,
+            arrives: c.day(),
+        });
+        let before = c.clone();
+        let ids = [1, 2, 3, 4].map(SoldierId);
+        assert_eq!(
+            c.raid(site, Goal::Evidence, &ids),
+            Err(CityError::RaidersAtDoor)
+        );
+        assert_eq!(c, before);
     }
 }

@@ -180,6 +180,11 @@ impl Layout {
                     self.button(p, Action::LetGo(employee.id), "Let go");
                 });
             }
+            if !c.fallen_staff().is_empty() {
+                let names = c.fallen_staff().iter().map(|e| full_name(c, e.id));
+                let names = names.collect::<Vec<_>>().join(", ");
+                p.spawn(self.label(format!("Killed in the office: {names}"), 14., SEAL, true));
+            }
             rule(p);
             let next = days_text(c.next_offers());
             let heading = format!("APPLICANTS    ·    Others apply in {next}");
@@ -238,7 +243,15 @@ impl Layout {
                     bio.career.occupation
                 );
                 p.spawn(self.label(title, 16., INK, true));
-                p.spawn(self.label(work(employee.profession), 14., INK, false));
+                match c.staff_rest(employee.id) {
+                    Some(days) => {
+                        let away = format!("Wounded in the raid. Back in {}", days_text(days));
+                        p.spawn(self.label(away, 14., SEAL, true));
+                    }
+                    None => {
+                        p.spawn(self.label(work(employee.profession), 14., INK, false));
+                    }
+                }
                 if !self.small {
                     let quote = format!("“{}”", bio.career.motive);
                     p.spawn(self.label(quote, 13., GREEN, false));

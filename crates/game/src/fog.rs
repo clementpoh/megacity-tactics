@@ -154,6 +154,15 @@ impl FogMemory {
         if self.generation.is_some_and(|old| old != sim.generation()) {
             *self = Self::default();
         }
+        // The squad knows its own office before the raid begins.
+        if self.generation != Some(sim.generation())
+            && let Some(battle) = sim.start().battle().filter(|b| b.raid().is_some())
+        {
+            let grid = sim.start().grid();
+            for (cell, _) in grid.iter() {
+                self.remember(grid, battle, cell);
+            }
+        }
         self.generation = Some(sim.generation());
         if self.revision.replace(sim.version()) == Some(sim.version()) {
             return;

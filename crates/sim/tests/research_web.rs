@@ -69,6 +69,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
         teams: Vec::new(),
+        raid: None,
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,

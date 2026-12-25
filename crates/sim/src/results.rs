@@ -182,6 +182,8 @@ fn assistance(state: &SimState) -> Vec<Assistance> {
 pub struct MissionReport {
     pub field: Option<crate::battle::withdrawal::FieldReport>,
     pub soldiers: Vec<crate::soldiers::Service>,
+    /// How a raid on the office went. `None` for every other mission.
+    pub raid: Option<crate::office::Aftermath>,
     pub assistance: Vec<Assistance>,
     /// Gear lost and brought home (ADR 0024). `None` for a mission from before that rule.
     pub gear: Option<crate::battle::GearReport>,
@@ -351,6 +353,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .unwrap_or(0);
     let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
+        raid: crate::office::aftermath(state),
         teams,
         protection: state
             .battle()

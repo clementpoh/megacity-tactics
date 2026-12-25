@@ -176,7 +176,7 @@ impl Cursor {
             .map_or_else(String::new, |s| format!("\n{s}"));
         aim.text = Some(format!(
             "{}   ·   {}, {}   ·   {name}{extra}",
-            super::super::floor_label(sim.location(), Some(at.z)),
+            super::super::floor_label(sim, Some(at.z)),
             at.x,
             at.y
         ));

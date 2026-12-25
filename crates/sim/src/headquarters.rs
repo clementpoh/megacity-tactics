@@ -82,6 +82,9 @@ fn dig_cost(depth: u8) -> (i32, u64) {
     }
 }
 
+/// Days to repair a room that raiders wrecked.
+pub const REPAIR_DAYS: u64 = 1;
+
 /// One job for the office's single crew.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
@@ -118,11 +121,15 @@ pub enum RoomStatus {
     Available,
     Restoring(u64),
     Open,
+    /// Closed by raiders until it is repaired.
+    Wrecked,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Headquarters {
     open: BTreeSet<Room>,
+    /// Restored rooms that raiders wrecked.
+    wrecked: BTreeSet<Room>,
     work: Option<(Order, u64)>,
     /// Levels dug below the house.
     depth: u8,
@@ -132,7 +139,7 @@ pub struct Headquarters {
 
 impl Headquarters {
     pub fn status(&self, room: Room, day: u64) -> RoomStatus {
-        if self.open.contains(&room) {
+        if self.works(room) {
             return RoomStatus::Open;
         }
         if let Some((Order::Restore(target), end)) = self.work
@@ -140,12 +147,34 @@ impl Headquarters {
         {
             return RoomStatus::Restoring(end.saturating_sub(day));
         }
+        if self.wrecked(room) {
+            return RoomStatus::Wrecked;
+        }
         if let Some(required) = room.requires()
             && !self.open.contains(&required)
         {
             return RoomStatus::Sealed(required);
         }
         RoomStatus::Available
+    }
+    /// Whether a house room is restored and in use.
+    fn works(&self, room: Room) -> bool {
+        self.open.contains(&room) && !self.wrecked.contains(&room)
+    }
+    pub fn wrecked(&self, room: Room) -> bool {
+        self.wrecked.contains(&room)
+    }
+    pub(crate) fn wreck(&mut self, room: Room) {
+        if self.open.contains(&room) {
+            self.wrecked.insert(room);
+        }
+    }
+    /// Funding an order costs now. Repairing a wrecked room is half the price of restoring it.
+    pub fn price(&self, order: Order) -> i32 {
+        match order {
+            Order::Restore(room) if self.wrecked(room) => room.price() / 2,
+            _ => order.price(),
+        }
     }
     /// The house room being restored, if that is the crew's job.
     pub fn project(&self) -> Option<Room> {
@@ -166,7 +195,10 @@ impl Headquarters {
     }
     /// Days an order takes. The workshop cuts two-day jobs and longer by one.
     pub fn days(&self, order: Order) -> u64 {
-        if self.open.contains(&Room::Workshop) {
+        if matches!(order, Order::Restore(room) if self.wrecked(room)) {
+            return REPAIR_DAYS;
+        }
+        if self.works(Room::Workshop) {
             order.days().saturating_sub(1).max(1)
         } else {
             order.days()
@@ -207,14 +239,13 @@ impl Headquarters {
         if self.free_bay(depth).is_none() {
             return Vec::new();
         }
-        Room::ALL
-            .into_iter()
-            .filter(|r| self.open.contains(r))
-            .collect()
+        Room::ALL.into_iter().filter(|&r| self.works(r)).collect()
     }
-    /// Open rooms of a kind: the house room plus finished bays.
+    /// Open rooms of a kind: the house room plus finished bays. Wrecked cells still hold
+    /// whoever is in them.
     pub fn count(&self, room: Room) -> u32 {
-        let house = u32::from(self.open.contains(&room));
+        let house =
+            u32::from(self.works(room) || (room == Room::Containment && self.open.contains(&room)));
         let bays = self.bays.values().filter(|r| **r == room).count();
         house.saturating_add(u32::try_from(bays).unwrap_or(u32::MAX))
     }
@@ -224,7 +255,10 @@ impl Headquarters {
             return false;
         }
         match order {
-            Order::Restore(room) => self.status(room, day) == RoomStatus::Available,
+            Order::Restore(room) => matches!(
+                self.status(room, day),
+                RoomStatus::Available | RoomStatus::Wrecked
+            ),
             Order::Dig(depth) => self.next_dig() == Some(Order::Dig(depth)),
             Order::Build { depth, bay, room } => {
                 self.free_bay(depth) == Some(bay) && self.buildable(depth).contains(&room)
@@ -242,6 +276,7 @@ impl Headquarters {
         match order {
             Order::Restore(room) => {
                 self.open.insert(room);
+                self.wrecked.remove(&room);
             }
             Order::Dig(depth) => self.depth = self.depth.max(depth),
             Order::Build { depth, bay, room } => {

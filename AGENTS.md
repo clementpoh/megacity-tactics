@@ -39,6 +39,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
 | `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
 | `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
+| `crates/sim/src/city/raids.rs` | Raids on the office in a campaign (ADR 0017): what brings them, the day's warning, defending or standing aside, and what the building and staff lose. |
 | `crates/sim/src/city/questioning.rs` | What a captive gives away alive (ADR 0027): statements against an employer, and the second finding of a creature's study. |
 | `crates/sim/src/city/foray.rs` | Raids the Bureau starts (ADR 0056): which buildings, for gear or evidence, what justifies one, and how long the owner stays on alert. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
@@ -46,6 +47,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |
 | `crates/sim/src/headquarters.rs` | Office restoration work orders (ADR 0033). |
 | `crates/sim/src/sites.rs`, `venues.rs`, `assembly.rs` | The city registry of properties, areas and sections (ADR 0033, 0034); the section maps built from plans and room kits (ADR 0032). |
+| `crates/sim/src/office.rs`, `battle/raid.rs` | The Bureau's own office as a map that follows the restored rooms, and the raid on it (ADR 0017): what the raiders want and who has it. `examples/raid_trial` plays it with the scripted defenders in `examples/support/defence.rs`. |
 | `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
 | `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |

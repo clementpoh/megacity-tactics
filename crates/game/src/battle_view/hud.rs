@@ -763,8 +763,13 @@ struct Layout<'a> {
     margin: f32,
 }
 
-pub(super) fn floor_label(location: Option<sim::sites::Location>, level: Option<u8>) -> String {
-    match (location, level) {
+pub(super) fn floor_label(sim: &BattleSim, level: Option<u8>) -> String {
+    if sim.battle().is_some_and(|b| b.raid().is_some())
+        && let Some(z) = level
+    {
+        return super::raid::floor(z);
+    }
+    match (sim.location(), level) {
         (Some(site), Some(z)) => site.floor_label(z),
         (Some(site), None) => site.floor_range(),
         (None, Some(0)) => "Ground".into(),
@@ -805,7 +810,7 @@ impl Layout<'_> {
         let level = match (self.orchard, self.state.level) {
             (true, Some(0)) => "Gallery".to_string(),
             (true, Some(1)) => "Concourse".to_string(),
-            _ => floor_label(sim.location(), self.state.level),
+            _ => floor_label(sim, self.state.level),
         };
         commands
             .spawn(panel(Node {
@@ -1018,12 +1023,7 @@ impl Layout<'_> {
             let detail = if let Some(carrier) = patient.carrier() {
                 format!("with {}", super::field_name(b, carrier))
             } else if patient.id() == SURVIVOR {
-                format!(
-                    "{} · {}, {}",
-                    floor_label(sim.location(), Some(at.z)),
-                    at.x,
-                    at.y
-                )
+                format!("{} · {}, {}", floor_label(sim, Some(at.z)), at.x, at.y)
             } else {
                 String::new()
             };
@@ -1220,6 +1220,16 @@ impl Layout<'_> {
                             true,
                         ));
                     }
+                }
+                if let Some((b, raid)) = sim.battle().and_then(|b| Some((b, b.raid()?))) {
+                    let [order, hint, left] = super::raid::orders(b, raid);
+                    p.spawn(f.label("RAID ON THE OFFICE", 14., GOLD, true));
+                    p.spawn(f.label(order, 15., WHITE, true));
+                    p.spawn(f.label(hint, 13., MUTED, false));
+                    p.spawn(f.label(left, 14., MINT, true));
+                    p.spawn(hint_row()).with_children(|p| {
+                        f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Show me");
+                    });
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
@@ -1991,6 +2001,12 @@ impl Layout<'_> {
                     .tile_left
                     .map(|left| (left - m - 6.).max(160.))
                     .filter(|&width| width < limit)
+                    // Left to size itself, the panel is only as tall as the text would be on
+                    // one line. Text that has to wrap needs a definite width.
+                    .or_else(|| {
+                        let longest = text.lines().map(|line| line.chars().count()).max();
+                        (longest.unwrap_or(0) as f32 * 16. * 0.6 > limit - 26.).then_some(limit)
+                    })
                     .map_or(Val::Auto, px);
                 commands
                     .spawn(plate(Node {

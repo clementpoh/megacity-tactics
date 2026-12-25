@@ -147,6 +147,9 @@ impl Objective {
         self.search.is_some_and(|s| !s.contact)
     }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
+        if let Some(raid) = battle.raid() {
+            return raid.markers();
+        }
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }

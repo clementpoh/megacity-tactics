@@ -43,7 +43,7 @@ Proposed by Claude, and not confirmed:
 
 ## Consequences
 
-- A raid is an ordinary mission with a different stance, so tactical recordings do not change. Campaign journals need version 48 to hold one.
+- A raid is an ordinary mission with a different stance, so tactical recordings do not change. Campaign journals need version 49 to hold one.
 - A raid's heat can bring an inquiry that closes a district with an open case in it. That case is lost.
 - A script cannot say whether a raid is fun or worth its price to a person. The haul and the standing loss need a human trial.
 - Guards stand and fight like any patrol. Buildings have no alarms or locked strongrooms of their own yet.

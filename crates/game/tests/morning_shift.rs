@@ -1002,7 +1002,7 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
     ));
     let mut invalid: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(invalid["version"], 48);
+    assert_eq!(invalid["version"], 49);
     invalid["version"] = 26.into();
     let premature = dir.path().join("premature.json");
     std::fs::write(&premature, invalid.to_string()).unwrap();
@@ -1485,8 +1485,8 @@ fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     tap(&mut app, Enter);
     app.update();
     assert_eq!(count(&mut app, "The Early Ward"), 1);
-    // Returning preserves the highlighted ward row. Next page is two rows below.
-    for key in [ArrowDown, ArrowDown, Enter] {
+    // Returning preserves the highlighted ward row. Next page is one row below.
+    for key in [ArrowDown, Enter] {
         tap(&mut app, key);
     }
     app.update();

@@ -92,6 +92,11 @@ pub(super) fn describe(
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
                     aim.crew = Some(crew);
+                    if b.walking_out(u.id()) {
+                        facts.push("Walking out".into());
+                    } else if b.guard_post(u.id()).is_some() {
+                        facts.push("Holds their ground".into());
+                    }
                 }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {
