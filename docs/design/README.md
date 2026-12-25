@@ -28,6 +28,7 @@ New to the project? Start with the [one-page introduction](introduction.md), whi
 | What do friends and allies give us? | [Friends and allies](alliances.md) (friendly part playable) | [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) |
 | What else could we buy? | [More gear to buy](gear-range.md) (first nine playable) | [Equipment](equipment.md#makers-and-sellers) |
 | What if they come to our office? | [Raids on the headquarters](headquarters-raid.md) | [Staff and outposts](campaign.md#staff-and-outposts) |
+| Should agents wear helmets? | [Helmets](helmets.md) (proposed) | [Equipment](equipment.md#in-the-fight) |
 | Who gets help first? | [Pax Mutual and tiered policing](policing.md) | [Glasshouse evacuation](policing.md#the-glasshouse-evacuation) · [Independent field teams](factions.md#independent-field-teams) |
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |
