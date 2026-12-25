@@ -96,6 +96,7 @@ impl Battle {
             {
                 Ok(())
             }
+            _ if self.one_handed(id, command) => Ok(()),
             _ => Err(BattleError::HandsFull),
         }
     }
@@ -186,6 +187,7 @@ impl Battle {
         if self.crowd.passenger(unit).is_some() {
             let previous = self.crowd.evacuated().len();
             self.crowd.unload(unit, at, true);
+            self.practise(unit, Knack::Bearer);
             if self.extraction_enabled() {
                 self.credit_evacuations(previous);
             }

@@ -41,6 +41,18 @@ pub(super) fn install(
         );
     }
     let wisp = meshes.add(m.mesh());
+
+    let mut m = Batch::enamel();
+    m.beam(v(0., -0.021, 0.), up(0.103), 0.019, GOLD);
+    round(&mut m, Vec3::Z * 0.013, 0.023, RED);
+    let needle = meshes.add(m.mesh());
+    // The glass is opaque. Trace the front arc so the highlights
+    // follow the glass without dragging its reflections upwards.
+    let mut m = Batch::enamel();
+    round(&mut m, Vec3::ZERO, 0.021, IVORY.tint(0xc2ffff));
+    round(&mut m, v(-0.009, 0.009, 0.003), 0.009, IVORY.tint(0xffffff));
+    let bubble = meshes.add(m.mesh());
+
     for &(space, parent) in fittings {
         match space {
             Space::Dispatch => {
@@ -54,19 +66,9 @@ pub(super) fn install(
                 }
             }
             Space::Project(Room::Containment) => {
-                let mut m = Batch::enamel();
-                m.beam(v(0., -0.021, 0.), up(0.103), 0.019, GOLD);
-                round(&mut m, Vec3::Z * 0.013, 0.023, RED);
-                let needle = meshes.add(m.mesh());
                 for i in -1..=1 {
                     spawn(parent, Movement::Needle(i), needle.clone(), &enamel);
                 }
-                // The glass is opaque. Trace the front arc so the highlights
-                // follow the glass without dragging its reflections upwards.
-                let mut m = Batch::enamel();
-                round(&mut m, Vec3::ZERO, 0.021, IVORY.tint(0xc2ffff));
-                round(&mut m, v(-0.009, 0.009, 0.003), 0.009, IVORY.tint(0xffffff));
-                let bubble = meshes.add(m.mesh());
                 for side in [-1., 1.] {
                     for stream in [-0.34, 0.04, 0.28] {
                         for phase in [0., 0.16, 0.53, 0.79] {
@@ -136,14 +138,17 @@ impl Movement {
 pub(in crate::city) fn animate(
     time: Res<Time>,
     selection: Res<Selection>,
-    mut moving: Query<(&Movement, &mut Transform)>,
+    groups: Query<&Visibility>,
+    mut moving: Query<(&Movement, &ChildOf, &mut Transform)>,
 ) {
     if selection.screen != Screen::Office {
         return;
     }
     let t = time.elapsed_secs();
-    for (&action, mut transform) in &mut moving {
-        *transform = action.pose(t);
+    for (&action, parent, mut transform) in &mut moving {
+        if !matches!(groups.get(parent.parent()), Ok(Visibility::Hidden)) {
+            *transform = action.pose(t);
+        }
     }
 }
 
@@ -164,7 +169,7 @@ mod tests {
             Handle::default(),
         );
         world.flush();
-        let mut seen = [false; 4];
+        let mut seen = [[false; 4]; 2];
         for (&motion, parent) in world.query::<(&Movement, &ChildOf)>().iter(&world) {
             let room = world.entity(parent.parent());
             let layer = room.get::<Layer>();
@@ -175,11 +180,20 @@ mod tests {
                     0
                 }
                 Movement::Steam(_) => {
-                    assert!(matches!(layer, Some(Layer::Open(Room::Workshop))));
+                    assert!(matches!(
+                        layer,
+                        Some(Layer::Open(Room::Workshop) | Layer::Bay(_, _, Some(Room::Workshop)))
+                    ));
                     1
                 }
                 Movement::Bubble { .. } | Movement::Needle(_) => {
-                    assert!(matches!(layer, Some(Layer::Open(Room::Containment))));
+                    assert!(matches!(
+                        layer,
+                        Some(
+                            Layer::Open(Room::Containment)
+                                | Layer::Bay(_, _, Some(Room::Containment))
+                        )
+                    ));
                     if matches!(motion, Movement::Needle(_)) {
                         2
                     } else {
@@ -188,8 +202,9 @@ mod tests {
                 }
             };
             assert_ne!(motion.pose(0.), motion.pose(0.45));
-            seen[index] = true;
+            let underground = matches!(layer, Some(Layer::Bay(..)));
+            seen[usize::from(underground)][index] = true;
         }
-        assert_eq!(seen, [true; 4]);
+        assert_eq!(seen, [[true; 4], [false, true, true, true]]);
     }
 }

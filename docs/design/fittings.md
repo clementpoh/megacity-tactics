@@ -214,7 +214,21 @@ cargo run --example calyx_landmarks_check -- /tmp/factory-film 1440 810 factory-
 ffmpeg -framerate 30 -i /tmp/factory-film/%04d.png -frames:v 330 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/factory.mp4
 ```
 
-The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) keeps fog and the HUD on for deployment, a half turn and Page Up. Compare frames 0000–0002 in the assembly hall with 0010–0012 in the loading bay. The [staged views](../../crates/game/examples/calyx_landmarks_check/factory.rs) cover the four levels, ground floor, outer belts, lift and parcel. The last frame breaks only the display copy of the table. The 11-second film ends on the matching stamps.
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) keeps fog and the HUD on for deployment, a half turn and Page Up. Compare frames 0000–0002 in the assembly hall with 0010–0012 in the loading bay. The [staged views](../../crates/game/examples/calyx_landmarks_check/works.rs) cover the four levels, ground floor, outer belts, lift and parcel. The last frame breaks only the display copy of the table. The 11-second film ends on the matching stamps.
+
+### North Intake visual study
+
+The [Conservancy paintings](../../art/concepts/waterworks/README.md) pair the reservoir on F24–30 with the treatment works on F47–52. In each area the lift opens onto the east filtration gallery or the valve hall. The [two counters](../../crates/game/src/city/fittings/waterworks.rs) occupy the same reception tile in their respective wings. Both keep the existing inspection lines.
+
+At the reservoir the dial hand trembles just above the red zero and stops moving in fog memory. A family name is scratched beside the mark. Ivory ticks on the navy aisle repeat the scale beneath the arches. At the treatment works, follow a drain between two copper strips. Four bottles have the same label. Beyond the channels, a copper pipe joins each group of three filters. Turning the camera cuts away the near arches and tanks. Low troughs and tank bases remain visible.
+
+Run the [live tour](../../crates/game/examples/calyx_landmarks_check.rs) with the HUD and normal fog. Compare deployment, the reverse view and Page Up in each set. Frames 0000–0002 and 0010–0012 show the reservoir. Frames 0020–0022 and 0030–0032 show treatment. The [fixed cameras](../../crates/game/examples/calyx_landmarks_check/works.rs) show the full section, entry floor, two gallery angles, lift and counter before and after damage to the display copy. Append `-line` to either fixed mode for an 11-second tracking shot at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/intake 1440 810 waterworks-live
+cargo run --example calyx_landmarks_check -- /tmp/reservoir 1440 810 reservoir
+cargo run --example calyx_landmarks_check -- /tmp/treatment 1440 810 treatment
+```
 
 ## Pools and channels
 
@@ -268,6 +282,8 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Baking | 0.7640 | 0.5925 | Timber |
 | Cloth | 0.9825 | 0.5925 | Timber |
 | Kitchen | 0.9005 | 0.5925 | Timber |
+| WaterGauge | 0.7500 | 0.6740 | Metal |
+| SampleRack | 0.9650 | 0.5330 | Glass |
 | Dial | 0.7310 | 0.6685 | Chips |
 | Orrery | 0.9995 | 0.6685 | Chips |
 | Bonds | 0.8675 | 0.5925 | Chips |

@@ -1,8 +1,8 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
-use crate::equipment::{Armour, Belt, Item, MainWeapon, Secondary};
+use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
 use crate::grid::FactionId;
 use crate::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
-use crate::sites::{CAISSON, PAX, RESERVE};
+use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE};
 
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 pub const PRICE: i32 = 15;
@@ -12,6 +12,8 @@ pub const CHARGE_PRICE: i32 = 30;
 pub const CELL_PRICE: i32 = 30;
 /// Funds for one more field stim, which comes back after use.
 pub const STIM_PRICE: i32 = 30;
+/// Funds for one more backpack. Its uses come back for each mission.
+pub const PACK_PRICE: i32 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
@@ -20,6 +22,7 @@ pub enum Maker {
     Caisson,
     Conservancy,
     Amarant,
+    Panorama,
     /// The Bureau's own workshop, which sells to nobody.
     Bureau,
 }
@@ -32,6 +35,7 @@ impl Maker {
             Self::Caisson => "Caisson Syndicate",
             Self::Conservancy => "Watershed Conservancy",
             Self::Amarant => "House Amarant",
+            Self::Panorama => "Panorama",
             Self::Bureau => "Bureau workshop",
         }
     }
@@ -44,6 +48,7 @@ impl Maker {
             Self::Caisson => "Caisson",
             Self::Conservancy => "Conservancy",
             Self::Amarant => "Amarant",
+            Self::Panorama => "Panorama",
             Self::Bureau => "Bureau",
         }
     }
@@ -57,6 +62,7 @@ impl Maker {
             Self::Caisson => Some(CAISSON),
             Self::Conservancy => Some(WATER_MONOPOLY),
             Self::Amarant => Some(BIOTECH_HOUSE),
+            Self::Panorama => Some(PANORAMA),
             Self::Bureau => None,
         }
     }
@@ -70,13 +76,16 @@ pub fn maker(item: Item) -> Option<Maker> {
         | Item::Armour(Armour::Vest) => Maker::Greaves,
         Item::Main(MainWeapon::CellCarbine)
         | Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton) => Maker::Pax,
-        Item::Belt(_, Belt::FieldStim) => Maker::Amarant,
+        Item::Belt(_, Belt::FieldStim) | Item::Backpack(Backpack::MedicalPack) => Maker::Amarant,
+        Item::Backpack(Backpack::Jammer) => Maker::Panorama,
         Item::Secondary(Secondary::Knife)
         | Item::Armour(Armour::Plate)
         | Item::Belt(_, Belt::BreachingCharge) => Maker::Caisson,
         Item::Armour(Armour::Composite | Armour::SealedSuit | Armour::BulwarkPlate)
         | Item::Belt(_, Belt::SteamCanister) => Maker::Bureau,
-        Item::Armour(Armour::None) | Item::Belt(_, Belt::None) => return None,
+        Item::Armour(Armour::None) | Item::Belt(_, Belt::None) | Item::Backpack(Backpack::None) => {
+            return None;
+        }
     })
 }
 
@@ -96,6 +105,7 @@ pub fn price(item: Item) -> Option<i32> {
     let price = match item {
         Item::Belt(_, Belt::FieldStim) => STIM_PRICE,
         Item::Belt(..) => CHARGE_PRICE,
+        Item::Backpack(_) => PACK_PRICE,
         Item::Main(MainWeapon::CellCarbine) => CELL_PRICE,
         _ => PRICE,
     };

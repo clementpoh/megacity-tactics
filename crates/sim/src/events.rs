@@ -70,6 +70,18 @@ pub enum Event {
         unit: UnitId,
         target: UnitId,
     },
+    /// A field medical pack gave `target` back `hp` hit points.
+    Healed {
+        unit: UnitId,
+        target: UnitId,
+        hp: u16,
+    },
+    /// The same for the civilian at `at`.
+    HealedCivilian {
+        unit: UnitId,
+        at: GridPos,
+        hp: u16,
+    },
     /// A non-lethal hit put an enemy out, or kept it out for longer.
     KnockedOut {
         unit: UnitId,
@@ -89,6 +101,25 @@ pub enum Event {
     CivilianRestrained {
         unit: UnitId,
         at: GridPos,
+    },
+    /// An enemy struck the water main at `at`, and it may have burst.
+    Sabotage {
+        unit: UnitId,
+        at: GridPos,
+        burst: bool,
+    },
+    /// An enemy took hold of a member of the public and means to leave with them.
+    TookHold {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Whoever held the civilian at `at` can hold them no longer.
+    Freed {
+        at: GridPos,
+    },
+    /// An enemy left the map with the person they held.
+    TakenAway {
+        unit: UnitId,
     },
     /// A unit stepped to `to`.
     Moved {

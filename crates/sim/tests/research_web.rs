@@ -13,7 +13,8 @@ use sim::{
     city::*,
     civilians::{Affiliation, Civilian, CivilianId, Nature},
     equipment::{
-        Armour, BULWARK_POINTS, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch, Secondary,
+        Armour, BULWARK_POINTS, Backpack, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch,
+        Secondary,
     },
     events::{Event, apply_with_events_decided},
     fog::Facing,
@@ -23,7 +24,7 @@ use sim::{
     },
     headquarters::Room,
     heat::DistrictId,
-    makers::{self, CELL_PRICE, CHARGE_PRICE, Maker, PRICE, STIM_PRICE},
+    makers::{self, CELL_PRICE, CHARGE_PRICE, Maker, PACK_PRICE, PRICE, STIM_PRICE},
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
     replay::{Command as Step, SimState, apply, replay, state_hash},
@@ -64,6 +65,7 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
             .collect(),
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::new(),
+        sabotage: BTreeMap::new(),
         public_witnesses: 0,
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
@@ -74,11 +76,13 @@ fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> Miss
         injury_cost: 0,
         civilians_hurt: 0,
         civilians_dead: 0,
+        civilians_taken: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
             from_outcome: 0,
             from_deaths: 0,
+            from_missing: 0,
             from_collateral: 0,
         },
         scrutiny: 0,
@@ -223,8 +227,7 @@ fn a_finished_pattern_ends_the_shortage() {
 #[test]
 fn every_item_has_a_maker_and_a_patrol_suit_has_its_own() {
     for item in Item::all() {
-        let bare = matches!(item, Item::Armour(Armour::None) | Item::Belt(_, Belt::None));
-        assert_eq!(makers::maker(item).is_none(), bare, "{item:?}");
+        assert_eq!(makers::maker(item).is_none(), item.is_empty(), "{item:?}");
         // What the Bureau has to invent, it makes itself, and it cooks its own steam.
         let own = makers::maker(item) == Some(Maker::Bureau);
         let steam = matches!(item, Item::Belt(_, Belt::SteamCanister));
@@ -271,6 +274,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
             Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
             Item::Belt(_, Belt::FieldStim) => Ok(STIM_PRICE),
             Item::Main(MainWeapon::CellCarbine) => Ok(CELL_PRICE),
+            Item::Backpack(pack) if pack != Backpack::None => Ok(PACK_PRICE),
             _ if SOLD.contains(&item) => Ok(PRICE),
             _ => Err(CityError::NotForSale),
         };

@@ -89,6 +89,16 @@ impl Crew {
         self == Self::QuietHours
     }
 
+    /// Collectors take someone who owes, or someone their debtor will pay for.
+    pub fn takes_people(self) -> bool {
+        self == Self::Tallymen
+    }
+
+    /// Water thieves open the pipes wherever they work.
+    pub fn breaks_mains(self) -> bool {
+        self == Self::Sumpers
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
     pub fn hired(client: FactionId, host: FactionId, day: u64, seed: u64) -> Option<Self> {
         let free = Self::ALL

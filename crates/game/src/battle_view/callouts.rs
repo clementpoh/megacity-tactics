@@ -103,9 +103,19 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Bleeding { unit } => (Over::Unit(unit), "Bleeding out", Tone::Harm, Out),
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
         Event::WalkedOut { unit } => (Over::Unit(unit), "Walked out", Tone::Plain, Gone),
+        Event::Sabotage {
+            at, burst: false, ..
+        } => (Over::Cell(at), "Breaking in", Tone::Hazard, Note),
+        // The map says "Main burst".
+        Event::Sabotage { .. } => return None,
+        Event::TookHold { unit, .. } => (Over::Unit(unit), "Took hold", Tone::Harm, Note),
+        Event::Freed { at } => (Over::Cell(at), "Freed", Tone::Help, Note),
+        Event::TakenAway { unit } => (Over::Unit(unit), "Taken away", Tone::Harm, Gone),
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
         Event::Revived { target, .. } => (Over::Unit(target), "Back up", Tone::Help, Out),
+        Event::Healed { target, .. } => (Over::Unit(target), "Treated", Tone::Help, Note),
+        Event::HealedCivilian { at, .. } => (Over::Cell(at), "Treated", Tone::Help, Note),
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
         Event::Prize { custody, .. } => match custody {
@@ -623,7 +633,7 @@ mod tests {
         let forecast = |sim: &BattleSim, memory: &crate::fog::FogMemory| {
             let mut text = String::new();
             let mut overlay = targeting::Overlay::default();
-            targeting::charge(&mut overlay, sim, memory, wall, &mut text);
+            targeting::charge(&mut overlay, sim, memory, wall, false, &mut text);
             text
         };
         // Nothing is said about floors nobody has looked at.

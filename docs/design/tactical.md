@@ -104,7 +104,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - Hold R and click a neighbour to shove for 2 AP. A movable unit resists with the normal melee roll. A heavy body or heavy armour cancels one tile of knockback, so a shove against either is unavailable and costs nothing. An agent with [Muscle grafts](research.md#muscle-grafts) can still move them one tile. The two sources never stack. Silt, 2×2 bodies and anyone who is down cannot be shoved at all. This also applies to blasts and Vatborn punches. Fall height is unaffected. Movable cover always moves if the destination is legal. A missed shove spends AP. A harmless push costs no scrutiny. Injuring the civilian being shoved counts as deliberate harm, worth 2 scrutiny and 20 base cover-up cost, doubled for press. Blasts with radius at least two push survivors farthest first. Forced movement leaves facing unchanged and can trigger Guard.
 - A collision deals 2 damage to each side. A rail has 4 HP and gives no cover. Right-click a nearby rail to strike it, or Shift-click the edge to shoot it. A cargo mount can release from its control or from damage.
 - Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. Zero effective storeys is safe. One costs 2 HP and leaves the survivor prone. Two cost 6 HP and three or more cost 12 HP. Both knock survivors down. Landings seek a free cell if the impact tile remains occupied.
-- **Prone** costs 1 AP to stand. A unit stands automatically as soon as it can pay on its own turn. **Knockdown** costs the turn instead. Neither stacks with the other. A unit that falls on its own turn can lose its remaining actions immediately. Breakfall, recovery Knacks and voluntary prone actions remain proposals.
+- **Prone** costs 1 AP to stand. A unit stands automatically as soon as it can pay on its own turn. **Knockdown** costs the turn instead. Neither stacks with the other. A unit that falls on its own turn can lose its remaining actions immediately. An agent with [Breakfall](knacks.md#fieldwork) takes each one step lighter, and one with Bouncer leaves an enemy they shove prone. Voluntary prone actions remain a proposal.
 
 See the [placement and mission audit](playtests/terrain-audit.md#where-actions-change-a-route) for how the site chooses controls, and the [inspection guide](interface/tactical-ux.md#tooltips) for preview colours.
 
@@ -153,7 +153,7 @@ A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become
 
 ### Scrutiny and the press
 
-Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. So does a crowd running away: every 2 civilians who flee off the map add 1, while people the squad evacuates add nothing. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-daymark).
+Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. So does a crowd running away: every 2 civilians who flee off the map add 1, while people the squad evacuates add nothing. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. A [jammer](equipment.md#what-you-can-play) keeps a crew within 4 tiles of its wearer from filming. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-daymark).
 
 ### Collateral
 
@@ -176,6 +176,7 @@ Click a visible bleeding civilian within melee reach or choose **Stabilise** in 
 | Injury | 1 | 10 | 0 |
 | Deliberate injury from a shove or a baton | 2 | 20 | 0 |
 | Death | 3 | 40 | −1 |
+| Taken away by [the Tallymen](armed-groups.md#tallymen) | 0 | 0 | −1 |
 
 Death replaces any earlier injury charge. Press double scrutiny and suppression. The final band multiplies the bill. Previous sightings still count, and harm survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
 

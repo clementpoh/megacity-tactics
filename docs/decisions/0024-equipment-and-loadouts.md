@@ -195,3 +195,26 @@ Two items from this record's lists are built, because the [Stoker's and Vatborn'
 - **The field stim is a belt item with the usual rules:** one use, and it comes back free. [ADR 0027](0027-unconscious-bleeding-out-and-captives.md#field-stims-2026-12-24) says what it does to a downed agent.
 
 Not built: recharging, reloading, spare cells and the Wellspring throttling them.
+
+## Implementation note (2026-12-25): backpacks
+
+Clement chose the field medical pack and the jammer as the first two backpacks on 2026-12-25, from a proposal that gave their makers, numbers and stock. Section 1's "each backpack item gets its own rule when built" is answered here for these two.
+
+**The medical pack** (House Amarant) heals someone on an adjacent tile by `HEAL_HP` (4) for `HEAL_AP` (2), `PACK_USES` (2) times a mission.
+
+- **It works on agents and civilians who are standing.** It does not wake or stabilise anyone, so first aid, the field stim and a medic's knack ([ADR 0027](0027-unconscious-bleeding-out-and-captives.md)) keep their jobs.
+- **It heals up to what the patient started the mission with,** Toughness included, and never the wearer.
+
+**The jammer** (Panorama) stops press cameras within `JAM_RADIUS` (4) tiles on its own level, for as long as its wearer is standing.
+
+- **It stops the crew becoming witnesses** ([ADR 0012](0012-scrutiny.md)). A crew films creatures, and that is the only thing its footage does today, so this is the whole effect. One that films nothing now can still film later.
+- **It hides nothing from anyone else,** and it does not keep the press away.
+
+Claude's choices, open to review:
+
+- **A treated civilian still counts as injured,** in scrutiny and in the bill for covering it up. Otherwise a pack would erase harm the squad did. The code already kept the injuries of people who later turned.
+- **Both cost `PACK_PRICE` (30),** like the other gear whose uses come back.
+- **Neither slows the wearer.** Section 1's heavy backpacks have no example yet.
+- **Panorama can now pay for a finding in gear** ([ADR 0016](0016-research-structure.md)), because it makes something the Bureau can run out of.
+
+**Not built:** the jetpack, cell pack, ammo pack and cordon kit, drones for the jammer to hide from, and the research that would let the Bureau make its own of either.

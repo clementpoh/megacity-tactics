@@ -19,7 +19,10 @@ impl FromWorld for KnackIcons {
 }
 
 fn path(k: Knack) -> String {
-    format!("knacks/{}.png", k.name().to_ascii_lowercase())
+    format!(
+        "knacks/{}.png",
+        k.name().to_ascii_lowercase().replace(' ', "-")
+    )
 }
 
 impl KnackIcons {

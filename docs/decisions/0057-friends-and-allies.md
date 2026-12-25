@@ -1,0 +1,45 @@
+# 0057: Friends and allies
+
+- Status: accepted 2026-12-25. Not built
+- Date: 2026-12-25
+
+Numbers in this record are tunable placeholders. Changing one needs no new ADR.
+
+## Context
+
+Clement asked on 2026-12-25 what happens when a faction is friendly or allied. The game has no allied level. Friendly (+6) brings guaranteed invitations, a lower price for damage and better odds that shared research stays private. Everything else, such as buying gear and leasing rooms, only needs a faction not to be hostile. Bad relationships cost a lot and good ones earn little.
+
+Standing also comes quickly and has no limit. In 80 scripted campaigns, squads that answered cases reached +12 with somebody by about day 6, and had 3.5 to 5.5 factions at +12 or more after 25 days ([figures](../design/alliances.md#how-fast-standing-grows-today)).
+
+## Decision
+
+The outline, agreed by Clement on 2026-12-25:
+
+- **Friends reward the Bureau:** discounts, good offers on their technology and an occasional tip-off.
+- **Allied is a new level above friendly.** The discounts are greater, "super secret tech is available", and each faction has one favour that only it can give.
+- **An alliance has a price.** Rivals cool, allies ask for favours back and refusing costs standing, so nobody can befriend all nine.
+
+The details, drafted by Claude and agreed by Clement later that day:
+
+- **An alliance is an agreement, not a number.** At +12 the faction asks for one thing, and doing it seals the alliance.
+- **A rival of an ally stays at +5 or below.** This one rule makes rivals cool, stops the Bureau allying with both sides of a feud, and limits it to five allies.
+- **One favour, then one request.** Calling in a favour creates one request, and the next favour waits until it is settled.
+- **Licences lapse, research lasts.** A friend's licence is cheap and instant but ends below 0 standing. An ally's is free and permanent.
+- **Secret technology is on loan.** One piece from each ally, which can't be copied, traded or licensed, and goes back if the alliance ends.
+- **Standing stops at +20 and -20.**
+- The offers, favours, secrets, requests and prices in [Friends and allies](../design/alliances.md).
+
+## Options considered
+
+- **Allied at +12 automatically.** It is simpler, but most active campaigns would have several allies within a month without choosing any.
+- **A higher number, such as +25.** This only delays the same result: active squads had 2.5 to 3.5 factions there after 25 days. It also rewards repeating jobs for one host.
+- **A fixed limit of two allies.** It is easy to state, but nothing in the city explains it.
+- **Rivals lose a little standing every week.** Without a limit on standing the loss would not matter, and with one it would need constant upkeep.
+- **Secret technology as stronger guns and armour.** [ADR 0022](0022-enemy-gear-and-procurement.md) wants gear that does something new, not better numbers.
+
+## Consequences
+
+- Pax Mutual has three rivals, so it is the most expensive ally. Its offer has to be worth that.
+- An ending that wants two rivals on side has to accept friendly standing, not an alliance.
+- The +20 limit changes every campaign. Older saves must keep their own rule when they replay.
+- Scripts can check prices and pacing, but not whether a favour feels worth what it costs.

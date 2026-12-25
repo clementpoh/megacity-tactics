@@ -232,6 +232,9 @@ impl Battle {
         }
         self.deliver_passenger(unit, at);
         let passenger = self.agent_passenger(unit).map(Unit::id);
+        if passenger.is_some() {
+            self.practise(unit, Knack::Bearer);
+        }
         for id in [Some(unit), passenger].into_iter().flatten() {
             if self.objective.courier() == Some(id) {
                 self.objective.visit(id, at);
@@ -256,7 +259,11 @@ impl Battle {
         unit: UnitId,
     ) -> Result<(), BattleError> {
         if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
-            return self.walk_out(g, e, unit);
+            return if self.held_by(unit).is_some() {
+                self.take_away(g, e, unit)
+            } else {
+                self.walk_out(g, e, unit)
+            };
         }
         let (from, _) = self.terrain_actor(unit, 0)?;
         if !self.extraction_enabled() || self.trial.is_some() || !g.is_exit(from) {

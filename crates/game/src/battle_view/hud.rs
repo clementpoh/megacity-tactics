@@ -3,7 +3,7 @@
 use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
-    fled_line, squad_active, unit_status, unit_symbols,
+    fled_line, free_to_shoot, squad_active, unit_status, unit_symbols,
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
@@ -18,6 +18,7 @@ use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
+use sim::equipment::Backpack;
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
@@ -1618,6 +1619,9 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) = super::sabotage_line(sim.state()) {
+                    p.spawn(f.label(line, 13., GOLD, false));
+                }
                 if let Some(line) = super::harm_line(sim.state(), &report) {
                     p.spawn(f.label(line, 13., CORAL, true));
                 }
@@ -1722,6 +1726,17 @@ impl Layout<'_> {
                             let tint = if shots > 0 { WHITE } else { GOLD };
                             p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
                         }
+                        match unit.backpack() {
+                            Backpack::MedicalPack => {
+                                let uses = unit.pack_uses();
+                                let tint = if uses > 0 { WHITE } else { MUTED };
+                                p.spawn(f.label(format!("Medical pack {uses}"), 13., tint, true));
+                            }
+                            Backpack::Jammer => {
+                                p.spawn(f.label("Jammer", 13., WHITE, true));
+                            }
+                            Backpack::None => {}
+                        }
                         let load = if unit.grafted() { "" } else { " · 2× move" };
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
@@ -1748,7 +1763,7 @@ impl Layout<'_> {
                             true,
                         ));
                         let shoots = squad && unit.weapon().is_some();
-                        if shoots && !narrow && !battle.carrying(unit.id()) {
+                        if shoots && !narrow && free_to_shoot(battle, unit) {
                             p.spawn(f.label(
                                 super::targeting::mode_name(self.state.mode),
                                 13.,
@@ -1819,10 +1834,11 @@ impl Layout<'_> {
                     layout,
                 );
                 if squad && battle.outcome().is_none() {
-                    if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
+                    if active.is_some_and(|u| u.weapon().is_some() && free_to_shoot(battle, u)) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         let mode = sim::ranged::ShotMode::Standard;
-                        if active.is_some_and(|u| u.gun(mode).is_some()) {
+                        if active.is_some_and(|u| u.gun(mode).is_some() && !battle.carrying(u.id()))
+                        {
                             f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
                         }
                     }

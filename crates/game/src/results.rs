@@ -292,6 +292,17 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             format!("  {}: {}", names.name(*faction), value),
         ));
     }
+    if !report.sabotage.is_empty() {
+        lines.push(Detail::plain(
+            "  Broken by the other side, not charged to us",
+        ));
+    }
+    for (faction, value) in &report.sabotage {
+        lines.push(Detail::faction(
+            *faction,
+            format!("    {}: {value}", names.name(*faction)),
+        ));
+    }
     for (owner, amount) in report.claims() {
         lines.push(Detail::symbol(
             Symbol::Funds,
@@ -364,6 +375,12 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             report.civilians_hurt, report.civilians_dead, report.injury_cost
         )));
     }
+    if report.civilians_taken > 0 {
+        lines.push(Detail::plain(format!(
+            "  Missing {}  /  taken away by a gang",
+            report.civilians_taken
+        )));
+    }
     lines.push(Detail::plain(""));
     lines.push(Detail::symbol(
         Symbol::Scrutiny,
@@ -432,6 +449,12 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
         lines.push(Detail::plain(format!(
             "  Civilian deaths  {}",
             signed(s.from_deaths)
+        )));
+    }
+    if s.from_missing != 0 {
+        lines.push(Detail::plain(format!(
+            "  Civilians missing  {}",
+            signed(s.from_missing)
         )));
     }
     lines
@@ -744,6 +767,7 @@ mod tests {
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
+            sabotage: Default::default(),
             public_witnesses: 1,
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
@@ -754,11 +778,13 @@ mod tests {
             injury_cost: 0,
             civilians_hurt: 0,
             civilians_dead: 0,
+            civilians_taken: 0,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,
                 from_outcome: 10,
                 from_deaths: 0,
+                from_missing: 0,
                 from_collateral: -10,
             },
             scrutiny: 4,

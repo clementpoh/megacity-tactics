@@ -14,7 +14,9 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **Factory follow-up.** The original [factory](../fittings.md#factory-visual-study) already had a roller table beside the squad. Its flat load and narrow square bars were easy to miss in the striped floor. The smoother slate, blue lane and round rollers make the parcel easier to spot in both wings. Compare the lift with areas 04 and 05. At deployment the two stamps are too small to read.
 
-**Proposals.** Next compare the reservoir with the treatment works. Try a broad water gauge at the former and a bank of filters at the latter. The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
+**North Intake follow-up.** [Both wings of each site](../fittings.md#north-intake-visual-study) now have different counters. At deployment the round dial and four copper caps are visible even with movement previews covering much of the aisle. Turning towards the lift reveals the arches or the filter banks. The scratch and matching labels need the close camera.
+
+**Proposals.** The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
 
 ## Field notes
 
@@ -29,8 +31,8 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 | 06 · Banking hall | Black inlay distinguishes the bank from the concourse. | The dark counters still resemble an administrative office. |
 | 07 · Administrative floor | Dark paving and pale cabinets echo the bank. | Office partitions separate the work areas. |
 | 08 · Vaults | A dark strip leads past a stack of square cases. | The cases form a ring around the secure centre. |
-| 09 · Reservoir | A blue strip and pale consoles resemble the treatment works. | Look for the broad central pool. |
-| 10 · Treatment works | The small bottle rack is easy to miss beside the same blue strip. | Long narrow water channels replace the reservoir pool. |
+| 09 · Reservoir | A round dial stands beside a navy scale on pale marble. | Measuring staffs under the arches echo the scale beside the broad pool. |
+| 10 · Treatment works | Four copper caps stand out beside a grated drain on green tile. | Groups of three filter vessels line the long channels. |
 | 11 · Aqueduct | Trees bracket the pale blue walk. | Two long straight waterways run side by side. |
 | 12 · Glasshouse | Green paving, water and brass-edged cases mark the nursery. | The wide glazed arches frame the far gallery. |
 | 13 · Research laboratory | Green tile, a plum stripe and bottles matched the old hospital. | Parallel glass banks dominate the ground floor. |

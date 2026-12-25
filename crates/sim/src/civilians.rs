@@ -213,6 +213,8 @@ pub struct Civilian {
     burning: u8,
     /// Carries a pistol. A civilian never fires it (ADR 0021).
     armed: bool,
+    /// Was hurt and then treated from a field medical pack.
+    treated: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -235,6 +237,7 @@ impl Civilian {
             carrier: None,
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
+            treated: false,
             armed: false,
         }
     }
@@ -349,6 +352,7 @@ impl Civilian {
     /// Window keeps its routine (ADR 0025, section 4).
     fn can_be_frightened(&self) -> bool {
         self.down().is_none()
+            && self.carrier.is_none()
             && self.role == Role::Bystander
             && self.movement == Movement::Staying
             && self.nature == Nature::Human
@@ -382,6 +386,8 @@ pub struct Crowd {
     /// Left the map by evacuating, in the order they left.
     evacuated: Vec<Civilian>,
     dead: Vec<Civilian>,
+    // Walked off the map by a gang (ADR 0053). Missing, and not a witness anyone can find.
+    taken: Vec<Civilian>,
     pub(crate) legacy_injuries: bool,
     // An injury still made news if the civilian later turned.
     injured_before_turning: usize,
@@ -445,6 +451,7 @@ impl Crowd {
             queues: false,
             evacuated: Vec::new(),
             dead: Vec::new(),
+            taken: Vec::new(),
             legacy_injuries: false,
             injured_before_turning: 0,
             deliberate: Default::default(),
@@ -496,7 +503,7 @@ impl Crowd {
             .iter_mut()
             .find(|c| c.id == id)
             .ok_or(EvacuateError::NotPresent)?;
-        if c.down().is_some() {
+        if c.down().is_some() || c.carrier.is_some() {
             return Err(EvacuateError::Down);
         }
         if c.role == Role::Press {
@@ -512,9 +519,14 @@ impl Crowd {
     /// Every civilian on the map who can see a horror event, within sight range
     /// (`fog::sees`), becomes a witness. A bystander who was staying put starts fleeing
     /// to an exit (ADR 0008, review); the press stays to film.
-    pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos]) {
+    /// A camera near one of `jammers` films nothing, so its crew are not witnesses yet
+    /// (ADR 0024).
+    pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos], jammers: &[GridPos]) {
         for c in &mut self.present {
             if c.down().is_some() || c.awareness != Awareness::Unaware {
+                continue;
+            }
+            if c.role == Role::Press && crate::battle::is_jammed(jammers, c.pos) {
                 continue;
             }
             if let Some(h) = horrors.iter().find(|h| sees(grid, c.pos, **h)) {
@@ -683,7 +695,7 @@ impl Crowd {
             .filter(|p| is_hazard(grid, *p))
             .collect();
         for c in &mut self.present {
-            if c.role != Role::Bystander || c.movement != Movement::Staying {
+            if c.role != Role::Bystander || c.movement != Movement::Staying || c.carrier.is_some() {
                 continue;
             }
             let nearest = hazards

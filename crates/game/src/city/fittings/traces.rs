@@ -71,12 +71,12 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Reservoir => (
             "The night reading is one household short.",
             "Gauge · A family name has been scratched into the dial at zero.",
-            Some(Dial),
+            Some(WaterGauge),
         ),
         Treatment => (
             "The sample courier left her bicycle in the lift.",
             "Sample rack · All four bottles have the same street address.",
-            Some(LaboratoryBench),
+            Some(SampleRack),
         ),
         Aqueduct => (
             "The survey crew left their lunch on the parapet.",

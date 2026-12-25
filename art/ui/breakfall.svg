@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A fall that ends in a crouch. -->
+  <path stroke-width="2.25" d="M4.6 2V9.6M1.8 7L4.6 10L7.4 7"/>
+  <circle cx="15" cy="6.4" r="2.7" fill="white" stroke="none"/>
+  <path stroke-width="3.2" d="M14 11.4L11.6 14.4"/>
+  <path stroke-width="2.4" d="M11.6 14.6L16 15.6L14.4 19M11.4 14.8L8 18.6M14.4 11.4L19.4 14.6"/>
+  <path stroke-width="2.25" d="M2 22H22"/>
+</svg>

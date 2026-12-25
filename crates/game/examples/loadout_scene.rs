@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|battle|belt|drop] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|packs|battle|belt|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
@@ -9,7 +9,8 @@ use bevy::window::WindowResolution;
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::equipment::{Armour, Belt, Loadout, MainWeapon, Secondary};
+use sim::civilians::{Civilian, CivilianId};
+use sim::equipment::{Armour, Backpack, Belt, Loadout, MainWeapon, Secondary};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::prototype_map::{prototype_map, prototype_state};
@@ -33,6 +34,7 @@ fn scene(lead: (u16, u16)) -> SimState {
                 secondary,
                 armour,
                 belt: [Belt::SteamCanister, Belt::BreachingCharge],
+                backpack: Backpack::None,
             },
         )
     };
@@ -65,11 +67,37 @@ fn dropped() -> SimState {
     SimState::mission(prototype_map(), 3, Battle::new(units).with_salvage(), 0)
 }
 
+/// A medic beside a hurt agent with a jammer, and a camera beside them both.
+fn hurt() -> SimState {
+    let agent = |id, x, initiative, backpack| {
+        Unit::with_facing(
+            UnitId(id),
+            Side::Squad,
+            at(x, 13),
+            10,
+            initiative,
+            Facing::All,
+        )
+        .with_loadout(Loadout {
+            backpack,
+            armour: Armour::None,
+            ..Loadout::default()
+        })
+    };
+    let units = vec![
+        agent(1, 11, 20, Backpack::MedicalPack),
+        agent(2, 12, 10, Backpack::Jammer),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(13, 13), 8, 30, Facing::West),
+    ];
+    let crew = vec![Civilian::press(CivilianId(1000), at(9, 13))];
+    SimState::mission(prototype_map(), 3, Battle::with_civilians(units, crew), 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
-    let city = mode == "city";
+    let city = matches!(mode.as_str(), "city" | "packs");
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -89,7 +117,8 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" => prototype_state(),
+            "city" | "packs" => prototype_state(),
+            "heal" => hurt(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
             _ => scene((8, 13)),
@@ -103,7 +132,13 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        app.add_systems(PreUpdate, drive_city.after(bevy::input::InputSystems));
+        if mode == "packs" {
+            app.add_systems(PreUpdate, drive_packs.after(bevy::input::InputSystems));
+        } else {
+            app.add_systems(PreUpdate, drive_city.after(bevy::input::InputSystems));
+        }
+    } else if mode == "heal" {
+        app.add_systems(PreUpdate, drive_heal.after(bevy::input::InputSystems));
     } else if mode == "drop" {
         app.add_systems(PreUpdate, drive_drop.after(bevy::input::InputSystems));
     } else if mode == "belt" {
@@ -332,6 +367,40 @@ fn drive_belt(
     }
 }
 
+/// The backpack slot and its two cards.
+fn drive_packs(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, None),
+        (ArrowUp, Some("1-slot")),
+        (Enter, Some("2-empty")),
+        (ArrowRight, Some("3-medical")),
+        (ArrowRight, Some("4-jammer")),
+        (KeyP, None),
+        (Enter, Some("5-equipped")),
+        (Escape, Some("6-worn")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
 /// Knock the enemy down for good, then swap guns with what they dropped.
 #[allow(clippy::too_many_arguments)]
 fn drive_drop(
@@ -387,6 +456,71 @@ fn drive_drop(
     window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
     mouse.reset_all();
     if *frame == 60 + 16 * 12 + 5 {
+        mouse.press(MouseButton::Right);
+    }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Let the enemy land blows, treat the wound, then look at the camera.
+#[allow(clippy::too_many_arguments)]
+fn drive_heal(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut sim: ResMut<BattleSim>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    if *frame == 50 && sim.battle().is_some_and(|b| b.active() == Some(UnitId(11))) {
+        let order = Command::Attack {
+            unit: UnitId(11),
+            target: UnitId(2),
+        };
+        while sim
+            .battle()
+            .is_some_and(|b| b.check(sim.state().grid(), order).is_ok())
+        {
+            sim.send(order);
+        }
+        sim.send(Command::EndTurn);
+    }
+    let steps = [
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("1-hurt")),
+        (F24, Some("2-menu")),
+        (ArrowUp, Some("3-treat")),
+        (Enter, None),
+        (F24, Some("4-treated")),
+        (F24, None),
+        (F24, Some("5-camera")),
+    ];
+    let step = frame.saturating_sub(60) / 16;
+    let target = if step < 10 { at(12, 13) } else { at(9, 13) };
+    let storey = sim.storey();
+    let point = storey.centre(target).with_y(storey.floor(0));
+    window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
+    mouse.reset_all();
+    if *frame == 60 + 16 * 6 + 5 {
         mouse.press(MouseButton::Right);
     }
     if play(

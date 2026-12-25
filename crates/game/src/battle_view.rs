@@ -47,7 +47,7 @@ use sim::results::{MissionContext, MissionReport, mission_report};
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
-use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
+use crate::battle_input::{command_for_click, commands_for_click, free_to_shoot, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_finishes, bind_actor_finishes};
 use crate::models::fall::UnitFall;
@@ -612,14 +612,22 @@ fn cross_level(sim: &BattleSim) -> Option<Command> {
 }
 
 /// What the Kneel or Stand button does and costs.
-fn posture_hint(kneeling: bool) -> String {
-    let rise = terrain::ap(sim::battle::RISE_UNITS);
-    if kneeling {
+fn posture_hint(agent: &sim::battle::Unit) -> String {
+    // A Steady agent does both for nothing.
+    let price = |units| {
+        if agent.has_knack(sim::soldiers::Knack::Steady) {
+            terrain::ap(0)
+        } else {
+            terrain::ap(units)
+        }
+    };
+    let rise = price(sim::battle::RISE_UNITS);
+    if agent.kneeling() {
         format!("Stand · {rise}\nWalking stands up first")
     } else {
         format!(
-            "Kneel · {} AP · stand {rise}\nYour shots +{} · Shots at you −{} from {}+ tiles\nMelee always hits you",
-            sim::battle::KNEEL_AP,
+            "Kneel · {} · stand {rise}\nYour shots +{} · Shots at you −{} from {}+ tiles\nMelee always hits you",
+            price(sim::battle::KNEEL_AP * sim::ap::UNITS_PER_AP),
             sim::ranged::KNEEL_AIM,
             sim::ranged::KNEEL_PENALTY,
             sim::ranged::KNEEL_RANGE,
@@ -1164,7 +1172,12 @@ fn sync_civilians(
         {
             *walk = WalkMotion::at(c.pos(), sim.generation, storey);
             *motion = CivilianMotion::default();
-            fall.advance(time.delta_secs(), true, false);
+            fall.advance(time.delta_secs(), c.down().is_some(), false);
+            if c.down().is_none() {
+                // Marched along in front of whoever has hold of them.
+                *transform = carrier.mul_transform(Transform::from_xyz(0.2, 0., 0.24));
+                continue;
+            }
             // Lie across the shoulders and follow the carrier's animated path.
             *transform =
                 carrier.mul_transform(Transform::from_xyz(0.04, 0.27, -0.15).with_rotation(
@@ -1485,14 +1498,29 @@ fn fled_line(state: &SimState) -> Option<String> {
     })
 }
 
+/// Tells the player that a burst main they may not have seen is not theirs to pay for, though
+/// the noise still draws scrutiny (ADR 0053).
+fn sabotage_line(state: &SimState) -> Option<String> {
+    (!state.sabotage().is_empty()).then(|| "Main sabotaged · not our bill".to_owned())
+}
+
 /// People harmed so far, for the mission panel. Harm the squad meant costs the most, so it is
-/// named apart (ADR 0027).
+/// named apart (ADR 0027). Someone in a gang's hands comes first, even out of sight: people
+/// shout, and there is still time to stop it (ADR 0053).
 fn harm_line(state: &SimState, report: &MissionReport) -> Option<String> {
-    let meant = state.battle()?.crowd().harmed_on_purpose();
+    let battle = state.battle()?;
+    let meant = battle.crowd().harmed_on_purpose();
+    let going = if battle.outcome().is_none() {
+        battle.being_taken()
+    } else {
+        0
+    };
     let counts = [
+        ("being taken away", going),
         ("hurt", report.civilians_hurt as usize),
         ("by our hand", meant),
         ("dead", report.civilians_dead as usize),
+        ("missing", report.civilians_taken as usize),
     ];
     let named: Vec<_> = counts
         .into_iter()
@@ -1954,7 +1982,7 @@ fn draw_highlights(
         charged.area = battle
             .charges()
             .iter()
-            .flat_map(|c| targeting::charge_area(grid, &memory, c.at))
+            .flat_map(|c| targeting::charge_area(grid, &memory, c.at, c.shaped))
             .collect();
     }
     let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
@@ -2235,6 +2263,8 @@ fn draw_highlights(
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
             | Command::Stim { .. }
+            | Command::Heal { .. }
+            | Command::HealCivilian { .. }
             | Command::StabiliseCivilian { .. }
             | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
@@ -3236,10 +3266,11 @@ fn mouse_click(
         && !sim.shot_in_progress(Some(&playback))
         && !sim.waiting_for_impact(Some(&playback))
     {
-        if sim
-            .battle()
-            .is_some_and(|b| b.active().is_some_and(|id| b.carrying(id)))
-        {
+        if sim.battle().is_some_and(|b| {
+            b.active()
+                .and_then(|id| b.unit(id))
+                .is_some_and(|u| !free_to_shoot(b, u))
+        }) {
             aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
         } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
             aim.text = Some("No visible enemies".into());
@@ -3251,7 +3282,10 @@ fn mouse_click(
         && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
     {
         aim.revision = Some((sim.generation(), sim.version()));
-        aim.text = Some(posture_hint(actor.kneeling()));
+        if actor.has_knack(sim::soldiers::Knack::Steady) {
+            aim.knacks.push(sim::soldiers::Knack::Steady);
+        }
+        aim.text = Some(posture_hint(actor));
         return;
     }
     if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered
@@ -3918,6 +3952,115 @@ mod tests {
             log.contains("E11 walked out") && !log.contains("extracted"),
             "{log}"
         );
+    }
+
+    #[test]
+    fn a_collector_shows_who_they_hold_and_the_panel_warns_out_of_sight() {
+        use sim::civilians::{Affiliation, Civilian};
+        use sim::{crews::Crew, fog::Facing};
+        let grid = sim::prototype_map::prototype_map();
+        let exit = grid.exits().first().copied().unwrap();
+        let person = sim::path::neighbours(&grid, exit).into_iter().next();
+        let person = Civilian::new(CivilianId(4), person.unwrap(), Affiliation::Public);
+        let near = |p: GridPos| p.x.abs_diff(exit.x).max(p.y.abs_diff(exit.y));
+        let (post, _) = grid
+            .iter()
+            .find(|(p, part)| {
+                part.is_some_and(|m| m.kind == sim::grid::PartKind::Floor)
+                    && near(*p) == 3
+                    && sim::fog::sees(&grid, *p, exit)
+            })
+            .unwrap();
+        for watching in [true, false] {
+            let step = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum();
+            let sign = if watching { 1 } else { -1 };
+            let facing =
+                Facing::from_step(sign * step(post.x, exit.x), sign * step(post.y, exit.y));
+            let unit = |id, side, at, initiative, facing| {
+                Unit::with_facing(UnitId(id), side, at, 10, initiative, facing)
+            };
+            let units = vec![
+                unit(1, Side::Squad, post, 1, facing.unwrap()),
+                unit(11, Side::Enemy, exit, 9, Facing::All),
+            ];
+            let battle = Battle::with_civilians(units, vec![person]).with_crew(Crew::Tallymen);
+            let mut sim = BattleSim::new(SimState::mission(grid.clone(), 3, battle, 0));
+            let panel = |sim: &BattleSim| {
+                let report = mission_report(sim.state(), PROTOTYPE_CONTEXT);
+                harm_line(sim.state(), &report).unwrap_or_default()
+            };
+            let orders = sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap());
+            assert_eq!(orders.len(), 2, "{orders:?}");
+            sim.send(orders[0]);
+            assert!(panel(&sim).contains("1 being taken away"));
+            let mut memory = FogMemory::default();
+            memory.visible.insert(exit);
+            let mut aim = ShotHover::default();
+            inspection::describe(&sim, &memory, &prototype_faction_names(), exit, &mut aim);
+            assert!(aim.text.unwrap().contains("Has hold of C4"));
+            sim.send(orders[1]);
+            assert_eq!(sim.refusal(), None);
+            assert!(panel(&sim).contains("1 missing") && !panel(&sim).contains("dead"));
+            let standing = mission_report(sim.state(), PROTOTYPE_CONTEXT).standing;
+            assert_eq!((standing.from_missing, standing.from_deaths), (-1, 0));
+            let log = sim.combat_log.all().join("\n");
+            for line in ["E11 took hold of a civilian", "E11 left with a civilian"] {
+                assert_eq!(log.contains(line), watching, "{log}");
+            }
+            for word in ["Took hold", "Taken away"] {
+                let said = sim.pending.callouts.iter().any(|c| c.word == word);
+                assert_eq!(said, watching, "{word}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_sumper_is_seen_at_the_main_and_the_panel_says_who_pays() {
+        use sim::prototype_map::WATER_MAIN_AT as MAIN;
+        use sim::{crews::Crew, fog::Facing};
+        let post = GridPos { y: 12, ..MAIN };
+        for watching in [true, false] {
+            let facing = if watching { Facing::All } else { Facing::South };
+            let unit = |id, side, at, initiative, facing| {
+                Unit::with_facing(UnitId(id), side, at, 10, initiative, facing)
+            };
+            let battle = Battle::new(vec![
+                unit(11, Side::Enemy, post, 9, Facing::All),
+                unit(1, Side::Squad, GridPos { y: 15, ..MAIN }, 1, facing),
+            ])
+            .with_crew(Crew::Sumpers);
+            let grid = sim::prototype_map::prototype_map();
+            let mut sim = BattleSim::new(SimState::mission(grid, 3, battle, 0));
+            let hover = |sim: &BattleSim| {
+                let mut memory = FogMemory::default();
+                memory.visible.insert(post);
+                let mut aim = ShotHover::default();
+                inspection::describe(sim, &memory, &prototype_faction_names(), post, &mut aim);
+                aim.text.unwrap()
+            };
+            assert!(hover(&sim).contains("Here for the water"));
+            assert_eq!(sabotage_line(sim.state()), None);
+            for _ in 0..10 {
+                if !sim.state().sabotage().is_empty() {
+                    break;
+                }
+                let b = sim.battle().unwrap();
+                let hit = Command::AttackPart {
+                    unit: UnitId(11),
+                    at: MAIN,
+                };
+                let able = b.check(sim.state().grid(), hit).is_ok();
+                sim.send(if able { hit } else { Command::EndTurn });
+                assert_eq!(sim.refusal(), None);
+            }
+            assert!(sabotage_line(sim.state()).unwrap().contains("not our bill"));
+            let log = sim.combat_log.all().join("\n");
+            for line in ["E11 is breaking the pipes", "E11 burst the pipes"] {
+                assert_eq!(log.contains(line), watching, "{log}");
+            }
+            let said = sim.pending.callouts.iter().any(|c| c.word == "Breaking in");
+            assert_eq!(said, watching);
+        }
     }
 
     #[test]

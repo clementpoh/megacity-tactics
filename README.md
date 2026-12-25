@@ -135,7 +135,7 @@ cargo run --release -p sim --example campaign_balance -- 100 25 1 current > bala
 
 Open **B → Catalogue** to read the Bureau's cards. The carbine and the hazards are there from day one. A creature's card appears once an agent has seen one, and fills in with defeats and finished studies. See [the Catalogue](docs/design/interface/catalogue.md).
 
-Open **B → Knacks** to check each agent's progress. Use **Right** and **Left** to switch between Knacks and the roster. Look for the same icons in action previews to see which abilities apply. The first three milestones each agent reaches become permanent at debrief. Their effects apply automatically from the next mission. See the [knack catalogue](docs/design/knacks.md) for the full list and proposed additions.
+Open **B → Knacks** to check each agent's progress. Use **Right** and **Left** to switch between Knacks and the roster. Press **Right** again for the fieldwork page. Look for the same icons in action previews to see which abilities apply. The first three milestones each agent reaches become permanent at debrief. Their effects apply automatically from the next mission. See the [knack catalogue](docs/design/knacks.md) for the details.
 
 | Knack | Earn it with | Effect |
 | --- | --- | --- |
@@ -146,6 +146,13 @@ Open **B → Knacks** to check each agent's progress. Use **Right** and **Left**
 | Spotter | 6 first sightings followed by a teammate damaging that enemy | Mark new contacts for allies and remember the last observed cell |
 | Deadeye | 6 direct Aimed hits | Halve the Aimed cover penalty from 20 to 10 or 40 to 20 percentage points. |
 | Anatomist | 2 direct Aimed hits on exposed, working Stoker heat organs | Standard hits can also disable an exposed organ. |
+| Steady | 5 hits while kneeling | Kneel and stand for free |
+| Knifework | 6 knife hits | The knife ignores armour |
+| Bearer | 3 people carried to an exit | Use a sidearm, knife or baton while carrying someone |
+| Breacher | 3 breaching charges set off | Charges break only the part they are on |
+| Quiet hands | 3 enemies restrained | One baton hit knocks out an enemy who has not noticed the squad |
+| Bouncer | 4 enemies shoved | A shove also leaves the enemy prone |
+| Breakfall | 3 times knocked over or down | Land as if from one storey fewer, and keep their feet when pushed |
 
 ### Vatborn escape
 

@@ -4,7 +4,7 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
@@ -25,6 +25,24 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 **No clear change.** Civilian deaths are 62 / 1,946 = 0.032 a mission against 60 / 1,946 = 0.031, with one standard error of about 0.004. The defeat rates differ by 0.6 points, with one standard error of about 1.2.
 
 The script never shoots a barrel, breaks a gas line or pulls a sprinkler on purpose, so this only measures stray shots. It cannot say how dangerous the hazards are to a player who uses them.
+
+## Medical packs on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../equipment.md#what-you-can-play)
+
+Two agents wore the medical packs the Bureau starts with. Seeds 1–100 ran for 25 days with the current pacing, for the four policies that take cases: 100 × 4 = 400 campaigns each. The changes are per campaign against `team` on the same seeds, and the ± is one standard error of the paired differences.
+
+| 400 campaigns | `team` | `packs` | Change |
+| --- | ---: | ---: | ---: |
+| Wins | 21.09 | 21.06 | -0.04 ± 0.09 |
+| Defeats | 3.22 | 3.27 | +0.05 ± 0.08 |
+| Deaths | 2.20 | 2.17 | -0.03 ± 0.03 |
+| Wounded returns | 0.41 | 0.38 | -0.04 ± 0.02 |
+| Funds at the end | -296.82 | -296.69 | +0.12 ± 3.69 |
+
+**Two packs do not make the campaign easier for this script.** None of the changes is larger than twice its error.
+
+**What the script cannot show.** It treats whoever is already next to a medic, and never walks to a patient or pulls back to be treated. A person will get more from a pack than this, so watch for it in play. Jammers were not tried: the script does not manage the press.
 
 ## Raids on 2026-12-25
 
@@ -173,6 +191,47 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 | `research`, gear can be lost or captured | 1,679 | 257 | 257 / 1,936 = 13.3% | 174 |
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
+
+## Sumpers on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#sumpers)
+
+The same seeds, days and policies as the Tallymen below, on the same build plus the Sumpers' own behaviour.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from the Sumpers (`sumpers`) | 1,947 | 354 | 354 / 2,301 = 15.4% | 212 | 67 |
+| The mix a real campaign meets (`team`) | 2,061 | 283 | 283 / 2,344 = 12.1% | 202 | 39 |
+
+**About as hard as an ordinary patrol.** The gap of 1.6 points is about one and a half standard errors, so it could be chance. The mix has not moved from the 12.1% measured with the Tallymen.
+
+**They burst a main in 1,374 of 2,301 decided missions (59.7%).** The script never tries to stop them. This count came from a temporary line in the script.
+
+**More missions ran past the 30 round limit,** 67 against 43, mostly infiltrations (31 against 13). Left to run on, 45 of the 67 were won, so the script gets slower and is not shut in. Nobody has worked out why.
+
+## Tallymen on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#tallymen)
+
+Seeds 1–24 for 25 days each, 24 × 4 = 96 campaigns that took cases in each group, on the same build as the Quiet Hours table below plus the Tallymen's own behaviour.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ferrymen`) | 1,934 | 397 | 397 / 2,331 = 17.0% | 227 | 43 |
+| Every patrol from the Tallymen (`tallymen`) | 2,097 | 237 | 237 / 2,334 = 10.2% | 183 | 49 |
+| The mix a real campaign meets (`team`) | 2,059 | 283 | 283 / 2,342 = 12.1% | 191 | 38 |
+
+**The squad wins more often,** by 6.8 points, because the collector is busy with somebody else. The mix falls from 15.5% to 12.1%. With two of the five groups now easier than an ordinary patrol, the campaign as a whole is easier than it was, and the groups still to come should be measured against that.
+
+**What they cost is people.** These counts came from a temporary line in the script, so the ordinary commands do not print them.
+
+| Decided missions against the Tallymen | Missions | Share |
+| --- | ---: | ---: |
+| Somebody was taken hold of | 1,211 | 1,211 / 2,334 = 51.9% |
+| Somebody left the map with them, or was still held at the end | 1,025 | 1,025 / 2,334 = 43.9% |
+
+The script ignores the collector, so this is close to the most a player would lose. In a first version the collector had to see a person before going for them, and somebody was taken hold of in only 115 of 2,340 missions (4.9%).
 
 ## Quiet Hours on 2026-12-24
 

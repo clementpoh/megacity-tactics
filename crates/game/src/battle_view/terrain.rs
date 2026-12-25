@@ -28,6 +28,7 @@ use sim::ap::UNITS_PER_AP;
 use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
 use sim::grid::Fixture;
 use sim::ranged::ShotMode;
+use sim::soldiers::Knack;
 
 #[derive(Clone, PartialEq)]
 pub(super) struct Choices {
@@ -210,7 +211,11 @@ impl Item {
                 }
                 Command::PlaceCharge { at, .. } if self.enabled => {
                     let mut text = self.title();
-                    targeting::charge(&mut aim.overlay, sim, memory, at, &mut text);
+                    let shaped = actor.has_knack(Knack::Breacher);
+                    if shaped {
+                        aim.knacks.push(Knack::Breacher);
+                    }
+                    targeting::charge(&mut aim.overlay, sim, memory, at, shaped, &mut text);
                     aim.text = Some(text);
                 }
                 Command::Stim { target, .. } => {
@@ -220,6 +225,19 @@ impl Item {
                         field_name(b, target),
                         sim::battle::STIM_HP
                     ));
+                }
+                Command::Heal { target, .. } => {
+                    let patient = b.unit(target);
+                    let (hp, full) = patient.map_or((0, 0), |u| (u.hp(), u.full_hp()));
+                    let who = field_name(b, target);
+                    aim.text = Some(treatment(actor, &self.title(), &who, hp, full));
+                }
+                Command::HealCivilian { civilian, .. } => {
+                    let hp = b.crowd().get(civilian).map_or(0, |c| c.hp());
+                    let who = format!("C{}", civilian.0);
+                    let text =
+                        treatment(actor, &self.title(), &who, hp, sim::civilians::CIVILIAN_HP);
+                    aim.text = Some(format!("{text}\nThe injury still counts at the debrief"));
                 }
                 Command::Take { at, item, .. } => {
                     aim.text = Some(taking(b, actor, at, item, &self.title()));
@@ -241,11 +259,14 @@ impl Item {
                         let mut text = if t.plated_from(from) {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
-                            format!(
-                                "{} · {chance}% hit · {}",
-                                self.title(),
+                            let gaps = actor.finds_gaps() && t.armour() > 0;
+                            let harm = if gaps && t.down().is_none() {
+                                aim.knacks.push(Knack::Knifework);
+                                format!("{} damage · Knifework · past armour", actor.melee_damage())
+                            } else {
                                 targeting::loss(t, actor.melee_damage(), "")
-                            )
+                            };
+                            format!("{} · {chance}% hit · {harm}", self.title())
                         };
                         if let Some(risk) =
                             targeting::fling_risk(&mut aim.overlay, g, b, memory, actor, t)
@@ -259,7 +280,14 @@ impl Item {
                 Command::Subdue { target, .. } => {
                     if let Some(t) = b.unit(target) {
                         let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
-                        let effect = if t.plated_from(from) {
+                        let effect = if b.takedown(g, actor.id(), target) {
+                            aim.knacks.push(Knack::QuietHands);
+                            format!(
+                                "{}% hit · Quiet hands · unconscious for {} turns",
+                                t.melee_chance(from, at),
+                                sim::soldiers::WAKE_TURNS
+                            )
+                        } else if t.plated_from(from) {
                             "Front plate · 0 damage".into()
                         } else if t.hp() <= t.past_armour(sim::battle::SUBDUE_DAMAGE) {
                             format!(
@@ -310,8 +338,20 @@ impl Item {
             }
         }
         if self.enabled {
-            use sim::soldiers::Knack;
+            let armed = matches!(
+                cmd,
+                Command::SidearmShot { .. } | Command::Attack { .. } | Command::Subdue { .. }
+            );
+            if armed && b.carrying(actor.id()) {
+                aim.knacks.push(Knack::Bearer);
+            }
             match cmd {
+                Command::Shove { at, .. }
+                    if actor.has_knack(Knack::Bouncer)
+                        && b.occupant(at).is_some_and(|u| u.side() == Side::Enemy) =>
+                {
+                    aim.knacks.push(Knack::Bouncer);
+                }
                 Command::Watch { .. } if actor.has_knack(Knack::Sentinel) => {
                     aim.knacks.push(Knack::Sentinel);
                     aim.text = Some(format!(
@@ -356,6 +396,14 @@ impl Item {
     }
 }
 
+/// What a treatment does, and how many are left after it.
+fn treatment(actor: &Unit, title: &str, who: &str, hp: u16, full: u16) -> String {
+    let after = full.min(hp + sim::battle::HEAL_HP);
+    let left = actor.pack_uses().saturating_sub(1);
+    let uses = if left == 1 { "use" } else { "uses" };
+    format!("{title} · {who} · {hp} HP → {after} HP\n{left} {uses} left after this")
+}
+
 /// What an agent would gain and leave behind.
 fn taking(
     b: &Battle,
@@ -396,6 +444,13 @@ fn taking(
         text.push_str(&format!(
             "\nShots left in its cell {}",
             shots.map(|d| d.points).max().unwrap_or_default()
+        ));
+    }
+    if item == Gear::Backpack(sim::equipment::Backpack::MedicalPack) {
+        let uses = b.dropped().iter().filter(|d| d.at == at && d.item == item);
+        text.push_str(&format!(
+            "\nUses left in it {}",
+            uses.map(|d| d.points).max().unwrap_or_default()
         ));
     }
     text.push_str("\nComes home with this agent, or if the squad holds the field");
@@ -569,6 +624,11 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             Icon::Stabilise,
             "Field stim",
             sim::battle::STIM_AP * UNITS_PER_AP,
+        ),
+        Command::Heal { .. } | Command::HealCivilian { .. } => (
+            Icon::Stabilise,
+            "Medical pack",
+            sim::battle::HEAL_AP * UNITS_PER_AP,
         ),
         Command::Take { .. } => (Icon::PickUp, "Take", sim::battle::TAKE_AP * UNITS_PER_AP),
         Command::Watch { .. } => (Icon::Guard, "Guard", shot(ShotMode::Standard)),
@@ -863,11 +923,13 @@ pub(super) fn choices(
             }
         }
         if let Some(u) = occupant
-            && !b.carrying(unit)
+            && free_to_shoot(b, actor)
             && u.side() == Side::Enemy
         {
             for (_, shot) in targeting::MODES {
-                if actor.gun(shot).is_some() {
+                // Only a sidearm works one-handed.
+                let free = shot == ShotMode::Sidearm || !b.carrying(unit);
+                if free && actor.gun(shot).is_some() {
                     add(shot.command(unit, u.id()));
                 }
             }
@@ -959,6 +1021,22 @@ pub(super) fn choices(
                         )
                     });
                 items.extend(stims.map(|cmd| item(sim, memory, actor, cmd)));
+            }
+            if actor.pack_uses() > 0 {
+                let agents = b.units().filter(|u| u.pos() == at).map(|u| Command::Heal {
+                    unit,
+                    target: u.id(),
+                });
+                let people = b.crowd().present().iter().filter(|c| c.pos() == at);
+                let people = people.map(|c| Command::HealCivilian {
+                    unit,
+                    civilian: c.id(),
+                });
+                // Short of AP, the order stays in the menu and says so.
+                let orders = agents.chain(people).filter(|&cmd| {
+                    matches!(b.check(g, cmd), Ok(()) | Err(BattleError::NotEnoughAp))
+                });
+                items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
             }
         }
         let heading = match fixture {
@@ -1594,6 +1672,75 @@ mod tests {
                 .is_none()
         );
         assert!(menu(&sim).is_none(), "used up");
+    }
+
+    #[test]
+    fn a_medical_pack_is_offered_beside_anyone_hurt_and_counts_its_uses() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::equipment::{Backpack, Loadout};
+        let (medic, patient, foe) = (UnitId(1), UnitId(2), UnitId(3));
+        let mut map = TileGridBuilder::new(9, 3, 1);
+        for x in 0..9 {
+            for y in 0..3 {
+                let floor = MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                };
+                map.place(GridPos { x, y, z: 0 }, floor);
+            }
+        }
+        let kit = Loadout {
+            backpack: Backpack::MedicalPack,
+            ..Loadout::default()
+        };
+        let person = CivilianId(1);
+        let battle = Battle::with_civilians(
+            vec![
+                // The enemy goes first, from behind.
+                Unit::with_facing(foe, Side::Enemy, cell(4, 0), 8, 9, Facing::West),
+                Unit::with_facing(medic, Side::Squad, cell(2, 0), 10, 5, Facing::All)
+                    .with_loadout(kit),
+                Unit::with_facing(patient, Side::Squad, cell(3, 0), 10, 4, Facing::West),
+            ],
+            vec![Civilian::new(person, cell(1, 0), Affiliation::Public)],
+        );
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let names = crate::results::prototype_faction_names();
+        let menu = |sim: &BattleSim, at| {
+            let mut memory = FogMemory::default();
+            memory.refresh(sim);
+            let menu = choices(sim, &memory, &names, at, None, None, ShotMode::Standard);
+            let menu = menu.unwrap();
+            let found = menu.items.iter().position(|i| i.name == "Medical pack")?;
+            let mut aim = ShotHover::default();
+            menu.items[found].preview(sim, &memory, &names, &mut aim);
+            assert_ne!(found, menu.selected, "never the default order");
+            Some((menu.items[found].commands[0], aim.text.unwrap()))
+        };
+        sim.send(Command::Attack {
+            unit: foe,
+            target: patient,
+        });
+        sim.send(Command::EndTurn);
+        assert_eq!(sim.battle().unwrap().active(), Some(medic));
+        let hp = |sim: &BattleSim| sim.battle().unwrap().unit(patient).unwrap().hp();
+        assert_eq!(hp(&sim), 6);
+        assert!(
+            menu(&sim, cell(1, 0)).is_none(),
+            "nothing is wrong with them"
+        );
+        let (order, text) = menu(&sim, cell(3, 0)).expect("a hurt agent beside the medic");
+        assert!(
+            text.contains("6 HP → 10 HP\n1 use left after this"),
+            "{text}"
+        );
+        sim.send(order);
+        assert_eq!((sim.refusal(), hp(&sim)), (None, 10));
+        assert!(menu(&sim, cell(3, 0)).is_none(), "well again");
     }
 
     #[test]

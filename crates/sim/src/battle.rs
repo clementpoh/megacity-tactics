@@ -7,7 +7,10 @@
 
 mod awareness;
 mod belt;
+mod pack;
 pub use belt::{CANISTER_RADIUS, Charge, PLACE_AP, STIM_AP, STIM_HP, THROW_AP, THROW_RANGE};
+pub(crate) use pack::is_jammed;
+pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -43,12 +46,14 @@ pub use stoker::{
     large_stoker_study, stoker_study,
 };
 mod collapse;
+mod collector;
 pub mod early_ward;
 pub mod shift;
 pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
+mod wrecker;
 pub use terrain::{
     GRAFTED_SHOVE_TILES, HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SHOVE_TILES,
     SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
@@ -304,6 +309,8 @@ pub struct Unit {
     pos: GridPos,
     footprint: Footprint,
     hp: u16,
+    /// Hit points it started with. Healing never goes past them.
+    full_hp: u16,
     initiative: u8,
     kind: UnitKind,
     dry_turns: u8,
@@ -324,6 +331,8 @@ pub struct Unit {
     charge: Option<u8>,
     /// What is left on the belt.
     belt: [crate::equipment::Belt; 2],
+    /// Treatments left in a field medical pack.
+    pack_uses: u8,
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
@@ -349,6 +358,7 @@ impl Unit {
             side,
             pos,
             hp,
+            full_hp: hp,
             initiative,
             footprint: Footprint::Single,
             kind: UnitKind::Standard,
@@ -365,6 +375,7 @@ impl Unit {
             armour: 0,
             charge: None,
             belt: Default::default(),
+            pack_uses: 0,
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
@@ -645,6 +656,15 @@ pub enum Command {
         at: GridPos,
         item: crate::equipment::Item,
     },
+    /// Give a hurt agent beside this one hit points from a field medical pack (ADR 0024).
+    Heal {
+        unit: UnitId,
+        target: UnitId,
+    },
+    HealCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
 }
 
 impl Command {
@@ -810,7 +830,7 @@ impl Battle {
         }
         for c in self.crowd.present() {
             if let Some(id) = c.carrier() {
-                debug_assert!(c.down().is_some());
+                debug_assert!(c.down().is_some() || self.held_by(id).is_some());
                 debug_assert_eq!(self.unit(id).map(Unit::pos), Some(c.pos()));
                 debug_assert_eq!(self.crowd.passenger(id).map(Civilian::id), Some(c.id()));
             }
@@ -1488,6 +1508,7 @@ impl Battle {
         }
         let finished = initial.filter(|_| command == Command::EndTurn);
         self.advance_raid(grid, finished, &mut effects);
+        self.free_the_held(grid, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
             if self.unit(id).is_none()
@@ -1594,6 +1615,10 @@ impl Battle {
             Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
+            Command::Heal { unit, target } => self.heal(grid, effects, unit, target),
+            Command::HealCivilian { unit, civilian } => {
+                self.heal_civilian(grid, effects, unit, civilian)
+            }
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
@@ -1643,7 +1668,13 @@ impl Battle {
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::PullCivilian { unit, civilian } => self.pull(grid, effects, unit, civilian),
-            Command::CarryCivilian { unit, civilian } => self.pick_up(grid, unit, civilian),
+            Command::CarryCivilian { unit, civilian } => {
+                if self.unit(unit).is_some_and(|u| u.side == Side::Enemy) {
+                    self.take_hold(grid, effects, unit, civilian)
+                } else {
+                    self.pick_up(grid, unit, civilian)
+                }
+            }
             Command::SetDownCivilian { unit, to } => self.set_down(grid, unit, to),
             Command::StabiliseCivilian { unit, civilian } => {
                 self.stabilise_civilian(grid, unit, civilian)
@@ -1718,7 +1749,15 @@ impl Battle {
         at: GridPos,
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
+        let pipe = Self::worth_breaking(grid, at) && self.wrecking(id);
         let damage = self.attack_part(grid, id, at)?;
+        if pipe {
+            effects.events.push(Event::Sabotage {
+                unit: id,
+                at,
+                burst: !Self::worth_breaking(grid, at),
+            });
+        }
         effects.record(self.round_number, by, damage);
         Ok(())
     }
@@ -1738,7 +1777,7 @@ impl Battle {
             .filter(|(u, _)| u.kind.is_horror())
             .flat_map(|(u, _)| u.cells())
             .collect();
-        self.crowd.notice(grid, &horrors);
+        self.crowd.notice(grid, &horrors, &self.jammers());
         self.notice_responders(grid, &horrors);
     }
 
@@ -2092,8 +2131,15 @@ impl Battle {
         let impact = victim.impact_damage(from, attacker.melee_damage());
         if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
+            if victim.side == Side::Enemy && !attacker.unarmed() {
+                self.practise(id, Knack::Knifework);
+            }
         }
-        let damage = self.soak(target, impact, effects);
+        let damage = if attacker.finds_gaps() {
+            impact
+        } else {
+            self.soak(target, impact, effects)
+        };
         let remaining = victim.hp.saturating_sub(damage);
         effects.events.push(Event::Hit {
             attacker: id,
@@ -2374,6 +2420,13 @@ impl Battle {
                 }
             }
         }
+        if victim.side == Side::Enemy
+            && landed
+            && matches!(contact, Contact::Direct(_))
+            && self.unit(attacker).is_some_and(Unit::kneeling)
+        {
+            self.practise(attacker, Knack::Steady);
+        }
         if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
         }
@@ -2647,6 +2700,7 @@ impl Battle {
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
             effects.events.push(Event::KnockedDown { unit: id });
+            self.practise(id, Knack::Breakfall);
         }
         Ok(())
     }
@@ -2739,7 +2793,12 @@ impl Battle {
 
     fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
         if let Some(pos) = self.unit(id).map(Unit::pos) {
+            let held = self.held_by(id).map(Civilian::id);
             self.crowd.unload(id, pos, false);
+            if let Some(person) = held {
+                self.crowd.frighten(person, pos);
+                effects.events.push(Event::Freed { at: pos });
+            }
         }
         self.drop_agent(id);
         self.drop_register(id);

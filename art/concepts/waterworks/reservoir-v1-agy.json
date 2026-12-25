@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-25T05:32:10+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/waterworks/reservoir.txt",
+  "prompt_sha256": "8f0ca4bb62e7ad23cc30c0c3735df97b59863cee584fafd87634a7152b8b9f96",
+  "prompt": "Use: A key painting for an optimistic retrofuture water conservancy, a monumental reservoir high in a city of sky gardens.\nScene: The water level gallery at morning. Beyond a still turquoise basin a series of tall ivory marble arches with fine brass inlay frame a line of navy measuring staffs, each with alternating long and short ivory graduation marks and a prominent vermilion sliding marker halfway up. A deep navy floor stripe marked like a ruler crosses warm cream marble underfoot. Beside it, prominent in the foreground, a waist-high round blue fluted pedestal carries a huge horizontal ivory dial rimmed in brass and navy with a single vermilion pointer. One tiny distant attendant in a pale blue coat holds a ledger. A narrow upper bridge with brass rails crosses the water. Through the far arches pale terraced towers with hanging gardens.\nComposition: Wide low three-quarter view down the gallery toward the morning light. Strong perspective rhythm, small figures amid generous pools of light. Distinctive semicircular arches reflected in the water.\nFinish: A single original midcentury architectural illustration in luminous gouache on ivory paper. Delicate dry-brushed edge accents over broad confident shapes, cool blue shadows. Quietly uncanny civic grandeur.\nExclude: Words, letters, numbers, signatures, logos, watermarks, pictograms, safety signs, horror imagery, interfaces, photographs, borders or collage.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3c5649d60cbb4e99d7fa932384247e70a2bbd65",
+    "branch": "codex/waterworks-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/waterworks/reservoir-v1-agy.jpg",
+    "sha256": "dfc951ee17437ebbe1a7157b4d204ed887cdb50d7510809e7694109f14b53fda",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "3f8d2983-35e2-4585-b53d-3f8bc577ddb2",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/3f8d2983-35e2-4585-b53d-3f8bc577ddb2/water_conservancy_gallery_1798176779675.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/3f8d2983-35e2-4585-b53d-3f8bc577ddb2/water_conservancy_gallery_1798176779675.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -26,6 +26,7 @@ MissionReport {
             2,
         ): 300,
     },
+    sabotage: {},
     public_witnesses: 1,
     press_witnesses: 0,
     faction_witnesses: {
@@ -38,6 +39,7 @@ MissionReport {
     protection: None,
     civilians_hurt: 0,
     civilians_dead: 0,
+    civilians_taken: 0,
     standing: StandingChange {
         faction: FactionId(
             1,
@@ -46,6 +48,7 @@ MissionReport {
         from_outcome: 10,
         from_collateral: -10,
         from_deaths: 0,
+        from_missing: 0,
     },
     scrutiny: 0,
     heat_added: 0,

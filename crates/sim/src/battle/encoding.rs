@@ -14,6 +14,8 @@ const SUIT_TAG: u64 = 0x5355_4954;
 const DRILL_TAG: u64 = 0x4452_494C;
 /// Marks what is left on a belt (ADR 0024).
 const BELT_TAG: u64 = 0x4245_4C54;
+/// Marks the treatments left in a field medical pack (ADR 0024).
+const PACK_TAG: u64 = 0x5041_434B;
 /// Marks the shots left in a cell carbine, and an agent with muscle grafts (ADR 0016).
 const CHARGE_TAG: u64 = 0x4345_4C4C;
 const GRAFT_TAG: u64 = 0x4752_4654;
@@ -38,7 +40,14 @@ fn encode_knacks(
         let included = match k {
             Knack::Deadeye | Knack::Anatomist => lineup.tracks_specialists(),
             Knack::Spotter => lineup.tracks_spotting(),
-            _ => true,
+            Knack::Quickdraw | Knack::Sentinel | Knack::Medic | Knack::Usher => true,
+            Knack::Breacher
+            | Knack::QuietHands
+            | Knack::Knifework
+            | Knack::Bouncer
+            | Knack::Steady
+            | Knack::Bearer
+            | Knack::Breakfall => lineup.tracks_fieldcraft(),
         };
         if included {
             h.write_u64(u64::from(progress.count(k)));
@@ -127,6 +136,10 @@ impl Unit {
                 for item in self.belt {
                     h.write_u64(item as u64);
                 }
+            }
+            if self.pack_uses > 0 {
+                h.write_u64(PACK_TAG);
+                h.write_u64(self.pack_uses.into());
             }
         }
         if self.worn != crate::equipment::Armour::None {
@@ -250,7 +263,9 @@ impl Battle {
             trial.encode(h);
         }
         if let Some(lineup) = self.lineup() {
-            h.write_u64(if lineup.tracks_specialists() {
+            h.write_u64(if lineup.tracks_fieldcraft() {
+                0x524f5336
+            } else if lineup.tracks_specialists() {
                 0x524f5335
             } else if lineup.tracks_spotting() {
                 0x524f5334

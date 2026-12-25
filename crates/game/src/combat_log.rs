@@ -228,6 +228,13 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         ),
         Event::Killed { unit } => format!("{} is dead", tag(units, *unit)),
         Event::WalkedOut { unit } => format!("{} walked out", tag(units, *unit)),
+        Event::Sabotage { unit, burst, .. } => {
+            let what = if *burst { "burst" } else { "is breaking" };
+            format!("{} {what} the pipes", tag(units, *unit))
+        }
+        Event::TookHold { unit, .. } => format!("{} took hold of a civilian", tag(units, *unit)),
+        Event::Freed { .. } => "Civilian breaks free".to_string(),
+        Event::TakenAway { unit } => format!("{} left with a civilian", tag(units, *unit)),
         Event::KnockedOut { unit } => format!(
             "{} knocked out · wakes in {} turns",
             tag(units, *unit),
@@ -264,6 +271,14 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *target),
             sim::battle::STIM_HP
         ),
+        Event::Healed { unit, target, hp } => format!(
+            "{} treated {} · +{hp} HP",
+            tag(units, *unit),
+            tag(units, *target)
+        ),
+        Event::HealedCivilian { unit, hp, .. } => {
+            format!("{} treated a civilian · +{hp} HP", tag(units, *unit))
+        }
         Event::WaterLive { cells: 1, .. } => "The shot makes the water live · 1 tile".into(),
         Event::WaterLive { cells, .. } => {
             format!("The shot makes the water live · {cells} tiles")

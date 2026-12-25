@@ -126,7 +126,10 @@ impl Plugin for CityPlugin {
             app.add_systems(Startup, view::build)
                 .add_systems(
                     Update,
-                    (office::update, office::activity::animate, view::dusk),
+                    (
+                        (office::update, office::activity::animate).chain(),
+                        view::dusk,
+                    ),
                 )
                 .add_systems(Update, wards::dress.run_if(day::settled))
                 .add_systems(
@@ -588,8 +591,10 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
-            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
-                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            if matches!(
+                selection.office,
+                OfficePage::Roster | OfficePage::Knacks | OfficePage::Fieldwork
+            ) && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
             {
                 selection.office = OfficePage::Rooms(0);
                 return;
@@ -613,7 +618,7 @@ fn city_keys(
                         }
                     }
                 } else if next || previous {
-                    let count = office::VIEWS;
+                    let count = office::views(&city.campaign);
                     selection.office =
                         OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
                 }
@@ -777,7 +782,10 @@ fn city_keys(
             if (click == Some(Action::Returnees) || pressed(Bind::One))
                 && matches!(
                     selection.office,
-                    OfficePage::Roster | OfficePage::Knacks | OfficePage::Laboratory
+                    OfficePage::Roster
+                        | OfficePage::Knacks
+                        | OfficePage::Fieldwork
+                        | OfficePage::Laboratory
                 )
                 && city.campaign.returnees().is_some()
             {
@@ -827,9 +835,12 @@ fn city_keys(
                             .max(1);
                         OfficePage::Memorial((page + if next { 1 } else { pages - 1 }) % pages)
                     }
-                    OfficePage::Knacks if next && city.campaign.roster().losses() > 0 => {
+                    OfficePage::Knacks if next => OfficePage::Fieldwork,
+                    OfficePage::Fieldwork if previous => OfficePage::Knacks,
+                    OfficePage::Fieldwork if city.campaign.roster().losses() > 0 => {
                         OfficePage::Memorial(0)
                     }
+                    page @ OfficePage::Fieldwork => page,
                     OfficePage::History(id, page) => {
                         let pages = city
                             .campaign
@@ -1893,7 +1904,7 @@ mod tests {
             let before = app.world().resource::<CityLayer>().campaign.clone();
             click(&mut app, Action::Office);
             click(&mut app, Action::Rooms);
-            for _ in 0..office::VIEWS {
+            for _ in 0..office::views(&before) {
                 if hud_text(&mut app).iter().any(|text| text.starts_with(room)) {
                     break;
                 }
@@ -2017,8 +2028,16 @@ mod tests {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
         click(&mut app, Action::Office);
-        click(&mut app, Action::Next);
-        for knack in sim::soldiers::Knack::ALL {
+        let pages = [OfficePage::Knacks, OfficePage::Fieldwork];
+        let listed = |page: OfficePage| page.knacks().unwrap();
+        let mut every: Vec<_> = pages.into_iter().flat_map(listed).collect();
+        every.sort_by_key(|&k| k as usize);
+        assert_eq!(every, sim::soldiers::Knack::ALL);
+        for (page, knack) in pages.into_iter().flat_map(|p| listed(p).map(|k| (p, k))) {
+            if app.world().resource::<Selection>().office != page {
+                click(&mut app, Action::Next);
+            }
+            assert_eq!(app.world().resource::<Selection>().office, page);
             let world = app.world_mut();
             let count = world
                 .query_filtered::<&Name, With<ImageNode>>()
@@ -2033,7 +2052,7 @@ mod tests {
                     .any(|text| text.as_str() == knack.name())
             );
             let progress = format!("0/{}", knack.threshold());
-            let shared = sim::soldiers::Knack::ALL
+            let shared = listed(page)
                 .into_iter()
                 .filter(|k| k.threshold() == knack.threshold())
                 .count();
@@ -2044,6 +2063,8 @@ mod tests {
                 .count();
             assert_eq!(shown, shared * before.roster().members().len());
         }
+        // There is no third page while nobody has been lost.
+        click(&mut app, Action::Previous);
         click(&mut app, Action::Previous);
         assert!(
             app.world_mut()
@@ -2574,7 +2595,8 @@ mod tests {
         click(&mut app, Action::Rooms);
         assert!(drawn(&mut app).is_empty(), "the overview is no one room");
         let mut tour = Vec::new();
-        for _ in 1..office::VIEWS {
+        let views = office::views(&app.world().resource::<CityLayer>().campaign);
+        for _ in 1..views {
             click(&mut app, Action::Next);
             let shown = drawn(&mut app);
             assert_eq!(shown.len(), 1, "{shown:?}");
@@ -2584,7 +2606,7 @@ mod tests {
         tour.sort();
         assert_eq!(ledger, tour);
         tour.dedup();
-        assert_eq!(tour.len(), office::VIEWS - 1);
+        assert_eq!(tour.len(), views - 1);
     }
 
     #[test]
@@ -2899,6 +2921,7 @@ mod tests {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
                 fields.remove("spread");
+                fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
             }
@@ -3027,7 +3050,8 @@ mod tests {
         }
         // A version 36 save is rebuilt from this mission, and its squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        let plan = city.campaign.recall_spread().unwrap();
+        city.campaign.recall_spread().unwrap();
+        let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.launch_campaign(plan, &packed);
@@ -3263,7 +3287,8 @@ mod tests {
         click(&mut app, Action::Launch(2));
         // The version 42 journal below repeats this mission, whose squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        let plan = city.campaign.recall_spread().unwrap();
+        city.campaign.recall_spread().unwrap();
+        let plan = city.campaign.recall_fieldcraft().unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.record_to(records.clone());
@@ -4069,6 +4094,38 @@ mod tests {
         assert_eq!(city.campaign.headquarters().bay(1, 0), Some(Workshop));
         let mut restored = city_app();
         crate::saves::install(&mut restored, path).unwrap();
+        assert_eq!(
+            restored.world().resource::<CityLayer>().campaign,
+            city.campaign
+        );
+
+        restored.update();
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Rooms);
+        click(&mut restored, Action::Previous);
+        assert!(
+            hud_text(&mut restored)
+                .iter()
+                .any(|t| t.contains("Bay 3   ·   Empty"))
+        );
+        click(&mut restored, Action::Next);
+        assert_eq!(
+            restored.world().resource::<Selection>().office,
+            OfficePage::Rooms(0)
+        );
+        for _ in 0..3 {
+            click(&mut restored, Action::Previous);
+        }
+        assert!(
+            hud_text(&mut restored)
+                .iter()
+                .any(|t| t.contains("Bay 1   ·   Workshop"))
+        );
+        click(&mut restored, Action::Visit);
+        assert_eq!(
+            restored.world().resource::<Selection>().office,
+            OfficePage::Roster
+        );
         assert_eq!(
             restored.world().resource::<CityLayer>().campaign,
             city.campaign

@@ -24,6 +24,11 @@ impl Unit {
         }
     }
 
+    /// A knife in trained hands goes between the plates of a suit.
+    pub fn finds_gaps(&self) -> bool {
+        self.has_knack(Knack::Knifework) && !self.unarmed()
+    }
+
     pub fn reactions_left(&self) -> u8 {
         self.reactions
     }
@@ -40,6 +45,64 @@ impl Unit {
 }
 
 impl Battle {
+    /// Credit a deed from the second set of knacks, unless this attempt began before them.
+    /// An agent who has already left the field still gets it.
+    pub(super) fn practise(&mut self, id: UnitId, k: Knack) {
+        debug_assert!(Knack::FIELDCRAFT.contains(&k));
+        if !self.lineup.is_some_and(|l| l.tracks_fieldcraft()) {
+            return;
+        }
+        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            agent.record_deed(k);
+        } else if let Some(agent) = self.withdrawal.as_mut().and_then(|w| w.safe.get_mut(&id)) {
+            agent.record_deed(k);
+        }
+    }
+
+    pub(super) fn trained(&self, id: UnitId, k: Knack) -> bool {
+        self.unit(id).is_some_and(|u| u.has_knack(k))
+    }
+
+    /// Whether one baton hit from `id` puts `target` out: with Quiet hands, against a
+    /// single-tile enemy who neither sees the squad nor has a lead on it.
+    pub fn takedown(&self, grid: &TileGrid, id: UnitId, target: UnitId) -> bool {
+        self.trained(id, Knack::QuietHands)
+            && self.lead(target).is_none()
+            && self.unit(target).is_some_and(|u| {
+                u.side == Side::Enemy
+                    && u.down.is_none()
+                    && u.footprint == Footprint::Single
+                    && crate::enemy_ai::nearest_enemy(grid, self, target, u.side).is_none()
+            })
+    }
+
+    /// Whether a load leaves `id` a hand free for this order. A Bearer keeps their
+    /// secondary: the sidearm, the knife or the baton.
+    pub(super) fn one_handed(&self, id: UnitId, command: Command) -> bool {
+        self.trained(id, Knack::Bearer)
+            && match command {
+                Command::SidearmShot { .. } | Command::Subdue { .. } => true,
+                Command::Attack { .. } => self.unit(id).is_some_and(|u| !u.unarmed()),
+                _ => false,
+            }
+    }
+
+    /// Knock someone over. A Breakfall agent only goes prone, so they keep their turn.
+    pub(super) fn topple(&mut self, e: &mut ActionEffects, id: UnitId) {
+        if self.trained(id, Knack::Breakfall) {
+            self.lay_prone(e, id);
+        } else {
+            let _ = self.record_knockdown(e, id);
+        }
+    }
+
+    /// Leave someone prone. A Breakfall agent keeps their feet.
+    pub(super) fn trip(&mut self, e: &mut ActionEffects, id: UnitId) {
+        if !self.trained(id, Knack::Breakfall) {
+            self.lay_prone(e, id);
+        }
+    }
+
     /// Additional recipients of a valid adjacent order. Keep the group
     /// within the agent's current view, before the order changes facing.
     pub fn usher_group(&self, grid: &TileGrid, id: UnitId, primary: CivilianId) -> Vec<CivilianId> {
