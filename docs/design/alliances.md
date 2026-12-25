@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Agreed, not built.** Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Partly playable.** Discounts, licences, most friendly offers and the standing limit [are built](#what-you-can-play). Alliances, favours, secret technology and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -16,6 +16,18 @@
 | Their rivals | No effect | No effect | [Never friendlier than +5](#the-price) |
 
 What friends give today stays: they always invite you, forgive more damage and are less likely to sell on your research.
+
+## What you can play
+
+- **A letter says when a faction becomes a friend,** what it gives, and when it cools again.
+- **Prices drop by themselves** on the equipment, research and outpost pages.
+- **Licences are on the Research page,** beside the project that would work out the same pattern.
+- **A licence is for making, not for understanding.** It doesn't count towards the [new technology](research.md#hybrid-15) that builds on a pattern. That still needs your own research.
+- **University help covers human projects and new technology,** the same work its annex speeds up. The two add together, down to one day.
+- **If a licence lapses, its gear leaves the stores** apart from what you bought or recovered. A letter says so.
+- **The limit works both ways.** Raiding a faction already at −20 costs no more standing.
+
+Two offers wait. The Wellspring's better cells change a weapon in the middle of a mission, and Panorama's footage changes what the squad knows on arrival. Until then those two give only the friendly price on anything they sell.
 
 ## Friendly
 

@@ -134,7 +134,7 @@ impl Campaign {
             return Err(CityError::NoProject);
         }
         self.bench(project)?;
-        if self.funding < project.cost() {
+        if self.funding < self.project_cost(project) {
             return Err(CityError::InsufficientFunds);
         }
         Ok(())
@@ -144,7 +144,10 @@ impl Campaign {
     pub fn research(&mut self, project: Project) -> Result<(), CityError> {
         self.can_research(project)?;
         let bench = self.bench(project)?;
-        self.funding -= project.cost();
+        self.funding -= self.project_cost(project);
+        if project.track() == Track::Unknown {
+            self.take_notes(Knowledge::Project(project));
+        }
         if project.track().is_exposed()
             && let Some(source) = self.project_source(project)
         {
@@ -232,7 +235,7 @@ impl Campaign {
     pub(super) fn web_exposure(&self) -> u8 {
         let begun = self.web.working.keys().chain(&self.web.done);
         begun
-            .filter(|p| p.track().is_exposed())
+            .filter(|&&p| p.track().is_exposed() && !self.has_notes(Knowledge::Project(p)))
             .fold(0, |sum: u8, _| sum.saturating_add(STUDY_EXPOSURE))
     }
 
@@ -255,15 +258,15 @@ impl Campaign {
     fn owned(&self, item: Item) -> Option<usize> {
         let moved = self.web.moved.get(&item.stored()).copied();
         let moved = moved.unwrap_or_default();
-        if item.pattern().is_some_and(|p| self.researched(p)) {
+        if item.pattern().is_some_and(|p| self.can_make(p)) {
             return None;
         }
         let bought = self.web.bought.get(&item.stored()).copied();
         let bought = bought.unwrap_or_default();
         let first = match item {
             Item::Belt(_, Belt::SteamCanister) => self.roster.members().len(),
-            // Someone else's prototype, taken before the Bureau can make its own.
-            _ if item.invention().is_some_and(|p| !self.researched(p)) => 0,
+            // Someone else's, bought or taken before the Bureau can make its own.
+            _ if item.invention().is_some_and(|p| !self.researched(p)) => bought,
             _ => item.stock()?.saturating_add(bought),
         };
         let change = usize::try_from(moved.unsigned_abs()).unwrap_or(usize::MAX);
@@ -314,33 +317,44 @@ impl Campaign {
             } else {
                 CityEvent::GearRecovered { item, count }
             });
-            while self
-                .owned(item)
-                .is_some_and(|owned| owned < self.held(item))
-            {
-                let parted = |id| {
-                    gear.parted
-                        .iter()
-                        .any(|&(who, i)| who == id && i.stored() == item)
-                };
-                let holder = self
-                    .roster
-                    .members()
+            self.recall(item, &gear.parted, events);
+        }
+    }
+
+    /// Take `item` back from agents until the stores cover everyone who lists it: first from
+    /// whoever parted with theirs.
+    pub(super) fn recall(
+        &mut self,
+        item: Item,
+        parted: &[(SoldierId, Item)],
+        events: &mut Vec<CityEvent>,
+    ) {
+        while self
+            .owned(item)
+            .is_some_and(|owned| owned < self.held(item))
+        {
+            let gone = |id| {
+                parted
                     .iter()
-                    .filter_map(|m| {
-                        let mut slots = Slot::ALL.into_iter();
-                        let slot = slots.find(|&s| m.loadout.item(s).stored() == item)?;
-                        Some((!parted(m.soldier.id), m.soldier.id, slot))
-                    })
-                    .min_by_key(|&(kept, ..)| kept);
-                let Some((_, agent, slot)) = holder else {
-                    break;
-                };
-                if !self.roster.equip(agent, Item::plain(slot)) {
-                    break;
-                }
-                events.push(CityEvent::Reissued { agent, lost: item });
+                    .any(|&(who, i)| who == id && i.stored() == item)
+            };
+            let holder = self
+                .roster
+                .members()
+                .iter()
+                .filter_map(|m| {
+                    let mut slots = Slot::ALL.into_iter();
+                    let slot = slots.find(|&s| m.loadout.item(s).stored() == item)?;
+                    Some((!gone(m.soldier.id), m.soldier.id, slot))
+                })
+                .min_by_key(|&(kept, ..)| kept);
+            let Some((_, agent, slot)) = holder else {
+                break;
+            };
+            if !self.roster.equip(agent, Item::plain(slot)) {
+                break;
             }
+            events.push(CityEvent::Reissued { agent, lost: item });
         }
     }
 
@@ -357,22 +371,24 @@ impl Campaign {
     /// Whether the Bureau can buy one more `item` today, and what it costs. The error is the
     /// first thing in the way.
     pub fn can_buy(&self, item: Item) -> Result<i32, CityError> {
-        let price = self.quote(item)?;
-        let seller = makers::maker(item).and_then(|m| m.faction());
-        if seller.is_some_and(|f| self.standing(f) <= HOSTILE) {
+        let (seller, price) = self.quote(item)?;
+        if seller
+            .faction()
+            .is_some_and(|f| self.standing(f) <= HOSTILE)
+        {
             return Err(CityError::SupplierRefuses);
         }
         self.afford(price)
     }
 
-    fn quote(&self, item: Item) -> Result<i32, CityError> {
+    fn quote(&self, item: Item) -> Result<(makers::Maker, i32), CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
         if self.supply(item) == Supply::Unlimited {
             return Err(CityError::NotForSale);
         }
-        makers::price(item).ok_or(CityError::NotForSale)
+        self.price(item).ok_or(CityError::NotForSale)
     }
 
     fn afford(&self, price: i32) -> Result<i32, CityError> {
@@ -394,7 +410,7 @@ impl Campaign {
     /// Replay a belt item bought before makers could refuse.
     pub fn buy_pre_makers(&mut self, kind: Belt) -> Result<(), CityError> {
         let item = Item::Belt(Pouch::First, kind);
-        let price = self.quote(item).and_then(|price| self.afford(price))?;
+        let price = self.quote(item).and_then(|(_, price)| self.afford(price))?;
         self.deliver(item, price);
         Ok(())
     }
