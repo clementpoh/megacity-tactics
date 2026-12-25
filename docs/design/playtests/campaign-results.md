@@ -333,6 +333,25 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Old Garrison on 2026-12-25
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#old-garrison)
+
+Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way, with the daily grant at 10. `ordinary` is the yardstick that earlier tables call `old-garrison`.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every patrol ordinary (`ordinary`) | 2,025 | 312 | 312 / 2,337 = 13.4% | 238 | 44 |
+| Every patrol from the Old Garrison (`old-garrison`) | 1,959 | 356 | 356 / 2,315 = 15.4% | 226 | 56 |
+| The mix, without the charge (`pre-breach`) | 2,197 | 153 | 153 / 2,350 = 6.5% | 138 | 39 |
+| The mix a real campaign meets (`team`) | 2,197 | 152 | 152 / 2,349 = 6.5% | 139 | 41 |
+
+**A little harder than an ordinary patrol.** The gap is 2.0 points, with a standard error of about 1.0 if every mission is independent. The mix does not change, because the group only appears from day 14 and shares the work with four others.
+
+**How often it comes up.** In 398 missions with a charge (seeds 1, 4, 7 and 10), it was set in 177 (44%) and went off in 114 before the mission ended. An agent was beside it in 66 of those. The script never moves out of the way, so those 66 are a worst case.
+
+An earlier version, where the one with the charge knew only what was called out within 6 tiles and walked at most 12 AP, and could stray back into the blast, lost 313 of 2,320 (13.5%).
+
 ## Ferrymen on 2026-12-25
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#ferrymen)

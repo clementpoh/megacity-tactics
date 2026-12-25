@@ -2088,7 +2088,10 @@ mod tests {
         // Looking changed nothing. The order uses the charge up.
         assert!(sim.battle().unwrap().charges().is_empty());
         place.issue(&mut sim);
-        assert_eq!(sim.battle().unwrap().charges().len(), 1);
+        let b = sim.battle().unwrap();
+        assert_eq!(b.charges().len(), 1);
+        let line = super::super::charge_line(b, &b.charges()[0]);
+        assert_eq!(line, "Charge · next round, S1's turn");
         assert_eq!(find(&menu(&sim, wall), Icon::PlaceCharge), None);
         assert_eq!(
             sim.combat_log().all().last().unwrap(),

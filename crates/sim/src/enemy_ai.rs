@@ -36,7 +36,9 @@
 //!     is beside it (`wrecker`, ADR 0053).
 //! 12. A Ferryman fetches the crate and leaves with it. Until the squad attacks them or takes
 //!     it, the group ignores any agent who keeps their distance (`ferry`, ADR 0053).
-//! 13. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 13. An Old Garrison sapper sets a charge on what an agent is hiding behind, and the whole
+//!     patrol keeps clear of it (`sapper`, ADR 0053).
+//! 14. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -45,6 +47,7 @@ mod ferry;
 mod guards;
 mod gunner;
 mod large;
+mod sapper;
 mod wrecker;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
@@ -62,7 +65,10 @@ pub const HAZARD_DETOUR: u32 = 40;
 
 /// Whether `p` holds a surface that hurts `me` (ADR 0010). A sealed suit walks through
 /// live water (ADR 0022).
-fn is_hazard(grid: &TileGrid, me: &Unit, p: GridPos) -> bool {
+fn is_hazard(grid: &TileGrid, battle: &Battle, me: &Unit, p: GridPos) -> bool {
+    if battle.in_our_blast(me, p) {
+        return true;
+    }
     match grid.surface(p) {
         Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => true,
         Some(Surface::ElectrifiedWater { .. }) => !me.is_insulated(),
@@ -129,6 +135,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     while let Some(order) = collector::next_order(grid, &work, me_id)
         .or_else(|| wrecker::next_order(grid, &work, me_id))
         .or_else(|| ferry::next_order(grid, &work, me_id))
+        .or_else(|| sapper::next_order(grid, &work, me_id))
     {
         if !take(&mut work, &mut plan, order) {
             if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
@@ -275,6 +282,10 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
             break;
         };
+        // Wait for the bang before going through.
+        if work.unit(me_id).is_some_and(|me| work.in_our_blast(me, to)) {
+            break;
+        }
         if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
             return plan;
         }
@@ -367,7 +378,7 @@ fn silt_route(
                 return None;
             }
             let cost = u32::from(battle.movement_cost(grid, me.id(), p, q)?);
-            let hazard = if is_hazard(grid, me, q) {
+            let hazard = if is_hazard(grid, battle, me, q) {
                 HAZARD_DETOUR
             } else {
                 0
@@ -405,7 +416,7 @@ fn step_toward(
         goal,
         |p| p != goal && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))),
         |p| {
-            if is_hazard(grid, actor, p) {
+            if is_hazard(grid, battle, actor, p) {
                 HAZARD_DETOUR
             } else {
                 0

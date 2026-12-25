@@ -120,6 +120,8 @@ enum Variant {
     PreCollapse,
     PreSpills,
     PreGoods,
+    /// Rules from before the Old Garrison brought a charge.
+    PreBreach,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -144,6 +146,9 @@ enum Variant {
     Packs,
     /// Take every loan that Evenhand offers.
     Loans,
+    /// Every patrol belongs to the Old Garrison without its charge, so it fights in the
+    /// ordinary way. The yardstick for each group.
+    Ordinary,
 }
 
 impl Variant {
@@ -266,6 +271,10 @@ struct Metrics {
     civilians_hurt: u32,
     crates: u32,
     crates_kept: u32,
+    /// Missions with an Old Garrison charge, and those where it broke something that
+    /// belongs to somebody. The ones on unowned scenery are not counted.
+    charges: u32,
+    charges_blown: u32,
     evacuated: u32,
     forays: u32,
     forays_won: u32,
@@ -608,10 +617,22 @@ fn simulate(
                 Variant::Hired(crew) => sim::city::MissionPlan {
                     crew: plan.crew.map(|_| crew),
                     goods: plan.crew.is_some() && plan.raid.is_none() && crew.fetches_goods(),
+                    breach: plan.crew.is_some() && plan.raid.is_none() && crew.breaches_walls(),
+                    ..plan
+                },
+                Variant::Ordinary => sim::city::MissionPlan {
+                    crew: plan.crew.map(|_| Crew::OldGarrison),
+                    goods: false,
+                    breach: false,
+                    ..plan
+                },
+                Variant::PreBreach => sim::city::MissionPlan {
+                    breach: false,
                     ..plan
                 },
                 _ if variant.pre_goods() => sim::city::MissionPlan {
                     goods: false,
+                    breach: false,
                     ..plan
                 },
                 _ => plan,
@@ -645,6 +666,8 @@ fn simulate(
                 | Variant::PreCollapse
                 | Variant::PreSpills
                 | Variant::PreGoods
+                | Variant::PreBreach
+                | Variant::Ordinary
                 | Variant::PreLoadouts => start,
             };
             let start = if variant.pre_collapse() {
@@ -696,6 +719,8 @@ fn simulate(
                 m.civilians_hurt += report.civilians_hurt;
                 m.crates += u32::from(plan.goods);
                 m.crates_kept += u32::from(report.goods);
+                m.charges += u32::from(plan.breach);
+                m.charges_blown += u32::from(plan.breach && !report.sabotage.is_empty());
                 m.evacuated += report.evacuated;
                 m.witnesses += u64::from(report.public_witnesses + report.press_witnesses)
                     + report
@@ -799,7 +824,7 @@ fn main() -> Result<(), String> {
     if args.peek().map(String::as_str) == Some("senate") {
         return senate::run(args.skip(1));
     }
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -846,6 +871,8 @@ fn main() -> Result<(), String> {
         "raid-weekly" => Variant::RaidWeekly,
         "packs" => Variant::Packs,
         "loans" => Variant::Loans,
+        "ordinary" => Variant::Ordinary,
+        "pre-breach" => Variant::PreBreach,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -994,6 +1021,8 @@ fn main() -> Result<(), String> {
                 ("civilians_hurt", m.civilians_hurt.to_string()),
                 ("crates", m.crates.to_string()),
                 ("crates_kept", m.crates_kept.to_string()),
+                ("charges", m.charges.to_string()),
+                ("charges_blown", m.charges_blown.to_string()),
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),

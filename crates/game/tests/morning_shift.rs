@@ -554,6 +554,7 @@ fn repack(app: &App, path: &std::path::Path) {
     }
     packed.recall_spread().unwrap();
     packed.recall_goods().unwrap();
+    packed.recall_breach().unwrap();
     let plan = packed.recall_fieldcraft().unwrap();
     let start = state_hash(&packed.start_operation(plan));
     let mut journal: serde_json::Value =
@@ -563,6 +564,7 @@ fn repack(app: &App, path: &std::path::Path) {
     attempt.remove("spread").unwrap();
     attempt.remove("streetcraft");
     attempt.remove("goods");
+    attempt.remove("breach");
     if lost_tomas(app) {
         for field in ["issued", "named", "salvage"] {
             attempt.remove(field);
@@ -588,6 +590,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("spread");
             attempt.remove("streetcraft");
             attempt.remove("goods");
+            attempt.remove("breach");
             attempt.remove("fieldcraft");
         }
     }
