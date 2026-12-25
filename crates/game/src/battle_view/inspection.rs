@@ -47,7 +47,9 @@ fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
         Armour::None => {}
         Armour::SealedSuit => facts.push(format!("{suit} · live water has no effect")),
         Armour::Plate => facts.push(format!("{suit} · slow, hard to shove")),
-        Armour::Vest | Armour::Composite | Armour::BulwarkPlate => facts.push(suit),
+        Armour::Vest | Armour::Composite | Armour::BulwarkPlate | Armour::WatchersCoat => {
+            facts.push(suit)
+        }
     }
     if u.is_drilled() {
         facts.push("Drilled · keeps a shot for Guard".into());

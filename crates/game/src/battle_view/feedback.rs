@@ -211,6 +211,12 @@ impl Pending {
                 | Event::GasLeak { .. }
                 | Event::Sprinkler { .. }
                 | Event::Threw { .. }
+                | Event::Tossed { .. }
+                | Event::Dazzled { .. }
+                | Event::Hailed { .. }
+                | Event::Reloaded { .. }
+                | Event::Dosed { .. }
+                | Event::WoreOff { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }

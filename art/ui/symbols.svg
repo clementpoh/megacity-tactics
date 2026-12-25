@@ -183,4 +183,12 @@
     <mask id="Kneeling-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><circle cx="10.4" cy="5.6" r="2.3" fill="black"/><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M10.2 9.8V14.4H15.6V19.4M10.2 14.4L8.4 19.2H4.6"/></mask>
     <path mask="url(#Kneeling-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
   </g>
+  <g id="Dazzled" transform="translate(90 266) scale(1.66666667)">
+    <mask id="Dazzled-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><circle cx="12" cy="12" r="3" fill="black"/><path fill="none" stroke="black" stroke-linecap="round" stroke-width="2.2" d="M12 3.8V6.2M12 17.8V20.2M3.8 12H6.2M17.8 12H20.2M6.2 6.2L7.9 7.9M16.1 16.1L17.8 17.8M17.8 6.2L16.1 7.9M7.9 16.1L6.2 17.8"/></mask>
+    <path mask="url(#Dazzled-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
+  </g>
+  <g id="Tonic" transform="translate(134 266) scale(1.66666667)">
+    <mask id="Tonic-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.6 4.4H14.4M10.2 4.6V8.4Q7 10 7 13V17.6Q7 19.6 9 19.6H15Q17 19.6 17 17.6V13Q17 10 13.8 8.4V4.6"/><path fill="black" d="M8 13.6H16V18.6H8Z"/></mask>
+    <path mask="url(#Tonic-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
+  </g>
 </svg>

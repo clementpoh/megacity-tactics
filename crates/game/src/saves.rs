@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 57;
+pub const VERSION: u8 = 59;
+/// First version with an item from every faction that anyone can buy (ADR 0058).
+const OPEN_RANGE: u8 = 59;
 /// First version in which Evenhand lends to the Bureau (ADR 0053).
 const LENDER: u8 = 57;
 /// First version in which friendly factions give better terms (ADR 0057).
@@ -830,6 +832,7 @@ impl Journal {
                             use sim::equipment::Item;
                             self.version
                                 >= match item {
+                                    item if item.is_open_range() => OPEN_RANGE,
                                     Item::Backpack(_) => BACKPACKS,
                                     Item::Belt(..) => BELTS,
                                     _ => LOADOUTS,
@@ -843,7 +846,8 @@ impl Journal {
                 }
                 Decision::Buy(item) => {
                     let Some(sim::equipment::Item::Belt(_, kind)) =
-                        sim::equipment::Item::from_key(item).filter(|_| self.version >= BELTS)
+                        sim::equipment::Item::from_key(item)
+                            .filter(|item| self.version >= BELTS && !item.is_open_range())
                     else {
                         return Err(invalid("unknown purchase"));
                     };
@@ -855,8 +859,12 @@ impl Journal {
                 Decision::Purchase(item) => {
                     let item = sim::equipment::Item::from_key(item)
                         .filter(|item| {
-                            let pack = matches!(item, sim::equipment::Item::Backpack(_));
-                            self.version >= if pack { BACKPACKS } else { MAKERS }
+                            self.version
+                                >= match item {
+                                    item if item.is_open_range() => OPEN_RANGE,
+                                    sim::equipment::Item::Backpack(_) => BACKPACKS,
+                                    _ => MAKERS,
+                                }
                         })
                         .ok_or_else(|| invalid("unknown purchase"))?;
                     city.campaign

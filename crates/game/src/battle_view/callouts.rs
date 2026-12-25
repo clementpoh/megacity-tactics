@@ -2,6 +2,7 @@
 //! (docs/design/interface/tactical-ux.md, "Callouts"). They never carry a number. The combat
 //! log holds the exact figures.
 use super::{feedback::Before, hud::HudAssets, *};
+use sim::equipment::Belt;
 use sim::{
     battle::raid::Custody,
     events::Event,
@@ -96,6 +97,16 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::PressFollows { at, .. } => (Over::Cell(at), "Following", Tone::Plain, Note),
         Event::Vented { unit } => (Over::Unit(unit), "Steam", Tone::Hazard, Note),
         Event::Threw { at, .. } => (Over::Cell(at), "Steam", Tone::Hazard, Note),
+        Event::Tossed { at, item, .. } => match item {
+            Belt::FoamCanister => (Over::Cell(at), "Foam", Tone::Help, Note),
+            Belt::FlashCanister => (Over::Cell(at), "Flash", Tone::Hazard, Note),
+            _ => (Over::Cell(at), "Decoy", Tone::Plain, Note),
+        },
+        Event::Dazzled { unit } => (Over::Unit(unit), "Dazzled", Tone::Harm, Note),
+        Event::Hailed { unit, .. } => (Over::Unit(unit), "Calls out", Tone::Help, Note),
+        Event::Reloaded { unit } => (Over::Unit(unit), "Reloaded", Tone::Help, Note),
+        Event::Dosed { unit } => (Over::Unit(unit), "Tonic", Tone::Help, Note),
+        Event::WoreOff { unit, .. } => (Over::Unit(unit), "Tonic wears off", Tone::Harm, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
         Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),
         Event::Watching { unit } => (Over::Unit(unit), "On guard", Tone::Plain, Note),

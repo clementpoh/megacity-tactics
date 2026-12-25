@@ -101,7 +101,11 @@ impl Battle {
         let (at, left) = self.terrain_actor(id, HAIL_AP * UNITS_PER_AP)?;
         let held = self.unit(id).and_then(Unit::loadout);
         if held.is_none_or(|l| l.secondary != Secondary::Loudhailer)
-            || !self.crowd.would_heed(at, HAIL_RADIUS)
+            || !self
+                .crowd
+                .present()
+                .iter()
+                .any(|c| self.crowd.would_heed(c.id(), at, HAIL_RADIUS))
         {
             return Err(BattleError::Unavailable);
         }

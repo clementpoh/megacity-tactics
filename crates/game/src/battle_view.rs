@@ -1393,6 +1393,15 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         parts.push(format!("burning {turns}"));
     }
+    if battle.has_status(u.id(), Status::Dazzled) {
+        parts.push(format!("dazzled · −{} AP next turn", sim::battle::FLASH_AP));
+    }
+    if battle.has_status(u.id(), Status::Tonic) {
+        parts.push(format!(
+            "tonic · −{} HP when the turn ends",
+            sim::battle::DOSE_HP
+        ));
+    }
     if battle.has_status(u.id(), Status::KnockedDown) {
         parts.push("knocked down".to_string());
     } else if battle.has_status(u.id(), Status::Prone) {
@@ -1424,6 +1433,12 @@ fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u
     }
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         symbols.push((Symbol::Burning, Some(turns)));
+    }
+    if battle.has_status(u.id(), Status::Dazzled) {
+        symbols.push((Symbol::Dazzled, None));
+    }
+    if battle.has_status(u.id(), Status::Tonic) {
+        symbols.push((Symbol::Tonic, None));
     }
     if battle.has_status(u.id(), Status::KnockedDown) {
         symbols.push((Symbol::KnockedDown, None));
@@ -1574,7 +1589,9 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the patient down first.",
             BattleError::ResistsShove => "Too heavy to shove.",
-            BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
+            BattleError::EmptyCell => {
+                "The cell is empty. Only a spare cell fills it before headquarters."
+            }
             BattleError::Kneeling => "Stand up first.",
             BattleError::Untrained => "This agent has not learned that.",
             BattleError::NotActive => "It is not that unit's turn.",

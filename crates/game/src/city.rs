@@ -4125,14 +4125,16 @@ mod tests {
         let mut app = load();
         sheet(&mut app);
         assert!(is_new(&app), "listed, but nobody has looked at it");
-        // From the vest they wear, down a row to the new one.
-        app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::ArrowDown);
-        app.update();
-        app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .reset_all();
+        // From the vest they wear, down a row and back to the new one.
+        for key in [KeyCode::ArrowDown, KeyCode::ArrowLeft] {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(key);
+            app.update();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset_all();
+        }
         assert_eq!(app.world().resource::<Selection>().rack.card, Some(vest));
         click(&mut app, Action::Equip(vest));
         assert!(!is_new(&app));
@@ -4203,7 +4205,7 @@ mod tests {
         click(&mut app, Action::Recipients(weave, SENATE));
         let text = hud_text(&mut app);
         assert!(text.contains(&"Ask for favour".to_owned()));
-        assert!(!text.contains(&"Ask for gear".to_owned()), "it makes none");
+        assert!(text.contains(&"Ask for gear".to_owned()), "a loudhailer");
         click(&mut app, Action::Recipients(weave, PAX));
         let text = hud_text(&mut app);
         for line in [

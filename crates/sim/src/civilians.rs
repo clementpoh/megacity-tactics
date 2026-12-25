@@ -1119,9 +1119,9 @@ impl Crowd {
         heard
     }
 
-    /// Whether a loudhailer at `at` would send anyone anywhere.
-    pub(crate) fn would_heed(&self, at: GridPos, radius: u16) -> bool {
-        self.present.iter().any(|c| in_earshot(c, at, radius))
+    /// Whether a loudhailer at `at` would send this person to an exit.
+    pub fn would_heed(&self, id: CivilianId, at: GridPos, radius: u16) -> bool {
+        self.get(id).is_some_and(|c| in_earshot(c, at, radius))
     }
 
     pub(crate) fn announce(&mut self, at: GridPos) {
