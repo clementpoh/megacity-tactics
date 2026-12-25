@@ -90,4 +90,4 @@ Accepted by Clement on 2026-12-12, with these rulings on the open points:
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0035 adopts ADR 0028 section 1. Routing across hazards and diagonal evacuation remain proposals.
+ADR 0035 adopts ADR 0028 section 1. People caught in a hazard run out through it since 2026-12-23, and evacuation orders reach diagonally since 2026-12-24.

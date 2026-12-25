@@ -13,7 +13,7 @@ use sim::grid::{GridPos, TileGrid};
 /// - An enemy within melee reach: attack it, or restrain it once it is unconscious. A legal shot is the default at range.
 /// - A neighbouring control: use it. A lift pad is walkable.
 /// - A wall or prop within melee reach: attack it (it may carry a city system).
-/// - An orthogonal neighbour with a civilian: tell them to evacuate.
+/// - A civilian within melee reach: tell them to evacuate.
 /// - An adjacent empty cell on the map: move there.
 /// - Anything else (far cells, friendly units, off the map, an enemy's turn): nothing.
 ///   `commands_for_click` turns a far click into a walk.
@@ -43,7 +43,6 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     if !squad_sees(grid, battle, cell) {
         return None;
     }
-    let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle.occupant(cell);
     if let Some(u) = occupant {
         // A plain click never kills someone who can be taken alive (ADR 0027).
@@ -69,11 +68,13 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
                 },
             );
         }
-        // Evacuation orders still need an orthogonal neighbour.
-        return orthogonal.then_some(Command::Evacuate {
-            unit: me.id(),
-            civilian: c.id(),
-        });
+        // Missions from before the shared reach rule still need a straight neighbour.
+        return battle
+            .in_order_reach(grid, me.pos(), cell)
+            .then_some(Command::Evacuate {
+                unit: me.id(),
+                civilian: c.id(),
+            });
     }
     // A plain click must never break a control. Walk over floor controls
     // and through ordinary doors. Operate blocking controls where possible.
@@ -150,8 +151,4 @@ pub fn commands_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Ve
         .into_iter()
         .map(|to| Command::Move { unit: me.id(), to })
         .collect()
-}
-
-fn distance(a: GridPos, b: GridPos) -> u16 {
-    a.x.abs_diff(b.x) + a.y.abs_diff(b.y) + u16::from(a.z.abs_diff(b.z))
 }

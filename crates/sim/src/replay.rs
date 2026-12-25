@@ -159,6 +159,17 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before agents and civilians shared the fire rule and
+    /// evacuation orders worked diagonally (ADR 0028). Only a starting state can select
+    /// old rules.
+    pub fn without_even_rescue(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.even_rescue = false;
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {

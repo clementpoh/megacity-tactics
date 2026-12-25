@@ -30,7 +30,7 @@
 | H6 | Muscle grafts | C8 + [Vatborn tissue](#vatborn-tissue) (U3) | Laboratory | 60 | 4 | An operation for any agent. [Details](#muscle-grafts) |
 
 - **The research sheet has two pages:** gear and training, and creatures. Each names how much is waiting on the other.
-- **The engineers finish one project at a time.** Creature studies run beside them.
+- **The engineers finish one project at a time.** Creature studies run beside them. A leased [outpost](campaign.md#staff-and-outposts) can add a second bench.
 - **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate. C4 and C8 appear once it has had the item, even if it was lost since. A maker that has turned hostile refuses to sell, so keeping a Vatborn's body against House Amarant's claim can put its field stim out of reach until relations recover.
 - **The first body opens the study.** Kill or capture the creature and win the mission. A Bulwark leaves plate fragments even where House Amarant claims the body.
 - **A captive can be the only sample.** Letting the only one go before its study is finished ends the study. Another captive of the same kind takes its place.
