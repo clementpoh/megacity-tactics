@@ -1,7 +1,10 @@
 //! Translate the simulation's event stream into presentation work. Commands
 //! can arrive in batches, including several moves before the next frame.
 use super::{CombatCue, ShotCue, ShotEnd};
-use crate::models::motion::CreatureAction;
+use crate::models::motion::{
+    CreatureAction,
+    hands::{Gesture, Load, Task},
+};
 use sim::{
     battle::{Battle, Command, Side, Unit, UnitKind},
     events::Event,
@@ -130,6 +133,62 @@ impl Before {
             }
         }
     }
+    // Only accepted orders reach Pending. Look up the original target before
+    // a pickup or evacuation removes it from the map.
+    fn gesture(&self, command: Command, events: &[Event]) -> Option<Gesture> {
+        use Command::*;
+        let person = |id| {
+            self.civilians
+                .iter()
+                .find(|c| c.id() == id)
+                .map(|c| c.pos())
+        };
+        let (unit, task, at) = match command {
+            Heal { unit, target } => (unit, Task::Bandage, self.actor(target)?.pos()),
+            HealCivilian { unit, civilian } => (unit, Task::Bandage, person(civilian)?),
+            Stabilise { unit, target } | Stim { unit, target } => {
+                (unit, Task::Treat, self.actor(target)?.pos())
+            }
+            StabiliseCivilian { unit, civilian } => (unit, Task::Treat, person(civilian)?),
+            Restrain { unit, target } => (unit, Task::Fasten, self.actor(target)?.pos()),
+            RestrainCivilian { unit, civilian } => (unit, Task::Fasten, person(civilian)?),
+            CarryAgent { unit, target } => (unit, Task::Hoist, self.actor(target)?.pos()),
+            CarryCivilian { unit, civilian } => (unit, Task::Hoist, person(civilian)?),
+            PullCivilian { unit, civilian } => (unit, Task::Lift, person(civilian)?),
+            SetDownAgent { unit, to } => {
+                let patient = self.units.iter().find(|u| u.carrier() == Some(unit))?;
+                (unit, Task::Lower(Load::Agent(patient.id())), to)
+            }
+            SetDownCivilian { unit, to } => {
+                let patient = self.civilians.iter().find(|c| c.carrier() == Some(unit))?;
+                (unit, Task::Lower(Load::Civilian(patient.id())), to)
+            }
+            LiftGoods { unit } => (
+                unit,
+                Task::Lift,
+                events.iter().find_map(|e| {
+                    if let Event::LiftedGoods { at, .. } = e {
+                        Some(*at)
+                    } else {
+                        None
+                    }
+                })?,
+            ),
+            LowerGoods { unit } => (unit, Task::Lower(Load::Goods), self.actor(unit)?.pos()),
+            Take { unit, at, .. } => (unit, Task::Lift, at),
+            Interact { unit, at } | PlaceCharge { unit, at } => (unit, Task::Switch, at),
+            Throw { unit, at } | Toss { unit, at, .. } => (unit, Task::Throw, at),
+            _ => return None,
+        };
+        let actor = self.actor(unit)?;
+        (actor.side() == Side::Squad).then_some(Gesture {
+            unit,
+            task,
+            at,
+            adjacent: actor.pos() != at,
+        })
+    }
+
     fn actor(&self, id: UnitId) -> Option<&Unit> {
         self.units.iter().find(|u| u.id() == id)
     }
@@ -137,6 +196,12 @@ impl Before {
 
 impl Pending {
     pub fn process(&mut self, before: Before, command: Command, events: &[Event]) {
+        if let Some(gesture) = before.gesture(command, events) {
+            self.combat_cues.push(CombatCue {
+                gesture: Some(gesture),
+                ..Default::default()
+            });
+        }
         // Every reaction belongs to the step which triggered it. Split the
         // event stream so two watchers never share a tracer or a recoil.
         let mut health = BTreeMap::new();
@@ -405,6 +470,7 @@ impl Pending {
         }
         if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
             self.combat_cues.push(CombatCue {
+                gesture: None,
                 creature,
                 swing,
                 recoil,
@@ -468,6 +534,31 @@ mod tests {
     use crate::battle_view::BattleSim;
     use sim::equipment::{Armour, Loadout};
     use sim::grid::{MapPart, Material, PartKind, TileGridBuilder};
+
+    #[test]
+    fn only_accepted_orders_start_a_gesture() {
+        let unit = UnitId(1);
+        let at = |x| GridPos { x, y: 13, z: 0 };
+        let battle = Battle::new(vec![
+            Unit::new(unit, Side::Squad, at(10), 10, 20).with_loadout(Loadout::default()),
+            Unit::new(UnitId(2), Side::Enemy, at(14), 10, 1),
+        ]);
+        let mut sim = BattleSim::new(sim::replay::SimState::mission(
+            sim::prototype_map::prototype_map(),
+            3,
+            battle,
+            0,
+        ));
+        sim.send(Command::Throw { unit, at: at(11) });
+        assert_eq!(sim.refusal(), None);
+        let g = sim.pending.combat_cues[0].gesture.unwrap();
+        assert_eq!((g.unit, g.task, g.at), (unit, Task::Throw, at(11)));
+        sim.send(Command::Throw { unit, at: at(12) });
+        assert!(sim.refusal().is_some());
+        assert_eq!(sim.pending.combat_cues.len(), 1);
+        sim.restart();
+        assert!(sim.pending.combat_cues.is_empty());
+    }
 
     #[test]
     fn a_haymaker_that_plate_stops_still_plays_the_throw() {

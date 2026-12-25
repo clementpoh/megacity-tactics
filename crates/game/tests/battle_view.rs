@@ -1020,6 +1020,140 @@ fn check_turn(id: UnitId) {
 }
 
 #[test]
+fn the_same_patient_rises_onto_the_shoulder_and_returns_to_the_floor() {
+    let (unit, target, other) = (UnitId(1), UnitId(2), UnitId(11));
+    let to = at(2, 3);
+    let mut start = state(vec![
+        Unit::new(unit, Side::Squad, at(2, 2), 10, 20),
+        Unit::new(target, Side::Squad, to, 1, 10),
+        Unit::new(other, Side::Enemy, at(1, 3), 10, 30),
+    ])
+    .with_extraction(None);
+    for order in [
+        Command::Attack {
+            unit: other,
+            target,
+        },
+        Command::EndTurn,
+    ] {
+        sim::replay::apply(&mut start, &sim::replay::Command::Battle(order)).unwrap();
+    }
+    let mut app = app_with_models(start);
+    app.update();
+    let patient = marker(&mut app, target);
+    let medic = marker(&mut app, unit);
+    wait_for_descendant(&mut app, patient, "service_number");
+    wait_for_descendant(&mut app, medic, "forearm_L");
+    let position = |app: &App, e| app.world().get::<Transform>(e).unwrap().translation;
+    let play = |app: &mut App, order| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(order);
+        assert_eq!(sim.refusal(), None);
+        for _ in 0..50 {
+            app.update();
+        }
+        assert_eq!(marker(app, target), patient);
+    };
+    play(&mut app, Command::Stabilise { unit, target });
+    let ground = position(&app, patient);
+    play(&mut app, Command::CarryAgent { unit, target });
+    let held = position(&app, patient);
+    assert!(held.y > ground.y + 0.4);
+    assert_on_shoulder(&mut app, medic, patient);
+    play(&mut app, Command::SetDownAgent { unit, to });
+    let back = position(&app, patient);
+    assert!((back.y - ground.y).abs() < 0.05 && back.xz().distance(ground.xz()) < 0.1);
+}
+
+// Check the rendered skeleton in the carrier's local axes, including
+// after a turn. A rigid figure balanced horizontally would fail this.
+fn assert_on_shoulder(app: &mut App, medic: Entity, patient: Entity) {
+    let [hip, foot, head] =
+        ["thigh_L", "foot_L", "head"].map(|name| wait_for_descendant(app, patient, name));
+    let local = |e| {
+        app.world()
+            .get::<GlobalTransform>(e)
+            .unwrap()
+            .reparented_to(app.world().get::<GlobalTransform>(medic).unwrap())
+            .translation
+    };
+    let (hip, foot, head) = (local(hip), local(foot), local(head));
+    assert!(hip.x < -0.09 && hip.y > 0.23, "hip {hip:?}");
+    assert!(
+        foot.y < hip.y - 0.18 && foot.z > hip.z,
+        "foot {foot:?}, hip {hip:?}"
+    );
+    assert!(head.y < hip.y && head.z < 0., "head {head:?}, hip {hip:?}");
+}
+
+#[test]
+fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
+    use sim::equipment::{Loadout, Secondary};
+    let (unit, civilian) = (UnitId(1), CivilianId(1));
+    let origin = at(2, 3);
+    let mut start = SimState::mission(
+        arena(),
+        1,
+        Battle::with_civilians(
+            vec![
+                Unit::new(unit, Side::Squad, at(2, 2), 10, 20),
+                Unit::new(UnitId(2), Side::Squad, at(1, 3), 10, 30).with_loadout(Loadout {
+                    secondary: Secondary::Baton,
+                    ..default()
+                }),
+                Unit::new(UnitId(11), Side::Enemy, at(5, 5), 10, 1),
+            ],
+            vec![Civilian::new(civilian, origin, Affiliation::Public)],
+        ),
+        0,
+    );
+    let setup = Command::SubdueCivilian {
+        unit: UnitId(2),
+        civilian,
+    };
+    sim::replay::apply_with_roll(&mut start, &sim::replay::Command::Battle(setup), Some(true))
+        .unwrap();
+    sim::replay::apply(&mut start, &sim::replay::Command::Battle(Command::EndTurn)).unwrap();
+    let mut app = app_with_models(start);
+    app.update();
+    let medic = marker(&mut app, unit);
+    let patient = {
+        let world = app.world_mut();
+        world
+            .query_filtered::<Entity, With<CivilianMarker>>()
+            .single(world)
+            .unwrap()
+    };
+    wait_for_descendant(&mut app, patient, "foot_L");
+    for _ in 0..30 {
+        app.update();
+    }
+    let send = |app: &mut App, command| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(command);
+        assert_eq!(sim.refusal(), None);
+    };
+    send(&mut app, Command::CarryCivilian { unit, civilian });
+    for _ in 0..50 {
+        app.update();
+    }
+    assert_on_shoulder(&mut app, medic, patient);
+    send(&mut app, Command::Move { unit, to: at(3, 2) });
+    for _ in 0..25 {
+        app.update();
+        assert_on_shoulder(&mut app, medic, patient);
+    }
+    let to = at(3, 3);
+    send(&mut app, Command::SetDownCivilian { unit, to });
+    for _ in 0..50 {
+        app.update();
+    }
+    let body = app.world().get::<Transform>(patient).unwrap();
+    assert!(body.translation.xz().distance(cell_centre(to).xz()) < 0.15);
+    assert!(body.translation.y < cell_centre(to).y);
+}
+
+#[test]
 fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
     let mut app = app_with_models(state(vec![
         Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),

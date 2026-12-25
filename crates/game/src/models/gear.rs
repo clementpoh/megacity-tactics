@@ -3,30 +3,69 @@
 use bevy::ecs::entity::EntityHashMap;
 use bevy::prelude::*;
 
-pub(crate) const SERVICE_NUMBERS: [&str; 4] = ["number-01", "number-02", "number-03", "number-04"];
+use sim::equipment::{Armour, Backpack};
 
-/// Only standard issue is loaded for the prototype. The other meshes stay
-/// in the catalog so future loadouts can select each slot independently.
-pub(crate) struct GearSlot {
-    pub(crate) socket: &'static str,
-    pub(crate) standard: &'static str,
-    pub(crate) alternatives: &'static [&'static str],
+pub(crate) const SERVICE_NUMBERS: [&str; sim::soldiers::FIELD_SIZE] = [
+    "number-01",
+    "number-02",
+    "number-03",
+    "number-04",
+    "number-05",
+    "number-06",
+];
+
+pub(crate) const SQUAD_GEAR: [&str; 10] = [
+    "helmet-patrol",
+    "helmet-recon",
+    "helmet-ember",
+    "helmet-iris",
+    "pack-patrol",
+    "pack-recon",
+    "pack-ember",
+    "pack-iris",
+    "pack-clinic",
+    "pack-relay",
+];
+
+/// A helmet and soft kit describe the suit. A specialist pack always takes
+/// the back socket, leaving the helmet and shoulder silhouette intact.
+pub(crate) fn uniform(armour: Armour, backpack: Backpack) -> (&'static str, &'static str) {
+    let (helmet, pack) = match armour {
+        Armour::None => ("helmet-patrol", "pack-iris"),
+        Armour::Vest => ("helmet-patrol", "pack-patrol"),
+        Armour::Plate => ("helmet-ember", "pack-patrol"),
+        Armour::Composite => ("helmet-recon", "pack-patrol"),
+        Armour::SealedSuit => ("helmet-iris", "pack-ember"),
+        Armour::BulwarkPlate => ("helmet-ember", "pack-ember"),
+        Armour::WatchersCoat => ("helmet-recon", "pack-recon"),
+    };
+    (
+        helmet,
+        match backpack {
+            Backpack::None => pack,
+            Backpack::MedicalPack => "pack-clinic",
+            Backpack::Jammer => "pack-relay",
+        },
+    )
 }
 
-pub(crate) const SQUAD_GEAR: [GearSlot; 2] = [
-    GearSlot {
-        socket: "helmet_socket",
-        standard: "helmet-patrol",
-        alternatives: &["helmet-recon", "helmet-ember", "helmet-iris"],
-    },
-    // The backpack shell carries the chest's inverse bind, so its children
-    // use the same Sculta coordinates as the original jacket.
-    GearSlot {
-        socket: "backpack",
-        standard: "pack-patrol",
-        alternatives: &["pack-recon", "pack-ember", "pack-iris"],
-    },
-];
+/// These are the names of plates on the suit, never the status bands or
+/// vest socket. Keep the service number on the underlayer.
+pub(crate) fn omit(armour: Armour, part: &str) -> bool {
+    let shoulder = matches!(
+        part,
+        "left_plate" | "right_plate" | "left_plate_rivet" | "right_plate_rivet"
+    );
+    let greave = matches!(part, "left_shin" | "right_shin");
+    match armour {
+        Armour::None => {
+            shoulder || greave || matches!(part, "abdomen" | "yoke" | "left_knee" | "right_knee")
+        }
+        Armour::WatchersCoat => shoulder || greave,
+        Armour::Composite => greave,
+        Armour::Vest | Armour::Plate | Armour::BulwarkPlate | Armour::SealedSuit => false,
+    }
+}
 
 #[derive(Component)]
 pub(crate) struct KitMount(pub(crate) &'static str);
@@ -65,4 +104,28 @@ pub(crate) fn mount_kit_part(
         }
     }
     world.entity_mut(socket).remove::<KitMount>();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_seat_and_uniform_resolves_to_loaded_parts() {
+        for (i, part) in SERVICE_NUMBERS.iter().enumerate() {
+            assert_eq!(*part, format!("number-{:02}", i + 1));
+        }
+        let mut mounted = std::collections::BTreeSet::new();
+        for suit in Armour::ALL {
+            for bag in Backpack::ALL {
+                let (helmet, pack) = uniform(suit, bag);
+                assert!(helmet.starts_with("helmet-") && pack.starts_with("pack-"));
+                mounted.extend([helmet, pack]);
+                if bag != Backpack::None {
+                    assert_eq!(pack, uniform(Armour::None, bag).1);
+                }
+            }
+        }
+        assert_eq!(mounted, SQUAD_GEAR.into_iter().collect());
+    }
 }
