@@ -21,6 +21,82 @@ pub(super) fn bay(depth: u8, bay: u8) -> Vec3 {
     v((f32::from(bay) - 1.) * BAY_WIDTH, floor(depth), 0.)
 }
 
+/// Tour each assignable bay. The stack and the door each have one focal point.
+pub(super) struct Stop {
+    depth: u8,
+    bay: u8,
+    level: Level,
+}
+
+pub(super) fn stops(depth: u8) -> impl Iterator<Item = Stop> {
+    (1..=depth).zip(LEVELS).flat_map(|(depth, level)| {
+        let middle = BAYS / 2;
+        let columns = match level {
+            Level::Bays => 0..BAYS,
+            Level::RecordsStack | Level::Archive => middle..middle + 1,
+        };
+        columns.map(move |bay| Stop { depth, bay, level })
+    })
+}
+
+pub(super) fn stop(depth: u8, index: usize) -> Option<Stop> {
+    stops(depth).nth(index.checked_sub(HOUSE_VIEWS)?)
+}
+
+impl Stop {
+    pub(super) fn centre(&self) -> Vec3 {
+        bay(self.depth, self.bay) + up(LEVEL_HEIGHT * 0.5)
+    }
+
+    fn work(&self, c: &Campaign) -> Option<(Room, u64)> {
+        let (Order::Build { depth, bay, room }, left) = c.headquarters().order(c.day())? else {
+            return None;
+        };
+        (depth == self.depth && bay == self.bay).then_some((room, left))
+    }
+
+    pub(super) fn mark(&self, c: &Campaign) -> Mark {
+        match self.level {
+            Level::RecordsStack => Mark::Symbol(Symbol::EvidenceRoom),
+            Level::Archive => Mark::Symbol(Symbol::ArchiveRoom),
+            Level::Bays => c
+                .headquarters()
+                .bay(self.depth, self.bay)
+                .or_else(|| self.work(c).map(|(room, _)| room))
+                .map_or(Mark::Crest(Crest::Vigil), |room| {
+                    Mark::Symbol(Symbol::room(room))
+                }),
+        }
+    }
+
+    pub(super) fn desk(&self, c: &Campaign) -> (String, Option<(Desk, &'static str)>) {
+        let level = self.depth;
+        match self.level {
+            Level::RecordsStack => (format!("Level {level}   ·   Founding records stack"), None),
+            Level::Archive => (
+                format!("Level {level}   ·   Archive door   ·   Seal intact"),
+                None,
+            ),
+            Level::Bays => {
+                let place = format!("Level {level}   ·   Bay {}", self.bay + 1);
+                if let Some((room, left)) = self.work(c) {
+                    let days = crate::city::days_text(left);
+                    return (
+                        format!("{place}   ·   Building {}   ·   {days} left", room.name()),
+                        None,
+                    );
+                }
+                if let Some(room) = c.headquarters().bay(level, self.bay) {
+                    let link = room_link(room, !c.captives().is_empty());
+                    (format!("{place}   ·   {}", room.name()), Some(link))
+                } else {
+                    (format!("{place}   ·   Empty"), None)
+                }
+            }
+        }
+    }
+}
+
 fn wall(level: Level) -> Paint {
     match level {
         Level::Bays => Paint(Finish::Concrete, 0xb8ab97),

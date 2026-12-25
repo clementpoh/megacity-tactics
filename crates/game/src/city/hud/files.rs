@@ -991,7 +991,7 @@ impl Layout {
                 p.spawn(row(10.)).with_children(|p| {
                     self.mark(
                         p,
-                        office::mark(index),
+                        office::mark(c, index),
                         if self.small { 30. } else { 36. },
                         GOLD,
                     );
@@ -1002,7 +1002,7 @@ impl Layout {
                             } else {
                                 format!(
                                     "VIGIL    /    {index:02}    OF    {:02}",
-                                    office::VIEWS - 1
+                                    office::views(c) - 1
                                 )
                             },
                             12.,

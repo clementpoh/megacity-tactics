@@ -2,6 +2,7 @@
 //! walls across all stages. The campaign alone determines what is inside it.
 pub(super) mod activity;
 mod building;
+mod damage;
 mod details;
 mod dig;
 mod lamps;
@@ -58,7 +59,11 @@ const PLAN: [Space; 9] = [
     Space::Evidence,
     Space::Project(Room::Containment),
 ];
-pub(super) const VIEWS: usize = 1 + PLAN.len();
+const HOUSE_VIEWS: usize = 1 + PLAN.len();
+
+pub(super) fn views(c: &Campaign) -> usize {
+    HOUSE_VIEWS + dig::stops(c.headquarters().depth()).count()
+}
 
 const HALF_WIDTH: f32 = 8.4;
 const BAY_WIDTH: f32 = HALF_WIDTH * 2. / 3.;
@@ -78,7 +83,10 @@ fn bay(i: usize) -> Vec3 {
 }
 
 /// The picture beside a stop's caption. The first stop is the whole building.
-pub(super) fn mark(index: usize) -> Mark {
+pub(super) fn mark(c: &Campaign, index: usize) -> Mark {
+    if let Some(stop) = dig::stop(c.headquarters().depth(), index) {
+        return stop.mark(c);
+    }
     let Some(space) = index.checked_sub(1).and_then(|i| PLAN.get(i)) else {
         return Mark::Crest(Crest::Vigil);
     };
@@ -102,12 +110,25 @@ pub(super) enum Desk {
     Board,
     Catalogue,
 }
-pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
-    if index == 0 {
-        return ("Headquarters".into(), None);
+fn room_link(room: Room, holding: bool) -> (Desk, &'static str) {
+    match room {
+        Room::Quarters => (Desk::Staff, "Staff files"),
+        Room::Workshop => (Desk::Restoration, "Work orders"),
+        Room::Laboratory => (Desk::Lab, "Evidence"),
+        Room::Containment if holding => (Desk::Captives, "Captives"),
+        Room::Containment => (Desk::Catalogue, "Daybook"),
     }
+}
+
+pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
+    if let Some(stop) = dig::stop(c.headquarters().depth(), index) {
+        return stop.desk(c);
+    }
+    let Some(&space) = index.checked_sub(1).and_then(|i| PLAN.get(i)) else {
+        return ("Headquarters".into(), None);
+    };
     let plural = |n: usize| if n == 1 { "" } else { "s" };
-    let caption = match PLAN[index - 1] {
+    let caption = match space {
         Space::Dispatch => return ("Dispatch".into(), Some((Desk::Mail, "Mail"))),
         Space::Briefing => {
             let n = c
@@ -149,20 +170,16 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
         }
         Space::Project(room) => {
             let holding = !c.captives().is_empty();
-            let link = match room {
-                Room::Quarters => (Desk::Staff, "Staff files"),
-                Room::Workshop => (Desk::Restoration, "Work orders"),
-                Room::Laboratory => (Desk::Lab, "Evidence"),
-                Room::Containment if holding => (Desk::Captives, "Captives"),
-                Room::Containment => (Desk::Catalogue, "Daybook"),
-            };
             let detail = match c.headquarters().status(room, c.day()) {
                 RoomStatus::Available => "Awaiting restoration".into(),
+                RoomStatus::Restoring(days) if c.headquarters().wrecked(room) => {
+                    format!("Repairs   ·   {} left", super::days_text(days))
+                }
                 RoomStatus::Restoring(days) => {
                     format!("Work in progress   ·   {} left", super::days_text(days))
                 }
                 RoomStatus::Sealed(r) => format!("Needs {}", r.name()),
-                RoomStatus::Wrecked => "Wrecked in the raid   ·   Closed until repaired".into(),
+                RoomStatus::Wrecked => "Wrecked in the raid   ·   Closed".into(),
                 RoomStatus::Open if room == Room::Quarters && lost_tomas(c) => {
                     "Tomas’s bunk is empty".into()
                 }
@@ -172,7 +189,10 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 }
                 RoomStatus::Open => "Open".into(),
             };
-            return (format!("{}   ·   {detail}", room.name()), Some(link));
+            return (
+                format!("{}   ·   {detail}", room.name()),
+                Some(room_link(room, holding)),
+            );
         }
     };
     (caption, None)
@@ -215,7 +235,12 @@ pub(super) fn camera(size: Vec2, page: OfficePage, below: u8) -> Transform {
     let full = EXTENT + Vec2::new(0.24, 0.24 + extra);
     let (width, height, shift, origin, span) = match page {
         OfficePage::Rooms(n) => {
-            let (origin, span) = if n == 0 {
+            let (origin, span) = if let Some(stop) = dig::stop(below, n) {
+                (
+                    stop.centre(),
+                    Vec2::new(BAY_WIDTH + 0.18, dig::LEVEL_HEIGHT + 0.3),
+                )
+            } else if n == 0 || n >= HOUSE_VIEWS {
                 (centre, full)
             } else {
                 let h = bay_height(n - 1);
@@ -269,6 +294,7 @@ pub(super) fn below(c: &Campaign) -> u8 {
 pub(super) enum Layer {
     Building,
     Packed(Room),
+    Wrecked(Room),
     Repairs(Room),
     Open(Room),
     Keepsake,
@@ -292,7 +318,8 @@ impl Layer {
             |d, b| matches!(order, Some(Order::Build { depth, bay, .. }) if (depth, bay) == (d, b));
         match self {
             Self::Building => screen == Screen::Office,
-            Self::Packed(r) => status(r) != RoomStatus::Open,
+            Self::Packed(r) => !hq.wrecked(r) && status(r) != RoomStatus::Open,
+            Self::Wrecked(r) => hq.wrecked(r),
             Self::Repairs(r) => matches!(status(r), RoomStatus::Restoring(_)),
             Self::Open(r) => status(r) == RoomStatus::Open,
             Self::Keepsake => lost_tomas(c) && status(Room::Quarters) == RoomStatus::Open,
@@ -397,6 +424,12 @@ pub(super) fn build(
                 mount(p, building::packed(i), Some(Layer::Packed(room)), &[]);
                 mount(
                     p,
+                    damage::wrecked(room),
+                    Some(Layer::Wrecked(room)),
+                    lamps::WRECKED,
+                );
+                mount(
+                    p,
                     building::repairs(),
                     Some(Layer::Repairs(room)),
                     lamps::WORK,
@@ -447,12 +480,13 @@ pub(super) fn build(
                         lamps::WORK,
                     );
                     for room in Room::ALL {
-                        mount(
+                        let group = mount(
                             p,
                             rooms::furnish(room),
                             Some(Layer::Bay(depth, b, Some(room))),
                             lamps::restored(room),
                         );
+                        fittings.push((Space::Project(room), group));
                     }
                 }
                 Level::RecordsStack => {
@@ -588,6 +622,62 @@ mod tests {
     }
 
     #[test]
+    fn raid_damage_stays_visible_until_repairs_finish() {
+        use sim::{projects::Project, soldiers::Service};
+        let (mut c, _) = Campaign::prototype();
+        let room = Room::Workshop;
+        c.restore(Room::Quarters).unwrap();
+        c.wait().unwrap();
+        c.restore(room).unwrap();
+        for _ in 0..60 {
+            if c.raid_today().is_some() {
+                break;
+            }
+            for project in [Project::GunPattern, Project::PlatePattern] {
+                if c.can_research(project).is_ok() {
+                    c.research(project).unwrap();
+                    break;
+                }
+            }
+            c.wait().unwrap();
+        }
+        let plan = c.launch(sim::heat::DistrictId(0)).unwrap();
+        assert!(plan.raid.is_some());
+        let mut report = sim::results::mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(sim::battle::Outcome::SquadWon);
+        report.field = None;
+        report.soldiers = plan
+            .lineup
+            .unwrap()
+            .members()
+            .map(|agent| Service::returned(agent, 0, false))
+            .collect();
+        report.raid = Some(sim::office::Aftermath {
+            wrecked: vec![room],
+            ..Default::default()
+        });
+        c.debrief(&report).unwrap();
+
+        let visible = |c: &Campaign| {
+            [
+                Layer::Packed(room),
+                Layer::Wrecked(room),
+                Layer::Repairs(room),
+                Layer::Open(room),
+            ]
+            .map(|layer| layer.visible(c, Screen::Office))
+        };
+        assert_eq!(visible(&c), [false, true, false, false]);
+        assert!(desk(&c, 6).0.contains("Wrecked in the raid"));
+        c.restore(room).unwrap();
+        assert_eq!(visible(&c), [false, true, true, false]);
+        assert!(desk(&c, 6).0.contains("Repairs   ·   1 day left"));
+        c.wait().unwrap();
+        assert_eq!(visible(&c), [false, false, false, true]);
+        assert!(desk(&c, 6).0.ends_with("Open"));
+    }
+
+    #[test]
     fn the_dig_appears_below_the_house_as_the_crew_works() {
         let (mut c, _) = Campaign::prototype();
         let shown = |c: &Campaign, layer: Layer| layer.visible(c, Screen::Office);
@@ -603,6 +693,7 @@ mod tests {
         };
         assert!(shown(&c, Layer::Undug(1)) && !shown(&c, Layer::Dug(1)));
         assert_eq!(below(&c), 0);
+        assert_eq!(views(&c), 10);
         assert!(desk(&c, 3).0.contains("The archive lies below"));
 
         afford(&mut c, Order::Dig(1).price());
@@ -610,7 +701,15 @@ mod tests {
         assert!(shown(&c, Layer::Digging(1)) && !shown(&c, Layer::Uncut(1)));
         assert!(shown(&c, Layer::Undug(1)), "the side bays wait for the dig");
         assert_eq!(below(&c), 1, "the camera shows the level being dug");
+        assert_eq!(views(&c), 10, "only completed levels can be toured");
         finish(&mut c);
+        assert_eq!(views(&c), 13);
+        for bay in 1..=3 {
+            let (title, link) = desk(&c, 9 + bay);
+            assert_eq!(title, format!("Level 1   ·   Bay {bay}   ·   Empty"));
+            assert!(link.is_none());
+            assert_eq!(mark(&c, 9 + bay), Mark::Crest(Crest::Vigil));
+        }
         assert!(shown(&c, Layer::Dug(1)) && !shown(&c, Layer::Digging(1)));
         assert!(!shown(&c, Layer::Undug(1)));
         assert!(shown(&c, Layer::Bay(1, 0, None)) && shown(&c, Layer::Undug(2)));
@@ -622,11 +721,48 @@ mod tests {
         afford(&mut c, room.price());
         c.build(1, room).unwrap();
         assert!(shown(&c, Layer::BayWork(1, 0)) && !shown(&c, Layer::Bay(1, 0, None)));
+        let (title, link) = desk(&c, 10);
+        assert!(title.contains("Building Quarters") && title.ends_with("left"));
+        assert!(link.is_none());
+        assert_eq!(mark(&c, 10), Mark::Symbol(Symbol::room(room)));
         finish(&mut c);
+        assert!(matches!(desk(&c, 10).1, Some((Desk::Staff, _))));
         assert!(shown(&c, Layer::Bay(1, 0, Some(room))));
         assert!(!shown(&c, Layer::Bay(1, 0, Some(Room::Workshop))));
         assert!(shown(&c, Layer::Bay(1, 1, None)));
         assert!(desk(&c, 3).0.contains("1 of 4 levels dug"));
+
+        for (depth, count) in [(2, 14), (3, 17), (4, 18)] {
+            afford(&mut c, Order::Dig(depth).price());
+            c.dig().unwrap();
+            assert!(!desk(&c, 17).0.contains("Archive"));
+            finish(&mut c);
+            assert_eq!(views(&c), count);
+        }
+        for (index, name) in [(13, "Founding records stack"), (17, "Seal intact")] {
+            let (title, link) = desk(&c, index);
+            assert!(title.contains(name) && link.is_none());
+        }
+        for (index, (level, col)) in (10..).zip([
+            (1, 0),
+            (1, 1),
+            (1, 2),
+            (2, 1),
+            (3, 0),
+            (3, 1),
+            (3, 2),
+            (4, 1),
+        ]) {
+            let size = Vec2::new(800., 600.);
+            let view = camera(size, OfficePage::Rooms(index), below(&c))
+                .to_matrix()
+                .inverse();
+            let centre = CENTRE + dig::bay(level, col) + up(dig::LEVEL_HEIGHT * 0.5);
+            let p = view.transform_point3(centre);
+            let focal = size.y * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
+            assert!(p.x.abs() < 0.001);
+            assert!((p.y * focal / p.z + 42.).abs() < 1., "stop {index}");
+        }
     }
 
     #[test]

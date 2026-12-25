@@ -1,6 +1,9 @@
 //! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, a raid on the office, the new gear and the battle markers, to check them by eye:
 //!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|raid|battle] [width height scale]
 
+#[path = "support/office.rs"]
+mod office;
+
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PrimaryWindow, WindowResolution};
@@ -10,13 +13,12 @@ use megacity_tactics::city::CityLayer;
 use sim::battle::{Battle, Outcome, Side, Unit};
 use sim::boards::Thread;
 use sim::catalogue::{Card, Encounters};
-use sim::city::{Campaign, CityEvent, Graft, SpecimenChoice};
+use sim::city::{Campaign, Graft, SpecimenChoice};
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
 use sim::equipment::{Armour, Belt, Item, MainWeapon, Pouch};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::headquarters::Room;
-use sim::heat::DistrictId;
 use sim::projects::{Briefing, Project};
 use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
 use sim::replay::SimState;
@@ -171,68 +173,6 @@ fn employer() -> Campaign {
     let _ = c.research(Project::Training);
     let _ = c.research(Project::Composites);
     c
-}
-
-/// A Bureau with a gunman in the cells and three people on the payroll: the evening of the
-/// letter, the morning they come, or the day after a costly defence.
-fn raided(stage: usize) -> (Campaign, Vec<CityEvent>) {
-    use sim::{battle::Captive, battle::UnitKind, office::Aftermath, staff::Profession};
-    let (mut c, _) = Campaign::prototype();
-    let mut news = Vec::new();
-    while c.raid_today().is_none() && c.day() < 60 {
-        if c.raid_expected().is_some() && stage == 0 {
-            return (c, news);
-        }
-        for room in Room::ALL {
-            let _ = c.restore(room);
-        }
-        for profession in Profession::ALL {
-            if c.employed(profession) == 0 {
-                let _ = c.employ(profession);
-            }
-        }
-        let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
-        let Some(district) = case.map(|d| d.id) else {
-            news = c.wait().expect("no mission");
-            continue;
-        };
-        let plan = c.launch(district).expect("an open case");
-        let mut report = mission_report(&c.start_operation(plan), plan.context);
-        report.outcome = Some(Outcome::SquadWon);
-        report.field = None;
-        report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
-            .map(|agent| Service::returned(agent, 0, false))
-            .collect();
-        // Everyone is hired before anyone is locked up.
-        if c.staff().len() == Profession::ALL.len()
-            && c.captives().is_empty()
-            && c.containment().1 > 0
-        {
-            report.captives.push(Captive {
-                unit: UnitId(10),
-                kind: UnitKind::Standard,
-                large: false,
-            });
-        }
-        news = c.debrief(&report).expect("a finished case");
-    }
-    if stage == 2 {
-        let plan = c.launch(DistrictId(0)).expect("raiders at the door");
-        let mut report = mission_report(&c.start_operation(plan), plan.context);
-        report.outcome = Some(Outcome::SquadWon);
-        report.field = None;
-        report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
-            .map(|agent| Service::returned(agent, 0, false))
-            .collect();
-        report.raid = Some(Aftermath {
-            custody: None,
-            dead: vec![0],
-            hurt: vec![1],
-            wrecked: vec![Room::Workshop],
-        });
-        news = c.debrief(&report).expect("a finished raid");
-    }
-    (c, news)
 }
 
 fn main() {
@@ -437,7 +377,7 @@ fn drive_city(
         (0, Skip) => city.campaign = veteran(),
         (0, Hire) => city.campaign = employer(),
         (0, Raid(stage)) => {
-            let (campaign, news) = raided(*stage);
+            let (campaign, news) = office::raided(*stage, vec![Room::Workshop]);
             city.campaign = campaign;
             city.report(news);
         }

@@ -117,3 +117,19 @@ pub(super) const EVIDENCE: &[Lamp] = &[
     lamp(v(-0.61, 2.19, -0.17), AMBER, 98000., 2.73),
     lamp(v(0.985, 1.42, 0.64), OPAL, 26700., 1.64),
 ];
+
+// Cold spill on the break and a red warning lamp at the cut.
+pub(super) const WRECKED: &[Lamp] = &[
+    lamp(
+        v(-0.74, 1.77, 0.45),
+        Color::srgb(0.64, 0.81, 1.),
+        89000.,
+        3.2,
+    ),
+    lamp(
+        v(1.84, 2.04, 0.68),
+        Color::srgb(1., 0.17, 0.06),
+        56000.,
+        2.65,
+    ),
+];

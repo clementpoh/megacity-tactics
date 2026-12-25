@@ -1,4 +1,7 @@
 //! Exercise the live ledger, the work order and a connected campaign's empty bunk.
+#[path = "../support/office.rs"]
+mod office;
+
 use super::*;
 use sim::{city::Campaign, headquarters::Room};
 
@@ -104,8 +107,8 @@ fn finish(city: &mut CityLayer) {
     }
 }
 
-/// The dig below the house: untouched, the first level being dug, bays filled,
-/// and every level down to the archive door, then the caretaker's office close up.
+/// Tour the dig down to the archive door, then inspect the house after a raid
+/// and watch Containment reopen.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn dig(
     pending: Query<(), With<Screenshot>>,
@@ -139,7 +142,8 @@ pub(super) fn dig(
                 }
             }
         }
-        30 | 70 | 110 | 150 | 200 => capture(&mut commands, &camera, &out, n),
+        30 | 70 | 110 | 118 | 150 | 165 | 200 | 220 | 230 | 240 | 250 | 260 | 270 | 280 | 290
+        | 310 | 330 | 340 | 350 | 360 | 370 | 380 => capture(&mut commands, &camera, &out, n),
         40 => {
             afford(city, sim::headquarters::Order::Dig(1).price());
             city.campaign.dig().unwrap();
@@ -154,6 +158,9 @@ pub(super) fn dig(
             afford(city, Room::Workshop.price());
             city.campaign.build(1, Room::Workshop).unwrap();
         }
+        112 => keys.press(KeyCode::Enter),
+        114 => keys.press(KeyCode::ArrowLeft),
+        119 => keys.press(KeyCode::Escape),
         120 => {
             finish(city);
             for depth in 2..=4 {
@@ -167,7 +174,28 @@ pub(super) fn dig(
         }
         160 => keys.press(KeyCode::Enter),
         170 | 180 | 190 => keys.press(KeyCode::ArrowRight),
-        210.. if pending.is_empty() => {
+        // Walk back through the house and wrap to the deepest stop.
+        202 | 204 | 206 | 208 | 224 | 234 | 244 | 254 | 264 | 274 | 284 => {
+            keys.press(KeyCode::ArrowLeft)
+        }
+        294 => keys.press(KeyCode::Escape),
+        300 => {
+            let (campaign, news) = office::raided(2, Room::ALL.to_vec());
+            *city = CityLayer::new(campaign, news);
+        }
+        // Show all four wrecked rooms, then repair Containment under the same camera.
+        304 => keys.press(KeyCode::Enter),
+        312 | 314 | 316 | 318 | 332 | 334 | 344 | 354 | 356 => keys.press(KeyCode::ArrowRight),
+        362 => {
+            let price = city
+                .campaign
+                .headquarters()
+                .price(sim::headquarters::Order::Restore(Room::Containment));
+            afford(city, price);
+            city.campaign.restore(Room::Containment).unwrap();
+        }
+        372 => finish(city),
+        381.. if pending.is_empty() => {
             exit.write(AppExit::Success);
         }
         _ => (),
