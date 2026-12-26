@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-26T01:52:33+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/armed-groups/evenhand-branch.txt",
+  "prompt_sha256": "31e3b4b767a9b1e38acb3403c38d0371df407860cda3dfb553d84891ba827eda",
+  "prompt": "Use: establishing painting of the high-street branch of a small household lender in an optimistic, bureaucratic domed garden city. It must look like the kindest office in the street. Image 1 sets the street: its light, tile, canvas and planting. Image 2 sets the painterly finish and the everyday clothes. Image 3 is only for the oxblood coat and the black bowler with a cream band on its far left figure: match those on the hooks, and paint none of its people, patches or other clothes.\nScene: mid-morning. A narrow, spotless shopfront between a baker's and a flower stall, with cream paint, a rounded bay window and a brass handrail worn bright. Through the open door a clerk in a cream cardigan leans across a low honey oak counter to pour tea for an elderly customer. Two padded chairs, a bowl of boiled sweets, a potted fern and a wall of small numberless oak drawers behind. A family waits by the window with a sleeping child, entirely at ease.\nDetail to find second: at the back of the shop a plain door stands a hand's width open on an unlit corridor. On a row of brass hooks just inside hang four oxblood coats, all the same, and above them four black bowlers with cream bands. Nobody in the shop is looking that way.\nComposition: eye level from across the lane, the shopfront filling the middle two thirds, the clerk and the teapot the brightest point. The door at the back sits in cool shade on the right, small but clear enough to read at half size.\nFinish: painterly architectural gouache on paper, dry brush, a few very sharp highlights. Warm and ordinary, with the unease left entirely to that one door.\nExclude: weapons, menace, villains, money piles, dirt, blood, rain, night, signs with writing, letters, numerals, logos, watermarks, interface graphics, photography.\nOutput: one wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/pump-street/morning-v1-agy.jpg",
+      "role": "street",
+      "sha256": "56a0fa930a3b7dddd2a8b8d7485de765312d5a6bf4b88b3cf8176b07912133e0",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/morning-shift/residents-v1-agy.jpg",
+      "role": "finish and clothes",
+      "sha256": "21b2bd0ebd9d9d022baafc4a1714658922f8029c2fe4c36aff9cc4787d4e977f",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/concepts/armed-groups/lineup-v1-agy.jpg",
+      "role": "coat and bowler",
+      "sha256": "68c017de7cd88e4d1af94cc714f82537de3319784168085f8b36e1b800f71484",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b0a3e5d383d12ffbe96e291dd38381e2428cce5b",
+    "branch": "",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/armed-groups/evenhand-branch-v1-agy.jpg",
+    "sha256": "2f17e7b2712078f3254393a4b335e989be4bfe9d2fbb3afa3d575768617b6dba",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "84be34c2-19b6-427b-bf5e-c5a7ccf8d6b1",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/84be34c2-19b6-427b-bf5e-c5a7ccf8d6b1/household_lender_branch_1798250016424.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/84be34c2-19b6-427b-bf5e-c5a7ccf8d6b1/household_lender_branch_1798250016424.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

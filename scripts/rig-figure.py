@@ -648,13 +648,16 @@ def pose_press_camera(document, binary):
                 offset_along(rest, offset_along(chest, bones["chest"]["translation"], -1.), 1.)
                 for chest in chests
             ]
+        append_animation_track(document, binary, clip, socket, "translation", positions)
+        if clip["name"] in ("brace_pose", "defeat_pose"):
+            # Let the strap take the camera when the photographer goes down.
+            continue
         # Keep the camera cradled even while waiting or moving. The first
         # witness key then picks up the same grip as the rest pose.
         pose_arms(binary, bones, tracks, {
             "R": [(x - 0.006, y - 0.020, z - 0.046) for x, y, z in positions],
             "L": [(x + 0.021, y - 0.024, z + 0.042) for x, y, z in positions],
         }, clip["name"], hand_forward=0.037, hand_width=0.103)
-        append_animation_track(document, binary, clip, socket, "translation", positions)
 
 
 def pose_witness(document, binary):
@@ -677,19 +680,53 @@ def pose_witness(document, binary):
     pose_arms(binary, bones, tracks, hands, "witness", hand_forward=0.037, hand_width=0.103)
 
 
-def pose_falls(document, binary, armed):
+def curl_civilian(tracks, drop, bend):
+    """Fold the chest over the waist and tuck the chin. Joints are siblings."""
+    waist = 0.063 - drop
+    # +Z is the lower side of the figure. Let the head settle towards the
+    # outstretched arm instead of leaving it held up in the standing pose.
+    roll = 0.30
+    cb, sb = math.cos(bend), math.sin(bend)
+    cr, sr = math.cos(roll), math.sin(roll)
+    for bone in ("spine", "chest", "upper_arm_L", "upper_arm_R", "head"):
+        positions = tracks[bone, "translation"][2]
+        rotations = tracks[bone, "rotation"][2]
+        angle = bend * {"spine": 0.55, "head": 1.55}.get(bone, 1.)
+        tilt = (0., 0., -math.sin(angle / 2), math.cos(angle / 2))
+        side = 0.71 if bone == "head" else roll
+        lean = (math.sin(side / 2), 0., 0., math.cos(side / 2))
+        for i, (x, y, z) in enumerate(positions):
+            y -= waist
+            x, y = x * cb + y * sb, y * cb - x * sb
+            positions[i] = (x, waist + y * cr - z * sr, y * sr + z * cr)
+            rotations[i] = multiply_rotation(lean, multiply_rotation(tilt, rotations[i]))
+
+
+def pose_falls(document, binary, armed, civilian):
     bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
-    for name, hip_drop, feet, hands in (
+    poses = (
         ("brace_pose", 0.071, ((0.055, 0.030, 0.035), (-0.086, 0.035, -0.017)),
          {"L": (0.098, 0.054, 0.109), "R": (0.219, 0.055, -0.127)}),
         ("defeat_pose", 0.045, ((0.016, 0.006, 0.062), (0.030, 0.027, -0.042)),
          {"L": (0.042, -0.026, 0.268), "R": (0.052, -0.013, -0.278)}),
-    ):
+    )
+    if civilian:
+        # Roll onto the left side. The lower arm rests along the paving,
+        # the other hangs across the chest. Draw up just the upper knee.
+        poses = (
+            ("brace_pose", 0.071, ((-0.108, 0.001, 0.005), (0.127, 0.092, 0.056)),
+             {"L": (0.234, 0.295, 0.176), "R": (0.140, -0.037, 0.096)}),
+            ("defeat_pose", 0.045, ((-0.049, 0.014, 0.025), (0.079, 0.072, -0.012)),
+             {"L": (0.235, 0.032, 0.114), "R": (0.098, -0.058, -0.17)}),
+        )
+    for name, hip_drop, feet, hands in poses:
         tracks = joint_tracks(document, binary, name)
         frames = len(tracks["chest", "translation"][2])
         for (bone, channel), (_, _, values) in tracks.items():
             if channel == "translation" and not bone.startswith(("shin_", "foot_")):
                 values[:] = [(x, y - hip_drop, z) for x, y, z in values]
+        if civilian:
+            curl_civilian(tracks, hip_drop, 0.42 if name == "brace_pose" else 0.18)
         for side, offset in zip(("L", "R"), feet, strict=True):
             thigh, shin, foot = (f"{part}_{side}" for part in ("thigh", "shin", "foot"))
             rest_hip, rest_knee, rest_foot = (bones[part]["translation"] for part in (thigh, shin, foot))
@@ -719,7 +756,8 @@ def pose_falls(document, binary, armed):
             append_animation_track(document, binary, clip, socket, "translation", [grip] * frames)
             append_animation_track(document, binary, clip, socket, "rotation", [(-tilt, level, tilt, level)] * frames)
         pose_arms(binary, bones, tracks, {side: [hand] * frames for side, hand in hands.items()},
-                  name, hand_width=0.153 if armed else 0.103)
+                  name, hand_width=0.153 if armed else 0.103,
+                  elbow_pole=(1., -0.6, 0.) if civilian else (0., -1., 0.55))
 
 
 def main(source, destination, helmet_socket, combat, ranged, civilian, press):
@@ -732,14 +770,16 @@ def main(source, destination, helmet_socket, combat, ranged, civilian, press):
     if ranged:
         recipe += (recipes / "ranged.bd").read_text()
         clips.extend(("ranged", *CARRY_CLIPS))
-    if combat:
-        clips.extend(("brace_pose", "defeat_pose"))
     if civilian:
         recipe += (recipes / "civilian.bd").read_text()
         clips.extend(("hurry", "witness"))
     if press:
         recipe += (recipes / "press.bd").read_text()
         clips.append("witness")
+    # Append fall poses so existing glTF animation indices stay stable.
+    if combat or civilian or press:
+        recipe += (recipes / "falls.bd").read_text()
+        clips.extend(("brace_pose", "defeat_pose"))
     recipe += f"\npack = pack_clips([{', '.join(clips)}])\n"
     with tempfile.TemporaryDirectory() as directory:
         prepared = Path(directory) / "input.glb"
@@ -769,8 +809,8 @@ def main(source, destination, helmet_socket, combat, ranged, civilian, press):
             flex_walk_knees(document, binary, "carry_walk")
             aim_melee_strike(document, binary, "carry_attack")
             pose_carbine(document, binary)
-        if combat:
-            pose_falls(document, binary, ranged)
+        if combat or civilian or press:
+            pose_falls(document, binary, ranged, civilian or press)
         if civilian:
             flex_walk_knees(document, binary, "hurry")
             pose_witness(document, binary)

@@ -4,13 +4,51 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-26** · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-26** · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
 - **2026-12-25** · [A Husk in one case out of four](#a-husk-in-one-case-out-of-four) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Recurring debt on 2026-12-26
+
+**Filing charges and exposés consumed more than the Bureau took in.** The [connected trial](first-act.md#recurring-debt) ran on `36288158` after the 60-fund Laboratory reached main. On seeds 1–16, each of the three policies ran 16 campaigns for 60 days. All 48 went into debt, typically early (median first day 3). Of those, 42 recovered to at least zero and later fell back into debt. On day 60, 35 were in debt. The earlier lab study used a different build.
+
+| Usual filing policy | Net receipts | Filing charges | Exposé cuts | Days in debt out of 960 | In debt on day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pax | 17,590 | 24,060 | 5,340 | 834 | 16 |
+| Senate | 25,942 | 23,722 | 3,180 | 575 | 15 |
+| Allies | 18,825 | 5,934 | 4,920 | 333 | 4 |
+
+Net receipts include mission payments, grants, licences, crate sales and net morning case proceeds. After opening, the books across all campaigns reconcile to 10,144 + 62,357 − 53,716 − 13,440 − 23,624 = −18,279. Wages and rent accounted for 1,257 of the 23,624 in other expenses. The three policies play different later missions, so the differences between rows include those consequences.
+
+**One decision on day 5.** In seed 1, the team favouring Pax had 42 funds and won. The fee and grant brought in 20 + 10. The exposé cost 60 with either filing. Briefing Pax cost another 30 and left −18. Publishing left 12. The team gave up Pax's next-mission help and lost more secrecy.
+
+### What helped
+
+Each row covers 48 campaigns from the same seeds. Recurring counts campaigns with two or more spells of debt. Days in debt count negative balances across 48 × 60 = 2,880 days. The last three columns are day 60 counts.
+
+| Trial | Recurring | Days in debt | In debt | Stable patient | Empty roster |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Usual filing | 42 | 1,742 | 35 | 33 | 17 |
+| Keep 40 after every room order | 41 | 1,541 | 35 | 22 | 19 |
+| Reduce the exposé cut from 60 to 40 | 40 | 1,526 | 35 | 39 | 15 |
+| Charge one third for selective filing instead of half | 44 | 1,305 | 25 | 43 | 22 |
+| Publish when it improves a projected deficit | 26 | 203 | 0 | 48 | 20 |
+
+The three middle rows are experiments only. Each changes one thing in the usual trial. Add `RECRUIT_COST` to the room affordability check in the [script](../../../crates/sim/examples/first_act/management.rs), set `EXPOSE_FUNDING_CUT` to 40 or set `SELECTIVE_DIVISOR` to 3. Rebuild separately for each. The last row uses existing choices. The trial never borrows from Evenhand.
+
+The flexible teams changed 740 filings. All 48 stabilised a patient, including 11 that initially lacked therapy funds. Under usual filing, 13 teams lacked funds for therapy at least once and six of them never paid by day 60. More teams had an empty roster at the end of the flexible trial. Median time to zero secrecy fell from day 39 to day 22.5.
+
+### Check on fresh campaigns
+
+On seeds 17–32, the usual policies spent 1,817 days in debt and 34 teams ended in debt. With flexible filing those figures fell to 268 days and zero teams. Stable patients rose from 27 to 48. Median time to zero secrecy fell from day 39.5 to 23.
+
+Across both groups (32 seeds × 3 policies = 96 campaigns per strategy), recurring debt fell from 84 to 54 teams. Days in debt fell from 3,559 to 471 out of 5,760. Day 60 debt fell from 69 teams to zero and patient stabilisations rose from 60 to 96. The median team hit zero secrecy on day 23 instead of 39. Roster results depend on when we look. Flexible teams had more empty rosters on day 60 (40 versus 31), yet spent fewer days without agents overall (1,536 versus 1,748).
+
+**Keep the current prices for the next playtest.** The concern is whether a player under financial pressure feels free to protect testimony. At the first debrief where publishing averts debt, ask which consequence matters more and why. Follow up when secrecy reaches zero. The scripts can see every projected balance and do not assign a value to keeping a secret. They cannot tell us whether losing secrecy feels costly enough to make this choice interesting.
 
 ## Laboratory access on 2026-12-26
 

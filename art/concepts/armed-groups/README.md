@@ -2,7 +2,7 @@
 
 [Concept art](../README.md) · [The groups](../../../docs/design/armed-groups.md)
 
-**The [line-up](lineup-v1-agy.jpg) is painted; the Evenhand branch is not.** Clement agreed to these on 2026-12-25. The clothes, hats and patches in the game are Claude's designs and were never painted, so the line-up comes first: it decides whether they are worth more detail before anyone polishes the models.
+**The [line-up](lineup-v1-agy.jpg) and the [Evenhand branch](evenhand-branch-v1-agy.jpg) are painted.** Clement agreed to these on 2026-12-25. The clothes, hats and patches in the game are Claude's designs and were never painted, so the line-up comes first: it decides whether they are worth more detail before anyone polishes the models.
 
 | Study | What it must settle |
 | --- | --- |
@@ -19,6 +19,14 @@ The hats, colours, patches and order follow the prompt. Before modelling from it
 
 The greyscale and overhead checks have not been done.
 
+## Evenhand branch v1
+
+Picked for the shop and its mood: the tea and the family read first, and the coats in the shaded doorway second. Where it differs from the prompt:
+
+- The back door stands wide open. The prompt asks for a hand's width.
+- The cream bands on the bowlers barely show. Take the coat and hat from the line-up.
+- The entrance is wider than the narrow shopfront described.
+
 ## Commands
 
 Run them from the repository root, the line-up first:
@@ -29,7 +37,8 @@ python3 scripts/agy_image.py art/concepts/armed-groups/lineup.txt art/concepts/a
     --image art/concepts/morning-shift/faction-staff-v1-agy.jpg "proportions and finish"
 python3 scripts/agy_image.py art/concepts/armed-groups/evenhand-branch.txt art/concepts/armed-groups/evenhand-branch-v1-agy.jpg \
     --image art/concepts/pump-street/morning-v1-agy.jpg "street" \
-    --image art/concepts/morning-shift/residents-v1-agy.jpg "finish and clothes"
+    --image art/concepts/morning-shift/residents-v1-agy.jpg "finish and clothes" \
+    --image art/concepts/armed-groups/lineup-v1-agy.jpg "coat and bowler"
 ```
 
-Pass the line-up to the branch as a third image so that the coats match.
+The line-up is the branch's third image so that the coats match.

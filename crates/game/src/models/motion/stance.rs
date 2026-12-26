@@ -259,6 +259,10 @@ impl Stance {
         self.kneeling += (f32::from(down) - self.kneeling) * (1. - (-10. * dt).exp());
     }
 
+    pub(super) fn hips(&self) -> Entity {
+        self.kneel[0]
+    }
+
     pub(super) fn shoulder_offset(&self) -> f32 {
         0.7 * (self.profile.height - 1.) - KNEEL_SINK * self.kneeling
     }
