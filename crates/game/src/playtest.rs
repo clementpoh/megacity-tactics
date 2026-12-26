@@ -263,6 +263,9 @@ pub(crate) struct Layout {
     /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
     #[serde(default)]
     even_rescue: bool,
+    /// People on a patrol strike as often as their AP allows, and more lightly (ADR 0003).
+    #[serde(default)]
+    lighter_blows: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -354,6 +357,11 @@ impl Layout {
         } else {
             state.without_even_rescue()
         };
+        let state = if self.lighter_blows {
+            state
+        } else {
+            state.without_lighter_blows()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -416,6 +424,7 @@ impl Layout {
             spills: grid.spills(),
             queues_at_exits: start.battle().is_some_and(|b| b.queues_at_exits()),
             even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
+            lighter_blows: start.battle().is_some_and(|b| b.lighter_blows()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -1630,6 +1639,8 @@ pub(crate) struct TrialStart {
     pub queues_at_exits: bool,
     /// Agents burn like civilians, and evacuation orders work diagonally (ADR 0028).
     pub even_rescue: bool,
+    /// People on a patrol strike as often as their AP allows, and more lightly (ADR 0003).
+    pub lighter_blows: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -1645,6 +1656,7 @@ impl TrialStart {
             spills: true,
             queues_at_exits: true,
             even_rescue: true,
+            lighter_blows: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -1677,6 +1689,7 @@ pub(crate) fn trial_commands(
         spills: state.grid().spills(),
         queues_at_exits: state.battle().is_some_and(|b| b.queues_at_exits()),
         even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
+        lighter_blows: state.battle().is_some_and(|b| b.lighter_blows()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -2929,6 +2942,19 @@ mod targeting_recordings {
         }
         assert!(fitted > 10, "{fitted}");
     }
+    #[test]
+    fn attempts_from_before_lighter_blows_keep_the_old_damage() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().lighter_blows());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("lighter_blows");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        assert!(!restored.battle().unwrap().lighter_blows());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+    }
+
     #[test]
     fn attempts_from_before_exit_queues_keep_their_crowd_rules() {
         let plan = sections().next().unwrap().1;
