@@ -144,7 +144,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 ### Witnesses and fear
 
-A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become a witness. The simulation [classifies horrors](../../crates/sim/src/battle.rs) and checks sightings at deployment, press arrival and after accepted actions. A refusal advances only the replay tick. A hidden Window turns after witnessing a horror. A Window added by district spread can remain dormant on a quiet map.
+A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become a witness. The simulation [classifies horrors](../../crates/sim/src/battle/unit.rs) and checks sightings at deployment, press arrival and after accepted actions. A refusal advances only the replay tick. A hidden Window turns after witnessing a horror. A Window added by district spread can remain dormant on a quiet map.
 
 - Evacuate civilians, block sight with steam or doors, or finish before more people see a horror. Evacuees move in the civilian phase.
 - On new deployments, fleeing and evacuating civilians remember the chosen exit. They check the path against current hazards and occupants before each step. They wait their turn behind people leaving by the same exit, and select another only if something else makes the first unreachable ([ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md)).
