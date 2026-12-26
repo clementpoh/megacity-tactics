@@ -554,6 +554,36 @@ mod tests {
     }
 
     #[test]
+    fn scouts_resume_search_after_a_capture() -> Result<(), String> {
+        // The Glasshouse service case used to alternate two turns until
+        // the forced close. The factory patrol also revisits searched rooms.
+        for (seed, day) in [(1, 12), (37, 5)] {
+            let mut outcomes = Vec::new();
+            trial(
+                seed,
+                day,
+                Policy::Allies,
+                SpecimenChoice::Retain,
+                Mode::Knacks { loud: true },
+                |row| {
+                    let mut fields = row.split(',');
+                    if fields.nth(2).and_then(|d| d.parse().ok()) == Some(day) {
+                        outcomes.push(fields.next().unwrap_or_default().to_owned());
+                    }
+                },
+            )?;
+            assert!(!outcomes.is_empty());
+            assert!(
+                outcomes
+                    .iter()
+                    .all(|result| matches!(result.as_str(), "win" | "loss")),
+                "{seed}: {outcomes:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn knack_snapshots_follow_service_numbers_through_settlement() -> Result<(), String> {
         use sim::soldiers::Knack;
         let mut rows = Vec::new();

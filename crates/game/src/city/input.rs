@@ -185,6 +185,7 @@ impl Input<'_, '_> {
         } else if let Some(Action::File(site)) = click {
             self.show(Screen::File(site));
         } else if self.pressed(Bind::Office) || click == Some(Action::Office) {
+            self.selection.knack_view = hud::KnackView::Rewards;
             self.selection.office = OfficePage::Roster;
             self.show(if screen == Screen::Office {
                 Screen::Map

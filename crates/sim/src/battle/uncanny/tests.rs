@@ -221,3 +221,51 @@ fn deja_vu_remembers_the_first_witness_site_then_fades() {
         }
     }
 }
+
+#[test]
+fn extra_uncanny_deeds_need_a_personal_encounter_and_current_rules() {
+    for current in [false, true] {
+        let encounter = |kind, x| {
+            let mut b = scene(None, kind, at(x, 2), vec![], false);
+            if !current {
+                b.lineup = b.lineup.map(Lineup::pre_uncanny_deeds);
+            }
+            b
+        };
+        let mut g = hall().build();
+        let mut window = encounter(UnitKind::Window, 8);
+        rounds(&mut window, &mut g);
+        rounds(&mut window, &mut g);
+        assert_eq!(count(&window, ColdReader), u8::from(current));
+        let mut hidden = encounter(UnitKind::Window, 1);
+        rounds(&mut hidden, &mut g);
+        assert_eq!(count(&hidden, ColdReader), 0);
+
+        for kind in [UnitKind::Standard, UnitKind::Vatborn] {
+            let mut b = encounter(kind, 6);
+            b.apply(&mut g, Command::EndTurn).unwrap();
+            b.apply_with_hit(&mut g, Command::Attack { unit: E, target: A }, false)
+                .unwrap();
+            assert_eq!(
+                count(&b, Matador),
+                u8::from(current && kind == UnitKind::Vatborn)
+            );
+            assert_eq!(count(&b, Sidestep), 1);
+        }
+
+        for (start, step, wet) in [(9, -1, false), (1, 1, false), (9, -1, true)] {
+            let mut g = hall().build();
+            let mut b = encounter(UnitKind::Silt, start);
+            b.apply(&mut g, Command::EndTurn).unwrap();
+            assert_eq!(count(&b, Undertow), 0);
+            for n in 1..=2 {
+                let to = at(start.checked_add_signed(n * step).unwrap(), 2);
+                if wet {
+                    g.hit(to, Element::Water);
+                }
+                b.apply(&mut g, Command::Move { unit: E, to }).unwrap();
+                assert_eq!(count(&b, Undertow), u8::from(current && !wet && start == 9));
+            }
+        }
+    }
+}

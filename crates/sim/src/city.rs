@@ -1526,6 +1526,13 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Preserve the original uncanny deeds for dispatches through journal v74.
+    pub fn recall_uncanny_deeds(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.lineup = plan.lineup.map(crate::soldiers::Lineup::pre_uncanny_deeds);
+        Ok(*plan)
+    }
+
     /// Retain fixed action points for attempts recorded through journal v71.
     pub fn recall_veterans(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;

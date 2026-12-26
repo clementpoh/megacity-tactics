@@ -606,7 +606,8 @@ impl Layout {
 }
 
 impl Layout {
-    fn roster(&self, commands: &mut Commands, c: &Campaign, page: OfficePage) {
+    fn roster(&self, commands: &mut Commands, c: &Campaign, selection: &Selection) {
+        let page = selection.office;
         let listed = page.knacks();
         let knacks = listed.is_some();
         use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, ROSTER_LIMIT};
@@ -682,7 +683,7 @@ impl Layout {
                 } else {
                     None
                 };
-                self.knack_profiles(p, roster, listed, partner);
+                self.knack_profiles(p, roster, listed, partner, selection.knack_view);
                 return;
             }
             self.hint_link(p, roster);
@@ -800,6 +801,7 @@ impl Layout {
         roster: &sim::soldiers::Roster,
         listed: &[sim::soldiers::Knack],
         partner: Option<sim::soldiers::SoldierId>,
+        view: KnackView,
     ) {
         use sim::soldiers::KNACK_CAP;
         let short = self.size.y < 620.;
@@ -834,7 +836,15 @@ impl Layout {
         rule(p);
         p.spawn(row(0.)).with_children(|p| {
             p.spawn(name()).with_children(|p| {
-                p.spawn(self.label("SLOTS USED", 13., GREEN, true));
+                self.button(
+                    p,
+                    Action::ToggleDeeds,
+                    if view == KnackView::Deeds {
+                        "Rewards"
+                    } else {
+                        "Deeds"
+                    },
+                );
             });
             for member in roster.members() {
                 let s = member.soldier;
@@ -861,79 +871,85 @@ impl Layout {
         });
         for &k in listed {
             rule(p);
-            p.spawn(row(0.)).with_children(|p| {
-                p.spawn(name()).with_children(|p| {
-                    p.spawn(
-                        self.icons
-                            .icon(k, if short || compact { 18. } else { 25. }, GREEN),
-                    );
-                    p.spawn(self.label(
-                        k.name(),
-                        if k.name().len() > 13 { 12. } else { 15. },
-                        INK,
-                        true,
-                    ));
-                });
-                for member in roster.members() {
-                    let progress = member.soldier.knacks;
-                    let near = partner.map_or_else(
-                        || progress.one_away(k),
-                        |id| {
-                            id != member.soldier.id
-                                && roster.joint_progress(id, member.soldier.id, k) + 1
-                                    == k.threshold()
-                        },
-                    );
-                    let (label, color, filled) = if let Some(id) = partner {
-                        let other = member.soldier.id;
-                        let n = roster.joint_progress(id, other, k);
-                        if id == other {
-                            ("—".into(), RULE, false)
-                        } else if n == k.threshold() {
-                            ("Yes".into(), STOCK, true)
-                        } else {
-                            (format!("{n}/{}", k.threshold()), INK, false)
-                        }
-                    } else if progress.has(k) {
-                        (
-                            if compact { "Yes" } else { "Earned" }.to_string(),
-                            STOCK,
-                            true,
-                        )
-                    } else if !progress.has_room(k) {
-                        (
-                            if compact { "—" } else { "Closed" }.to_string(),
-                            RULE,
-                            false,
-                        )
-                    } else {
-                        (
-                            format!("{}/{}", progress.count(k), k.threshold()),
+            p.spawn((row(0.), Action::KnackRow(k), BackgroundColor(Color::NONE)))
+                .with_children(|p| {
+                    p.spawn(name()).with_children(|p| {
+                        p.spawn(self.icons.icon(
+                            k,
+                            if short || compact { 18. } else { 25. },
+                            GREEN,
+                        ));
+                        p.spawn(self.label(
+                            k.name(),
+                            if k.name().len() > 13 { 12. } else { 15. },
                             INK,
-                            false,
-                        )
-                    };
-                    p.spawn(cell()).with_children(|p| {
-                        p.spawn((
-                            Node {
-                                padding: UiRect::axes(px(if compact { 1. } else { 5. }), px(1)),
-                                border_radius: BorderRadius::all(px(4)),
-                                ..default()
-                            },
-                            BackgroundColor(if filled {
-                                GREEN
-                            } else if near {
-                                GOLD
-                            } else {
-                                Color::NONE
-                            }),
-                            children![self.label(label, 14., color, filled || near)],
+                            true,
                         ));
                     });
-                }
-            });
+                    for member in roster.members() {
+                        let progress = member.soldier.knacks;
+                        let near = partner.map_or_else(
+                            || progress.one_away(k),
+                            |id| {
+                                id != member.soldier.id
+                                    && roster.joint_progress(id, member.soldier.id, k) + 1
+                                        == k.threshold()
+                            },
+                        );
+                        let (label, color, filled) = if let Some(id) = partner {
+                            let other = member.soldier.id;
+                            let n = roster.joint_progress(id, other, k);
+                            if id == other {
+                                ("—".into(), RULE, false)
+                            } else if n == k.threshold() {
+                                ("Yes".into(), STOCK, true)
+                            } else {
+                                (format!("{n}/{}", k.threshold()), INK, false)
+                            }
+                        } else if progress.has(k) {
+                            (
+                                if compact { "Yes" } else { "Earned" }.to_string(),
+                                STOCK,
+                                true,
+                            )
+                        } else if !progress.has_room(k) {
+                            (
+                                if compact { "—" } else { "Closed" }.to_string(),
+                                RULE,
+                                false,
+                            )
+                        } else {
+                            (
+                                format!("{}/{}", progress.count(k), k.threshold()),
+                                INK,
+                                false,
+                            )
+                        };
+                        p.spawn(cell()).with_children(|p| {
+                            p.spawn((
+                                Node {
+                                    padding: UiRect::axes(px(if compact { 1. } else { 5. }), px(1)),
+                                    border_radius: BorderRadius::all(px(4)),
+                                    ..default()
+                                },
+                                BackgroundColor(if filled {
+                                    GREEN
+                                } else if near {
+                                    GOLD
+                                } else {
+                                    Color::NONE
+                                }),
+                                children![self.label(label, 14., color, filled || near)],
+                            ));
+                        });
+                    }
+                });
             let (milestone, effect) = discovery::description(k);
-            let description = format!("{milestone} · {effect}");
+            let description = if view == KnackView::Deeds || view == KnackView::Deed(k) {
+                format!("{} ×  {}", k.threshold(), discovery::deed(k))
+            } else {
+                format!("{milestone} · {effect}")
+            };
             p.spawn(self.label(description, 14., GREEN, false));
         }
     }
@@ -1118,11 +1134,11 @@ impl Layout {
             });
     }
 
-    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, page: OfficePage) {
+    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, selection: &Selection) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
         let hq = c.headquarters();
-        self.roster(commands, c, page);
+        self.roster(commands, c, selection);
         let m = self.margin;
         // The review adds a third row of actions on the ledger.
         let short = self.size.y < 760.;
