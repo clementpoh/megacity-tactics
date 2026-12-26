@@ -1,5 +1,7 @@
 # The campaign
 
+**[Continuity Charter · Start and dispatch](continuity-charter.md#start-and-dispatch)** — For the longer campaign, sign on the city map. The ordinary campaign and its balance trials use the rules below.
+
 [Design guide](README.md) · [Rules and tests](implemented.md#campaign-and-consequences) · [Balance trials](playtests/campaign-balance.md)
 
 ## Starting a campaign
@@ -146,7 +148,7 @@ One crew restores the four basement rooms in the wings as days pass. The Worksho
 
 Open **Research** on the ledger for [the engineers' and laboratory's projects](research.md#what-you-can-research). Human projects are open on day one and lead to better armour, more of the scarce guns and an extra day's warning of new cases. The first Window, Silt or Bulwark brought down on a win opens its study.
 
-Open **Case board** to work out what is behind the cases. Winning an Investigation or a Rescue brings home evidence, and staff check one link a day. Each [finished board](research.md#case-boards) begins the next act and makes Investigation and Containment wins clear 3 more spread.
+Open **Case board** to work out what is behind the cases. Winning an Investigation or a Rescue brings home evidence, and staff ordinarily check one link a day. Signing the charter allows several checks on independent clues and threads. Each [finished board](research.md#case-boards) begins the next act and makes Investigation and Containment wins clear 3 more spread.
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. From day 8 one ordinary case in four has a [Borer](enemies.md#below), which digs through walls. From day 12 one in four of the rest has a [Husk](enemies.md#outside), which gets up again when it is killed. From day 5 one in four of the cases with neither has a [Murmuration](enemies.md#within), a flock that flies over walls. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
@@ -207,7 +209,7 @@ The [Orchard Row study](opening-chapter.md) runs separately with the ordinary ev
 
 ## Longer-term direction
 
-[ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The intended city clock offers several speeds and pauses on new incidents, finished research and faction offers. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The longer campaign also envisages [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
+[ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The [charter clock](continuity-charter.md#start-and-dispatch) schedules whole days at three speeds and pauses on news. Hourly city events remain a proposal. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The charter trials include [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
 
 - **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts support the agency. The first [staff and outposts](#staff-and-outposts) are playable. Staff housing would stay abstract.
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring labs, a workshop, quarters and containment rooms. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.

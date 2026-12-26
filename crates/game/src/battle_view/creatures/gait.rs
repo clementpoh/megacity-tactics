@@ -131,6 +131,39 @@ fn footstep(phase: f32, stride: f32, height: f32) -> Vec3 {
     )
 }
 
+// Breath, yaw and head cant. The shell has no breath or searching gaze.
+// Give it a loose hinge that catches twice per cycle as the weight falls.
+fn manner(actor: Actor, t: f32) -> (f32, f32, f32) {
+    match actor {
+        Actor::Bulwark => (
+            (2.1 * t).sin(),
+            0.066 * (1.18 * t).sin(),
+            0.025 * (1.18 * t - 0.6).sin(),
+        ),
+        Actor::Borer => (
+            (3.1 * t).sin(),
+            0.064 * (2.6 * t).sin(),
+            0.21 * (4.1 * t).sin().powi(3),
+        ),
+        Actor::Husk => (
+            (5.4 * t).sin(),
+            0.29 * (2.4 * t).sin().powi(5),
+            -0.19 * (2.4 * t - 0.48).sin().powi(7),
+        ),
+        Actor::HuskShell => (0., 0., 0.09 + 0.12 * (2.6 * t).sin().powi(6)),
+        // Stoker opens its cage quickly and lets the pressure fall away.
+        Actor::Stoker => {
+            let phase = 4.2 * t;
+            (
+                (phase - 0.37 * (phase * 2.).sin()).sin(),
+                0.10 * (2.9 * t).sin().powi(5),
+                0.,
+            )
+        }
+        _ => (0., 0., 0.),
+    }
+}
+
 pub(in crate::battle_view) fn stride(
     time: Res<Time>,
     playback: Res<CombatPlayback>,
@@ -179,7 +212,8 @@ pub(in crate::battle_view) fn stride(
         let heavy = actor.0 == Actor::Bulwark;
         let alive = 1. - fall.weights().into_iter().sum::<f32>();
         let t = time.elapsed_secs() + f32::from(marker.0.0);
-        let breath = alive * (t * if heavy { 2.4 } else { 4.7 }).sin();
+        let (breathing, scan, tilt) = manner(actor.0, t);
+        let breath = alive * breathing;
         let (progress, distance) = walk.step_progress();
         let cycles = if heavy { 1. } else { 2. };
         let phase = progress * cycles;
@@ -212,7 +246,7 @@ pub(in crate::battle_view) fn stride(
         ));
         set(rig.torso, torso);
         if let Some(cage) = rig.cage {
-            let expansion = action.spread + 0.018 * breath;
+            let expansion = action.spread + 0.042 * breath;
             let scale = Vec3::new(1. + expansion, 1. + 0.68 * expansion, 1.);
             let hinge = Vec3::Y * 0.07;
             set(
@@ -229,16 +263,11 @@ pub(in crate::battle_view) fn stride(
         } else {
             Vec3::new(0., 0.08, 0.28)
         };
-        let scan = if heavy {
-            0.035 * (t * 1.3).sin()
-        } else {
-            0.105 * (t * 3.1).sin().powi(5)
-        };
         let nod = Quat::from_euler(
             EulerRot::YXZ,
             scan * alive + 0.18 * lean,
             0.055 * land - 0.036 * breath + action.nod,
-            -0.5 * roll * sway,
+            tilt * alive * (1. - weight) - 0.5 * roll * sway,
         );
         set(
             rig.head,
@@ -273,5 +302,25 @@ pub(in crate::battle_view) fn stride(
                 set(id, pose);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shell_cants_without_breathing_or_searching() {
+        let mut saw_tilt = false;
+        let mut saw_glance = false;
+        for frame in 0..240 {
+            let t = frame as f32 / 60.;
+            let (breath, scan, tilt) = manner(Actor::HuskShell, t);
+            assert_eq!((breath, scan), (0., 0.));
+            saw_tilt |= tilt > 0.2;
+            let (breath, scan, _) = manner(Actor::Husk, t);
+            saw_glance |= scan.abs() > 0.25 && breath.abs() > 0.25;
+        }
+        assert!(saw_tilt && saw_glance);
     }
 }

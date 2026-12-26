@@ -1,7 +1,9 @@
 //! What each journal version brought. A new feature starts with a constant here.
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 82;
+pub const VERSION: u8 = CHARTER;
+/// First journal that can sign and issue orders under the Continuity Charter.
+pub(super) const CHARTER: u8 = 83;
 /// First version with the projects behind the Borer, the Husk and the Murmuration, and what
 /// they lead to (ADR 0016).
 pub(super) const INVENTIONS: u8 = 82;

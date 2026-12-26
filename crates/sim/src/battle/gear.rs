@@ -26,7 +26,7 @@ impl Unit {
     /// Take up a gun with `shots` left in it. A heat cell never runs out (research H4).
     pub(super) fn hold(&mut self, weapon: Weapon, shots: u8) {
         let endless = weapon.electric && self.briefing.has(Project::HeatCell);
-        let limited = weapon.shots().is_some() && !endless;
+        let limited = (weapon.shots().is_some() || self.charter_kit) && !endless;
         self.weapon = Some(weapon);
         self.charge = limited.then_some(shots);
     }
@@ -48,6 +48,7 @@ impl Unit {
     /// The gun that `mode` fires, or `None` if it has no shots left.
     pub fn gun(&self, mode: ShotMode) -> Option<Weapon> {
         match mode {
+            ShotMode::Sidearm if self.charter_kit && self.reserve_shots == 0 => None,
             ShotMode::Sidearm => self.loadout?.secondary.sidearm(),
             ShotMode::Quick | ShotMode::Standard | ShotMode::Aimed => {
                 self.weapon.filter(|_| self.charge != Some(0))
@@ -131,7 +132,9 @@ impl Unit {
         if self.grafted() {
             0
         } else {
-            self.suit().bulk() + self.loadout.map_or(0, |l| l.main.bulk())
+            (self.suit().bulk() + self.loadout.map_or(0, |l| l.main.bulk())).saturating_sub(
+                u16::from(self.charter_kit && self.soldier.is_some_and(|s| s.toughness >= 4)),
+            )
         }
     }
 

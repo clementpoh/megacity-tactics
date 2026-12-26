@@ -732,7 +732,9 @@ pub fn run_enemy_turns(
                 }
                 _ => 0.,
             };
-            if speed == EnemySpeed::Instant || pace.held >= SKIP_HOLD {
+            if in_swarm(&sim) {
+                run_swarm(&mut sim, pace);
+            } else if speed == EnemySpeed::Instant || pace.held >= SKIP_HOLD {
                 hurry_enemies(&mut sim, pace, animated);
             } else if speed == EnemySpeed::Fast {
                 run_enemy_paced(&mut sim, pace, time.delta() * 3);
@@ -773,6 +775,28 @@ fn hurry_enemies(sim: &mut BattleSim, pace: &mut EnemyPace, animated: bool) {
 fn enemy_active(sim: &BattleSim) -> Option<UnitId> {
     let b = sim.battle().filter(|b| b.outcome().is_none())?;
     b.active().filter(|&id| b.plays_itself(id))
+}
+
+// Present consecutive Silt in one beat. Keep the individual replay commands and
+// stop at the next actor, round boundary or a pending impact.
+fn in_swarm(sim: &BattleSim) -> bool {
+    sim.state().charter_rules() != 0
+        && enemy_active(sim)
+            .and_then(|id| sim.battle()?.unit(id))
+            .is_some_and(|u| u.kind() == UnitKind::Silt)
+}
+fn run_swarm(sim: &mut BattleSim, pace: &mut EnemyPace) {
+    let round = sim.battle().map(Battle::round_number);
+    let step = pace.timer.duration();
+    for _ in 0..64 {
+        if !in_swarm(sim)
+            || sim.battle().map(Battle::round_number) != round
+            || sim.shot_in_progress(None)
+        {
+            break;
+        }
+        run_enemy_paced(sim, pace, step);
+    }
 }
 
 fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
@@ -2784,7 +2808,7 @@ pub struct UnitAssets {
     kits: BTreeMap<&'static str, Handle<WorldAsset>>,
     parts: field_kit::Parts,
     carbine: Handle<WorldAsset>,
-    pistol: (Handle<Mesh>, Handle<StandardMaterial>),
+    pistol: Handle<StandardMaterial>,
 }
 
 impl UnitAssets {
@@ -2825,15 +2849,12 @@ fn unit_assets(
         kits,
         parts: field_kit::Parts::new(&server),
         carbine: crate::models::scene(&server, "carbine"),
-        pistol: (
-            server.add(Cuboid::default().into()),
-            server.add(StandardMaterial {
-                base_color: Color::srgb(0.11, 0.12, 0.14),
-                metallic: 0.6,
-                perceptual_roughness: 0.42,
-                ..default()
-            }),
-        ),
+        pistol: server.add(StandardMaterial {
+            base_color: Color::srgb(0.11, 0.12, 0.14),
+            metallic: 0.6,
+            perceptual_roughness: 0.42,
+            ..default()
+        }),
     });
 }
 
@@ -2964,7 +2985,9 @@ fn start_figure_player(
             &mut commands,
             entity,
             dress.map(|d| d.identity),
-            marker.filter(|_| look.0 == Actor::Enemy).map(|m| m.0),
+            marker
+                .filter(|_| look.0 == Actor::Enemy)
+                .map(|m| (m.0, sim.as_ref().and_then(|s| s.battle()?.crew()))),
             &children,
             &names,
         );
@@ -3077,6 +3100,7 @@ fn free_hands(
             .shot()
             .is_some_and(|(id, shot, _)| id == prop.0 && shot.sidearm);
         let hidden = small != drawn
+            || field_kit::tool_visible(&playback, prop.0)
             || battle.carrying(prop.0)
             || battle.unit(prop.0).is_some_and(|u| u.carrier().is_some())
             || playback
@@ -3090,9 +3114,11 @@ fn free_hands(
     }
 }
 
-/// A gun made of plain blocks, pointing along +Z from the hand.
+use field_kit::Profile;
+
+/// Shared tapered profiles in the existing hand socket.
 struct GunModel {
-    parts: &'static [(Vec3, Vec3)],
+    parts: &'static [(Profile, Vec3, Vec3)],
     muzzle: Vec3,
 }
 
@@ -3107,11 +3133,11 @@ impl GunModel {
         let grip = commands
             .spawn((ChildOf(parent), root, Visibility::Inherited))
             .id();
-        for &(size, at) in self.parts {
+        for &(shape, size, at) in self.parts {
             commands.spawn((
                 ChildOf(grip),
-                Mesh3d(assets.pistol.0.clone()),
-                MeshMaterial3d(assets.pistol.1.clone()),
+                Mesh3d(assets.parts.mesh(shape).clone()),
+                MeshMaterial3d(assets.pistol.clone()),
                 Transform::from_translation(at).with_scale(size),
             ));
         }
@@ -3121,19 +3147,47 @@ impl GunModel {
 /// A slide and a grip, small enough to read as a sidearm next to the carbine.
 const PISTOL: GunModel = GunModel {
     parts: &[
-        (Vec3::new(0.026, 0.032, 0.125), Vec3::new(0., 0.022, 0.045)),
-        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
+        (
+            Profile::Stream,
+            Vec3::new(0.026, 0.032, 0.125),
+            Vec3::new(0., 0.022, 0.045),
+        ),
+        (
+            Profile::Case,
+            Vec3::new(0.022, 0.066, 0.034),
+            Vec3::new(0., -0.022, 0.),
+        ),
     ],
     muzzle: Vec3::new(0., 0.022, 0.11),
 };
 /// A stock, a long barrel and a scope, to stand out from a pistol across the street.
 const LONG_GUN: GunModel = GunModel {
     parts: &[
-        (Vec3::new(0.026, 0.042, 0.20), Vec3::new(0., 0.022, 0.03)),
-        (Vec3::new(0.014, 0.014, 0.26), Vec3::new(0., 0.030, 0.25)),
-        (Vec3::new(0.022, 0.060, 0.10), Vec3::new(0., 0.004, -0.11)),
-        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
-        (Vec3::new(0.020, 0.020, 0.09), Vec3::new(0., 0.058, 0.04)),
+        (
+            Profile::Stream,
+            Vec3::new(0.026, 0.042, 0.21),
+            Vec3::new(0., 0.022, 0.03),
+        ),
+        (
+            Profile::Stream,
+            Vec3::new(0.014, 0.014, 0.26),
+            Vec3::new(0., 0.030, 0.25),
+        ),
+        (
+            Profile::Crest,
+            Vec3::new(0.022, 0.060, 0.10),
+            Vec3::new(0., 0.004, -0.11),
+        ),
+        (
+            Profile::Case,
+            Vec3::new(0.022, 0.066, 0.034),
+            Vec3::new(0., -0.022, 0.),
+        ),
+        (
+            Profile::Stream,
+            Vec3::new(0.020, 0.020, 0.09),
+            Vec3::new(0., 0.046, 0.04),
+        ),
     ],
     muzzle: Vec3::new(0., 0.030, 0.38),
 };
@@ -3539,6 +3593,7 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
 fn unit_role(unit: &sim::battle::Unit) -> &'static str {
     match unit.side() {
         Side::Faction(_) if unit.kind() == UnitKind::Vatborn => "Vatborn on loan",
+        Side::Squad if unit.auxiliary() => "Civic rescuer",
         Side::Squad => "Agent",
         Side::Enemy => "Enemy",
         Side::Faction(sim::sites::PAX) => "Pax officer",
@@ -4236,6 +4291,24 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn charter_swarm_stops_at_the_next_agent_and_keeps_both_turns() {
+        let grid = sim::office::house(&[]);
+        let at = |x| GridPos { x, y: 0, z: 2 };
+        let b = Battle::new(vec![
+            sim::silt::silt(UnitId(20), at(1), 8),
+            sim::silt::silt(UnitId(21), at(3), 7),
+            Unit::new(UnitId(1), Side::Squad, at(21), 10, 5),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(grid, 3, b, 0).with_charter(1, &[]));
+        let mut pace = EnemyPace::new(Duration::from_millis(100));
+        assert!(in_swarm(&sim));
+        run_swarm(&mut sim, &mut pace);
+        assert_eq!(sim.battle().unwrap().active(), Some(UnitId(1)));
+        assert_eq!(sim.battle().unwrap().round_number(), 1);
+        assert!(sim.log().len() >= 2);
+    }
 
     #[test]
     fn a_shot_at_a_gas_tank_waits_for_a_second_click_only_when_civilians_are_seen() {

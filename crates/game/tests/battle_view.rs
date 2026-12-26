@@ -508,6 +508,8 @@ fn check_window_turn(seed: u64, expected: &str) {
         look,
         "a turn changed their look"
     );
+    let elbow = wait_for_descendant(&mut app, window, "window_elbow");
+    assert!(pose(&app, elbow).rotation.angle_between(Quat::IDENTITY) > 1.);
     let held = pose(&app, head).rotation;
     assert!(visible(&app, face));
     assert!(!visible(&app, eye));
@@ -527,6 +529,7 @@ fn check_window_turn(seed: u64, expected: &str) {
     }
     assert!(visible(&app, eye));
     assert!(pose(&app, eye).scale.x > opening);
+    assert_eq!(pose(&app, elbow), Transform::IDENTITY);
     let gaze = pose(&app, eye);
     for _ in 0..12 {
         app.update();
@@ -2939,4 +2942,38 @@ fn the_sidearm_appears_only_for_its_own_shot() {
         app.update();
     }
     assert_eq!(held(&app), Visibility::Hidden);
+}
+
+#[test]
+fn a_hand_tool_and_main_prop_never_share_the_swing() {
+    use sim::equipment::{Loadout, MainWeapon, Secondary};
+    let (unit, target) = (UnitId(1), UnitId(2));
+    let kit = Loadout {
+        main: MainWeapon::CellCarbine,
+        secondary: Secondary::Knife,
+        ..default()
+    };
+    let mut app = app_with_models(state(vec![
+        Unit::with_facing(unit, Side::Squad, at(1, 1), 10, 9, Facing::East).with_loadout(kit),
+        Unit::new(target, Side::Enemy, at(2, 1), 10, 5),
+    ]));
+    app.update();
+    let root = marker(&mut app, unit);
+    let jacket = wait_for_descendant(&mut app, root, "Cell jacket");
+    let tool = wait_for_descendant(&mut app, root, "Tool enamel");
+    let visible = |app: &App, child| {
+        let parent = app.world().get::<ChildOf>(child).unwrap().parent();
+        app.world().get::<Visibility>(parent) == Some(&Visibility::Inherited)
+    };
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack { unit, target });
+    assert_eq!(app.world().resource::<BattleSim>().refusal(), None);
+    let mut drew_tool = false;
+    for _ in 0..32 {
+        app.update();
+        drew_tool |= visible(&app, tool);
+        assert_ne!(visible(&app, jacket), visible(&app, tool));
+    }
+    assert!(drew_tool && visible(&app, jacket));
 }

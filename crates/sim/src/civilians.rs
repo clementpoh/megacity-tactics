@@ -902,6 +902,37 @@ impl Crowd {
         self.present[i].pos = next;
     }
 
+    /// Calm passers without a home walk between public exits, changing direction
+    /// every four rounds. Never displace shoppers, evacuees or fleeing residents.
+    pub(crate) fn cross_street(&mut self, grid: &mut TileGrid, units: &[GridPos], round: u32) {
+        if grid.exits().is_empty() {
+            return;
+        }
+        for i in 0..self.present.len() {
+            let c = self.present[i];
+            if c.home.is_some()
+                || c.role != Role::Bystander
+                || c.affiliation != Affiliation::Public
+                || c.movement != Movement::Staying
+                || !c.can_act(grid)
+                || c.carrier.is_some()
+            {
+                continue;
+            }
+            let target =
+                grid.exits()[(usize::from(c.id.0) + (round as usize - 1) / 4) % grid.exits().len()];
+            let open = |p| {
+                !is_hazard(grid, p) && !units.contains(&p) && !self.occupies(p) && !grid.is_exit(p)
+            };
+            let near = |p: GridPos| p.z == target.z && distance(p, target) <= 1;
+            if !near(c.pos)
+                && let Some(next) = step_toward(grid, c.pos, &open, &near)
+            {
+                self.walk(grid, i, next);
+            }
+        }
+    }
+
     /// Idle shoppers keep to their stall (ADR 0014): a staying civilian with a home cell
     /// takes one step to a legal cell within `ROUTINE_RADIUS` of it, chosen in a fixed order
     /// (no randomness), or stays put if none is legal. Fleeing and evacuating civilians

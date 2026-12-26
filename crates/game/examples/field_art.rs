@@ -1,5 +1,5 @@
 //! Compare the six numbered uniforms from both sides at gameplay scale.
-//! cargo run --example field_art -- <output-directory> [rescue|walk|civilian|reload|contact|staff] [--reverse|--profile] [--frames]
+//! cargo run --example field_art -- <output-directory> [rescue|walk|civilian|reload|contact|staff|equipment] [--reverse|--profile|--detail] [--frames]
 //! For the cast review use `cast` with orchard, witness, aperture or hollow.
 #[path = "field_art/cast.rs"]
 mod cast;
@@ -26,11 +26,14 @@ struct Out {
     scene: Scene,
     yaw: f32,
     frames: bool,
+    detail: bool,
+    tick: u32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Scene {
     Uniforms,
+    Equipment,
     Reload,
     Contact,
     Staff,
@@ -121,7 +124,7 @@ fn scene(mode: Scene) -> SimState {
     if matches!(mode, Scene::Contact | Scene::Reload | Scene::Staff) {
         return showcase(mode);
     }
-    let rescue = mode != Scene::Uniforms;
+    let rescue = !matches!(mode, Scene::Uniforms | Scene::Equipment);
     use Armour::{BulwarkPlate, Plate, SealedSuit, Vest, WatchersCoat};
     let mut units = Vec::new();
     for (i, (armour, backpack)) in [
@@ -161,7 +164,7 @@ fn scene(mode: Scene) -> SimState {
                         CellCarbine,
                         Shotgun,
                         HeavyGun,
-                        Carbine,
+                        GarrisonRifle,
                     ][i]
                 },
                 secondary: [
@@ -233,6 +236,7 @@ fn main() {
         .find(|a| !a.starts_with("--"))
         .map_or("uniforms", String::as_str);
     let scenario = match mode {
+        "equipment" => Scene::Equipment,
         "reload" => Scene::Reload,
         "contact" => Scene::Contact,
         "staff" => Scene::Staff,
@@ -242,7 +246,10 @@ fn main() {
         "civilian" => Scene::Civilian,
         _ => panic!("unknown field art scene {mode}"),
     };
-    let (angle, yaw) = if options.iter().any(|a| a == "--profile") {
+    let detail = options.iter().any(|a| a == "--detail");
+    let (angle, yaw) = if detail {
+        ("-detail", 0.)
+    } else if options.iter().any(|a| a == "--profile") {
         ("-profile", -std::f32::consts::FRAC_PI_2)
     } else if options.iter().any(|a| a == "--reverse") {
         ("-reverse", 0.)
@@ -271,24 +278,61 @@ fn main() {
         .insert_resource(Out {
             prefix: format!("{out}/{mode}{angle}"),
             scene: scenario,
+            tick: 0,
+            detail,
             yaw,
             frames: options.iter().any(|a| a == "--frames"),
         })
         .add_systems(PreUpdate, drive.after(bevy::input::InputSystems))
         .add_systems(PostStartup, off_screen)
+        .add_systems(
+            PostUpdate,
+            detail_camera.before(TransformSystems::Propagate),
+        )
         .run();
 }
 
-fn drive(
-    mut frame: Local<u32>,
-    mut commands: Commands,
+// Frame the actual equipped figure after deployment, without moving the unit.
+fn detail_camera(
     out: Res<Out>,
+    mut camera: Single<&mut Transform, With<Camera3d>>,
+    actors: Query<(&megacity_tactics::battle_view::UnitMarker, &Transform), Without<Camera3d>>,
+    mut ui: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>,
+) {
+    if out.tick < 100 {
+        return;
+    }
+    let (id, center, offset) = match out.scene {
+        Scene::Equipment => (
+            1 + ((out.tick - 100) / 20).min(5) as u16,
+            Vec3::new(0.22, 0.12, 0.),
+            Vec3::new(0.12, 0.08, 0.59),
+        ),
+        Scene::Reload if out.detail => (1, Vec3::new(0., 0.07, 0.28), Vec3::new(-1.11, 0.19, 0.32)),
+        Scene::Contact if out.detail => (1, Vec3::new(0., 0., 0.49), Vec3::new(-1.54, 0.28, 0.28)),
+        _ => return,
+    };
+    // The HUD and health rows still use the tactical projection. Only the
+    // inspection views hide them, after the unaltered deployment captures.
+    for mut shown in &mut ui {
+        *shown = Visibility::Hidden;
+    }
+    if let Some((_, actor)) = actors.iter().find(|(m, _)| m.0 == UnitId(id)) {
+        let focus = actor.translation + center;
+        **camera = Transform::from_translation(focus + offset).looking_at(focus, Vec3::Y);
+    }
+}
+
+fn drive(
+    mut commands: Commands,
+    mut out: ResMut<Out>,
     canvas: Res<Canvas>,
     mut camera: ResMut<CameraTarget>,
     mut sim: ResMut<BattleSim>,
     mut exit: MessageWriter<AppExit>,
 ) {
-    *frame += 1;
+    out.tick += 1;
+    let frame = &out.tick;
     let (unit, target) = (UnitId(1), UnitId(2));
     let mut send = |order| {
         sim.send(order);
@@ -296,7 +340,7 @@ fn drive(
     };
     let rescue = out.scene != Scene::Uniforms;
     let walk = matches!(out.scene, Scene::Walk | Scene::Civilian);
-    let sequence = out.frames && (114..=291).contains(&*frame) && frame.is_multiple_of(3);
+    let sequence = out.frames && (114..=291).contains(frame) && frame.is_multiple_of(3);
     if sequence {
         shoot(
             &mut commands,
@@ -310,6 +354,20 @@ fn drive(
             shoot(&mut commands, &canvas.0, &out.prefix, key);
         }
     };
+    if out.scene == Scene::Equipment && *frame >= 100 {
+        if *frame == 230 {
+            exit.write(AppExit::Success);
+        }
+        if (110..=210).contains(frame) && (*frame - 110).is_multiple_of(20) {
+            shoot(
+                &mut commands,
+                &canvas.0,
+                &out.prefix,
+                &format!("{}", 1 + (*frame - 110) / 20),
+            );
+        }
+        return;
+    }
     match *frame {
         60 => capture("1-play"),
         61 => camera.rig.zoom(-20.),

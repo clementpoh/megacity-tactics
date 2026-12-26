@@ -81,6 +81,31 @@ pub struct SimState {
 }
 
 impl SimState {
+    pub fn charter_rules(&self) -> u16 {
+        self.battle.as_ref().map_or(0, |b| b.charter)
+    }
+    pub fn breaches(&self) -> Vec<GridPos> {
+        self.grid
+            .iter()
+            .filter_map(|(p, m)| {
+                m.is_some_and(|part| part.kind == crate::grid::PartKind::Rubble)
+                    .then_some(p)
+            })
+            .collect()
+    }
+    pub fn with_charter(mut self, rules: u16, holes: &[GridPos]) -> Self {
+        if rules == 0 || self.tick != 0 || self.charter_rules() != 0 {
+            return self;
+        }
+        for &p in holes {
+            self.grid.old_breach(p);
+        }
+        if let Some(b) = &mut self.battle {
+            b.start_charter(rules, &self.grid);
+        }
+        self
+    }
+
     pub fn amphibious_silt(&self) -> bool {
         self.battle.as_ref().is_none_or(|b| b.amphibious_silt)
     }

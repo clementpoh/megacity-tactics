@@ -1,5 +1,7 @@
 # Pax Mutual and tiered policing
 
+**[Continuity Charter · Cases](continuity-charter.md#cases)** — The campaign experiment adds jurisdiction, paid escorts and record privacy.
+
 [Design guide](README.md) · [Outside teams](factions.md#outside-teams-in-the-prototype)
 
 > **Pax Mutual · Regional Dispatch**

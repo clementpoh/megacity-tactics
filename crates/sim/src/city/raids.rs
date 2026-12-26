@@ -160,7 +160,20 @@ impl Campaign {
                 arrives,
             })
         });
-        friends.chain(hired).next()
+        // A live specimen attracts a recovery crew and two turned observers.
+        let specimen = self
+            .captives
+            .iter()
+            .filter(|c| {
+                self.signed() && c.kind.is_horror() && c.day.saturating_add(FOUND_DAYS) <= day
+            })
+            .map(|c| Raiders {
+                target: Target::Captive(c.id),
+                crew: Crew::QuietHours,
+                client: BIOTECH_HOUSE,
+                arrives,
+            });
+        friends.chain(specimen).chain(hired).next()
     }
 
     pub(super) fn advance_raids(&mut self, events: &mut Vec<CityEvent>) {
@@ -186,7 +199,25 @@ impl Campaign {
         }
     }
 
-    /// The case that the office itself becomes while raiders are at the door.
+    /// The campaign snapshot reconstructed at launch and on journal replay.
+    pub(super) fn house_rules(&self) -> u16 {
+        if !self.signed() {
+            return 0;
+        }
+        let mut flags = self.charter.posts | ((self.charter.patients.len() as u16) << 8);
+        if let Some(Raiders {
+            target: Target::Captive(id),
+            ..
+        }) = self.raid_today()
+            && self
+                .captives
+                .iter()
+                .any(|c| c.id == id && c.kind.is_horror())
+        {
+            flags |= crate::battle::charter::SPECIMEN;
+        }
+        flags
+    }
     pub(super) fn raid_case(&self) -> Option<Incident> {
         self.raid_today()?;
         Some(Incident {
@@ -228,6 +259,9 @@ impl Campaign {
 
     /// Let the raiders have what they came for, without a fight.
     pub fn stand_aside(&mut self) -> Result<Vec<CityEvent>, CityError> {
+        if self.ending().is_some() {
+            return Err(CityError::NoUse);
+        }
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
@@ -278,6 +312,18 @@ impl Campaign {
                 let back = self.day().saturating_add(1 + STAFF_RECOVERY_DAYS);
                 self.raids.resting.insert(employee.id, back);
                 events.push(CityEvent::StaffWounded(employee.id));
+            }
+        }
+        // The deployment snapshot is essential. The defenders may also be wounded now.
+        for (place, id) in (HOUSE_STAFF..).zip(std::mem::take(&mut self.charter.patients)) {
+            if after.dead.contains(&place) {
+                self.roster.lost_in_ward(id);
+                events.push(CityEvent::StaffKilled(id));
+            } else if after.hurt.contains(&place)
+                && let Some(m) = self.roster.member_mut(id)
+            {
+                m.ready_day = m.ready_day.saturating_add(STAFF_RECOVERY_DAYS);
+                events.push(CityEvent::StaffWounded(id));
             }
         }
         for (room, open) in Room::ALL.into_iter().zip(defence.rooms) {

@@ -1,8 +1,10 @@
 # Phase 1 proposal — Political missions
 
+**[Continuity Charter · Cases](continuity-charter.md#cases)** — The campaign versions use regular contracts with persistent records, custody and standing.
+
 [Design guide](README.md) · [Trial picker](campaign.md#standalone-playtests) · [Evidence at headquarters](evidence.md) · [Recovery](recovery.md)
 
-*The hospital playtest established the [Bureau's approach to evidence](evidence.md#actions-can-follow-one-another). The tram playtest established [individual extraction and concurrent assistance](recovery.md). These are the original paper scenarios. For playable choices and rewards see [East Ward](playtests/east-ward.md), [The Last Tram](playtests/last-tram.md) and [The Dry Ledger](playtests/dry-ledger.md). Headquarters custody and the wider campaign follow-ups remain unbuilt.*
+*The hospital playtest established the [Bureau's approach to evidence](evidence.md#actions-can-follow-one-another). The tram playtest established [individual extraction and concurrent assistance](recovery.md). These are the original paper scenarios. For playable choices and rewards see [East Ward](playtests/east-ward.md), [The Last Tram](playtests/last-tram.md) and [The Dry Ledger](playtests/dry-ledger.md). The optional campaign variants have separate follow-ups.*
 
 > **Amarant duty office** · Return the register in its sealed sleeve. Some of the patients named inside have yet to inform their families.
 >

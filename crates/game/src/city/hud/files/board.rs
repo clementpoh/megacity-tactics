@@ -475,6 +475,10 @@ impl Layout {
         rule(p);
         let note = match (city.refusal, c.link_test()) {
             (Some(e), _) => explain(e).to_string(),
+            (None, Some(_)) if c.signed() => format!(
+                "{} checks due tomorrow. Pick another question and a separate clue to run them together.",
+                c.link_tests().count()
+            ),
             (None, Some((link, days))) => format!(
                 "Staff are checking “{}” against “{}”. {} left.",
                 evidence(link.clue).0,
@@ -531,7 +535,7 @@ impl Layout {
             clue,
             thread: chosen,
         };
-        let testing = c.link_test().filter(|(test, _)| test.clue == clue);
+        let testing = c.link_tests().find(|(test, _)| test.clue == clue);
         p.spawn((
             Node {
                 padding: UiRect::axes(px(9), px(if self.small { 3. } else { 6. })),

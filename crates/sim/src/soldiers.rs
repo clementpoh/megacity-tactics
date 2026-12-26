@@ -619,6 +619,25 @@ impl Roster {
     pub fn biography(&self, id: SoldierId) -> Biography {
         personnel::biography(self.seed, id)
     }
+    pub(crate) fn member_mut(&mut self, id: SoldierId) -> Option<&mut Member> {
+        self.members.iter_mut().find(|m| m.soldier.id == id)
+    }
+    pub(crate) fn transfer_in(&mut self, soldier: Soldier, day: u64) {
+        self.members.push(Member {
+            soldier,
+            ready_day: day,
+            loadout: Loadout::default(),
+        });
+    }
+    pub(crate) fn lost_in_ward(&mut self, id: SoldierId) {
+        if self.transfer_out(id).is_some() {
+            self.losses = self.losses.saturating_add(1);
+        }
+    }
+    pub(crate) fn transfer_out(&mut self, id: SoldierId) -> Option<Soldier> {
+        let i = self.members.iter().position(|m| m.soldier.id == id)?;
+        Some(self.members.remove(i).soldier)
+    }
     pub fn members(&self) -> &[Member] {
         &self.members
     }

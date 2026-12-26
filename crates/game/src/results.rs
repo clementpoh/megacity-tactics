@@ -823,6 +823,10 @@ mod tests {
             (Item::Armour(Armour::Plate), 2),
         ];
         let gear = sim::battle::GearReport {
+            regarded: vec![],
+            breaches: vec![],
+            repairs: 0,
+            replacements: 0,
             changes: changes.into(),
             parted: vec![],
         };

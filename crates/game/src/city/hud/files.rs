@@ -5,6 +5,7 @@ pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
+mod charter;
 mod directory;
 pub(in crate::city) mod discovery;
 mod foray;

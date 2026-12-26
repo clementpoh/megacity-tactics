@@ -51,7 +51,7 @@ impl Campaign {
 
     /// Whether someone on the payroll is fit to work today.
     pub fn at_work(&self, id: SoldierId) -> bool {
-        self.staff_rest(id).is_none()
+        self.staff_rest(id).is_none() && !self.on_medical_hold(id)
     }
 
     /// Places for professionals. Every Quarters adds some.
@@ -64,7 +64,8 @@ impl Campaign {
     pub fn staff_offer(&self, profession: Profession) -> Option<Employee> {
         let offer = applicant(profession, self.day());
         let met = self.bureau.staff.iter().chain(&self.bureau.former);
-        met.into_iter().all(|e| e.id != offer.id).then_some(offer)
+        (!self.on_secondment(offer.id) && met.into_iter().all(|e| e.id != offer.id))
+            .then_some(offer)
     }
 
     /// Days until other people apply.
@@ -96,6 +97,13 @@ impl Campaign {
         Ok(employee)
     }
 
+    pub(super) fn send_to_field(&mut self, id: SoldierId) -> Option<Employee> {
+        let i = self.bureau.staff.iter().position(|e| e.id == id)?;
+        Some(self.bureau.staff.remove(i))
+    }
+    pub(super) fn resume_post(&mut self, e: Employee) {
+        self.bureau.staff.push(e);
+    }
     /// End someone's employment. Pay they have earned is still due.
     pub fn let_go(&mut self, id: SoldierId) -> Result<(), CityError> {
         self.office_available()?;

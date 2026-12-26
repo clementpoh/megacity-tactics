@@ -1,5 +1,7 @@
 # Enemies
 
+**[Continuity Charter · Trace an anomaly](continuity-charter.md#trace-an-anomaly)** — The charter adds six trace effects and new evidence. The proposed creature bodies and full behaviours below are separate design targets.
+
 [Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster](#shape-of-the-roster) · [First appearances](#first-appearances) · [Field studies](#stoker-field-study)
 
 Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies are in [Gangs and private forces](armed-groups.md) and [factions.md](factions.md) (faction security, Skyward's Lidless); this file covers what the agency fights that is not a human faction.
@@ -207,6 +209,8 @@ The scripted cases, the opening and the standalone studies keep their own enemie
 An employer that got [research from the Bureau](research.md#sharing-a-finding) also puts it on the gunman: a marksman rifle, a stronger suit or the habit of holding a lane, from the first day.
 
 Play one late patrol on its own with `cargo run -- --section patrol`.
+
+**Agreed next, not built:** [one signature item for each employer](patrol-gear.md) from day 14.
 
 ### Where enemy gear comes from
 
