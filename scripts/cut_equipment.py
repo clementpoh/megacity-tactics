@@ -22,15 +22,15 @@ ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
     ("cells-v1-agy.jpg", 2, 1, 0, 0.94),  # CellCarbine
     ("range-v1-agy.jpg", 3, 3, 0, 0.94),  # Shotgun
-    ("friends-v1-local.png", 3, 3, 0, 1.0),  # HeavyGun
+    ("friends-v2-local.png", 3, 3, 0, 1.0),  # HeavyGun
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
     ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
     ("range-v1-agy.jpg", 3, 3, 1, 0.96),  # Hammer
     ("range-v1-agy.jpg", 3, 3, 2, 0.88),  # Loudhailer
-    ("friends-v1-local.png", 3, 3, 1, 0.94),  # RiotShield
-    ("friends-v1-local.png", 3, 3, 2, 0.72),  # SedativePistol
+    ("friends-v2-local.png", 3, 3, 1, 0.94),  # RiotShield
+    ("friends-v2-local.png", 3, 3, 2, 0.72),  # SedativePistol
     ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
     ("armour-v1-agy.jpg", 3, 2, 1, 0.96),  # Vest
     ("armour-v1-agy.jpg", 3, 2, 2, 1.0),  # Plate
@@ -47,15 +47,15 @@ ITEMS = [
     ("range-v1-agy.jpg", 3, 3, 6, 0.88),  # DecoySpeaker
     ("range-v1-agy.jpg", 3, 3, 7, 0.84),  # SpareCell
     ("range-v1-agy.jpg", 3, 3, 8, 0.86),  # Tonic
-    ("friends-v1-local.png", 3, 3, 3, 0.88),  # GagOrder
-    ("friends-v1-local.png", 3, 3, 4, 0.8),  # GasCanister
-    ("friends-v1-local.png", 3, 3, 5, 0.8),  # WaterCanister
-    ("friends-v1-local.png", 3, 3, 6, 0.86),  # ShapedCharge
-    ("friends-v1-local.png", 3, 3, 7, 0.84),  # WardingChalk
+    ("friends-v2-local.png", 3, 3, 3, 0.88),  # GagOrder
+    ("friends-v2-local.png", 3, 3, 4, 0.8),  # GasCanister
+    ("friends-v2-local.png", 3, 3, 5, 0.8),  # WaterCanister
+    ("friends-v2-local.png", 3, 3, 6, 0.86),  # ShapedCharge
+    ("friends-v2-local.png", 3, 3, 7, 0.84),  # WardingChalk
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
-    ("friends-v1-local.png", 3, 3, 8, 0.94),  # SpotterDrone
+    ("friends-v2-local.png", 3, 3, 8, 0.94),  # SpotterDrone
 ]
 
 
