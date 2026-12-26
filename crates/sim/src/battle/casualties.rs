@@ -17,6 +17,9 @@ impl Unit {
     pub(crate) fn practice(&self) -> crate::soldiers::Proficiency {
         self.practice
     }
+    pub(crate) fn reflexes(&self) -> u8 {
+        self.reflexes
+    }
     pub fn was_downed(&self) -> bool {
         self.wounded
     }
@@ -92,6 +95,17 @@ impl Battle {
             if let Some(first) = self.active() {
                 self.set_ap(first, Ap::empty().begin_turn());
             }
+        }
+    }
+
+    /// Count one quick reaction towards an agent's Reflex.
+    pub(super) fn react(&mut self, id: UnitId) {
+        if !self.lineup.is_some_and(Lineup::tracks_reflexes) {
+            return;
+        }
+        let agents = self.units.iter_mut().map(|(u, _)| u);
+        for agent in agents.filter(|u| u.id == id && u.soldier.is_some()) {
+            agent.reflexes = agent.reflexes.saturating_add(1);
         }
     }
 

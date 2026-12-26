@@ -707,6 +707,103 @@ fn reflex_can_change_the_opening_actor_without_creating_extra_ap() {
 }
 
 #[test]
+fn guard_hits_and_melee_misses_train_reflex_and_other_deeds_do_not() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let count = |s: &SimState, id| s.battle().unwrap().unit(id).unwrap().reflexes();
+    let miss = |s: &mut SimState| {
+        let order = Command::Attack {
+            unit: ENEMY,
+            target: LEAD,
+        };
+        apply_with_roll(s, &replay::Command::Battle(order), Some(false)).unwrap();
+    };
+    // An enemy that swings and misses teaches its target, and nobody else.
+    let mut s = field(plan);
+    miss(&mut s);
+    assert_eq!((count(&s, LEAD), count(&s, MEDIC)), (1, 0));
+
+    // A shot on the agent's own turn teaches nothing. A Guard hit does.
+    let mut s = field(plan);
+    send(&mut s, Command::EndTurn);
+    send(
+        &mut s,
+        Command::QuickShot {
+            unit: MEDIC,
+            target: ENEMY,
+        },
+    );
+    assert_eq!(count(&s, MEDIC), 0);
+    send(&mut s, Command::Watch { unit: MEDIC });
+    pass_to_round(&mut s, 2);
+    send(
+        &mut s,
+        Command::Move {
+            unit: ENEMY,
+            to: at(3, 1),
+        },
+    );
+    assert_eq!(count(&s, MEDIC), 1);
+
+    // The credit waits for the next mission. Attempts from before this rule count nothing.
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    let kept = c.roster().members()[1].soldier;
+    assert_eq!((kept.reflex, kept.reflex_credit), (0, 1));
+    let old = MissionPlan {
+        lineup: plan.lineup.and_then(Lineup::pre_reflexes),
+        ..plan
+    };
+    let mut s = field(old);
+    miss(&mut s);
+    assert_eq!(count(&s, LEAD), 0);
+}
+
+#[test]
+fn reflex_takes_three_deeds_a_point_one_point_a_mission_and_three_in_all() {
+    let stat = |s: Soldier| (s.reflex, s.reflex_credit);
+    let green = Soldier::green(1);
+    assert_eq!(stat(green.quickened(2, false)), (0, 2));
+    assert_eq!(stat(green.quickened(2, false).quickened(0, false)), (0, 2));
+    assert_eq!(stat(green.quickened(2, false).quickened(1, false)), (1, 0));
+    assert_eq!(stat(green.quickened(50, false)), (REFLEX_PER_MISSION, 0));
+    // Training doctrine doubles deeds below half the cap, so up to 1.
+    assert_eq!(stat(green.quickened(1, true)), (0, 2));
+    assert_eq!(stat(green.quickened(2, true)), (1, 0));
+    let mut veteran = green;
+    for _ in 0..2 {
+        veteran = veteran.quickened(3, false);
+    }
+    assert_eq!(stat(veteran.quickened(2, true)), (2, 2));
+    for _ in 0..5 {
+        veteran = veteran.quickened(50, true);
+    }
+    assert_eq!(stat(veteran), (REFLEX_CAP, 0));
+    veteran.reflex_credit = REFLEXES_PER_POINT;
+    assert!(Lineup::checked([Some(veteran)]).is_none());
+}
+
+/// Ties go to the squad, so 5 + 3 = 8 is enough and 4 + 3 = 7 is not (ADR 0029).
+#[test]
+fn a_sixth_agent_at_the_reflex_cap_still_acts_after_the_fastest_enemy() {
+    let (mut c, _) = Campaign::prototype();
+    c.recruit().unwrap();
+    c.recruit().unwrap();
+    let mut plan = launch(&mut c);
+    let quick = |s: Soldier| Soldier {
+        reflex: REFLEX_CAP,
+        ..s
+    };
+    plan.lineup = Lineup::checked(plan.lineup.unwrap().slots.map(|s| s.map(quick)));
+    let state = plan.start();
+    let b = state.battle().unwrap();
+    let fastest = b.units().filter(|u| u.side() == Side::Enemy);
+    let fastest = fastest.map(Unit::initiative).max().unwrap();
+    let seats = (1..=6).map(|n| b.unit(UnitId(n)).unwrap().initiative());
+    assert_eq!(fastest, 8);
+    assert_eq!(seats.collect::<Vec<_>>(), [12, 11, 10, 9, 8, 7]);
+}
+
+#[test]
 fn shared_rescue_uses_permanent_ids_and_a_volunteer_waits_for_recovery() {
     use crate::{
         city::{Helped, ServiceEvent},

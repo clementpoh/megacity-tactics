@@ -32,6 +32,8 @@ pub(crate) mod checkpoints;
 const VERSION: u8 = 57;
 /// The first version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 57;
+/// The first version whose Reflex grows in the field.
+const REFLEXES: u8 = 56;
 /// The first version that can field a Borer (ADR 0059).
 const BORER: u8 = 55;
 /// The first version with helmets (ADR 0024).
@@ -758,6 +760,9 @@ struct Header {
     /// Individual counts and flags for each pair of seats, since v51.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     talents: Option<(Vec<[u8; 28]>, [u8; 15])>,
+    /// Credit towards the next point of Reflex, in squad order. Since v56.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reflexes: Option<Vec<u8>>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1311,6 +1316,7 @@ impl Recorder {
             fieldcraft: None,
             streetcraft: None,
             talents: None,
+            reflexes: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1403,6 +1409,9 @@ impl Recorder {
                     .collect();
                 (counts, l.pairs())
             }),
+            reflexes: (mission.lineup)
+                .filter(|l| l.tracks_reflexes())
+                .map(|l| l.members().map(|s| s.reflex_credit).collect()),
             streetcraft: (mission.lineup)
                 .filter(|l| l.tracks_streetcraft())
                 .map(|l| {
@@ -1594,6 +1603,7 @@ fn read_recording(
         fieldcraft,
         streetcraft,
         talents,
+        reflexes,
         layout,
         version,
         site,
@@ -1621,6 +1631,9 @@ fn read_recording(
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
         || talents.as_ref().is_some_and(|(all, _)| {
             version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
+        })
+        || reflexes.as_ref().is_some_and(|all| {
+            version < REFLEXES || talents.is_none() || Some(all.len()) != members
         })
         || streetcraft.as_ref().is_some_and(|all| {
             version < STREETCRAFT || fieldcraft.is_none() || Some(all.len()) != members
@@ -1941,6 +1954,10 @@ fn read_recording(
                         aim,
                         toughness,
                         credit,
+                        reflex_credit: (reflexes.as_ref())
+                            .and_then(|all| all.get(i))
+                            .copied()
+                            .unwrap_or_default(),
                         grafted: grafted.contains(&id),
                         knacks: sim::soldiers::Knacks::checked(counts).ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
@@ -1964,7 +1981,12 @@ fn read_recording(
                     if !specialists {
                         Err(invalid())
                     } else if let Some((_, flags)) = &talents {
-                        lineup.with_pairs(*flags).ok_or_else(invalid)
+                        let lineup = lineup.with_pairs(*flags).ok_or_else(invalid)?;
+                        if reflexes.is_some() {
+                            Ok(lineup)
+                        } else {
+                            lineup.pre_reflexes().ok_or_else(invalid)
+                        }
                     } else if streetcraft.is_some() {
                         lineup.pre_talents().ok_or_else(invalid)
                     } else {
@@ -2226,6 +2248,7 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
         header.as_object_mut().unwrap().remove("talents");
+        header.as_object_mut().unwrap().remove("reflexes");
         header.as_object_mut().unwrap().remove("streetcraft");
         header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("breach");
@@ -2321,6 +2344,48 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err(), "older games had no allies");
     }
 
+    #[test]
+    fn a_recording_keeps_credit_towards_reflex() {
+        use sim::soldiers::{FIELD_SIZE, Lineup, Soldier};
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(district).unwrap();
+        let squad = plan.lineup.unwrap();
+        let mut slots = [None; FIELD_SIZE];
+        for (i, soldier) in squad.members().enumerate() {
+            slots[i] = Some(Soldier {
+                reflex_credit: i as u8 % 3,
+                ..soldier
+            });
+        }
+        let kits = std::array::from_fn(|i| squad.loadout(UnitId(i as u16 + 1)).unwrap_or_default());
+        plan.lineup = Some(Lineup::checked(slots).unwrap().with_loadouts(kits));
+        let start = city.start_operation(plan);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let mut files = fs::read_dir(dir.path()).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&start));
+        let credit = |id| actual.battle()?.unit(UnitId(id))?.soldier();
+        assert_eq!(credit(3).unwrap().reflex_credit, 2);
+
+        let text = fs::read_to_string(&path).unwrap();
+        let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut old = header.clone();
+        old["version"] = 55.into();
+        fs::write(&path, format!("{old}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "older games had no credit");
+        let mut wrong = header;
+        wrong["reflexes"][0] = 3.into();
+        fs::write(&path, format!("{wrong}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "three deeds make a point");
+    }
+
     /// Version 44 counted deeds towards the first seven knacks only, and 45 and 46 towards fourteen.
     #[test]
     fn a_recording_keeps_the_later_sets_of_knacks() {
@@ -2389,6 +2454,7 @@ mod targeting_recordings {
         fs::write(&path, format!("{legacy}\n")).unwrap();
         assert!(replay_file(&path).is_err());
         legacy.as_object_mut().unwrap().remove("talents");
+        legacy.as_object_mut().unwrap().remove("reflexes");
         counts[Knack::Plumber as usize] = 0;
         slots[1].as_mut().unwrap().knacks = Knacks::checked(counts).unwrap();
         plan.lineup = Lineup::checked(slots)
@@ -2410,6 +2476,7 @@ mod targeting_recordings {
         prior["version"] = 46.into();
         let mut third = header.clone();
         third.as_object_mut().unwrap().remove("talents");
+        third.as_object_mut().unwrap().remove("reflexes");
         third.as_object_mut().unwrap().remove("streetcraft");
         third.as_object_mut().unwrap().remove("goods");
         third.as_object_mut().unwrap().remove("breach");
@@ -2418,6 +2485,7 @@ mod targeting_recordings {
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
         lost.as_object_mut().unwrap().remove("talents");
+        lost.as_object_mut().unwrap().remove("reflexes");
         lost.as_object_mut().unwrap().remove("streetcraft");
         lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("breach");
