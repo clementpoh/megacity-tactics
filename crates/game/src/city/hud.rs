@@ -181,8 +181,17 @@ pub(super) fn adjacent_file(c: &Campaign, id: SoldierId, next: bool) -> OfficePa
     OfficePage::Person(ids[(i + step) % ids.len()])
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum KnackView {
+    #[default]
+    Rewards,
+    Deed(sim::soldiers::Knack),
+    Deeds,
+}
+
 #[derive(Resource, Default)]
 pub(super) struct Selection {
+    pub knack_view: KnackView,
     pub specimen: Option<sim::city::SpecimenChoice>,
     pub recipients: bool,
     pub index: Option<usize>,
@@ -229,6 +238,8 @@ pub(super) enum Action {
     Deploy,
     Memorial,
     OneAway,
+    KnackRow(sim::soldiers::Knack),
+    ToggleDeeds,
     Inspectors,
     Senate,
     Catalogue(files::Topic),
@@ -323,6 +334,8 @@ impl Action {
             (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), false) => MINT,
             (Self::Slot(_) | Self::Equip(_) | Self::Thread(_), true) => files::CARD_LIT,
             (Self::Slot(_) | Self::Equip(_) | Self::Thread(_), false) => files::CARD,
+            (Self::KnackRow(_), true) => Color::srgba(0.12, 0.45, 0.35, 0.14),
+            (Self::KnackRow(_), false) => Color::NONE,
             (Self::Select(_), false) => PANEL,
             (_, true) => Color::srgb(0.16, 0.35, 0.39),
             _ => Color::srgb(0.12, 0.23, 0.27),
@@ -474,7 +487,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
-            Action::OneAway => Some(self.keys.key(Bind::Three).into()),
+            Action::OneAway | Action::ToggleDeeds => Some(self.keys.key(Bind::Three).into()),
             Action::Senate => Some(self.keys.key(Bind::Two).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::SuppressLink | Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
@@ -524,7 +537,7 @@ impl Layout {
                         px(pad),
                         px(match action {
                             // Keep these controls compact on long lists.
-                            Action::Sharing(_) | Action::OneAway => 3.,
+                            Action::Sharing(_) | Action::OneAway | Action::ToggleDeeds => 3.,
                             _ if primary => pad,
                             _ => pad * 0.65,
                         }),
@@ -1759,7 +1772,7 @@ pub(super) fn show_city(
         {
             return;
         }
-        ui.office(&mut commands, &city, selection.office);
+        ui.office(&mut commands, &city, &selection);
         return;
     }
     if let Screen::Mail(index) = selection.screen {

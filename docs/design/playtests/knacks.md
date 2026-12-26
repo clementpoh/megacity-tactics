@@ -2,6 +2,22 @@
 
 [Design guide](../README.md) · [Knack catalogue](../knacks.md) · [Connected campaign](first-act.md)
 
+## Search and uncanny deeds on 2026-12-26
+
+On base `bd4d0c41`, we replayed each of 6,098 starts with both versions of the automated squad. Only the original result advanced the campaign. The revised squad remembers a captive as occupying a cell and removes that destination from its search. In long Combat cases with no current lead, it revisits distant areas of the entrance floor it has seen, spacing out repeat visits. The deadlines stay at 60 rounds or 2,000 orders.
+
+Across 1,056 Combat starts, the revised squad finished all 117 previously timed-out cases before the deadline. Two other starts reached the deadline. These counts exclude office raids. Agent returns rose from 2,585 to 2,890 and civilian deaths rose from 53 to 59. A timeout can include active play.
+
+We then ran `first_act 100 30 1 --knacks` with the revised squad. We compared the original deeds against the additional deeds in [the catalogue](../knacks.md#unsettling-veterans) using the same seeds and both playstyles. Each side advances its own 200 campaigns. Progress includes earners. Each agent counts once per campaign.
+
+| Knack | Original progress | Original earned | Revised progress | Revised earned |
+| --- | ---: | ---: | ---: | ---: |
+| Cold Reader | 53 | 0 | 419 | 45 |
+| Matador | 0 | 0 | 163 | 13 |
+| Undertow | 0 | 0 | 924 | 84 |
+
+With the extra deeds, one of 1,080 Combat cases reached the deadline. Across all tasks, 20 of 6,137 deployments did. Water Reader and Déjà Vu still led. Their share fell from 301 of 433 two-slot combinations (69.5%) to 261 of 468 (55.8%). The mission starts, agents and returns matched across both sets of deeds. These are scripted outcomes. The trials do not measure whether players find the new hints.
+
 ## Veteran slots and late recruits on 2026-12-26
 
 With personal press contact, a second uncanny slot after ten returns and one occupational Knack for generated applicants from day 15, the same 200 campaigns produced 17,068 individual returns. All 822 Veterans opened their slot on the tenth return. Of the 700 who returned again, 330 filled it by day 30. Among those 330 the median was the seventeenth return. Water Reader and Déjà Vu made up 255 of the 330 combinations. The scripts favour these two encounters.
