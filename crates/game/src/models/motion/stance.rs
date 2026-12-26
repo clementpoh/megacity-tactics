@@ -8,6 +8,7 @@ use super::{
     hands::{Gesture, Reach, Task},
 };
 use sim::soldiers::SoldierId;
+use sim::turn::UnitId;
 
 /// Measurements in the rig's local axes. The equipment and its colors are
 /// independent of the person wearing it.
@@ -22,7 +23,38 @@ struct AgentProfile {
     drive: f32,
 }
 
+/// Height and breadth of the hired gunmen. Their faces are masked, so build is what tells
+/// one from the next. Neighbours in a patrol have consecutive ids and never match.
+const GUNMEN: [(f32, f32); 5] = [
+    (1., 1.),
+    (0.955, 1.07),
+    (1.045, 0.94),
+    (0.97, 0.92),
+    (1.03, 1.08),
+];
+
 impl AgentProfile {
+    /// The neutral figure, with no habits of its own.
+    const PLAIN: Self = Self {
+        height: 1.,
+        breadth: 1.,
+        tempo: 1.,
+        sway: 0.,
+        pitch: 0.,
+        glance: 0.,
+        drive: 0.,
+    };
+
+    /// Build only. A gunman's bearing never hints at who has turned.
+    fn for_gunman(id: UnitId) -> Self {
+        let (height, breadth) = GUNMEN[usize::from(id.0) % GUNMEN.len()];
+        Self {
+            height,
+            breadth,
+            ..Self::PLAIN
+        }
+    }
+
     fn for_agent(id: SoldierId) -> Self {
         // The founders have their own six profiles. Recruits vary within a
         // profile by service file, even if a later dispatch reshuffles seats.
@@ -178,24 +210,17 @@ impl Stance {
         commands: &mut Commands,
         actor: Entity,
         agent: Option<SoldierId>,
+        gunman: Option<UnitId>,
         children: &Query<&Children>,
         names: &Query<&Name>,
     ) {
         let Some((root, bones)) = rig(actor, children, names) else {
             return;
         };
-        let profile = agent.map_or(
-            AgentProfile {
-                height: 1.,
-                breadth: 1.,
-                tempo: 1.,
-                sway: 0.,
-                pitch: 0.,
-                glance: 0.,
-                drive: 0.,
-            },
-            AgentProfile::for_agent,
-        );
+        let profile = agent
+            .map(AgentProfile::for_agent)
+            .or_else(|| gunman.map(AgentProfile::for_gunman))
+            .unwrap_or(AgentProfile::PLAIN);
         // Scale the render skeleton about the soles. The logical marker,
         // camera focus and floor position must stay on the original cell.
         let scale = Vec3::new(1., profile.height, 1.);
@@ -575,5 +600,28 @@ mod effort_tests {
         assert_eq!(effort(Shot, FIRE_SECONDS).0, 0.);
         assert!(effort(Shot, FIRE_SECONDS + 0.05).0 > 0.09);
         assert!(effort(Hit, 0.06).0 > 0.2 && effort(Hit, 0.19).0 < 0.);
+    }
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::{AgentProfile, GUNMEN};
+    use sim::turn::UnitId;
+
+    #[test]
+    fn neighbouring_gunmen_differ_in_build_and_in_nothing_else() {
+        let of = |id| AgentProfile::for_gunman(UnitId(id));
+        for id in 0..40 {
+            let p = of(id);
+            for other in (id + 1)..id + GUNMEN.len() as u16 {
+                let o = of(other);
+                assert_ne!((p.height, p.breadth), (o.height, o.breadth));
+            }
+            // Within the range of the agents, so doors, hats and held guns still fit.
+            assert!((0.945..=1.076).contains(&p.height));
+            assert!((0.87..=1.08).contains(&p.breadth));
+            let habits = [p.sway, p.pitch, p.glance, p.drive];
+            assert_eq!((p.tempo, habits), (1., [0.; 4]));
+        }
     }
 }
