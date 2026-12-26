@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [all nine secrets](#the-nine-secrets-in-play). Tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Playable.** Discounts, licences, friendly offers, tip-offs, alliances, requests and favours [are built](#what-you-can-play), and so are [all nine secrets](#the-nine-secrets-in-play). Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -26,6 +26,9 @@ What friends give today stays: they always invite you, forgive more damage and a
 - **A licence is for making, not for understanding.** It doesn't count towards the [new technology](research.md#hybrid-15) that builds on a pattern. That still needs your own research.
 - **University help covers human projects and new technology,** the same work its annex speeds up. The two add together, down to one day.
 - **If a licence lapses, its gear leaves the stores** apart from what you bought or recovered. A letter says so.
+- **Tip-offs come as letters.** A case tip always comes true, unless an inquiry closes the ward overnight. It comes from whoever owns the address if they are a friend, and otherwise from the friend who thinks best of you.
+- **A tip about raiders comes first.** Once a week has passed, a friend always warns you of a raid if one is coming, and tells you of a case about one day in three. The faction that pays the raiders says nothing.
+- **A tipped case takes the day's usual place,** so a story case that was due the same morning comes a day later.
 - **At most one faction a day offers an alliance,** starting with the one that thinks best of you. If there is nothing it could want that day, it tries again the next.
 - **The dispatch page warns you** when answering a case would break your word to someone, and lists what allies have arranged there.
 - **Some requests are settled by what you do,** such as which case you answer or where a report goes. Findings and captives are handed over from the Factions page.

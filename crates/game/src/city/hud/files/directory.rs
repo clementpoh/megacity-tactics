@@ -14,8 +14,13 @@ impl Layout {
         let priority = if c.raid_today().is_some() {
             "Raiders at the door · Resolve the raid on the map first".to_string()
         } else if let Some(r) = c.raid_expected() {
+            let when = if r.arrives > c.day() + 1 {
+                "in two days"
+            } else {
+                "tomorrow"
+            };
             format!(
-                "Raid expected tomorrow · Protect {}",
+                "Raid expected {when} · Protect {}",
                 raid::wanted(c, r.target)
             )
         } else {

@@ -25,7 +25,7 @@ New to the project? Start with the [one-page introduction](introduction.md), whi
 | What can we learn from a creature? | [Enemies and field studies](enemies.md) | [Vatborn tissue](research.md#vatborn-tissue) · [Heat organ study](research.md#heat-organ-study) · [Research web](research.md#count) |
 | How do I start with the founders? | [The Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) | [Standalone Orchard Row](opening-chapter.md#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [Campaign recipients](campaign.md#who-gets-the-testimony) · [The Glasshouse files](playtests/disclosure.md) · [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
-| What do friends and allies give us? | [Friends and allies](alliances.md) (playable, except tip-offs) | [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) |
+| What do friends and allies give us? | [Friends and allies](alliances.md) (playable) | [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) |
 | What else could we buy? | [More gear to buy](gear-range.md) (playable) | [Equipment](equipment.md#makers-and-sellers) |
 | What if they come to our office? | [Raids on the headquarters](headquarters-raid.md) | [Staff and outposts](campaign.md#staff-and-outposts) |
 | Should agents wear helmets? | [Helmets](helmets.md) (playable) | [Equipment](equipment.md#in-the-fight) |

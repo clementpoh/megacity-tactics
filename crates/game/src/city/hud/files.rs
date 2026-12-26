@@ -322,7 +322,7 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         LoanRepaid { .. } | LoanMissed { .. } | LenderTrace(_) | LenderProven | LenderSecretOut => {
             lender::letter(event).unwrap_or_default()
         }
-        RequestMade(_) | RequestDone(_) | RequestBroken { .. } | RequestWithdrawn(_)
+        TipOff { .. } | RequestMade(_) | RequestDone(_) | RequestBroken { .. } | RequestWithdrawn(_)
         | AllianceMade(_) | AllianceEnded { .. } | FavourUsed { .. }
         | LoanLost { .. } | LoanReturned(_) | VatbornLost { .. } => allies::letter(event, c, names)
             .or_else(|| allies::news(event, c, names))
@@ -1485,6 +1485,7 @@ impl Layout {
             Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),
             Some(FriendMade(faction)) => (house(*faction), "FRIENDLY"),
             Some(FriendLost(faction)) => (house(*faction), "COOLED"),
+            Some(TipOff { from, .. }) => (house(*from), "TIP-OFF"),
             Some(RequestMade(request)) => (house(request.from), "REQUEST"),
             Some(RequestDone(faction)) => (house(*faction), "SETTLED"),
             Some(RequestBroken { faction, .. }) => (house(*faction), "NOTED"),

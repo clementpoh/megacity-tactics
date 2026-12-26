@@ -23,7 +23,7 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 77;
+pub const VERSION: u8 = 78;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 75;
 /// First version with the secret technology that allies lend (ADR 0057).
@@ -32,6 +32,8 @@ const SECRETS: u8 = 74;
 const MORE_SECRETS: u8 = 76;
 /// First version with the Garrison rifle and the Vatborn on loan.
 const LAST_SECRETS: u8 = 77;
+/// First version in which friends send tip-offs (ADR 0057).
+const TIPS: u8 = 78;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -851,6 +853,9 @@ struct Journal {
     /// The first day a raid can be planned, in a journal older than raids.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     raids_from: Option<u64>,
+    /// The first day of tip-offs, in a journal older than them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tips_from: Option<u64>,
     /// How many decisions were taken before anyone could be an ally.
     #[serde(default, skip_serializing_if = "is_zero")]
     pre_alliances: usize,
@@ -1009,6 +1014,15 @@ impl Journal {
                 return Err(invalid("invalid raid boundary"));
             }
             city.campaign.preserve_raids_from(day);
+        }
+        if self.version < TIPS {
+            self.tips_from = Some(elapsed + 2);
+        }
+        if let Some(day) = self.tips_from {
+            if day > elapsed + 2 {
+                return Err(invalid("invalid tip-off boundary"));
+            }
+            city.campaign.preserve_tips_from(day);
         }
         self.pre_helmets |= self.version < HELMETS;
         if self.pre_helmets {
@@ -1601,6 +1615,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         escape_from: Some(sim::city::ESCAPE_DAY),
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
+        tips_from: None,
         pre_friends: 0,
         pre_helmets: false,
         pre_alliances: 0,
@@ -1929,11 +1944,19 @@ mod tests {
         journal.history = (0..3).map(|_| Decision::Wait).collect();
         let restored = journal.restore().unwrap();
         city.campaign.preserve_pre_helmets();
+        city.campaign.preserve_tips_from(5);
         for _ in 0..3 {
             city.campaign.wait().unwrap();
         }
         assert_eq!(restored.campaign, city.campaign);
         assert_eq!((journal.version, journal.pre_alliances), (VERSION, 3));
+        // Tip-offs begin on the next new day, and the journal keeps saying so.
+        assert_eq!(journal.tips_from, Some(5));
+        assert_eq!(journal.restore().unwrap().campaign, city.campaign);
+        assert_eq!(journal.tips_from, Some(5));
+        let honest = journal.tips_from.replace(6);
+        assert!(journal.restore().is_err());
+        journal.tips_from = honest;
         // A request nobody made cannot be answered.
         journal.history.push(Pact::Refuse(faction).into());
         assert!(journal.restore().is_err());

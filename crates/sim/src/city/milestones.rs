@@ -54,6 +54,7 @@ impl Milestone {
             | CityEvent::PatientStabilised(_)
             | CityEvent::PatrolsEquipped(_)
             | CityEvent::RaidWarning(_)
+            | CityEvent::TipOff { .. }
             | CityEvent::RaidCalledOff
             | CityEvent::RaidersArrived(_)
             | CityEvent::RaidOver { .. }

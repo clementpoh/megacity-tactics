@@ -6,7 +6,7 @@ use crate::saves::Pact;
 use sim::city::{
     ALLIED, ALLY_DISCOUNT, Aid, Broken, CityError, CityEvent, DRY_DAYS, Errand as Wish, FRIENDLY,
     Favour, IGNORED_STANDING, LEAVING_STANDING, LOST_LOAN_STANDING, LOST_VATBORN_STANDING, Parting,
-    REFUSED_STANDING, REQUEST_DAYS, RIVAL_LIMIT, Request, rivals,
+    REFUSED_STANDING, REQUEST_DAYS, RIVAL_LIMIT, Request, Tip, rivals,
 };
 use sim::equipment::Item;
 use sim::factions::TEAMS;
@@ -227,6 +227,19 @@ pub(in crate::city) fn news(
     names: &FactionNames,
 ) -> Option<String> {
     Some(match *event {
+        CityEvent::TipOff { from, tip } => {
+            let what = match tip {
+                Tip::Case { district, task } => format!(
+                    "Tomorrow’s new case is in {}: {}",
+                    captives::ward(c, district),
+                    task.name().to_lowercase()
+                ),
+                Tip::Raid(target) => {
+                    format!("Raiders come in two days for {}", raid::wanted(c, target))
+                }
+            };
+            format!("A tip from {}. {what}.", names.name(from))
+        }
         CityEvent::RequestMade(request) => {
             let why = if request.seals {
                 "would be our ally"
@@ -320,6 +333,21 @@ fn secret(faction: FactionId) -> Option<Item> {
 pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> Option<String> {
     let feud = |ally| listed(names, rivals(ally));
     Some(match *event {
+        CityEvent::TipOff { from, tip } => {
+            let name = names.name(from);
+            match tip {
+                Tip::Case { district, task } => format!(
+                    "Someone at {name} rang our night desk. A new case will come in from {} tomorrow. It will be marked {}. Keep a rested squad for it if you can.",
+                    captives::ward(c, district),
+                    task.name(),
+                ),
+                Tip::Raid(target) => format!(
+                    "Someone at {name} rang our night desk. Raiders will be at our office the day after tomorrow for {}. That is a day more than we would have had. {}",
+                    raid::wanted(c, target),
+                    raid::way_out(target)
+                ),
+            }
+        }
         CityEvent::RequestMade(request) if request.seals => format!(
             "We think well of the Bureau, and would like to stand beside it. First, one thing. {} by day {}. Do it and we are allies. While we are, {} will never think better of you than {}. Declining costs you nothing. Open Factions at HQ to answer.",
             wish(c, names, request, Voice::Faction),

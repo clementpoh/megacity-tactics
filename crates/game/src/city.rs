@@ -173,9 +173,14 @@ impl CityLayer {
 
     /// The day's letters, with raiders on top.
     pub fn report(&mut self, mut events: Vec<CityEvent>) {
-        use CityEvent::{RaidWarning, RaidersArrived};
+        use CityEvent::{RaidWarning, RaidersArrived, TipOff};
+        use sim::city::Tip;
         events.sort_by_key(|e| match e {
-            RaidWarning(_) | RaidersArrived(_) => 0,
+            RaidWarning(_)
+            | RaidersArrived(_)
+            | TipOff {
+                tip: Tip::Raid(_), ..
+            } => 0,
             CityEvent::SenateForecast(_) | CityEvent::SenateVote(_) => 1,
             _ => 2,
         });
@@ -643,7 +648,8 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         | CityEvent::LenderTrace(_)
         | CityEvent::LenderProven
         | CityEvent::LenderSecretOut => hud::lender::news(e).unwrap_or_default(),
-        CityEvent::RequestMade(_)
+        CityEvent::TipOff { .. }
+        | CityEvent::RequestMade(_)
         | CityEvent::RequestDone(_)
         | CityEvent::RequestBroken { .. }
         | CityEvent::RequestWithdrawn(_)
@@ -3390,6 +3396,61 @@ mod tests {
                 win_for(c, ally).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn a_tip_off_letter_names_the_ward_and_type_of_tomorrows_case() {
+        use sim::city::{Target, Tip};
+        let (mut c, _) = Campaign::prototype();
+        let friend = sim::sites::RESERVE;
+        while !c.is_friend(friend) {
+            win_for(&mut c, friend).unwrap();
+        }
+        let (from, district, task) = loop {
+            assert!(c.day() < 60);
+            let news = c.wait().unwrap();
+            if let Some(tip) = news.iter().find_map(|e| match *e {
+                CityEvent::TipOff {
+                    from,
+                    tip: Tip::Case { district, task },
+                } => Some((from, district, task)),
+                _ => None,
+            }) {
+                break tip;
+            }
+            if !c.is_friend(friend) {
+                win_for(&mut c, friend).unwrap();
+            }
+        };
+        let mut app = city_app();
+        let mut read = |tip| {
+            let mut city = app.world_mut().resource_mut::<CityLayer>();
+            city.campaign = c.clone();
+            // Whatever else came, news of raiders is on top.
+            city.report(vec![
+                CityEvent::FriendMade(friend),
+                CityEvent::TipOff { from, tip },
+            ]);
+            click(&mut app, Action::Mail);
+            let letter = hud_text(&mut app).join(" / ");
+            click(&mut app, Action::Next);
+            let next = hud_text(&mut app).join(" / ");
+            click(&mut app, Action::Back);
+            (letter, next)
+        };
+        let (_, letter) = read(Tip::Case { district, task });
+        let ward = c.district(district).unwrap().name;
+        for part in ["TIP-OFF", ward, task.name(), "tomorrow"] {
+            assert!(letter.contains(part), "{part}: {letter}");
+        }
+        let papers = Target::Papers(sim::projects::Project::Composites);
+        let (letter, _) = read(Tip::Raid(papers));
+        for part in ["TIP-OFF", "the day after tomorrow", "our papers on"] {
+            assert!(letter.contains(part), "{part}: {letter}");
+        }
+        // And it is true.
+        c.wait().unwrap();
+        assert_eq!(c.incident(district).map(|case| case.task), Some(task));
     }
 
     #[test]

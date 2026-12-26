@@ -1,7 +1,10 @@
 //! The player sees tomorrow's relationships, including claims on other cases,
 //! without treating an unchosen testimony route as a commitment.
 use super::{Campaign, CityEvent, FactionNames, Stance, bureau, raid, research};
-use sim::{city::invitation, grid::FactionId};
+use sim::{
+    city::{Tip, invitation},
+    grid::FactionId,
+};
 
 fn line(name: &str, from: i32, to: i32) -> String {
     let status = match (invitation(from), invitation(to)) {
@@ -44,6 +47,12 @@ pub(super) fn consequence(after: &Campaign, event: &CityEvent) -> Option<String>
         CityEvent::Payday { wages, rent, late } if wages > 0 || rent > 0 => {
             let warning = if late { " · Late rent" } else { "" };
             format!("Wages −{wages} · Rent −{rent}{warning}")
+        }
+        CityEvent::TipOff {
+            tip: Tip::Raid(target),
+            ..
+        } => {
+            format!("Raid in two days · {}", raid::wanted(after, target))
         }
         CityEvent::RaidWarning(target) => {
             format!("Raid tomorrow · {}", raid::wanted(after, target))

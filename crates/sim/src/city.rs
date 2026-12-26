@@ -60,7 +60,9 @@ pub use lender::*;
 mod sharing;
 pub use sharing::*;
 mod raids;
+mod tips;
 pub use raids::*;
+pub use tips::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -371,6 +373,11 @@ pub enum CityEvent {
     },
     /// A letter: raiders come tomorrow for this, unless it is gone by then.
     RaidWarning(Target),
+    /// A friend let something slip (ADR 0057).
+    TipOff {
+        from: FactionId,
+        tip: Tip,
+    },
     /// What they wanted is no longer here.
     RaidCalledOff,
     RaidersArrived(Target),
@@ -829,6 +836,7 @@ pub struct Campaign {
     casework: casework::Casework,
     captives: Vec<Held>,
     raids: raids::Raids,
+    tips: tips::Tips,
     questions: questioning::Questions,
     lender: lender::Lender,
     next_captive: u32,
@@ -910,6 +918,7 @@ impl Campaign {
             casework: casework::Casework::default(),
             captives: Vec::new(),
             raids: raids::Raids::default(),
+            tips: tips::Tips::default(),
             questions: questioning::Questions::default(),
             lender: lender::Lender::default(),
             next_captive: 0,
@@ -2075,19 +2084,18 @@ impl Campaign {
         }
         self.review_day(case, &mut events);
         self.advance_allies(&mut events);
+        self.advance_tips(&mut events);
         events
     }
 
     /// Open an incident in a district that has none and is not closed, chosen by the
     /// campaign's seed. Does nothing when every district is busy or closed.
     fn open_incident(&mut self, events: &mut Vec<CityEvent>) {
-        let free: Vec<DistrictId> = self
-            .districts
-            .iter()
-            .map(|d| d.id)
-            .filter(|id| Building::all().any(|b| b.district() == *id))
-            .filter(|id| !self.incidents.contains_key(id) && !self.closed.contains_key(id))
-            .collect();
+        let free = self.free_districts();
+        if let Some((district, case)) = self.open_promised(&free) {
+            self.open_case(district, case, events);
+            return;
+        }
         let Ok(count) = u64::try_from(free.len()) else {
             return;
         };
@@ -2120,11 +2128,6 @@ impl Campaign {
         else {
             return;
         };
-        let stance = if (roll / count).is_multiple_of(2) {
-            Stance::Requested
-        } else {
-            Stance::Uninvited
-        };
         let Some(location) = introduction
             .map(|(_, site)| site)
             .or(facility)
@@ -2132,48 +2135,76 @@ impl Campaign {
         else {
             return;
         };
-        let Some(d) = self.district(district) else {
+        let Some(mut case) = self.ordinary_roll(district, location, roll, count) else {
             return;
         };
-        let host = location.building().owner(d.owner);
-        let stance = invitation(self.standing(host)).unwrap_or(stance);
-        let task = if let Some(kind) = graft {
+        if let Some(kind) = graft {
             self.next_graft = match kind {
                 Graft::Vatborn => Some(Graft::Bulwark),
                 Graft::Bulwark => None,
             };
-            Task::Combat
-        } else if introduction.is_some() {
-            Task::Rescue
-        } else if self.conditions(district).spread >= pressure::OUTBREAK
-            && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL)
-        {
+            case.graft = graft;
+            case.task = Task::Combat;
+            case.contact = None;
+        } else if let Some((contact, _)) = introduction {
+            case.task = Task::Rescue;
+            case.contact = Some(contact);
+        }
+        self.open_case(district, case, events);
+    }
+
+    /// Districts where a case could open: none is waiting there, and no inquiry is.
+    fn free_districts(&self) -> Vec<DistrictId> {
+        self.districts
+            .iter()
+            .map(|d| d.id)
+            .filter(|id| Building::all().any(|b| b.district() == *id))
+            .filter(|id| !self.incidents.contains_key(id) && !self.closed.contains_key(id))
+            .collect()
+    }
+
+    /// The ordinary case that `roll` makes at `location`, out of `count` free districts.
+    fn ordinary_roll(
+        &self,
+        district: DistrictId,
+        location: Location,
+        roll: u64,
+        count: u64,
+    ) -> Option<Incident> {
+        let host = location.building().owner(self.district(district)?.owner);
+        let stance = if roll.checked_div(count)?.is_multiple_of(2) {
+            Stance::Requested
+        } else {
+            Stance::Uninvited
+        };
+        let stance = invitation(self.standing(host)).unwrap_or(stance);
+        let outbreak = self.conditions(district).spread >= pressure::OUTBREAK
+            && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL);
+        let task = if outbreak {
             Task::Containment
         } else {
             Task::ALL[((roll >> 24) % 6) as usize]
         };
-        let contact = introduction
-            .map(|(contact, _)| contact)
-            .or_else(|| self.matching_contact(task, location));
-        self.incidents.insert(
-            district,
-            Incident {
-                graft,
-                contact,
-                task,
-                team: None,
-                location,
-                stance,
-                early_ward: None,
-                third_shift: None,
-                two_taps: None,
-                days_left: self.case_days_in(district),
-            },
-        );
-        events.push(CityEvent::IncidentOpened {
+        Some(Incident {
+            graft: None,
+            contact: self.matching_contact(task, location),
+            task,
+            team: None,
             location,
-            district,
             stance,
+            early_ward: None,
+            third_shift: None,
+            two_taps: None,
+            days_left: self.case_days_in(district),
+        })
+    }
+
+    fn open_case(&mut self, district: DistrictId, case: Incident, events: &mut Vec<CityEvent>) {
+        self.incidents.insert(district, case);
+        events.push(CityEvent::IncidentOpened {
+            location: case.location,
+            district,
+            stance: case.stance,
         });
     }
 

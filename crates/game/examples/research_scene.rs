@@ -85,6 +85,23 @@ fn courted(ally: FactionId, sealed: bool) -> (Campaign, Vec<CityEvent>) {
     (c, news)
 }
 
+/// The evening a friend tells of tomorrow's case, or of raiders. Only that letter is kept.
+fn tipped(raid: bool) -> (Campaign, Vec<CityEvent>) {
+    if raid {
+        let (c, _) = office::raided(0, Vec::new());
+        let target = c.raid_expected().expect("raiders on the way").target;
+        let tip = sim::city::Tip::Raid(target);
+        return (c, vec![CityEvent::TipOff { from: RESERVE, tip }]);
+    }
+    let (mut c, mut news) = courted(RESERVE, false);
+    while !news.iter().any(|e| matches!(e, CityEvent::TipOff { .. })) {
+        assert!(c.day() < 90, "nobody told us anything");
+        news = c.wait().expect("a quiet night");
+    }
+    news.retain(|e| matches!(e, CityEvent::TipOff { .. }));
+    (c, news)
+}
+
 /// The same in a campaign that is already under way.
 fn court(c: &mut Campaign, ally: FactionId, sealed: bool) -> Vec<CityEvent> {
     use sim::{city::Errand, disclosure::Filing};
@@ -307,6 +324,8 @@ enum Step {
     Review(u64),
     /// Jump to a campaign with a friendly faction.
     Friends,
+    /// The evening of a friend's tip-off, about tomorrow's case or about raiders.
+    Tip(bool),
     /// Win this faction over, until it asks for something or until it is an ally.
     Court(FactionId, bool),
     /// Win over one more ally.
@@ -502,7 +521,17 @@ fn drive_city(
         Press("Factions · 1 ally"),
         Shot("vatborn-2-ally"),
     ];
+    let tips = [
+        Tip(false),
+        Key(KeyCode::KeyM),
+        Shot("tip-1-case"),
+        Key(KeyCode::Escape),
+        Tip(true),
+        Key(KeyCode::KeyM),
+        Shot("tip-2-raid"),
+    ];
     let steps: &[Step] = match mode.0.as_str() {
+        "tips" => &tips,
         "allies" => &allies,
         "loan" => &loan,
         "vatborn" => &vatborn,
@@ -548,6 +577,11 @@ fn drive_city(
         }
         (0, Friends) => {
             let (campaign, news) = befriended();
+            city.campaign = campaign;
+            city.report(news);
+        }
+        (0, Tip(raid)) => {
+            let (campaign, news) = tipped(*raid);
             city.campaign = campaign;
             city.report(news);
         }

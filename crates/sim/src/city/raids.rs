@@ -117,9 +117,20 @@ impl Campaign {
         }
     }
 
+    /// The raid that is planned on `day`, for the day after, if one is due by then.
+    pub(super) fn raid_planned_for(&self, day: u64) -> Option<Raiders> {
+        if self.raids.coming.is_some() || day < self.raids.from {
+            return None;
+        }
+        self.next_raiders(day)
+    }
+
+    pub(super) fn plan_raid(&mut self, raid: Raiders) {
+        self.raids.coming = Some(raid);
+    }
+
     /// Someone who wants a thing that the Bureau has kept, colleagues first.
-    fn next_raiders(&self) -> Option<Raiders> {
-        let day = self.day();
+    fn next_raiders(&self, day: u64) -> Option<Raiders> {
         let arrives = day.saturating_add(1);
         let held = self
             .captives
@@ -164,14 +175,14 @@ impl Campaign {
                 self.raids.from = day.saturating_add(RAID_INTERVAL);
                 events.push(CityEvent::RaidersArrived(raid.target));
             }
-            Some(_) => {}
-            None if day >= self.raids.from => {
-                if let Some(raid) = self.next_raiders() {
-                    self.raids.coming = Some(raid);
+            // A friend told us of this one yesterday.
+            Some(raid) => events.push(CityEvent::RaidWarning(raid.target)),
+            None => {
+                if let Some(raid) = self.raid_planned_for(day) {
+                    self.plan_raid(raid);
                     events.push(CityEvent::RaidWarning(raid.target));
                 }
             }
-            None => {}
         }
     }
 
