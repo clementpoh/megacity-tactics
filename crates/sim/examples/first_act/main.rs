@@ -162,6 +162,26 @@ fn choose(
         .ok_or_else(|| "no route".into())
 }
 
+// Compare the complete settlements, including any exposé. Previewing on
+// copies leaves the real campaign and its next-mission support untouched.
+fn publication_improves_deficit(
+    c: &Campaign,
+    report: &MissionReport,
+    choice: Option<SpecimenChoice>,
+    filing: Filing,
+) -> Result<bool, String> {
+    if !matches!(filing, Filing::Testimony(route) if route != Route::Publish) {
+        return Ok(false);
+    }
+    let balance = |candidate| -> Result<i32, String> {
+        let mut forecast = c.clone();
+        accepted(forecast.file_report(report, candidate, choice))?;
+        Ok(forecast.funding())
+    };
+    let usual = balance(filing)?;
+    Ok(usual < 0 && balance(Filing::Testimony(Route::Publish))? > usual)
+}
+
 fn complete(r: Research) -> bool {
     matches!(r, Research::Complete(_))
 }
@@ -171,6 +191,7 @@ enum Mode {
     Cases,
     City,
     LabFirst,
+    PublishIfShort,
 }
 
 fn trial(
@@ -188,6 +209,7 @@ fn trial(
         Policy::Allies => "Allies".into(),
     };
     for day in 0..=days {
+        let start_funds = c.funding();
         let mut activity = management::Day::default();
         if day > 0 {
             if integrated {
@@ -195,6 +217,9 @@ fn trial(
             } else {
                 prepare(&mut c)?;
             }
+        }
+        if integrated && start_funds + activity.morning() != c.funding() {
+            return Err(format!("morning balance mismatch day {day}"));
         }
         let mut next = c.clone();
         let mission = if day == 0 {
@@ -253,6 +278,14 @@ fn trial(
             } else {
                 choose(&next, &report, choice, policy)?
             };
+            let filing = if mode == Mode::PublishIfShort
+                && publication_improves_deficit(&next, &report, choice, filing)?
+            {
+                activity.switched = true;
+                Filing::Testimony(Route::Publish)
+            } else {
+                filing
+            };
             action = match filing {
                 Filing::Testimony(r) => format!("{r:?}"),
                 Filing::Account(a) => format!("Bill{a:?}"),
@@ -267,7 +300,6 @@ fn trial(
         } else {
             accepted(next.wait())?
         };
-        let mut delta = 0i64;
         let mut ignored = 0;
         for e in events {
             match e {
@@ -277,24 +309,23 @@ fn trial(
                     compensation,
                     ..
                 } => {
-                    delta += i64::from(payment) - i64::from(cover_up_paid) - i64::from(compensation)
+                    activity.payments += payment;
+                    activity.disclosure += cover_up_paid;
+                    activity.claims += compensation;
                 }
                 CityEvent::Evicted { .. } => activity.evictions += 1,
-                CityEvent::Payday { wages, rent, .. } => {
-                    activity.upkeep += wages + rent;
-                    delta -= i64::from(wages + rent);
+                CityEvent::Payday { wages, rent, .. } => activity.upkeep += wages + rent,
+                CityEvent::LicencePaid { amount, .. } | CityEvent::GoodsSold(amount) => {
+                    activity.other_income += amount
                 }
-                CityEvent::LicencePaid { amount, .. } => delta += i64::from(amount),
-                CityEvent::GoodsSold(amount) | CityEvent::GrantPaid { amount } => {
-                    delta += i64::from(amount)
-                }
-                CityEvent::Expose { funding_cut, .. } => delta -= i64::from(funding_cut),
+                CityEvent::GrantPaid { amount } => activity.grants += amount,
+                CityEvent::Expose { funding_cut, .. } => activity.cuts += funding_cut,
                 CityEvent::IncidentIgnored { .. } => ignored += 1,
                 _ => {}
             }
         }
         if next.day() != u64::from(day) + 1
-            || i64::from(next.funding()) != i64::from(c.funding()) + delta
+            || i64::from(next.funding()) != i64::from(c.funding()) + activity.settlement()
         {
             return Err(format!("settlement mismatch day {day}"));
         }
@@ -371,7 +402,7 @@ fn trial(
 
 fn header(integrated: bool) -> String {
     let extra = if integrated {
-        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened,ward,door,transferred,patients,stabilised,lab_open,lab_price,lab_first,lab_budget"
+        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened,ward,door,transferred,patients,stabilised,lab_open,lab_price,lab_first,lab_budget,case_net,replacements,signings,construction,studies,projects_paid,deposits,payments,grants,other_income,disclosure,claims,cuts,therapy_unfunded,publish_if_short,switched"
     } else {
         ""
     };
@@ -382,7 +413,8 @@ fn header(integrated: bool) -> String {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "first_act [seed count] [days] [first seed] [--city|--lab-first]";
+    let usage =
+        "first_act [seed count] [days] [first seed] [--city|--lab-first|--publish-if-short]";
     let count = args
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
@@ -398,6 +430,7 @@ fn main() -> Result<(), String> {
     let mode = match args.next().as_deref() {
         Some("--city") => Mode::City,
         Some("--lab-first") => Mode::LabFirst,
+        Some("--publish-if-short") => Mode::PublishIfShort,
         None => Mode::Cases,
         _ => return Err(usage.into()),
     };
@@ -517,6 +550,46 @@ mod tests {
             assert_eq!(field(2, "lab_open"), Some("0"));
             assert_eq!(field(3, "lab_budget"), Some(""));
             assert_eq!(field(3, "lab_open"), Some("1"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn publishing_to_avoid_a_deficit_keeps_the_expose_cut() -> Result<(), String> {
+        for (mode, route, bill, funds) in [
+            (Mode::City, "Pax", "30", "-18"),
+            (Mode::PublishIfShort, "Publish", "0", "12"),
+        ] {
+            let mut rows = Vec::new();
+            trial(
+                1,
+                5,
+                Policy::Fixed(Route::Pax),
+                SpecimenChoice::Retain,
+                mode,
+                |row| rows.push(row),
+            )?;
+            let header = header(true);
+            let field = |day: usize, key: &str| {
+                let index = header.split(',').position(|name| name == key)?;
+                rows.get(day)?.split(',').nth(index)
+            };
+            assert_eq!(field(4, "funds"), Some("42"));
+            assert_eq!(field(4, "switched"), Some("0"));
+            assert_eq!(field(5, "filing"), Some(route));
+            assert_eq!(field(5, "payments"), Some("20"));
+            assert_eq!(field(5, "grants"), Some("10"));
+            assert_eq!(field(5, "disclosure"), Some(bill));
+            assert_eq!(field(5, "cuts"), Some("60"));
+            assert_eq!(field(5, "funds"), Some(funds));
+            assert_eq!(
+                field(5, "switched"),
+                Some(if mode == Mode::PublishIfShort {
+                    "1"
+                } else {
+                    "0"
+                })
+            );
         }
         Ok(())
     }
