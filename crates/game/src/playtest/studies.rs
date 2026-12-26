@@ -154,6 +154,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
                 employer: sim::sites::PAX,
                 grade: sim::issue::Grade::Full,
                 gifts: sim::issue::Gifts::default(),
+                signature: None,
             });
             plan.crew = Some(sim::crews::Crew::OldGarrison);
             plan.breach = true;

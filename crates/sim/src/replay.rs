@@ -240,6 +240,11 @@ impl SimState {
             b.place_goods(&self.grid);
         }
     }
+    pub(crate) fn issue_signature(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.issue_signature();
+        }
+    }
     pub(crate) fn issue_charge(&mut self) {
         if let Some(b) = &mut self.battle {
             b.issue_charge();

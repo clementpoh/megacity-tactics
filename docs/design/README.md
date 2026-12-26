@@ -28,7 +28,7 @@ New to the project? Start with the [one-page introduction](introduction.md), whi
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [Campaign recipients](campaign.md#who-gets-the-testimony) · [The Glasshouse files](playtests/disclosure.md) · [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
 | What do friends and allies give us? | [Friends and allies](alliances.md) (playable) | [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) |
 | What else could we buy? | [More gear to buy](gear-range.md) (playable) | [Equipment](equipment.md#makers-and-sellers) |
-| What could patrols carry later on? | [Signature gear for patrols](patrol-gear.md) (agreed, not built) | [Enemy gear](enemies.md#enemy-gear) |
+| What could patrols carry later on? | [Signature gear for patrols](patrol-gear.md) (three of nine built) | [Enemy gear](enemies.md#enemy-gear) |
 | What if they come to our office? | [Raids on the headquarters](headquarters-raid.md) | [Staff and outposts](campaign.md#staff-and-outposts) |
 | Should agents wear helmets? | [Helmets](helmets.md) (playable) | [Equipment](equipment.md#in-the-fight) |
 | Who gets help first? | [Pax Mutual and tiered policing](policing.md) | [Glasshouse evacuation](policing.md#the-glasshouse-evacuation) · [Independent field teams](factions.md#independent-field-teams) |

@@ -311,7 +311,7 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         }
         CityEvent::PatrolsEquipped(grade) => match grade {
             sim::issue::Grade::Full => {
-                "Everyone on patrol now wears protection their client paid for".into()
+                "Everyone on patrol now wears protection their client paid for, and many patrols bring something new".into()
             }
             sim::issue::Grade::Street | sim::issue::Grade::House => {
                 "Patrols now carry their client's own gear, a clue to who hired them".into()
@@ -2328,6 +2328,7 @@ mod tests {
                 fields.remove("borer");
                 fields.remove("husk");
                 fields.remove("murmuration");
+                fields.remove("signature");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);

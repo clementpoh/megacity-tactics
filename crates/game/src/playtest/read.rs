@@ -15,6 +15,7 @@ use sim::{
     crews::Crew,
     factions::{Cooperation, TEAMS},
     grid::FactionId,
+    issue::Signature,
     objectives::Task,
     office::Defence,
     orchard::Party,
@@ -168,6 +169,8 @@ impl Header {
         let calm = |(secrecy, spread)| secrecy <= MAX_LEVEL && spread <= MAX_LEVEL;
         let issue_fits = self.issue.as_ref().is_some_and(|i| {
             (self.version >= GIFTS || i.gifts.is_empty())
+                && (i.signature.as_deref())
+                    .is_none_or(|s| self.version >= SIGNATURE && Signature::from_key(s).is_some())
                 && i.gifts
                     .iter()
                     .all(|code| Project::from_code(code).is_some())

@@ -210,7 +210,15 @@ An employer that got [research from the Bureau](research.md#sharing-a-finding) a
 
 Play one late patrol on its own with `cargo run -- --section patrol`.
 
-**Agreed next, not built:** [one signature item for each employer](patrol-gear.md) from day 14.
+**From day 14 a patrol can also bring one item from its employer.** One patrol in four carries somebody else's, so it is a clue too. The patrol comes without a hammer or tonic if nobody is free to carry it.
+
+| Employer | Item | What to do about it |
+| --- | --- | --- |
+| The Reserve | A shotgun in place of the rifle. Within 2 tiles it does 6 damage and pushes you back | Keep your distance and stay away from ledges |
+| Caisson | A breaching hammer. Goes through walls and cover when that is shorter | Listen for the blows and guard the wall |
+| Amarant | A tonic. 2 more AP, once, to reach you this turn, for 2 HP | Expect them from 2 tiles further away |
+
+Items for the other employers are [agreed and not built](patrol-gear.md).
 
 ### Where enemy gear comes from
 

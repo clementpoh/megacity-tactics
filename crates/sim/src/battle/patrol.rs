@@ -184,7 +184,13 @@ impl Battle {
         for (i, unit) in people.into_iter().enumerate() {
             let person = unit.clone();
             *unit = match kit {
-                Some((kit, grade)) if i < ARMED_PATROL => person.with_kit(kit, grade),
+                Some((kit, grade)) if i < ARMED_PATROL => {
+                    let person = person.with_kit(kit, grade);
+                    match issue.and_then(|i| i.signature?.gun()) {
+                        Some(gun) => person.with_weapon(gun),
+                        None => person,
+                    }
+                }
                 Some((kit, Grade::Full)) => person.dressed(kit.armour(Grade::Full)),
                 None if i < ARMED_PATROL => person.with_weapon(PISTOL),
                 _ => person,

@@ -89,6 +89,7 @@ python3 scripts/test_summarize_campaign.py
 | `pre-husk` | As `team`, with no [Husks](../../decisions/0060-husk.md). |
 | `pre-murmuration` | As `team`, with no [Murmurations](../../decisions/0061-murmuration.md). |
 | `pre-borer` | As `team`, with no [Borers](../../decisions/0059-borer.md). |
+| `pre-signature` | As `team`, but late patrols leave their [employer's item](../patrol-gear.md) at home. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |
 | `pre-guns` | Also keep the unarmed patrols and civilians who never hide. The other `pre-` variants below do the same, and so does `pre-escape`. |

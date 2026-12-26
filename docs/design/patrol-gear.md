@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Enemy gear today](enemies.md#what-you-meet-now) · [More gear to buy](gear-range.md) · [Gangs and private forces](armed-groups.md)
 
-**Agreed by Clement on 2026-12-26. Nothing on this page is built yet.** He asked for one signature item for each faction's patrols. The choices and numbers are Claude's, and the numbers are placeholders.
+**Agreed by Clement on 2026-12-26. The shotgun, breaching hammer and tonic are built. The other six items are not.** Clement asked for one signature item for each faction's patrols. The choices and numbers are Claude's, and the numbers are placeholders.
 
 ## The problem
 
@@ -20,6 +20,8 @@
 - **You can always see it coming.** Hover text names the item and what it does, as it does for a gun. The day 14 letter says patrols have new equipment.
 - **Every item has an answer** the squad already owns or can buy.
 
+**Until the rest are built,** the other employers bring nothing of their own. One of their patrols in four still carries a built item from someone else.
+
 ## The nine items
 
 | Employer | Item | What the patrol does with it | What to do about it |
@@ -28,9 +30,9 @@
 | **Panorama** | Spotter drone | Flies it up to 8 tiles. The whole patrol learns where the agents it sees are | Shoot it down: any hit breaks it. Or close a door |
 | **Wellspring Authority** | Cell carbine, in place of the pistol | Shoots at agents standing in water, which knocks down everyone in the pool. It has 4 shots | Stay off wet floors, wear a sealed suit, or let it run dry |
 | **Watershed Conservancy** | Steam canister | Throws it between your guns and its own people, then crosses behind it | Step back and Guard the near edge. A [thermal visor](helmets.md) sees through it |
-| **House Amarant** | Tonic | Drinks it when 2 more AP will bring an agent within reach. It costs the drinker 2 HP | Survive the rush. The drinker is easier to finish |
-| **Caisson Syndicate** | Breaching hammer | Goes through a door, wall or your cover when that is the shorter way | You hear each blow. Guard the wall, or move |
-| **Founders' Reserve** | Shotgun, in place of the rifle | Closes in. Within 2 tiles it does 6 damage and pushes the target back a tile | Keep your distance: past 2 tiles it does 3, and past 5 nothing. Stay away from ledges |
+| **House Amarant** | Tonic (built) | Drinks it when 2 more AP will bring an agent within reach. It costs the drinker 2 HP | Survive the rush. The drinker is easier to finish |
+| **Caisson Syndicate** | Breaching hammer (built) | Goes through a wall or your cover when that is the shorter way. Each blow counts as one step of the way round, and doors open as usual | You hear each blow. Guard the wall, or move |
+| **Founders' Reserve** | Shotgun, in place of the rifle (built) | Closes in when it can still fire. Within 2 tiles it does 6 damage and pushes the target back a tile | Keep your distance: past 2 tiles it does 3, and past 5 nothing. Stay away from ledges |
 | **Skyward** | Handbell | Rings it on seeing an agent. Every creature within 8 tiles comes to look | Stop the ringer first. With no creature near, it does nothing |
 | **Senate** | Loudhailer | Calls out an agent's position to every guard within 6 tiles, and sends bystanders to the exits | Stay out of sight, or stop the caller. An emptier room also means fewer witnesses |
 
@@ -53,6 +55,7 @@ Nine different items would name the client on sight. Today gear is [a clue and n
 - **Ferrymen keep theirs away** until somebody rouses them.
 - **Research you gave the employer wins.** A gunman with a [marksman rifle from a shared finding](research.md#sharing-a-finding) keeps it, even if the signature item is a gun.
 - **A flash dazzles both sides,** as yours does. The thrower looks away, and the others aim to be out of sight of it.
+- **Hammers stay off pipes and cables.** Breaking a main is the Sumpers' job.
 - **They spare bystanders** where they can choose. They don't fire a cell carbine into a pool with a civilian in it.
 - **The Bureau doesn't pay** for what a hammer breaks, as with the [Sumpers](armed-groups.md#sumpers).
 - **What they drop can come home.** An unused item is captured like [any other gear](equipment.md#what-you-can-play). A broken drone, a used canister and the bell are not.
@@ -71,10 +74,11 @@ Nine different items would name the client on sight. Today gear is [a clue and n
 - **Losing 2 AP to a flash is no fun if it keeps happening.** One canister for each patrol is the limit.
 - **Capturing the good ones is free.** A drone or cell carbine costs 30 funds to buy. If players stop buying them, captured ones could come home broken.
 - **It shows up less often than it sounds.** A patrol has three people. From day 12 a creature takes one place in about 58% of ordinary cases, and most gangs need another for their errand.
+- **The hammer and tonic are rarely used.** In the [scripted campaigns](playtests/campaign-results.md#signature-gear-on-late-patrols) a carrier came to about one late mission in ten and used the item in 3% of those. The squad usually drops them first. A player who holds back or gets surrounded should see more of it.
 
 ## Order of building
 
-1. **Shotgun, breaching hammer and tonic.** They need the least new planning.
+1. **Shotgun, breaching hammer and tonic.** They need the least new planning. Built.
 2. **Flash canister, steam canister and cell carbine.** Enemies learn to throw and to read water.
 3. **Spotter drone, handbell and loudhailer.** These pass on where the squad is.
 

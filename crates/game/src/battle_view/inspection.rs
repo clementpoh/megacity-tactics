@@ -31,7 +31,7 @@ pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
 
 /// What an enemy carries, and what each piece means for the squad (ADR 0022).
 fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
-    use sim::equipment::{Armour, Item};
+    use sim::equipment::{Armour, Belt, Item, Pouch, Secondary};
     let made = |item| crate::symbols::made_name(item, sim::makers::patrol_maker(item));
     let mut facts = Vec::new();
     if let Some(gun) = u.weapon() {
@@ -55,6 +55,17 @@ fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
     }
     if u.is_drilled() {
         facts.push("Drilled · keeps a shot for Guard".into());
+    }
+    // Someone who has turned still has these but does not use them (ADR 0021).
+    if u.kind() == sim::battle::UnitKind::Standard {
+        if u.has_hammer() {
+            let hammer = made(Item::Secondary(Secondary::Hammer));
+            facts.push(format!("{hammer} · comes through walls"));
+        }
+        if u.holds(Belt::Tonic) {
+            let tonic = made(Item::Belt(Pouch::First, Belt::Tonic));
+            facts.push(format!("{tonic} · can rush you once"));
+        }
     }
     facts
 }
@@ -480,5 +491,21 @@ mod tests {
         // The Bureau has to invent its own suit, so a patrol's is the Conservancy's.
         assert!(gear(Kit::Sealed).contains("Conservancy sealed suit · live water"));
         assert!(gear(Kit::Plated).contains("Greaves "));
+    }
+
+    #[test]
+    fn an_enemys_signature_item_is_named_until_they_turn() {
+        use sim::{battle::UnitKind, issue::Signature};
+        let at = GridPos { x: 0, y: 0, z: 0 };
+        let with = |item| Unit::new(UnitId(9), Side::Enemy, at, 8, 5).with_signature(item);
+        for (item, line) in [
+            (Signature::Shotgun, "Greaves shotgun"),
+            (Signature::Hammer, "breaching hammer · comes through walls"),
+            (Signature::Tonic, "tonic · can rush you once"),
+        ] {
+            let gear = enemy_gear(&with(item)).join("\n");
+            assert!(gear.contains(line), "{gear}");
+        }
+        assert!(enemy_gear(&with(Signature::Tonic).with_kind(UnitKind::Window)).is_empty());
     }
 }

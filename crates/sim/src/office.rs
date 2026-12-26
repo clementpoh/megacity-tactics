@@ -353,6 +353,7 @@ pub fn raid(seed: u64, grade: Grade) -> SimState {
         employer: crate::sites::CAISSON,
         grade,
         gifts: Gifts::default(),
+        signature: None,
     }));
     state
 }

@@ -299,6 +299,7 @@ fn patrol(employer: FactionId, grade: Grade, gifts: Gifts) -> Vec<Unit> {
         employer,
         grade,
         gifts,
+        signature: None,
     });
     let state = plan.start();
     let mut patrol: Vec<_> = state

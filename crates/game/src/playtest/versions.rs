@@ -1,7 +1,9 @@
 //! What each recording version brought. A new feature starts with a constant here.
 
 /// What a recording is saved as now.
-pub(super) const VERSION: u8 = 65;
+pub(super) const VERSION: u8 = 66;
+/// The first version whose patrols bring their employer's own item (ADR 0022).
+pub(super) const SIGNATURE: u8 = 66;
 /// The first version that can field a Murmuration (ADR 0061).
 pub(super) const MURMURATION: u8 = 63;
 /// First version with additional ways to earn uncanny Knacks.

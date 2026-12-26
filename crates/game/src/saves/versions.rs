@@ -1,7 +1,9 @@
 //! What each journal version brought. A new feature starts with a constant here.
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = CHARTER;
+pub const VERSION: u8 = SIGNATURE;
+/// First version in which a patrol brings its employer's own item (ADR 0022).
+pub(super) const SIGNATURE: u8 = 84;
 /// First journal that can sign and issue orders under the Continuity Charter.
 pub(super) const CHARTER: u8 = 83;
 /// First version with the projects behind the Borer, the Husk and the Murmuration, and what

@@ -58,7 +58,14 @@ impl Unit {
             let gun = self.weapon.and_then(Item::of_weapon).map(|gun| (gun, 0));
             let suit = (self.armour > 0).then_some((Item::Armour(self.worn), self.armour));
             let belt = self.belt().map(|item| (Item::Belt(Pouch::First, item), 0));
-            return gun.into_iter().chain(suit).chain(belt).collect();
+            let hammer = Item::Secondary(crate::equipment::Secondary::Hammer);
+            let tool = self.hammer.then_some((hammer, 0));
+            return gun
+                .into_iter()
+                .chain(suit)
+                .chain(belt)
+                .chain(tool)
+                .collect();
         };
         let carried = Loadout {
             belt: self.belt,
@@ -350,7 +357,7 @@ mod tests {
     use super::*;
     use crate::equipment::{Armour, MainWeapon, Secondary};
     use crate::grid::{Material, TileGridBuilder};
-    use crate::issue::{Grade, Kit};
+    use crate::issue::{Grade, Kit, Signature};
     use crate::prototype_map::part;
     use crate::replay::{self, SimState, state_hash};
     use crate::soldiers::{Lineup, Soldier};
@@ -451,6 +458,22 @@ mod tests {
         b.units[2].0 = Unit::new(E, Side::Enemy, at(7), 8, 1).with_kind(UnitKind::Silt);
         assert_eq!(kill(&mut b, E), [Event::Killed { unit: E }]);
         assert!(b.dropped().is_empty());
+    }
+
+    /// A patrol's own item (ADR 0022) is loot if nobody used it.
+    #[test]
+    fn a_signature_item_drops_unless_it_was_used() {
+        let tonic = Item::Belt(Pouch::First, Belt::Tonic);
+        for (item, loot) in [
+            (Signature::Hammer, Item::Secondary(Secondary::Hammer)),
+            (Signature::Tonic, tonic),
+        ] {
+            let (mut b, _) = scene();
+            let me = Unit::new(E, Side::Enemy, at(7), 8, 1);
+            b.units[2].0 = me.with_signature(item);
+            kill(&mut b, E);
+            assert_eq!(floor(&b), [loot]);
+        }
     }
 
     #[test]

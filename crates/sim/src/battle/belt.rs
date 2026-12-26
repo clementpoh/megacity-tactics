@@ -105,7 +105,7 @@ impl Battle {
         cost: u16,
     ) -> Result<(&Unit, Ap), BattleError> {
         let cost = cost * UNITS_PER_AP;
-        let left = if self.sapping(id) {
+        let left = if self.sapping(id) || (item == Belt::Tonic && self.has_dose(id)) {
             self.require_active(id)?;
             self.price(id, cost)?
         } else {

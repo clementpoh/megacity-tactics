@@ -76,6 +76,9 @@ pub(super) struct RecordedIssue {
     /// Project numbers the employer got from the Bureau. Since v36.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) gifts: Vec<String>,
+    /// The employer's own item, from day 14. Since v66.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) signature: Option<String>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -97,6 +100,7 @@ impl From<sim::issue::Issue> for RecordedIssue {
                 Grade::Full => RecordedGrade::Full,
             },
             gifts: (issue.gifts.projects()).map(|p| p.code().into()).collect(),
+            signature: issue.signature.map(|s| s.key().into()),
         }
     }
 }
@@ -114,6 +118,7 @@ impl From<RecordedIssue> for sim::issue::Issue {
             gifts: sim::issue::Gifts::of(
                 (issue.gifts.iter()).filter_map(|code| sim::projects::Project::from_code(code)),
             ),
+            signature: (issue.signature.as_deref()).and_then(sim::issue::Signature::from_key),
         }
     }
 }

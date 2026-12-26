@@ -66,6 +66,7 @@ fn section(employer: FactionId, grade: Grade, spread: u8) -> SimState {
         employer,
         grade,
         gifts: Gifts::default(),
+        signature: None,
     });
     plan.conditions = Some(Conditions {
         secrecy: MAX_LEVEL,
@@ -185,6 +186,7 @@ fn a_dispatch_without_an_issue_keeps_the_old_patrol() {
         employer: PAX,
         grade: Grade::Street,
         gifts: Gifts::default(),
+        signature: None,
     });
     assert_eq!(state_hash(&old.start()), state_hash(&street.start()));
 
@@ -250,6 +252,7 @@ fn a_turned_patrol_member_keeps_the_kit() {
             employer: RESERVE,
             grade: Grade::Full,
             gifts: Gifts::default(),
+            signature: None,
         });
         plan.conditions = Some(Conditions {
             secrecy: MAX_LEVEL,
@@ -394,6 +397,7 @@ fn a_gun_never_gives_a_window_away() {
             employer: PAX,
             grade: Grade::House,
             gifts: Gifts::default(),
+            signature: None,
         });
         let state = plan.start();
         let crowd = state.battle().unwrap().crowd().present();

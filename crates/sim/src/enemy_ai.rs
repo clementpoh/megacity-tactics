@@ -47,7 +47,10 @@
 //! 17. A person without a gun who sees the squad goes from cover to cover, and waits a turn
 //!     rather than walk into a Guard it can see. It strikes as soon as it can reach someone
 //!     (`stalker`, ADR 0003).
-//! 18. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 18. Somebody with a breaching hammer goes through a wall or prop when that is the shorter
+//!     way, and somebody with a tonic drinks it when it brings an agent within reach
+//!     (`signature`, ADR 0022). A gunman with a shotgun prefers to shoot from close by.
+//! 19. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -62,6 +65,7 @@ mod guards;
 mod gunner;
 mod large;
 mod sapper;
+mod signature;
 mod stalker;
 mod wrecker;
 use crate::ap::UNITS_PER_AP;
@@ -187,6 +191,7 @@ fn job(draft: &Draft) -> Option<Command> {
         .or_else(|| wrecker::next_order(grid, work, id))
         .or_else(|| ferry::next_order(grid, work, id))
         .or_else(|| sapper::next_order(grid, work, id))
+        .or_else(|| signature::next_order(draft))
 }
 
 /// What to do once some orders are in: look at the battle again, or end the turn.

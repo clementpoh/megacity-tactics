@@ -123,6 +123,12 @@ impl Crew {
         self == Self::OldGarrison
     }
 
+    /// Whether one of them does the group's own job while the rest fight. The hired guards
+    /// have none.
+    pub fn runs_errands(self) -> bool {
+        !self.holds_ground()
+    }
+
     /// Who `client` sends to raid `host`. Nobody raids their own usual client.
     pub fn hired(
         client: FactionId,

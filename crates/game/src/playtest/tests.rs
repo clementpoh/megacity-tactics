@@ -154,6 +154,53 @@ fn a_recording_keeps_what_was_dropped_and_taken() {
 }
 
 #[test]
+fn a_recording_keeps_the_patrols_signature_item() {
+    use sim::issue::{Gifts, Grade, Issue, Signature};
+    let (mut city, _) = sim::city::Campaign::prototype();
+    let mut districts = city.districts().iter().map(|d| d.id);
+    let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+    let mut plan = city.launch(district).unwrap();
+    for item in Signature::ALL {
+        plan.issue = Some(Issue {
+            employer: sim::sites::CAISSON,
+            grade: Grade::Full,
+            gifts: Gifts::default(),
+            signature: Some(item),
+        });
+        let start = city.start_operation(plan);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        recorder.append(Command::EndTurn);
+        drop(recorder);
+        let path = fs::read_dir(dir.path()).unwrap().next().unwrap();
+        let path = path.unwrap().path();
+        let mut expected = start;
+        let _ = sim::replay::apply(
+            &mut expected,
+            &sim::replay::Command::Battle(Command::EndTurn),
+        );
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&expected), "{item:?}");
+
+        // An older file cannot name one, and nobody can make one up.
+        let text = fs::read_to_string(&path).unwrap();
+        let (header, log) = text.split_once('\n').unwrap();
+        let header: serde_json::Value = serde_json::from_str(header).unwrap();
+        assert_eq!(header["issue"]["signature"], item.key());
+        let mut old = header.clone();
+        old["version"] = 65.into();
+        let mut unknown = header;
+        unknown["issue"]["signature"] = "handbell".into();
+        for altered in [old, unknown] {
+            fs::write(&path, format!("{altered}\n{log}")).unwrap();
+            assert!(replay_file(&path).is_err());
+        }
+    }
+}
+
+#[test]
 fn a_recording_keeps_who_has_grafts() {
     use sim::soldiers::{FIELD_SIZE, Lineup, Soldier};
     let (mut city, _) = sim::city::Campaign::prototype();

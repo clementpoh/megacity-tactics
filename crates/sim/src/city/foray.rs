@@ -208,12 +208,7 @@ impl Campaign {
             visitor: Cooperation::Reserved,
             host: Cooperation::Reserved,
         };
-        plan.issue = Some(Issue {
-            employer: owner,
-            // People guarding their own building are never sent out with one pistol.
-            grade: Grade::on(self.day()).max(Grade::House),
-            gifts: self.gifts_to(owner),
-        });
+        plan.issue = Some(Issue::guards(owner, self.day(), self.gifts_to(owner)));
         plan.salvage = true;
         plan.spread = true;
         if let Some(Cause::Proof(id)) = cause {

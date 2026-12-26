@@ -101,6 +101,8 @@ pub struct Unit {
     /// An enemy's own suit, and whether it holds a lane on Guard (`patrol`).
     pub(super) worn: crate::equipment::Armour,
     pub(super) drilled: bool,
+    /// Caisson's breaching hammer, in the hands of somebody on a patrol (ADR 0022).
+    pub(super) hammer: bool,
     pub(super) armour: u16,
     pub(super) charter_kit: bool,
     pub(super) regarded: bool,
@@ -158,6 +160,7 @@ impl Unit {
             briefing: crate::projects::Briefing::default(),
             worn: crate::equipment::Armour::None,
             drilled: false,
+            hammer: false,
             armour: 0,
             charter_kit: false,
             regarded: false,

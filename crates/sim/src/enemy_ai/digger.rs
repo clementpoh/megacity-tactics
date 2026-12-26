@@ -2,9 +2,28 @@
 //! uses an open door beside it and comes through the wall when the door is far.
 use super::*;
 use crate::battle::DIG_DAMAGE;
+use crate::equipment::HAMMER_DAMAGE;
 use crate::path::{Path, RUBBLE_FACTOR, STEP_COST, corner_blocked, is_standable, search};
 
-const BITE: u32 = ATTACK_AP as u32 * UNITS_PER_AP as u32;
+/// What somebody breaks through with, and how much way round they would walk to save a blow.
+#[derive(Clone, Copy)]
+pub(super) struct Tool {
+    damage: u16,
+    worth: u32,
+}
+
+/// Counted at its AP, so a Borer takes whichever way is quickest.
+const TEETH: Tool = Tool {
+    damage: DIG_DAMAGE,
+    worth: ATTACK_AP as u32 * UNITS_PER_AP as u32,
+};
+
+/// Counted as one step, so a hammer takes whichever way is shortest. Whoever has one came to
+/// use it.
+pub(super) const HAMMER: Tool = Tool {
+    damage: HAMMER_DAMAGE,
+    worth: STEP_COST,
+};
 
 /// The next bite or step toward `goal`, or `None` if there is no AP for it or no way there.
 pub(super) fn route(
@@ -15,7 +34,8 @@ pub(super) fn route(
     pursue: bool,
 ) -> Option<Command> {
     let (unit, from) = (actor.id(), actor.pos());
-    let to = *way(grid, battle, actor, goal, pursue)?.steps.first()?;
+    let tool = pursue.then_some(TEETH);
+    let to = *way(grid, battle, actor, goal, tool)?.steps.first()?;
     let order = if to.z < from.z && !crate::path::stairs_link(grid, from, to) {
         Command::AttackPart { unit, at: from }
     } else if closed(grid, to) {
@@ -26,16 +46,19 @@ pub(super) fn route(
     battle.check(grid, order).ok().map(|()| order)
 }
 
-fn way(
+/// The best way to `goal`, breaking walls and props with this tool. Without one it only walks.
+/// Nobody but a Borer goes through a floor.
+pub(super) fn way(
     grid: &TileGrid,
     battle: &Battle,
     actor: &Unit,
     goal: GridPos,
-    pursue: bool,
+    tool: Option<Tool>,
 ) -> Option<Path> {
+    let digs = actor.kind() == UnitKind::Borer;
     search(
         actor.pos(),
-        |p| p == goal || (pursue && in_melee_reach(grid, p, goal)),
+        |p| p == goal || (tool.is_some() && in_melee_reach(grid, p, goal)),
         |_| 0,
         |p| {
             let mut ways: Vec<(GridPos, u32)> = crate::path::neighbours(grid, p)
@@ -46,19 +69,20 @@ fn way(
                     Some((q, cost + detour(grid, battle, actor, q)))
                 })
                 .collect();
-            if !pursue {
+            let Some(tool) = tool else {
                 return ways;
-            }
+            };
             ways.extend(
                 crate::grid::neighbours_on_level(p)
                     .filter(|&q| closed(grid, q) && free(battle, actor, q))
-                    .map(|q| (q, bites(grid, q) + STEP_COST * RUBBLE_FACTOR)),
+                    .filter(|&q| digs || grid.get(q).is_some_and(|part| part.embedded.is_none()))
+                    .map(|q| (q, blows(grid, q, tool) + STEP_COST * RUBBLE_FACTOR)),
             );
             let below = p.z.checked_sub(1).map(|z| GridPos { z, ..p });
             ways.extend(
                 below
-                    .filter(|&q| grid.breaks_through(p) && is_standable(grid, q))
-                    .map(|q| (q, bites(grid, p))),
+                    .filter(|&q| digs && grid.breaks_through(p) && is_standable(grid, q))
+                    .map(|q| (q, blows(grid, p, tool))),
             );
             ways
         },
@@ -70,11 +94,12 @@ fn free(battle: &Battle, actor: &Unit, p: GridPos) -> bool {
 }
 
 /// A wall or prop it can bite through. A door that opens for anyone is not one.
-fn closed(grid: &TileGrid, p: GridPos) -> bool {
+pub(super) fn closed(grid: &TileGrid, p: GridPos) -> bool {
     grid.targetable(p) && !grid.walk_door(p) && grid.get(p).is_some_and(|part| part.blocks())
 }
 
-fn bites(grid: &TileGrid, p: GridPos) -> u32 {
-    grid.get(p)
-        .map_or(0, |part| u32::from(part.hp.div_ceil(DIG_DAMAGE)) * BITE)
+fn blows(grid: &TileGrid, p: GridPos, tool: Tool) -> u32 {
+    grid.get(p).map_or(0, |part| {
+        u32::from(part.hp.div_ceil(tool.damage)) * tool.worth
+    })
 }

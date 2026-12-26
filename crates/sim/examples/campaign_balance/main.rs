@@ -4,13 +4,14 @@ mod defence;
 mod orders;
 mod senate;
 use sim::{
-    battle::{Outcome, withdrawal::Fate},
+    battle::{Outcome, Side, withdrawal::Fate},
     city::{Campaign, CityEvent, Goal, Pacing, Payment, prototype_districts},
     crews::Crew,
     disclosure::{Filing, Route, Support},
     equipment::{Armour, Backpack, Item},
     headquarters::{Order, Room, RoomStatus},
     heat::DistrictId,
+    issue::Signature,
     projects::Project,
     prototype_map::WATER_MONOPOLY,
     results::Disclosure,
@@ -125,6 +126,8 @@ enum Variant {
     PreBorer,
     PreHusk,
     PreMurmuration,
+    /// Patrols from day 14 leave their employer's own item at home.
+    PreSignature,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -290,6 +293,12 @@ struct Metrics {
     flock_losses: u32,
     flock_damage: u64,
     flock_dead: u32,
+    /// Missions from the day patrols bring an item, and how many were lost.
+    late: u32,
+    late_losses: u32,
+    /// The same for those where each item was there, in the order of `Signature::ALL`.
+    items: [u32; Signature::ALL.len()],
+    item_losses: [u32; Signature::ALL.len()],
     evacuated: u32,
     forays: u32,
     forays_won: u32,
@@ -456,6 +465,19 @@ const PRISONER: sim::battle::Captive = sim::battle::Captive {
     kind: sim::battle::UnitKind::Standard,
     large: false,
 };
+
+/// The item that somebody on the patrol really has, which a small patrol may have left out.
+fn brought(plan: &sim::city::MissionPlan, start: &sim::replay::SimState) -> Option<Signature> {
+    let item = plan.issue?.signature?;
+    let mut patrol = start.battle()?.units().filter(|u| u.side() == Side::Enemy);
+    patrol
+        .any(|u| match item {
+            Signature::Shotgun => u.weapon() == item.gun(),
+            Signature::Hammer => u.has_hammer(),
+            Signature::Tonic => u.holds(sim::equipment::Belt::Tonic),
+        })
+        .then_some(item)
+}
 
 /// Defend the office with whoever is fit, or stand aside. Standing aside takes no time.
 fn answer_raid(city: &mut Campaign, m: &mut Metrics) -> Result<Option<Vec<CityEvent>>, String> {
@@ -664,6 +686,13 @@ fn simulate(
                     murmuration: false,
                     ..plan
                 },
+                Variant::PreSignature => sim::city::MissionPlan {
+                    issue: plan.issue.map(|i| sim::issue::Issue {
+                        signature: None,
+                        ..i
+                    }),
+                    ..plan
+                },
                 _ if variant.pre_goods() => sim::city::MissionPlan {
                     goods: false,
                     breach: false,
@@ -708,6 +737,7 @@ fn simulate(
                 | Variant::PreBorer
                 | Variant::PreHusk
                 | Variant::PreMurmuration
+                | Variant::PreSignature
                 | Variant::Ordinary
                 | Variant::PreLoadouts => start,
             };
@@ -721,6 +751,7 @@ fn simulate(
             } else {
                 start
             };
+            let brought = brought(&plan, &start);
             if let Some((mut report, _)) = orders::run(
                 plan,
                 start,
@@ -796,6 +827,16 @@ fn simulate(
                         .iter()
                         .filter(|r| r.after().is_none())
                         .count() as u32;
+                }
+                if u64::from(day) >= sim::issue::FULL_DAY {
+                    let lost = u32::from(report.outcome != Some(Outcome::SquadWon));
+                    m.late += 1;
+                    m.late_losses += lost;
+                    for (i, item) in Signature::ALL.into_iter().enumerate() {
+                        let there = u32::from(brought == Some(item));
+                        m.items[i] += there;
+                        m.item_losses[i] += there * lost;
+                    }
                 }
                 m.charges_blown += u32::from(plan.breach && !report.sabotage.is_empty());
                 m.evacuated += report.evacuated;
@@ -901,7 +942,7 @@ fn main() -> Result<(), String> {
     if args.peek().map(String::as_str) == Some("senate") {
         return senate::run(args.skip(1));
     }
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|pre-borer|pre-husk|pre-murmuration|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|pre-borer|pre-husk|pre-murmuration|pre-signature|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -953,6 +994,7 @@ fn main() -> Result<(), String> {
         "pre-borer" => Variant::PreBorer,
         "pre-husk" => Variant::PreHusk,
         "pre-murmuration" => Variant::PreMurmuration,
+        "pre-signature" => Variant::PreSignature,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -1115,6 +1157,14 @@ fn main() -> Result<(), String> {
                 ("flock_losses", m.flock_losses.to_string()),
                 ("flock_damage", m.flock_damage.to_string()),
                 ("flock_dead", m.flock_dead.to_string()),
+                ("late", m.late.to_string()),
+                ("late_losses", m.late_losses.to_string()),
+                ("shotguns", m.items[0].to_string()),
+                ("shotgun_losses", m.item_losses[0].to_string()),
+                ("hammers", m.items[1].to_string()),
+                ("hammer_losses", m.item_losses[1].to_string()),
+                ("tonics", m.items[2].to_string()),
+                ("tonic_losses", m.item_losses[2].to_string()),
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),

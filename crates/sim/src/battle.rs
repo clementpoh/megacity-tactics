@@ -62,6 +62,7 @@ pub mod raid;
 mod salvage;
 mod sapper;
 mod secrets;
+mod signature;
 pub use inventions::{CUT_AP, LEAP_AP, LEAP_RANGE, STAND_TURNS};
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use lasting::{

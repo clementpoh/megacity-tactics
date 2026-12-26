@@ -71,14 +71,18 @@ impl Unit {
     pub fn part_damage(&self) -> u16 {
         if self.kind == UnitKind::Borer {
             DIG_DAMAGE
-        } else if self
-            .loadout
-            .is_some_and(|l| l.secondary == Secondary::Hammer)
-        {
+        } else if self.has_hammer() {
             HAMMER_DAMAGE
         } else {
             self.melee_damage()
         }
+    }
+
+    pub fn has_hammer(&self) -> bool {
+        self.hammer
+            || self
+                .loadout
+                .is_some_and(|l| l.secondary == Secondary::Hammer)
     }
 
     pub fn has_shield(&self) -> bool {

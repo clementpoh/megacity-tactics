@@ -1,6 +1,6 @@
 # 0022: Enemy gear and how the agency procures gear
 
-- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, signature items agreed 2026-12-26 and not built, the rest proposed
+- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, signature items agreed 2026-12-26 and three of nine built, the rest proposed
 - Date: 2026-12-13
 
 ## Context
@@ -62,7 +62,7 @@ Not built: licences, trading findings for gear, a price for using captured gear,
 
 ## Amendment (2026-12-26): signature items
 
-Clement asked for one signature item for each faction's patrols and agreed to [the draft](../design/patrol-gear.md) on 2026-12-26. Not built yet. The numbers are placeholders.
+Clement asked for one signature item for each faction's patrols and agreed to [the draft](../design/patrol-gear.md) on 2026-12-26. The shotgun, breaching hammer and tonic are built. The numbers are placeholders.
 
 - **From `FULL_DAY` (14) a patrol brings one item from its employer,** on top of the kit above. The page lists the nine items.
 - **Still one gun on a patrol.** The cell carbine and shotgun replace the gunman's gun. Anything else goes to somebody without a gun, after the gang's own errand.

@@ -80,6 +80,9 @@ pub(super) struct Attempt {
     /// The same for a Murmuration. Since v79.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     murmuration: bool,
+    /// Whether the patrol brought its employer's own item. Since v84.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    signature: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -106,6 +109,10 @@ pub(super) struct Attempt {
     team: Option<u8>,
     pub(super) commands: Vec<Entry>,
     hash: u64,
+}
+
+fn brings_an_item(plan: MissionPlan) -> bool {
+    plan.issue.is_some_and(|i| i.signature.is_some())
 }
 
 impl Attempt {
@@ -141,6 +148,7 @@ impl Attempt {
             borer: plan.borer,
             husk: plan.husk,
             murmuration: plan.murmuration,
+            signature: brings_an_item(plan),
             legacy_uncanny: plan
                 .lineup
                 .is_some_and(|l| l.tracks_veterans() && !l.tracks_uncanny_deeds()),
@@ -271,6 +279,7 @@ impl Attempt {
                 self.named && !creature,
                 "Murmuration rules",
             ),
+            (self.signature, SIGNATURE, self.issued, "patrol rules"),
             (self.issued, ISSUED, true, "patrol rules"),
             (self.named, NAMED, true, "patrol rules"),
             (self.spotting, 0, staffed, "spotting rules"),
@@ -374,6 +383,7 @@ impl Attempt {
             (self.borer, Rule::Borer),
             (self.husk, Rule::Husk),
             (self.murmuration, Rule::Murmuration),
+            (self.signature, Rule::Signature),
         ]
         .into_iter()
         .filter(|&(followed, _)| !followed)
@@ -394,6 +404,7 @@ impl Attempt {
             && plan.borer == self.borer
             && plan.husk == self.husk
             && plan.murmuration == self.murmuration
+            && brings_an_item(*plan) == self.signature
             && tracks(Lineup::tracks_fieldcraft) == self.fieldcraft
             && tracks(Lineup::tracks_streetcraft) == self.streetcraft
             && tracks(Lineup::tracks_talents) == self.talents

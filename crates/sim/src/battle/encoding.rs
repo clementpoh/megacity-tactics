@@ -12,6 +12,7 @@ const LOADOUT_TAG: u64 = 0x4C4F_4144;
 /// Marks an enemy's own suit, and one trained to go on Guard (ADR 0022).
 const SUIT_TAG: u64 = 0x5355_4954;
 const DRILL_TAG: u64 = 0x4452_494C;
+const HAMMER_TAG: u64 = 0x4841_4D52;
 /// Marks what is left on a belt (ADR 0024).
 const BELT_TAG: u64 = 0x4245_4C54;
 /// Marks the treatments left in a field medical pack (ADR 0024).
@@ -174,6 +175,9 @@ impl Unit {
         }
         if self.drilled {
             h.write_u64(DRILL_TAG);
+        }
+        if self.hammer {
+            h.write_u64(HAMMER_TAG);
         }
         if !self.briefing.is_empty() {
             h.write_u64(BRIEFING_TAG);

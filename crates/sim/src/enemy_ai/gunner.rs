@@ -12,6 +12,8 @@ pub const MIN_SHOT: u8 = 20;
 /// Points of aim or cover that a quarter-point of AP must buy, so a small gain is not worth
 /// giving up a shot for.
 const STEP_WORTH: i32 = 2;
+/// What being close enough for a shotgun's full force is worth, on the same scale.
+const CLOSE_WORTH: i32 = 40;
 
 /// The rest of this turn for an armed enemy who can see a target: at most one walk to a
 /// better position, a turn to face, then as many shots as the AP allows. An empty list
@@ -68,7 +70,9 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
             .map(|t| cover_against(grid, at, t.pos()).penalty())
             .min()
             .unwrap_or(Cover::None.penalty());
-        let worth = i32::from(chance) + i32::from(cover) - i32::from(cost) * STEP_WORTH;
+        let near = weapon.push_at(crate::ranged::distance(at, to)) > 0;
+        let close = if near { CLOSE_WORTH } else { 0 };
+        let worth = i32::from(chance) + i32::from(cover) + close - i32::from(cost) * STEP_WORTH;
         if best.is_none_or(|(score, _, _, _)| worth > score) {
             best = Some((worth, at, target, to));
         }

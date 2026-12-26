@@ -249,12 +249,8 @@ impl Campaign {
         }
     }
 
-    pub(super) fn raid_issue(&self, raid: Raiders) -> Issue {
-        Issue {
-            employer: raid.client,
-            grade: Grade::on(self.day()),
-            gifts: self.gifts_to(raid.client),
-        }
+    pub(super) fn raid_issue(&self, raid: Raiders, seed: u64) -> Issue {
+        Issue::hired(raid.client, self.day(), self.gifts_to(raid.client), seed)
     }
 
     /// Let the raiders have what they came for, without a fight.

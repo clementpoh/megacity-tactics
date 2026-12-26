@@ -18,6 +18,8 @@ pub enum Rule {
     Goods,
     /// The Old Garrison brings a breaching charge, which it did not through v61.
     Breach,
+    /// A patrol brings one item from its employer from day 14, which none did through v83.
+    Signature,
     /// A Borer can come with a patrol, which none did through v69.
     Borer,
     /// The same for a Husk, through v72.
@@ -156,6 +158,11 @@ impl Campaign {
             Rule::Spread => plan.spread = false,
             Rule::Goods => plan.goods = false,
             Rule::Breach => plan.breach = false,
+            Rule::Signature => {
+                if let Some(issue) = &mut plan.issue {
+                    issue.signature = None;
+                }
+            }
             Rule::Borer => plan.borer = false,
             Rule::Husk => plan.husk = false,
             Rule::Murmuration => plan.murmuration = false,

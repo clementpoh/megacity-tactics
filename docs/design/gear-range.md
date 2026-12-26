@@ -75,7 +75,7 @@ They are on the equipment screen from the first day. Until their maker is friend
 
 ## Who else gets it
 
-A patrol could carry its employer's open item from day 14, such as a Pax flash canister or a Caisson hammer. That is a second step, after the squad's own gear is playable. [Signature gear for patrols](patrol-gear.md) says how, agreed on 2026-12-26.
+A patrol could carry its employer's open item from day 14, such as a Pax flash canister or a Caisson hammer. That is a second step, after the squad's own gear is playable. [Signature gear for patrols](patrol-gear.md) says how. The shotgun, hammer and tonic are built.
 
 ## Risks
 

@@ -375,7 +375,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 65);
+    assert_eq!(header["version"], 66);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -789,7 +789,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 65);
+    assert_eq!(old["version"], 66);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1369,6 +1369,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
     old["active"].as_object_mut().unwrap().remove("murmuration");
+    old["active"].as_object_mut().unwrap().remove("signature");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"].as_object_mut().unwrap().remove("named");
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
@@ -1427,6 +1428,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
     old["active"].as_object_mut().unwrap().remove("murmuration");
+    old["active"].as_object_mut().unwrap().remove("signature");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"]["start_hash"] = packed.into();
     old["active"]["hash"] = packed.into();
@@ -1492,6 +1494,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
     old["active"].as_object_mut().unwrap().remove("murmuration");
+    old["active"].as_object_mut().unwrap().remove("signature");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     let layout = old["active"]["layout"].as_object_mut().unwrap();
     assert_eq!(layout.remove("collapses"), Some(true.into()));
@@ -1596,6 +1599,74 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
+        assert_eq!(read()["version"], VERSION);
+    }
+}
+
+/// Before version 84 a patrol brought nothing of its employer's own.
+fn without_signature(plan: &mut sim::city::MissionPlan) {
+    if let Some(issue) = &mut plan.issue {
+        issue.signature = None;
+    }
+}
+
+/// Version 83 sent patrols out without their employer's own item.
+#[test]
+fn a_mission_in_progress_keeps_a_patrol_without_a_signature_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("signature.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let read =
+        || -> serde_json::Value { serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap() };
+    let mut game = load();
+    // Wait for a patrol that has its item with it, once errands and creatures are counted.
+    let (plan, old_plan, old_hash) = loop {
+        let campaign = &city(&game).campaign;
+        assert!(campaign.day() < 60, "nobody brought anything");
+        let open = campaign
+            .districts()
+            .iter()
+            .any(|d| campaign.incident(d.id).is_some());
+        if open && campaign.raid_today().is_none() {
+            let (key, district) = open_district(&game);
+            let mut trial = campaign.clone();
+            if let Ok(plan) = trial.launch(district) {
+                let mut without = plan;
+                without_signature(&mut without);
+                let old = state_hash(&campaign.start_operation(without));
+                if old != state_hash(&campaign.start_operation(plan)) {
+                    tap(&mut game, key);
+                    break (plan, without, old);
+                }
+            }
+        }
+        tap(&mut game, KeyCode::Space);
+    };
+    assert_eq!(city(&game).campaign.mission(), Some(plan));
+    assert_eq!(city(&load()).campaign.mission(), Some(plan));
+
+    let mut old = read();
+    assert_eq!(old["active"]["signature"], true);
+    old["version"] = 83.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    assert!(
+        megacity_tactics::saves::install(&mut app(), path.clone()).is_err(),
+        "an old file cannot have an item"
+    );
+    let attempt = old["active"].as_object_mut().unwrap();
+    attempt.remove("signature").unwrap();
+    attempt.insert("start_hash".into(), old_hash.into());
+    attempt.insert("hash".into(), old_hash.into());
+    std::fs::write(&path, old.to_string()).unwrap();
+    // The first load upgrades the file. The second reads the upgraded one.
+    for _ in 0..2 {
+        let game = load();
+        assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         assert_eq!(read()["version"], VERSION);
     }
 }
@@ -3523,6 +3594,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     plan.borer = false;
     plan.husk = false;
     plan.murmuration = false;
+    without_signature(&mut plan);
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert_eq!(before.battle().unwrap().goods(), None);
@@ -3541,6 +3613,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
     old["active"].as_object_mut().unwrap().remove("murmuration");
+    old["active"].as_object_mut().unwrap().remove("signature");
     old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("reflexes");
     old["active"]["start_hash"] = before.into();
@@ -3598,6 +3671,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     plan.borer = false;
     plan.husk = false;
     plan.murmuration = false;
+    without_signature(&mut plan);
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert!(!armed(&before));
@@ -3615,6 +3689,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
     old["active"].as_object_mut().unwrap().remove("murmuration");
+    old["active"].as_object_mut().unwrap().remove("signature");
     old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("reflexes");
     old["active"]["start_hash"] = before.into();
@@ -3708,6 +3783,7 @@ fn old_dispatch_meets_none(
     assert!(met(state));
     let new = state_hash(state);
     *picked(&mut plan) = false;
+    without_signature(&mut plan);
     // Reflex growth came after the Borer and before the Husk.
     let still = version < 71;
     if still {
@@ -3728,6 +3804,7 @@ fn old_dispatch_meets_none(
     std::fs::write(&path, old.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove(name);
+    old["active"].as_object_mut().unwrap().remove("signature");
     if still {
         old["active"].as_object_mut().unwrap().remove("reflexes");
     }

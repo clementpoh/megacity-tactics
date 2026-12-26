@@ -683,6 +683,7 @@ impl MissionPlan {
         if let Some(defence) = self.raid {
             let mut state = self.prepare(defence.start(self.seed));
             state.arm_raiders(self.issue);
+            state.issue_signature();
             return state;
         }
         if let Some(person) = self.early_ward {
@@ -725,6 +726,7 @@ impl MissionPlan {
             state.deploy_teams(self.location, self.context.district_owner, visitor, host);
             // Earlier dispatches met unarmed patrols.
             state.arm_patrol(self.issue, self.seed);
+            state.issue_signature();
         }
         state.reinforce(self.aid);
         state
@@ -1356,7 +1358,7 @@ impl Campaign {
     fn equip_patrol(&mut self) -> Result<MissionPlan, CityError> {
         let mut plan = self.mission.ok_or(CityError::NoMission)?;
         if let Some(raid) = self.raid_today() {
-            plan.issue = Some(self.raid_issue(raid));
+            plan.issue = Some(self.raid_issue(raid, plan.seed));
             plan.crew = Some(raid.crew);
         } else {
             plan.issue = self.issue_for(plan);
@@ -1415,11 +1417,8 @@ impl Campaign {
             return None;
         }
         let employer = self.employer(plan)?;
-        Some(Issue {
-            employer,
-            grade: Grade::on(self.day()),
-            gifts: self.gifts_to(employer),
-        })
+        let gifts = self.gifts_to(employer);
+        Some(Issue::hired(employer, self.day(), gifts, plan.seed))
     }
 
     /// The mission is over: carry its report into the city. Its heat goes to the
