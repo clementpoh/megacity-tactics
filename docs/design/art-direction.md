@@ -124,6 +124,28 @@ The rebuild uses Sculta 0.5.1 and BoneDry 0.2.0. It rigs the squad, refits the c
 
 Each two-second film samples every other 60 Hz game tick. For timing, the game runs separately with 90 warm-up frames, 120 deployment intervals and 120 orbit intervals per launch. The report pools all intervals across three launches by default (`--runs`), uses the nearest rank for p95 and reports the median peak resident memory across launches. Compare the same physical resolution and number of runs. Retain the raw traces and increment the recipe version in [review_cast.py](../../scripts/review_cast.py) when the shots or timing change.
 
+### Creatures and hired groups
+
+Use the same comparison for the wider cast. The two directories must use the same camera recipe, cast, physical resolution and run count.
+
+```sh
+scripts/review-art.sh cast --ensemble --out playtests/art/ensemble-before
+# Edit the models and movement. Rebuild for geometry or surface changes.
+scripts/build-models.sh --creatures
+scripts/review-art.sh cast --ensemble --baseline playtests/art/ensemble-before --out playtests/art/ensemble-after
+```
+
+The [comparison](../../scripts/review_cast.py) covers seven creature families, the empty Husk shell, an unaffiliated patrol, five hired groups and the three Window turns. Select Deployment first. Use Greyscale to check outlines without colour. Then check the face, side and back as the camera moves. The portraits use a single figure opposite a scout, except for the turns, which use the original Pump Street crowd. Review the [field studies](art-coverage.md#repeat-the-review) separately for movement between tiles.
+
+For timing, the scout faces a mixed group on the same street. It includes the seven creatures, a shell and four Sumpers. It uses the smaller Stoker. The other Stoker size shares that mesh and motion. To measure another computer without recording movies, run both commands in fresh directories with other builds and game windows closed.
+
+```sh
+scripts/review-art.sh cast --ensemble --timing-only --out playtests/art/street
+scripts/review-art.sh cast --ensemble --timing-only --720p --out playtests/art/street-720
+```
+
+Read the physical dimensions in `timing.json` and keep the raw traces. The second run requests 1280 × 720 physical pixels. A display at 100% scaling may give the same dimensions for both. A smaller frame checks sensitivity to resolution. Testing a modest GPU still requires a machine with one. Use the [30 fps review target](#performance-on-ordinary-computers).
+
 ## Tactical interiors and streets
 
 A section should identify itself from the squad entrance. Repeat its materials upstairs and in the adjoining rooms beyond the playable edge. Give each location something a resident would recognise on an ordinary day.

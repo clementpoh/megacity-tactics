@@ -16,12 +16,13 @@ const RIGHT_SHOULDER: Vec3 = Vec3::new(0.093, 0.222, 0.011);
 const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
 const REVEAL_END: f32 = 0.60;
-const BODY_PARTS: [&str; 5] = [
+const BODY_PARTS: [&str; 6] = [
     "window_body",
     "window_arm_left",
     "window_arm_right",
     "window_leg_left",
     "window_leg_right",
+    "window_elbow",
 ];
 const LEFT_HIP: Vec3 = Vec3::new(-0.041, 0.014, 0.);
 const RIGHT_HIP: Vec3 = Vec3::new(0.041, 0.014, 0.);
@@ -141,6 +142,7 @@ pub(crate) struct WindowBody {
     limbs: [Entity; BODY_PARTS.len()],
     face: [Entity; 5],
     form: Form,
+    strap: bool,
 }
 
 /// Lives on the marker so the reveal clock survives a scene reload.
@@ -228,7 +230,14 @@ pub(crate) fn bind_window_reveal(
         }
     }
     let (
-        [Some(torso), Some(la), Some(ra), Some(ll), Some(rl)],
+        [
+            Some(torso),
+            Some(la),
+            Some(ra),
+            Some(ll),
+            Some(rl),
+            Some(elbow),
+        ],
         [
             Some(head),
             Some(human),
@@ -243,10 +252,28 @@ pub(crate) fn bind_window_reveal(
         return;
     };
     let body = WindowBody {
-        limbs: [torso, la, ra, ll, rl],
+        limbs: [torso, la, ra, ll, rl, elbow],
         face: [head, human, hair, shell, globe],
         form,
+        strap: super::people::turned_person(&sim, marker)
+            .as_ref()
+            .is_some_and(super::people::holds_strap),
     };
+    // A scene can arrive after the pose system. Seed the first visible
+    // frame here, just as for the face, even on a late load.
+    if body.strap
+        && let Some(turn) = reveal
+    {
+        let (upper, lower) = strap_arm(turn.elapsed, Quat::IDENTITY);
+        for (joint, pose) in [
+            (la, pivot_pose(LEFT_SHOULDER, upper)),
+            (elbow, pivot_pose(ELBOW, lower)),
+        ] {
+            if let Ok((_, mut transform, _)) = parts.get_mut(joint) {
+                *transform = pose;
+            }
+        }
+    }
     body.pose_face(&mut parts, reveal.map_or(REVEAL_END, |r| r.elapsed), 0., 0.);
     commands.entity(event.entity).insert(body);
 }
@@ -266,6 +293,27 @@ pub(crate) fn play_window_reveals(
             commands.entity(marker).remove::<WindowReveal>();
         }
     }
+}
+
+const ELBOW: Vec3 = Vec3::new(-0.126, 0.063, -0.005);
+const PALM: Vec3 = Vec3::new(-0.106, -0.085, 0.038);
+const STRAP: Vec3 = Vec3::new(-0.039, 0.199, 0.069);
+
+fn strap_arm(elapsed: f32, loose: Quat) -> (Quat, Quat) {
+    let release = ease((elapsed - 0.14) / 0.32);
+    if release >= 1. {
+        return (loose, Quat::IDENTITY);
+    }
+    // rest_arms in rig-figure.py, converted to +Z forward. The upper arm
+    // owns the forearm, so remove its rotation from the hand alignment.
+    let bent = Vec3::new(-0.12304005, 0.06871704, 0.05820094);
+    let align = |a: Vec3, b: Vec3| Quat::from_rotation_arc(a.normalize(), b.normalize());
+    let upper = align(ELBOW - LEFT_SHOULDER, bent - LEFT_SHOULDER);
+    let lower = upper.inverse() * align(PALM - ELBOW, STRAP - bent);
+    (
+        upper.slerp(loose, release),
+        lower.slerp(Quat::IDENTITY, release),
+    )
 }
 
 pub(crate) fn pose_windows(
@@ -319,13 +367,15 @@ pub(crate) fn pose_windows(
             0.16 * hunch + 0.20 * sway - 0.21 * recoil,
         );
         let torso_offset = Vec3::new(-0.016 * sway, -0.012 * lunge, 0.);
+        let loose = Quat::from_rotation_z(-0.31 * hang - 0.43 * recoil)
+            * Quat::from_rotation_x(0.55 * hang - 0.24 * sway - 0.54 * lunge);
+        let (upper, lower) = match reveal {
+            Some(turn) if body.strap => strap_arm(turn.elapsed, loose),
+            _ => (loose, Quat::IDENTITY),
+        };
         let poses = [
             Transform::from_translation(torso_offset).with_rotation(torso),
-            pivot_pose(
-                LEFT_SHOULDER,
-                Quat::from_rotation_z(-0.31 * hang - 0.43 * recoil)
-                    * Quat::from_rotation_x(0.55 * hang - 0.24 * sway - 0.54 * lunge),
-            ),
+            pivot_pose(LEFT_SHOULDER, upper),
             pivot_pose(
                 RIGHT_SHOULDER,
                 Quat::from_rotation_z(0.13 * hang + 0.55 * recoil)
@@ -335,6 +385,7 @@ pub(crate) fn pose_windows(
             ),
             pivot_pose(LEFT_HIP, Quat::from_rotation_x(-0.59 * sway + 0.12 * lunge)),
             pivot_pose(RIGHT_HIP, Quat::from_rotation_x(0.49 * sway - 0.19 * lunge)),
+            pivot_pose(ELBOW, lower),
         ];
         for (part, pose) in body.limbs.into_iter().zip(poses) {
             if let Ok((_, mut transform, _)) = transforms.get_mut(part)
@@ -384,6 +435,26 @@ fn head_pose(elapsed: f32) -> Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strap_hand_holds_then_unfolds_without_changing_arm_length() {
+        let loose = Quat::from_rotation_x(0.55);
+        let mut previous = STRAP;
+        for frame in 0..=36 {
+            let t = frame as f32 / 60.;
+            let (upper, lower) = strap_arm(t, loose);
+            let arm = pivot_pose(LEFT_SHOULDER, upper);
+            let elbow = arm.transform_point(ELBOW);
+            let hand = arm.transform_point(pivot_pose(ELBOW, lower).transform_point(PALM));
+            if t <= HOLD_END {
+                assert!(hand.distance(STRAP) < 1e-5);
+            }
+            assert!((hand.distance(elbow) - ELBOW.distance(PALM)).abs() < 1e-5);
+            assert!(hand.distance(previous) < 0.05);
+            previous = hand;
+        }
+        assert_eq!(strap_arm(REVEAL_END, loose), (loose, Quat::IDENTITY));
+    }
 
     #[test]
     fn shoulders_follow_the_snap_then_settle_before_play_resumes() {

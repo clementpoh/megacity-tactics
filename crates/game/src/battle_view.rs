@@ -3006,7 +3006,9 @@ fn start_figure_player(
             &mut commands,
             entity,
             dress.map(|d| d.identity),
-            marker.filter(|_| look.0 == Actor::Enemy).map(|m| m.0),
+            marker
+                .filter(|_| look.0 == Actor::Enemy)
+                .map(|m| (m.0, sim.as_ref().and_then(|s| s.battle()?.crew()))),
             &children,
             &names,
         );

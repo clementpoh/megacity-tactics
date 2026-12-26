@@ -64,12 +64,21 @@ pub(crate) fn pose_silt_bodies(
         } else {
             0.
         };
-        let midbody = 0.42 * envelope * (wave + 0.9).sin();
-        let tail = 0.38 * envelope * (wave - 0.9).sin();
+
         let alive = 1. - fall.weights().into_iter().sum::<f32>();
         let pulse = 4.2 * time.elapsed_secs() + f32::from(marker.0.0);
-        let tip = 0.51 * envelope * (wave - 2.3).sin() + 0.18 * alive * pulse.sin();
-        let gape = 1. + 0.14 * alive * (pulse - 0.9).sin() + 0.19 * envelope + 0.55 * arch;
+        // The middle settles straight in water. A swallow at the throat
+        // still reaches the end of the tail after the stroke dies away.
+        let swallow = |delay: f32| alive * (1. - envelope) * (pulse - delay).sin().max(0.).powi(4);
+        let midbody = 0.42 * envelope * (wave + 0.9).sin();
+        let tail = 0.38 * envelope * (wave - 0.9).sin();
+        let tip =
+            0.51 * envelope * (wave - 2.3).sin() + 0.18 * alive * pulse.sin() + 0.22 * swallow(3.3);
+        let gape = 1.
+            + 0.1 * alive * (pulse - 0.9).sin()
+            + 0.16 * swallow(0.9)
+            + 0.19 * envelope
+            + 0.55 * arch;
         // Each link inherits its parent's yaw. Specify the visible heading
         // of each segment, then subtract its parent's heading.
         let poses = [

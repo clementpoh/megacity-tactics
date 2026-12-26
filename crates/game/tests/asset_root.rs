@@ -134,3 +134,42 @@ fn portrait_and_wear_textures_are_shipped() {
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "{file}");
     }
 }
+
+#[test]
+fn rigid_creatures_batch_each_finish_once_per_joint() {
+    for (model, budget) in [
+        ("borer", 25),
+        ("husk", 19),
+        ("husk-shell", 17),
+        ("murmuration", 40),
+    ] {
+        let data = fs::read(asset_root().join(format!("models/{model}.glb"))).unwrap();
+        let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
+        let nodes = doc["nodes"].as_array().unwrap();
+        let mut count = 0;
+        for joint in nodes {
+            let mut finishes = BTreeSet::new();
+            for child in joint["children"].as_array().into_iter().flatten() {
+                let Some(mesh) = nodes[child.as_u64().unwrap() as usize]["mesh"].as_u64() else {
+                    continue;
+                };
+                for part in doc["meshes"][mesh as usize]["primitives"]
+                    .as_array()
+                    .unwrap()
+                {
+                    assert!(
+                        finishes.insert(part["material"].as_u64().unwrap()),
+                        "{model} repeats a finish at {}",
+                        joint["name"]
+                    );
+                    count += 1;
+                }
+            }
+        }
+        assert!(
+            (1..=budget).contains(&count),
+            "{model} has {count} primitives"
+        );
+    }
+}

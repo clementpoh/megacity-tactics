@@ -13,6 +13,7 @@ small,label,th{font-size:12px;text-transform:uppercase;letter-spacing:.09em;font
 button,select{background:none;color:inherit;cursor:pointer;padding:8px 14px;border:1px solid #69847f;border-radius:5px;font:inherit}
 button:hover,button[aria-pressed=true]{background:#18444a;color:#fff4d7}
 .stage{position:relative;background:#0e2b36;aspect-ratio:16/9;overflow:hidden;margin:10px 0;border-radius:5px}
+body.grey .stage,body.grey video{filter:grayscale(1)}
 .stage img{width:100%;position:absolute;inset:0}#rule{position:absolute;top:0;height:100%;width:2px;background:#ffc25b}
 #compare{display:flex;align-items:center;gap:16px}input{flex:1;min-width:70px;accent-color:#14635c}
 figure{flex:1;margin:0;min-width:240px}video{display:block;width:100%;border-radius:4px;margin-top:4px;background:#142c32}
@@ -23,7 +24,7 @@ td,th{padding:11px;border-bottom:1px solid #8c9e94}td:first-child,th:first-child
 <header><b>Daymark</b><small>Art department &nbsp; / &nbsp; Field portraits</small></header>
 <h1 id="title"></h1><nav id="tabs"></nav>
 <p id="note"></p>
-<div class="row"><label for="pose">Field study</label><select id="pose"></select></div>
+<div class="row"><label for="pose">Field study</label><select id="pose"></select><button id="grey" aria-pressed="false">Greyscale</button></div>
 <div class="stage"><img alt="Current" id="now"><img alt="Earlier" id="old"><div id="rule"></div></div>
 <div id="compare"><button id="before">Earlier</button><input type="range" min="0" max="100" value="50" id="slide" aria-label="Earlier image width"><button id="after">Current</button></div>
 <h2>In motion</h2>
@@ -33,7 +34,7 @@ td,th{padding:11px;border-bottom:1px solid #8c9e94}td:first-child,th:first-child
 </div>
 <nav style="margin-top:10px"><button id="play">Replay together</button><button id="pause">Pause</button><button id="speed">Half speed</button></nav>
 <p>Deployment uses the gameplay camera and fog. Close views use an inspection camera that keeps the subject visible. Each film spans two seconds of game time.</p>
-<h2>Orchard Row performance</h2>
+<h2 id="performance">Orchard Row performance</h2>
 <div class="scroll"><table><thead><tr><th>Build</th><th>Median</th><th>95th</th><th>Worst</th><th>Over 33.3 ms</th><th>Peak RSS</th></tr></thead><tbody id="results"></tbody></table></div>
 <p id="method"></p>
 <script>
@@ -44,10 +45,30 @@ const names={
  witness:["The Witness","Follow the commuter’s shawl from one body to the next. Watch the head turn first and the shoulder follow."],
  aperture:["The Aperture","Watch the hair stay in place as the face opens diagonally. The eye catches halfway through."],
  hollow:["The Hollow","Look for the dark space around the suspended eye. It comes forward last."]};
+if(data.now.ensemble){
+ $("performance").textContent="Mixed street performance";
+ Object.assign(names,{
+ silt:["Silt","Watch the throat expand and the tail answer it along the pavement."],
+ bulwark:["Bulwark","Check the width of the fan and the weight under the front feet."],
+ vatborn:["Vatborn","Follow the high shoulder down to the planted fist. Watch the other hand hang free."],
+ stoker:["Stoker","Read the peaks above the ribs as the cage expands."],
+ borer:["Borer","Follow the low muzzle as it noses along the ground."],
+ husk:["Husk","Compare the arched spine and raised horns with the emptied shell."],
+ shell:["Husk shell","Look for the open flank and the weight of the dropped head."],
+ murmuration:["Murmuration","Follow one forked tail as the birds bank and glide."],
+ patrol:["Patrol","Compare the unmarked silhouette with the five hired groups."],
+ tallymen:["Tallymen","Find the high bowler and the ledger behind the waist."],
+ sumpers:["Sumpers","Look for a forward stoop under the hose and the dipped brim."],
+ ferrymen:["Ferrymen","Follow the wide brim as the carrier shifts their weight."],
+ "quiet-hours":["Quiet Hours","Look for the low helmet and the quick glance above silver shoulders."],
+ "old-garrison":["Old Garrison","Follow the crest and the upright shoulders over the blanket roll."]
+ });
+}
+$("grey").onclick=()=>{const active=document.body.classList.toggle("grey");$("grey").setAttribute("aria-pressed",String(active))};
 const videos=data.old?[$("v1"),$("v2")]:[$("v2")];
 for(const id of ["previous","old","rule","compare"])$(id).hidden=!data.old;
 if(!data.old)$("play").textContent="Replay";
-let key="orchard",rate=1;
+let key=Object.keys(data.shots)[0],rate=1;
 function split(n){$("slide").value=n;$("old").style.clipPath="inset(0 "+(100-n)+"% 0 0)";$("rule").style.left=n+"%"}
 function show(){
  const src=key+"-"+$("pose").value.padStart(3,"0")+".png";
@@ -56,13 +77,14 @@ function show(){
 function select(k){
  key=k;const [name,note]=names[k];$("title").textContent=name;$("note").textContent=note;
  for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.key===key);
- const titles=k==="orchard"?["Deployment","Rear quarter","Side","Front quarter","Front"]:["Deployment","Commuter","Hold","Snap","Opening","Gaze","Rest"];
+ const titles=data.shots[k].length===5 && k!=="orchard"?["Deployment","Front","Front quarter","Side","Rear quarter"]:k==="orchard"?["Deployment","Rear quarter","Side","Front quarter","Front"]:["Deployment","Commuter","Hold","Snap","Opening","Gaze","Rest"];
  $("pose").replaceChildren(...data.shots[k].map((f,i)=>new Option(titles[i],f)));
- $("pose").value=k==="orchard"?150:190;
+ $("pose").value=data.shots[k].length===5?(k==="orchard"?150:120):190;
  videos.forEach(v=>{v.pause();v.src=(v.id==="v1"?data.base+"/":"")+key+".mp4";v.playbackRate=rate});
  show();split(50);
 }
-for(const [k,[name]] of Object.entries(names)){
+for(const k of Object.keys(data.shots)){
+ const [name]=names[k];
  const b=document.createElement("button");b.dataset.key=k;b.textContent=name;b.onclick=()=>select(k);$("tabs").append(b)
 }
 $("slide").oninput=e=>split(e.target.value);$("before").onclick=()=>split(100);$("after").onclick=()=>split(0);$("pose").onchange=show;

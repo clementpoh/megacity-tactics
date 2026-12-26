@@ -84,6 +84,8 @@ fn wheel(i: usize, t: f32) -> Pose {
     let n = i as f32;
     let radius = 0.17 + 0.045 * ((n * 2.) % BIRDS as f32) / 2.;
     let angle = n * TAU / BIRDS as f32 + t * (2.3 + 0.17 * n);
+    // The birds ride the turn with outstretched wings between bursts.
+    let glide = smooth(((t * 3.2 + n * 1.7).sin() - 0.12) / 0.72);
     Pose {
         at: Vec3::new(
             radius * angle.cos(),
@@ -92,8 +94,8 @@ fn wheel(i: usize, t: f32) -> Pose {
         ),
         yaw: (-angle.sin()).atan2(angle.cos()),
         pitch: 0.12 * (t * 2.9 + n * 1.7).cos(),
-        bank: 0.42,
-        wings: 0.18 + 0.72 * (t * (15. + n) + n * 2.4).sin(),
+        bank: 0.32 + 0.31 * glide,
+        wings: 0.18 + (1. - glide) * 0.72 * (t * (15. + n) + n * 2.4).sin(),
     }
 }
 

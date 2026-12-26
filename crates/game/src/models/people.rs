@@ -37,7 +37,24 @@ struct Profile {
 /// Hair and accessories that a figure only wears when its profile says so.
 const EXTRAS: [&str; 6] = ["bob", "curls", "knot", "beard", "glasses", "scarf"];
 
+pub(super) fn turned_person(
+    sim: &crate::battle_view::BattleSim,
+    unit: &UnitMarker,
+) -> Option<CivilianMarker> {
+    let id = sim::civilians::CivilianId(unit.0.0.checked_sub(sim::windows::WINDOW_UNIT_BASE)?);
+    let person = sim.start().battle()?.crowd().get(id)?;
+    Some(CivilianMarker(id, person.pos(), civilian_look(person)))
+}
+
+pub(super) fn holds_strap(marker: &CivilianMarker) -> bool {
+    !marker.2.press && !Profile::for_person(marker).free_hand()
+}
+
 impl Profile {
+    fn free_hand(&self) -> bool {
+        matches!(self.style, Hair::Curls | Hair::Crop | Hair::Brim)
+    }
+
     fn wears(&self, part: &str) -> bool {
         match part {
             "forelock" => matches!(self.style, Hair::Waves | Hair::Bob),
@@ -264,10 +281,7 @@ pub(crate) fn bind(
                 },
             ));
         }
-        let (_, unit) = turned?;
-        let id = sim::civilians::CivilianId(unit.0.0.checked_sub(sim::windows::WINDOW_UNIT_BASE)?);
-        let person = sim.as_ref()?.start().battle()?.crowd().get(id)?;
-        Some(CivilianMarker(id, person.pos(), civilian_look(person)))
+        turned_person(sim.as_ref()?, turned?.1)
     }) else {
         // The models carry every optional part. A figure without a public
         // identity, such as a staged visitor, keeps to the plain haircut.
@@ -324,7 +338,7 @@ pub(crate) fn bind(
             _ => {}
         }
     }
-    let free_hand = matches!(p.style, Hair::Curls | Hair::Crop | Hair::Brim);
+    let free_hand = p.free_hand();
     let (root, face, chest, scale) = if turned.is_some() {
         let part = |label: &str| {
             children
