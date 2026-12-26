@@ -42,7 +42,11 @@ impl LiveFinding {
             UnitKind::Silt => Some(Self::Silt),
             UnitKind::Stoker(_) => Some(Self::Stoker),
             UnitKind::Vatborn => Some(Self::Vatborn),
-            UnitKind::Standard | UnitKind::Bulwark | UnitKind::Borer | UnitKind::Husk(_) => None,
+            UnitKind::Standard
+            | UnitKind::Bulwark
+            | UnitKind::Borer
+            | UnitKind::Husk(_)
+            | UnitKind::Murmuration => None,
         }
     }
 }

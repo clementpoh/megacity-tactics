@@ -23,7 +23,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 73;
+pub const VERSION: u8 = 75;
+/// First version in which a Murmuration can come with a patrol (ADR 0061).
+const MURMURATION: u8 = 75;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -178,6 +180,9 @@ struct Attempt {
     /// The same for a Husk. Since v70.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     husk: bool,
+    /// The same for a Murmuration. Since v75.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    murmuration: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -233,6 +238,7 @@ impl Attempt {
             breach: plan.breach,
             borer: plan.borer,
             husk: plan.husk,
+            murmuration: plan.murmuration,
             legacy_growth: plan
                 .lineup
                 .is_some_and(|l| l.tracks_reflexes() && !l.tracks_veterans()),
@@ -300,6 +306,9 @@ impl Attempt {
         }
         if self.husk && (version < HUSK || !self.named || self.borer) {
             return Err(invalid("inconsistent Husk rules"));
+        }
+        if self.murmuration && (version < MURMURATION || !self.named || self.borer || self.husk) {
+            return Err(invalid("inconsistent Murmuration rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -451,6 +460,13 @@ impl Attempt {
                 .recall_husk()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.murmuration {
+            plan
+        } else {
+            city.campaign
+                .recall_murmuration()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
@@ -459,6 +475,7 @@ impl Attempt {
             || plan.breach != self.breach
             || plan.borer != self.borer
             || plan.husk != self.husk
+            || plan.murmuration != self.murmuration
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes

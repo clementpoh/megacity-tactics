@@ -218,6 +218,7 @@ impl Battle {
                         u.side == Side::Enemy
                             && u.down.is_none()
                             && u.footprint == Footprint::Single
+                            && !u.flies()
                             && !self.grappled(u.id)
                     })
                     .map(Unit::id)

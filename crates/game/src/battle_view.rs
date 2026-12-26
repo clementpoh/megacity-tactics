@@ -1026,6 +1026,7 @@ pub fn sync_units(
                     UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
                     UnitKind::Borer => walk.advance(0.62 * time.delta_secs()),
                     UnitKind::Husk(HuskState::Shell) => walk.advance(0.5 * time.delta_secs()),
+                    UnitKind::Murmuration => walk.advance(2.2 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
                     UnitKind::Standard
                     | UnitKind::Stoker(_)
@@ -1862,6 +1863,7 @@ impl Plugin for BattlePlugin {
                     dress_markers,
                     (
                         creatures::stride,
+                        creatures::fly,
                         creatures::animate_organ,
                         creatures::flash,
                     ),
@@ -3181,12 +3183,26 @@ fn unit_actor(unit: &sim::battle::Unit) -> Actor {
         (UnitKind::Borer, _) => Actor::Borer,
         (UnitKind::Husk(HuskState::Living), _) => Actor::Husk,
         (UnitKind::Husk(HuskState::Shell), _) => Actor::HuskShell,
+        (UnitKind::Murmuration, _) => Actor::Murmuration,
         (UnitKind::Silt, _) => Actor::Silt,
         (UnitKind::Window, _) => Actor::Window,
         (UnitKind::Standard, Side::Squad) => Actor::Squad,
         (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
         (UnitKind::Standard, Side::Faction(_)) => Actor::Staff,
     }
+}
+
+/// The heading from a flock to an agent on the next tile. It has no front of its own.
+fn prey(battle: &Battle, flock: &sim::battle::Unit) -> Option<f32> {
+    let at = flock.pos();
+    battle
+        .units()
+        .filter(|u| u.side() == Side::Squad && u.down().is_none() && u.pos().z == at.z)
+        .find(|u| sim::ranged::distance(u.pos(), at) == 1)
+        .map(|u| {
+            let ahead = |to: u16, from: u16| f32::from(to) - f32::from(from);
+            ahead(u.pos().x, at.x).atan2(ahead(u.pos().y, at.y))
+        })
 }
 
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
@@ -3281,6 +3297,8 @@ fn dress_markers(
                     // the board doesn't drag the planted feet across tile edges.
                     if matches!(unit.kind(), UnitKind::Stoker(_)) {
                         current_yaw
+                    } else if unit.flies() {
+                        prey(battle, unit).unwrap_or(current_yaw)
                     } else {
                         rig.face_camera_yaw()
                     }

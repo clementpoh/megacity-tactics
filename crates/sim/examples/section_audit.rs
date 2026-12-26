@@ -45,6 +45,7 @@ fn main() -> Result<(), String> {
                 breach: false,
                 borer: false,
                 husk: false,
+                murmuration: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

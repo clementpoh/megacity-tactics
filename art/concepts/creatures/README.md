@@ -62,7 +62,7 @@ Both are visual proposals for the [draft roster](../../../docs/design/enemies.md
 
 **[Afterimage](../afterimages-v1-agy.jpg)** · [brief](../afterimages.txt). A dark commuter remains at the tram stop. The raised hand and the paving crossing the coat work at portrait size. The copper offset is hard to see and the bystander looking away could be anyone. Try one displaced shoulder and heel against a bright floor, then compare with a civilian and a Window from above.
 
-**[Murmuration](../murmurations-v1-agy.jpg)** · [brief](../murmurations.txt). The garden bird's crest and sea-green wings survive the change. From above the broken ribbon over the terraces reads more clearly than a single bird. Check a small flock over a busy walkway before choosing its scale. Keep the ground and neighbouring units visible between wing beats.
+**[Murmuration](../murmurations-v1-agy.jpg)** · [brief](../murmurations.txt). The garden bird's crest and sea-green wings survive the change. From above the broken ribbon over the terraces reads more clearly than a single bird. Check a small flock over a busy walkway before choosing its scale. Keep the ground and neighbouring units visible between wing beats. The [playable flock](../../../docs/decisions/0061-murmuration.md) has five birds, built by [scripts/model_murmuration.py](../../../scripts/model_murmuration.py). `cargo run -- --section murmuration` shows it.
 
 ### Distance review
 

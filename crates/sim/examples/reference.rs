@@ -96,6 +96,7 @@ fn name(card: Card) -> &'static str {
         Card::Vatborn => "Vatborn",
         Card::Borer => "Borer",
         Card::Husk => "Husk",
+        Card::Murmuration => "Murmuration",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -248,6 +249,34 @@ fn words(fact: Fact) -> (&'static str, String) {
         Fact::ShellWalksIntoHazards => (
             "Shell's way",
             "The shortest, through fire and live water".into(),
+        ),
+        Fact::FliesOverWalls {
+            ap_units,
+            tiles,
+            level,
+        } => (
+            "Flight",
+            format!(
+                "{}, to any clear tile within {tiles}, over walls and through floors. A level counts as {level}",
+                ap(ap_units)
+            ),
+        ),
+        Fact::OneBirdPerHit => (
+            "Birds",
+            "One for each hit point. A hit takes one, and a shotgun or a blast takes more".into(),
+        ),
+        Fact::WeakensWithLosses => (
+            "Losing birds",
+            "Its damage is half the birds left, rounded up".into(),
+        ),
+        Fact::ScatteredByFire => ("Fire", "Scatters the whole flock".into()),
+        Fact::KeepsFromFire(n) => (
+            "Landing",
+            format!("Never within {n} tiles of a fire on the same level"),
+        ),
+        Fact::OffTheGround => (
+            "In the air",
+            "Water, live water, shoves and falls do nothing to it".into(),
         ),
         Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::CarriesCurrent => (

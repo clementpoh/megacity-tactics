@@ -2477,6 +2477,38 @@ fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
 }
 
 #[test]
+fn a_murmuration_shows_a_bird_for_each_hit_point_it_has_left() {
+    let id = UnitId(10);
+    let mut app = app_with_models(state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+        Unit::with_facing(id, Side::Enemy, at(2, 2), 3, 1, Facing::All)
+            .with_kind(UnitKind::Murmuration),
+    ]));
+    app.update();
+    let root = marker(&mut app, id);
+    let birds = [1, 2, 3, 4, 5].map(|n| wait_for_descendant(&mut app, root, &format!("bird{n}")));
+    let flying = |app: &App| {
+        birds
+            .iter()
+            .filter(|&&bird| app.world().get::<Visibility>(bird) != Some(&Visibility::Hidden))
+            .count()
+    };
+    advance_frames(&mut app, 60);
+    assert_eq!(flying(&app), 3);
+    // The blow would kill three ordinary creatures of this size. It takes one bird.
+    send_accepted(
+        &mut app,
+        Command::Attack {
+            unit: UnitId(1),
+            target: id,
+        },
+    );
+    advance_frames(&mut app, 90);
+    assert_eq!(battle(&app).unit(id).unwrap().hp(), 2);
+    assert_eq!(flying(&app), 2);
+}
+
+#[test]
 fn a_killed_husk_gets_up_as_a_shell() {
     use sim::battle::HuskState;
     let id = UnitId(10);

@@ -1387,6 +1387,8 @@ pub(super) fn choices(
                     "Shell   ·   E"
                 } else if matches!(u.kind(), sim::battle::UnitKind::Husk(_)) {
                     "Husk   ·   E"
+                } else if u.kind() == sim::battle::UnitKind::Murmuration {
+                    "Murmuration   ·   E"
                 } else if u.kind() == sim::battle::UnitKind::Bulwark {
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {

@@ -20,10 +20,15 @@ mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod borer;
 mod bulwark;
+mod flock;
 mod husk;
 mod vatborn;
 pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
+pub use flock::{
+    FIRE_FEAR, FLOCK_BIRDS, MURMURATION_SEED, SWOOP_AP, SWOOP_LEVEL, SWOOP_RANGE, flight,
+    murmuration_study, near_fire,
+};
 pub use husk::{HUSK_HP, HUSK_SEED, HuskState, SHELL_FACTOR, husk_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
@@ -143,6 +148,8 @@ pub enum UnitKind {
     Borer,
     /// Gets up again as a shell when it is killed (ADR 0060).
     Husk(HuskState),
+    /// A flock of birds that flies over walls and between floors (ADR 0061).
+    Murmuration,
 }
 
 impl UnitKind {
@@ -156,6 +163,7 @@ impl UnitKind {
                 | Self::Vatborn
                 | Self::Borer
                 | Self::Husk(_)
+                | Self::Murmuration
         )
     }
 }
@@ -189,6 +197,8 @@ pub fn hit_chance(
 fn face_target(units: &mut [(Unit, Ap)], id: UnitId, from: GridPos, target: GridPos) {
     if let Some(dir) = facing_of_step(from, target)
         && let Some((u, _)) = units.iter_mut().find(|(u, _)| u.id == id)
+        // A flock looks every way at once.
+        && !u.flies()
     {
         u.facing = dir;
     }
@@ -788,6 +798,11 @@ pub enum Command {
     },
     /// Scrambler: climb onto the floor above.
     Climb {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// A Murmuration flies to `to`, over whatever is in the way (ADR 0061).
+    Swoop {
         unit: UnitId,
         to: GridPos,
     },
@@ -1993,6 +2008,7 @@ impl Battle {
             Command::DelayAfter { unit, after } => self.delay_after(grid, effects, unit, after),
             Command::Swap { unit, target } => self.swap(grid, effects, unit, target),
             Command::Climb { unit, to } => self.climb(grid, effects, unit, to),
+            Command::Swoop { unit, to } => self.swoop(grid, effects, unit, to),
             Command::Shelter { unit, civilian } => self.shelter(grid, effects, unit, civilian),
             Command::LeadPress { unit, civilian } => self.lead_press(grid, effects, unit, civilian),
             Command::Turn { unit, facing } => self.turn(unit, facing),
@@ -2356,6 +2372,15 @@ impl Battle {
         for id in broken {
             self.remove(id, effects);
         }
+        let scattered: Vec<_> = self
+            .units()
+            .filter(|u| u.scatters(grid))
+            .map(Unit::id)
+            .collect();
+        for id in scattered {
+            effects.events.push(Event::Scattered { unit: id });
+            self.remove(id, effects);
+        }
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -2392,7 +2417,12 @@ impl Battle {
         if !grid.in_bounds(to) {
             return Err(BattleError::OffMap);
         }
-        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
+        let mover = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        // Birds only `Swoop`.
+        if mover.flies() {
+            return Err(BattleError::Unavailable);
+        }
+        let from = mover.pos;
         if !is_step(from, to) {
             return Err(BattleError::NotAdjacent);
         }
@@ -3128,6 +3158,9 @@ impl Battle {
         effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
+        if self.unit(id).is_some_and(Unit::flies) {
+            return Ok(());
+        }
         self.drop_agent(id);
         self.set_watch(id, 0);
         self.clear_prone(id);
