@@ -1,0 +1,19 @@
+Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly four separate pieces of field kit, in one row of four equal cells. They belong with the kit in Image 1 (guns) and Image 2 (field kit). Image 3 is a rough layout with the right items in the right cells: keep its order and paint each one properly. All four were made in a small workshop, so they look put together with care from spare parts.
+
+Subject, from left to right:
+1. A home-made charge: four brick red tubes side by side, held by two ivory cloth straps, with a navy box on the front that has a small ivory clock dial and one ochre button. A green wire and an ochre wire loop over the top.
+2. A dose called Last stand: a tall ivory injector with a round window that shows red fluid, a brick red cross below the window, a steel and brass cap and a short steel tip, clipped to a curved navy belt with two brass buckles.
+3. A cutting rig: a navy backpack with two blue-grey shoulder straps, a round steel turbine on its upper half and an ochre panel below. A red hose runs from its side to a hand-held steel cutter with an ivory tip and three short brass sparks.
+4. A flight harness: a navy backpack with two folded blue-grey wings of layered steel feathers, one on each side, an ivory gauge in the middle and two short brass nozzles below.
+
+Composition: front view. Each piece is centred in its cell, fills most of its height, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.
+
+Finish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.
+
+Light and palette: even front light. Warm ivory, blue-grey, dark navy, steel, ochre, brick red, sky blue, green. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, real-world brand shapes, extra items.
+
+Output: one wide image, 16:3. If the tool cannot make one that wide, two rows of two.

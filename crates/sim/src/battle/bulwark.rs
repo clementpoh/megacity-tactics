@@ -21,6 +21,9 @@ impl Unit {
     /// A chosen shot. An Aimed one finds the gap between the plates once the Bureau has
     /// studied them (research U12).
     pub(crate) fn shot_damage(&self, shooter: &Unit, mode: ShotMode, amount: u16) -> u16 {
+        if self.leads_flock(shooter, mode) {
+            return self.hp;
+        }
         // The spread of a shotgun takes more than one bird.
         let in_full = if self.flies() {
             shooter.weapon.is_some_and(|w| w.scatter)

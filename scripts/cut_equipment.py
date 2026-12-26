@@ -60,10 +60,14 @@ ITEMS = [
     ("secrets-v1-local.png", 4, 2, 5, 0.88),  # DaylightLamp
     ("secrets-v1-local.png", 4, 2, 6, 0.88),  # StandInProjector
     ("secrets-v1-local.png", 4, 2, 7, 0.88),  # Litany
+    ("inventions-v1-local.png", 4, 1, 0, 0.84),  # HomeCharge
+    ("inventions-v1-local.png", 4, 1, 1, 0.88),  # LastStand
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
     ("friends-v2-local.png", 3, 3, 8, 0.94),  # SpotterDrone
+    ("inventions-v1-local.png", 4, 1, 2, 0.98),  # CuttingRig
+    ("inventions-v1-local.png", 4, 1, 3, 1.0),  # FlightHarness
     ("helmets-v1-agy.jpg", 3, 2, 0, 0.96),  # StandardHelmet
     ("helmets-v1-agy.jpg", 3, 2, 1, 0.96),  # RangeVisor
     ("helmets-v1-agy.jpg", 3, 2, 2, 0.96),  # TunnelHelmet
@@ -243,7 +247,7 @@ def heads(size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (21, 42):
+    for empty in (21, 44):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

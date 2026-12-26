@@ -164,9 +164,16 @@ fn human_work_is_open_on_the_first_day_and_the_rest_stays_hidden() {
     use Project::*;
     assert_eq!(
         shown,
-        [Composites, Signals, Training, GunPattern, PlatePattern]
+        [
+            Composites,
+            Signals,
+            Training,
+            GunPattern,
+            PlatePattern,
+            HomeCharges
+        ]
     );
-    for p in [Composites, Signals, Training] {
+    for p in [Composites, Signals, Training, HomeCharges] {
         assert_eq!(c.can_research(p), Ok(()));
     }
     assert_eq!(c.can_research(GunPattern), Err(CityError::WorkshopClosed));
@@ -461,6 +468,9 @@ fn the_first_body_of_each_kind_opens_one_study() {
         (Card::Window, Project::WindowAutopsy),
         (Card::Silt, Project::SiltSample),
         (Card::Bulwark, Project::PlateGraft),
+        (Card::Borer, Project::GutStone),
+        (Card::Husk, Project::HuskTissue),
+        (Card::Murmuration, Project::FlockDissection),
     ] {
         let mut c = start();
         // Seeing one is not enough.
@@ -853,7 +863,7 @@ proptest! {
     /// Any orders at all: the engineers hold one project, nothing finishes before its
     /// parents, and funding only pays for orders that were accepted.
     #[test]
-    fn the_web_never_skips_a_step(orders in prop::collection::vec(0usize..18, 1..60)) {
+    fn the_web_never_skips_a_step(orders in prop::collection::vec(0usize..Project::ALL.len() + 3, 1..60)) {
         let mut c = silt_on_file();
         for order in orders {
             let funds = c.funding();

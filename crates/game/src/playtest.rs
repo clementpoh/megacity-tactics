@@ -29,7 +29,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 64;
+const VERSION: u8 = 65;
 /// The first version that can field a Murmuration (ADR 0061).
 const MURMURATION: u8 = 63;
 /// First version with additional ways to earn uncanny Knacks.
@@ -1297,6 +1297,24 @@ enum CommandDef {
     PlayLitany {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
+    },
+    PlaceHomeCharge {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    Cut {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    Leap {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
     },
 }
 
@@ -3283,6 +3301,18 @@ mod targeting_recordings {
                 at: sim::prototype_map::WATER_MAIN_AT,
             },
             Command::PlayLitany { unit },
+            Command::PlaceHomeCharge {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Cut {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Leap {
+                unit,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),

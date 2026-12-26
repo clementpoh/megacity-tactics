@@ -420,13 +420,13 @@ impl Decision {
             }
             Self::Research(code) => {
                 let project = Project::from_code(code)
-                    .filter(|_| version >= RESEARCH)
+                    .filter(|&p| version >= proposed(p))
                     .ok_or_else(|| invalid("unknown research project"))?;
                 (c.research(project).is_ok(), "invalid research order")
             }
             Self::License(code) => {
                 let pattern = Project::from_code(code)
-                    .filter(|_| version >= FRIENDS)
+                    .filter(|&p| version >= proposed(p).max(FRIENDS))
                     .ok_or_else(|| invalid("unknown pattern"))?;
                 (c.license_pattern(pattern).is_ok(), "invalid licence")
             }

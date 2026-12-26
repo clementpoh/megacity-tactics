@@ -186,11 +186,23 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Belt(_, Belt::Litany) => {
             "A recording from Skyward's oldest chapel. Nobody on it is singing in a language we know."
         }
+        Item::Belt(_, Belt::HomeCharge) => {
+            "Mixed on the premises. It is stronger than the one we buy, and nobody has got it to be any smaller."
+        }
+        Item::Belt(_, Belt::LastStand) => {
+            "Pressed from what keeps a Husk's shell walking. It works by itself, and it wears off."
+        }
         Item::Backpack(Backpack::MedicalPack) => {
             "For anyone hurt and still standing. The injury stays in the report."
         }
         Item::Backpack(Backpack::SpotterDrone) => {
             "It sees round the corner so that nobody has to. Guards shoot at it."
+        }
+        Item::Backpack(Backpack::CuttingRig) => {
+            "It goes through concrete the way the Borer did. The owner of the wall will still want paying."
+        }
+        Item::Backpack(Backpack::FlightHarness) => {
+            "Built on the frame of a bird that should not have been able to fly. Look at where you will land."
         }
         Item::Backpack(Backpack::Jammer) => {
             "Panorama sells the cameras, and also this. The crew films again once you walk away."
@@ -294,12 +306,20 @@ mod tests {
         let waiting: Vec<_> = all()
             .filter(|item| !listed(&c).any(|i| i == *item))
             .collect();
-        let invented = [Armour::Composite, Armour::SealedSuit, Armour::BulwarkPlate];
+        let invented = [
+            Item::Armour(Armour::Composite),
+            Item::Armour(Armour::SealedSuit),
+            Item::Armour(Armour::BulwarkPlate),
+            Item::Belt(Pouch::First, Belt::HomeCharge),
+            Item::Belt(Pouch::First, Belt::LastStand),
+            Item::Backpack(Backpack::CuttingRig),
+            Item::Backpack(Backpack::FlightHarness),
+        ];
         // Nor does anything say what an ally would lend us.
         let (secret, waiting): (Vec<Item>, Vec<_>) =
             waiting.into_iter().partition(|item| item.is_secret());
         assert_eq!(secret.len(), 8);
-        assert_eq!(waiting, invented.map(Item::Armour));
+        assert_eq!(waiting, invented);
         // One mark for both places: looking at the card reads the page.
         let mut looked = Bookmarks::default();
         looked.look_at(waiting[0]);

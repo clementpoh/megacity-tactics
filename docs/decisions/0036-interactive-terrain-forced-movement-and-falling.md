@@ -114,7 +114,7 @@ How these numbers play out:
 - **Drop** is a new command. A unit steps off an unrailed edge into a neighbouring air cell, or down an open hatch or hole on its own cell, for the cost of a step. Counted one level less, a one-level drop does no damage and does not knock the unit down, and a two-level drop counts as one (2 damage and prone).
 - **Water.** A fall that lands in a permanent pool (the built-in pools and service channels in [fittings.md](../design/fittings.md)) also counts one level less. Both reductions stack, down to zero. A flood surface is too shallow to count.
 
-This changes ADR 0007's rule that only stairs change levels. Dropping becomes a second way down. Going up still needs stairs or a lift (a jetpack in the backpack slot, ADR 0024, is the later way up).
+This changes ADR 0007's rule that only stairs change levels. Dropping becomes a second way down. Going up still needs stairs or a lift (or a [flight harness](../design/research.md#flight-harness) in the backpack slot, added 2026-12-26).
 
 **Down units fall like anyone, and fall damage is lethal, so a down unit that falls dies** (ADR 0027).
 

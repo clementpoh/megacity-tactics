@@ -1,7 +1,10 @@
 //! What each journal version brought. A new feature starts with a constant here.
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 81;
+pub const VERSION: u8 = 82;
+/// First version with the projects behind the Borer, the Husk and the Murmuration, and what
+/// they lead to (ADR 0016).
+pub(super) const INVENTIONS: u8 = 82;
 /// First version in which a Murmuration can come with a patrol (ADR 0061).
 pub(super) const MURMURATION: u8 = 79;
 /// First version with additional ways to earn uncanny Knacks.
@@ -108,8 +111,10 @@ pub(crate) fn is_first_secret(item: sim::equipment::Item) -> bool {
 
 /// The first version whose journals can name `item`. Add a line here with each new range.
 pub(super) fn introduced(item: sim::equipment::Item) -> u8 {
-    use sim::equipment::Item;
+    use sim::equipment::{Backpack, Belt, Item};
     match item {
+        Item::Belt(_, Belt::HomeCharge | Belt::LastStand)
+        | Item::Backpack(Backpack::CuttingRig | Backpack::FlightHarness) => INVENTIONS,
         Item::Helmet(_) => HELMETS,
         Item::Main(_) if item.is_secret() => LAST_SECRETS,
         _ if is_first_secret(item) => SECRETS,
@@ -119,5 +124,15 @@ pub(super) fn introduced(item: sim::equipment::Item) -> u8 {
         Item::Backpack(_) => BACKPACKS,
         Item::Belt(..) => BELTS,
         Item::Main(_) | Item::Secondary(_) | Item::Armour(_) => LOADOUTS,
+    }
+}
+
+/// The first version whose journals can start `project`.
+pub(super) fn proposed(project: sim::projects::Project) -> u8 {
+    use sim::projects::Project::*;
+    match project {
+        HomeCharges | SedativeDarts | SpotterDrone | GutStone | HuskTissue | FlockDissection
+        | CuttingRig | LastStand | FlightHarness => INVENTIONS,
+        _ => RESEARCH,
     }
 }

@@ -107,6 +107,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Off its feet | Knocked down or prone, it takes every hit in full | On sight | 0059.hide |
 | Fire | Does nothing to it | 3 defeated | 0059.fire |
 | Shoves and throws | Moves one tile less | 3 defeated | 0036.resistance |
+| Behind walls | Once studied, it is marked wherever it is on the map | Study (U7) | 0016.digs |
 
 ### Husk
 
@@ -121,6 +122,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Shell and the mission | Does not count as an enemy left | On sight | 0060.count |
 | Shell stopped by | Fire or live water | On sight | 0060.break |
 | Shell's way | The shortest, through fire and live water | 3 defeated | 0060.path |
+| The shell's path | Once studied, the tiles that a shell in sight will walk next are marked | Study (U10) | 0016.steps |
 
 ### Murmuration
 
@@ -136,6 +138,7 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Fire | Scatters the whole flock | On sight | 0061.fire |
 | Landing | Never within 2 tiles of a fire on the same level | 3 defeated | 0061.fire |
 | In the air | Water, live water, shoves and falls do nothing to it | 3 defeated | 0061.ground |
+| The lead bird | Once studied, an Aimed shot that hits scatters the whole flock | Study (U11) | 0016.lead |
 
 ## Surfaces and clouds
 

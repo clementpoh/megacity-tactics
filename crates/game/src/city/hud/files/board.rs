@@ -181,6 +181,14 @@ pub(in crate::city) fn evidence(clue: Clue) -> (&'static str, &'static str) {
             "Plate graft",
             "The plate is still growing in a sealed drawer. We have given it nothing.",
         ),
+        Clue::Study(Project::GutStone) => (
+            "Gut stone",
+            "Brick, pipe and rock, in the order it ate them. The oldest layer is squared stone, from far below our deepest tunnel.",
+        ),
+        Clue::Study(Project::HuskTissue) => (
+            "Husk tissue",
+            "The shell is generations older than the worker it came out of. There is not one wound on it.",
+        ),
         Clue::Study(_) => ("Laboratory report", "On file."),
         Clue::HeatOrgan => (
             "Heat organ study",
