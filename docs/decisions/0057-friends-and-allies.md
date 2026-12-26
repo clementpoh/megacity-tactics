@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests, favours and three of the nine secrets are built
+- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests, favours and seven of the nine secrets are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -50,6 +50,16 @@ The details, drafted by Claude and agreed by Clement later that day:
 - The keystone charge waits a turn like any other charge, needs a raised floor, reaches 2 tiles, and counts as an explosion.
 - A used secret is ready again for the next mission. A lost one costs 4 standing and 60 funds to replace.
 - Secrets go back just before a raid on their owner. Nobody but an ally hears what they are.
+
+**Gaps filled while building the next four secrets** on 2026-12-26, chosen by Claude and not yet confirmed by Clement:
+
+- The master seal can't undo its own lock, and a lock stops the squad too. Breaking the door still works.
+- "Exits can't be locked while civilians are inside" became "no door is locked that would leave a civilian with no way out". That is the harm the first wording was after, and it also covers inner doors.
+- The daylight lamp shows tiles on its own level only and gives nobody a shot, like the drone. Its light does not help or bother enemies.
+- A stand-in is chosen by the same rules as an agent, so an enemy with a better shot at somebody real still takes it. Nothing hurts the copy, and nobody learns that it is one.
+- The litany follows its carrier and covers the whole squad. Attacking a horror frees only that one.
+- A stand-in and the litany stop if their agent goes down.
+- The Vatborn, Bulwark and Windows count as horrors here, as they do for witnesses.
 
 ## Options considered
 

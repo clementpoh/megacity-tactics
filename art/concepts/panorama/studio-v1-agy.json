@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-26T01:55:00+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/panorama/studio.txt",
+  "prompt_sha256": "76d970928de94c4f8cb8f79e9c7415deb27832ea85ea17ad9fb01aea4ba13251",
+  "prompt": "Use: Original architectural key painting for Panorama, the public broadcaster in Daymark, a hopeful retrofuture city.\nScene: Stand on an enormous live television sound stage that feels like a sunlit Art Deco opera house. In the left foreground a squat ivory and turquoise television camera with a huge black glass lens, red tally light and little paper mask taped over the rear viewfinder. Across the clear pale maple floor a turquoise strip is inlaid with a white sound wave. On the right receding tiers of curving brass-trimmed balconies, empty coral velvet theatre seats, wine red fluted curtains and banks of luminous cyan picture tubes showing an abstract ivory eye inside a rectangular frame. One tiny stagehand on the floor. The empty galleries seem to applaud.\nFinish: Luminous gouache on warm paper, optimistic mid-century industrial design, big clear shapes, precise mechanical details, rich ink shadows, warm artificial morning sunlight.\nExclude: words, letters, logos, numbers, captions, modern flat screens, neon, photorealism, collage, borders, watermarks and interface.\nOutput: Single landscape painting, 16:9.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b0a3e5d383d12ffbe96e291dd38381e2428cce5b",
+    "branch": "codex/panorama-studios",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/panorama/studio-v1-agy.jpg",
+    "sha256": "e458f0b741202b050d8f83458504a83a4cc30974eb4c824d6f2dcecc4cdb0de1",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "2e2b1033-bf7c-4c08-85f4-c4ed4751e74e",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/2e2b1033-bf7c-4c08-85f4-c4ed4751e74e/panorama_daymark_soundstage_1798250156283.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/2e2b1033-bf7c-4c08-85f4-c4ed4751e74e/panorama_daymark_soundstage_1798250156283.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -48,7 +48,10 @@ On automatic cutaway, small chevrons identify the squad and a double chevron mar
 
 ### Inspection tools
 
-Use the capture command above with one of these final arguments in place of `finishes`.
+For the Glasshouse and Pump Street, the [matched review](art-direction.md#matched-reviews) collects gameplay, detail, motion and performance together. For individual studies, use the capture command above with one of these final arguments in place of `finishes`.
+
+- `profile-window amarant` measures the Glasshouse in a visible window. Use `1280 720` for the default window. Replace `amarant` with another standalone section to measure it.
+- `orbit amarant` records a half turn with the squad in view. `glasshouse-break` and `market-break` record two seconds around a break on the display copy.
 
 - `readability` captures both wings of each area type with fog enabled, at deployment, from the reverse angle and after Page Up.
 - `fixtures` captures three frames per mechanism, before, midway through and after a command. The five sequences show an office door, residential curtain, archive shelf, Aqueduct walkway and Treatment drain. The drain study supplies a small test spill. No campaign or save is involved.
@@ -58,6 +61,8 @@ Use the capture command above with one of these final arguments in place of `fin
 ### Glasshouse visual study
 
 The Seedling Walk is a public nursery. Follow the green runner between the irrigation channels to the fanlight and plum Amarant standards. A pair of satchels and a pressed flower on a worksheet tie the labels on the pots to a school visit. The opposite bench holds a watering can and a trowel. Both Glasshouse wings share this dressing.
+
+The [Blender source](../../art/blender/glasshouse.py) repeats the vault fanlight in the case panels and the six petals of the standard in the flowers. Each case body and each of four foliage variants uses a single shared mesh with baked vertex colours. The moving plants use the existing soil pivots. The case reuses the porcelain maps. Rebuild with `scripts/build-art.sh glasshouse`.
 
 The low beds remain in view when the tall planting and vault cut away. Overhead ribs cast shadows through the cutaway without blocking the camera. A darker porcelain finish marks the damp paving beside permanent channels. The cases have brushed brass edging and a reflective film over opaque coloured panes that mark the sight boundary. The film and trim disappear with the case. Drippers and foliage freeze outside current sight and disappear with their planter.
 
@@ -270,6 +275,25 @@ cargo run --example calyx_landmarks_check -- /tmp/post 1440 810 offices
 cargo run --example calyx_landmarks_check -- /tmp/custody 1440 810 vault
 ```
 
+### Panorama visual study
+
+The [three paintings](../../art/concepts/panorama/README.md) show the sound stage, the paper face and the transmission deck. Both wings keep their original [inspection text](../../crates/game/src/city/fittings/traces.rs).
+
+| Area | Front | Service | From the lift |
+| --- | --- | --- | --- |
+| Broadcast studio | Sound stage, F64–66 | Editing suite, F67–68 | A white waveform crosses turquoise enamel on maple. The television camera turns on its pedestal. A smiling paper face covers the viewfinder. |
+| Transmission deck | Instrument bay, F115–117 | Relay corridor, F118–120 | Cyan signals cross a blue steel floor. The two outer meters have patch leads. Only the needle above the empty socket moves. |
+
+The [theatre boxes and dishes](../../crates/game/src/city/fittings/panorama/galleries.rs) stand outside the playable floor. The near side cuts away down to the plinths and copper pipes. The [two desks](../../crates/game/src/city/fittings/panorama.rs) stop moving in fog memory. The amber light goes out with the rack.
+
+Run the [entrance tour](../../crates/game/examples/calyx_landmarks_check.rs) with the HUD and normal fog. Frames 0000 and 0010 start the two studio views. Frames 0020 and 0030 start the deck views. The [detail studies](../../crates/game/examples/calyx_landmarks_check/works.rs) finish with the desk intact and broken on a display copy. Append `-line` to either detail mode for an 11-second tracking shot at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/panorama 1440 810 panorama-live
+cargo run --example calyx_landmarks_check -- /tmp/studio 1440 810 studio
+cargo run --example calyx_landmarks_check -- /tmp/transmission 1440 810 transmission
+```
+
 ### Caisson depths visual study
 
 The [assembly halls and excavation](../../art/concepts/caisson-depths/README.md) flank the [maintenance tunnels](#caisson-visual-study) in the Foundation Cut. The [entrance desks](../../crates/game/src/city/fittings/depths.rs) each occupy one cell. Fog memory stops the die and delivery tag. Both leave with their parent when the desk breaks.
@@ -287,6 +311,25 @@ The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) captures de
 cargo run --example calyx_landmarks_check -- /tmp/depths 1440 810 depths-live
 cargo run --example calyx_landmarks_check -- /tmp/halls 1440 810 halls
 cargo run --example calyx_landmarks_check -- /tmp/excavation 1440 810 excavation
+```
+
+### House Amarant visual study
+
+The [three paintings](../../art/concepts/amarant/README.md) follow the same plant through House Amarant. The [two desks](../../crates/game/src/city/fittings/amarant.rs) keep their original inspection lines. The carousel and the shoot stop in fog memory and leave with their desks. Breaking the microscope bench also removes its light.
+
+| Area | Front | Service | From the lift |
+| --- | --- | --- | --- |
+| Research laboratory | East ward, F42–44 | Isolation wing, F45–46 | Paired slides cross a plum strip on lilac paving. A microscope bends over six slides beside two loose copies. |
+| Cultivation terraces | Seedling walk, F21–23 | Packing bay, F21–22 | Pairs of leaves mark the terracotta aisle. A shoot rises through the seed packets. The crop beds sit beside the original channels. |
+
+The [outer galleries](../../crates/game/src/city/fittings/amarant/galleries.rs) cut away on the near side, including the cabinet fronts and picking baskets. The laboratory’s solid-backed cases still show where sight stops. The Glasshouse keeps its own [nursery](#glasshouse-visual-study).
+
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) shows deployment, a reverse angle and Page Up with fog and the HUD. The laboratory starts at frames 0000 and 0010, the terraces at 0020 and 0030. The [detail views](../../crates/game/examples/calyx_landmarks_check/works.rs) finish with the front desk intact and broken on a display copy of the grid. Append `-line` to either detail mode for an 11-second film at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/amarant 1440 810 amarant-live
+cargo run --example calyx_landmarks_check -- /tmp/laboratory 1440 810 laboratory
+cargo run --example calyx_landmarks_check -- /tmp/terraces 1440 810 terraces
 ```
 
 ## Pools and channels
@@ -344,6 +387,10 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | BondPress | 0.9650 | 0.5350 | Chips |
 | Typewriter | 0.9890 | 0.5350 | Timber |
 | CustodyBox | 0.9965 | 0.5350 | Metal |
+| SlideBench | 0.9906 | 0.4900 | Glass |
+| SeedTray | 0.9627 | 0.5350 | Timber |
+| CropBed | 0.7680 | 0.5350 | Chips |
+| Herbarium | 1.3780 | 1.3600 | Glass |
 | WeddingPress | 0.9610 | 0.4640 | Metal |
 | FreightCrate | 0.9500 | 0.7170 | Timber |
 | ShiftMeter | 0.9540 | 0.5380 | Chips |
@@ -353,6 +400,8 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Dial | 0.7310 | 0.6685 | Chips |
 | Orrery | 0.9995 | 0.6685 | Chips |
 | Bonds | 0.8675 | 0.5925 | Chips |
+| MaskedCamera | 0.9880 | 0.4700 | Chips |
+| SignalRack | 0.9390 | 0.4700 | Metal |
 | StudioCamera | 0.9985 | 0.5925 | Chips |
 | Relay | 1.0115 | 0.5925 | Metal |
 | Candles | 1.0115 | 0.5925 | Timber |

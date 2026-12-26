@@ -48,6 +48,6 @@ The Flock dissection study (U11) and the Flight harness (H10) are [designed](../
 - Many light shots beat one heavy shot, so the pistol and the shotgun gain a use that a marksman rifle does not have.
 - Oil, gas tanks and steam pipes near a flock are worth more than aim. A fire of the squad's own also keeps the birds off.
 - In [scripted campaigns](../design/playtests/campaign-results.md#a-murmuration-in-one-case-out-of-four) defeats went from 7.8% to 9.2%, which chance can explain.
-- Campaign saves from version 76 and recordings from version 61 say whether a mission had one. Older ones never do.
+- Campaign saves from version 79 and recordings from version 63 say whether a mission had one. Older ones never do.
 - `cargo run -- --section murmuration` starts a standalone study with a wall between the squad and two flocks, and a gas tank to hand.
 - [scripts/model_murmuration.py](../../scripts/model_murmuration.py) builds the five birds, from the [painting](../../art/concepts/murmurations-v1-agy.jpg).

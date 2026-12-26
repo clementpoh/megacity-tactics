@@ -288,6 +288,9 @@ impl Pending {
                         },
                     ))
                 }
+                Event::StruckStandIn { at, .. } => {
+                    destination = Some((at, ShotEnd::Miss(UnitKind::Standard)))
+                }
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
@@ -311,6 +314,9 @@ impl Pending {
                 | Event::Chalked { .. }
                 | Event::Stunned { .. }
                 | Event::TurnedKey { .. }
+                | Event::Sealed { .. }
+                | Event::Projected { .. }
+                | Event::PlayedLitany { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
@@ -436,7 +442,20 @@ impl Pending {
             | Command::SidearmShot { unit, target }
             | Command::Shoot { unit, target }
             | Command::LegacyShoot { unit, target } => {
-                if let (Some(actor), Some(victim)) = (before.actor(unit), before.actor(target)) {
+                let victim = before.actor(target);
+                if let (Some(actor), None, Some((to, end))) =
+                    (before.actor(unit), victim, destination)
+                {
+                    // A stand-in is nobody, so only the event says where it is.
+                    shot = Some(ShotCue {
+                        sidearm: false,
+                        wait_for: None,
+                        from: actor.pos(),
+                        to,
+                        end,
+                    });
+                }
+                if let (Some(actor), Some(victim)) = (before.actor(unit), victim) {
                     let position =
                         reaction.map_or(before.contact.unwrap_or(victim.pos()), |(_, _, at)| at);
                     if events.iter().any(|e| matches!(e, Event::Hit { .. })) {

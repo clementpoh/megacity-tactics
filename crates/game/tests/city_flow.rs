@@ -375,7 +375,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 61);
+    assert_eq!(header["version"], 63);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -789,7 +789,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 61);
+    assert_eq!(old["version"], 63);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -2279,7 +2279,7 @@ fn check_staffed_lineup(version: u8) {
         ("breach", 62),
         ("borer", 70),
         ("husk", 73),
-        ("murmuration", 76),
+        ("murmuration", 79),
     ] {
         if version < since {
             attempt.as_object_mut().unwrap().remove(field);
@@ -3642,13 +3642,13 @@ fn a_v72_dispatch_meets_no_husk() {
 }
 
 #[test]
-fn a_v75_dispatch_meets_no_murmuration() {
+fn a_v78_dispatch_meets_no_murmuration() {
     use sim::battle::UnitKind::Murmuration;
     fn picked(plan: &mut sim::city::MissionPlan) -> &mut bool {
         &mut plan.murmuration
     }
     let first = sim::city::MURMURATION_DAY;
-    old_dispatch_meets_none(75, "murmuration", first, picked, |k| k == Murmuration);
+    old_dispatch_meets_none(78, "murmuration", first, picked, |k| k == Murmuration);
 }
 
 /// A mission with the creature that `picked` names, reopened from a journal of `version`,

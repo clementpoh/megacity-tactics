@@ -174,6 +174,10 @@ sheet! {
         CrowdStunner,
         MainsKey,
         KeystoneCharge,
+        MasterSeal,
+        DaylightLamp,
+        StandInProjector,
+        Litany,
         EmptyBackpack,
         MedicalPack,
         Jammer,
@@ -227,6 +231,10 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::CrowdStunner) => Self::CrowdStunner,
             Item::Belt(_, Belt::MainsKey) => Self::MainsKey,
             Item::Belt(_, Belt::KeystoneCharge) => Self::KeystoneCharge,
+            Item::Belt(_, Belt::MasterSeal) => Self::MasterSeal,
+            Item::Belt(_, Belt::DaylightLamp) => Self::DaylightLamp,
+            Item::Belt(_, Belt::StandInProjector) => Self::StandInProjector,
+            Item::Belt(_, Belt::Litany) => Self::Litany,
             Item::Backpack(Backpack::None) => Self::EmptyBackpack,
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
@@ -260,15 +268,11 @@ impl Figure {
 
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
-        let row = match main {
-            // Only the carbine is painted. The cell carbine has the same body.
-            MainWeapon::Carbine
-            | MainWeapon::CellCarbine
-            | MainWeapon::Shotgun
-            | MainWeapon::HeavyGun => 0,
-            MainWeapon::MarksmanRifle => 1,
-        };
-        grid_cell(row * columns + armour as usize, columns, Self::SIZE)
+        grid_cell(
+            main as usize * columns + armour as usize,
+            columns,
+            Self::SIZE,
+        )
     }
 }
 
@@ -444,6 +448,10 @@ pub(crate) fn belt_name(item: Belt) -> &'static str {
         Belt::CrowdStunner => "Crowd stunner",
         Belt::MainsKey => "Mains key",
         Belt::KeystoneCharge => "Keystone charge",
+        Belt::MasterSeal => "Master seal",
+        Belt::DaylightLamp => "Daylight lamp",
+        Belt::StandInProjector => "Stand-in projector",
+        Belt::Litany => "Litany",
     }
 }
 
@@ -716,12 +724,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 2352),
+                UVec2::new(1040, 2548),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 624),
+                UVec2::new(272, 676),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));
@@ -732,7 +740,7 @@ mod tests {
         });
         check_cells(
             include_bytes!("../assets/ui/figure.png"),
-            UVec2::new(1484, 776),
+            UVec2::new(1484, 1940),
             &figures.collect::<Vec<_>>(),
         );
         let heads = Helmet::ALL

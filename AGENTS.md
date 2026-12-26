@@ -16,12 +16,12 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | --- | --- |
 | `docs/design/` | The design, one file per topic, indexed by `README.md`. Single source of truth for game design. `implemented.md` is the rules ledger: every ADR rule with its status (Built, Partly, Not built) and the test that covers it, checked by `scripts/check_implemented.py`. `playtests/campaign-balance.md` explains the scripted trials and `playtests/campaign-results.md` records the runs. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision, indexed by `docs/decisions/README.md`. |
-| `crates/sim/` | The `sim` crate: every game rule, with no Bevy or other production dependency. `crates/sim/clippy.toml` holds its determinism bans (wall-clock time, std hash collections). |
+| `crates/game/src/models/`, `destruction/`, `mechanisms.rs`, `lighting.rs`, `atmosphere.rs`, `ambience.rs`, `water.rs`, `hazards.rs` | Visuals and sound: shared models (sources in `art/sculta/` and `art/blender/`), animation, debris and wear, moving fixtures, daylight, weather and room tone. Presentation only. |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). The `*/encoding.rs` modules hold the fixed field order: preserve it for existing journals. |
 | `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `collapse.rs` what holds a raised floor up and what each part can take (ADR 0055), `spills.rs` oil, gas leaks and sprinklers, `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
 | `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/collapse.rs` who and what falls with a floor (ADR 0055), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/formation.rs` where the squad starts (ADR 0037), `battle/kneeling.rs` kneeling (ADR 0052), `battle/capture.rs` knocking out and restraining enemies and civilians (ADR 0027), `battle/collector.rs` a Tallyman walking off with a civilian (ADR 0053), `battle/wrecker.rs` a Sumper breaking the water mains and who pays (ADR 0053), `battle/goods.rs` the Ferrymen's crate (ADR 0053), `battle/sapper.rs` the Old Garrison's breaching charge (ADR 0053), `battle/borer.rs` a Borer digging, and its hide (ADR 0059), `battle/husk.rs` a Husk and the shell that gets up when it is killed (ADR 0060), `battle/flock.rs` a Murmuration, which flies and loses a bird to each hit (ADR 0061), `battle/streetcraft.rs` the orders and deeds of the third set of knacks (ADR 0037), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
-| `crates/sim/src/equipment.rs`, `battle/gear.rs` | The equipment slots, what each item is and its journal key (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. `battle/belt.rs` is throwing canisters and placing charges. `battle/pack.rs` is the medical pack and the jammer. `battle/gadgets.rs` is what the factions sell: canisters, the decoy, loudhailer, spare cell, tonic and gag order (ADR 0058). `battle/drone.rs` is the spotter drone, `battle/chalk.rs` the warding chalk and `battle/secrets.rs` what allies lend (ADR 0057). `battle/helmet.rs` is what each helmet does to sight and hearing (ADR 0024): ask it what one agent sees. `battle/salvage.rs` is gear on the floor, and what comes home or is lost. |
+| `crates/sim/src/equipment.rs`, `battle/gear.rs` | The equipment slots, what each item is and its journal key (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. `battle/belt.rs` is throwing canisters and placing charges. `battle/pack.rs` is the medical pack and the jammer. `battle/gadgets.rs` is what the factions sell: canisters, the decoy, loudhailer, spare cell, tonic and gag order (ADR 0058). `battle/drone.rs` is the spotter drone, `battle/chalk.rs` the warding chalk `battle/secrets.rs` what allies lend and `battle/lasting.rs` the ones that go on working for a while (ADR 0057). `battle/helmet.rs` is what each helmet does to sight and hearing (ADR 0024): ask it what one agent sees. `battle/salvage.rs` is gear on the floor, and what comes home or is lost. |
 | `crates/sim/src/wares.rs` | One row for each item: its maker, first stock, price, who may buy it and the project behind it. A new item starts here, and `tests/wares.rs` pins the table. |
 | `crates/sim/src/makers.rs` | The makers, the prices and what the Ferrymen sell (ADR 0022, 0053). `Campaign::buy` in `city/web.rs` is the order. |
 | `crates/sim/src/issue.rs`, `battle/patrol.rs` | What a patrol was sent out with (ADR 0022): the grade by campaign day, the kit by employer, and who has already turned (ADR 0021). |
@@ -66,7 +66,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/game/src/saves.rs` | The versioned campaign journal (new slots in `saves/`), replayed through the same command boundaries as live play. |
 | `crates/game/src/playtest.rs` | Tactical recordings in `playtests/`, the standalone `--section` cases and `--replay`. |
 | `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. `settings.rs` keeps enemy turn speed and camera following in `saves/settings.json`. |
-| `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
+| `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `build-art.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 
@@ -138,6 +138,12 @@ cargo fmt
 scripts/check.sh          # all gates: fmt, clippy, tests
 scripts/check.sh --quick  # documentation, ledger, formatting, sim dependency boundary, sim tests
 ```
+
+## Location art
+
+Follow the [location review](docs/design/art-direction.md#reviewing-a-location). Start at deployment with fog and the HUD. Save a baseline before changing the art. Use `scripts/review-art.sh glasshouse` or `scripts/review-art.sh market` for matched shots, movement, damage and window timings. Use `scripts/review-art.sh atlas` for both entrances to every area type, `atlas --key Archives-service` for one wing and `city` for the strategic map. See the [inspection tools](docs/design/fittings.md#inspection-tools) for the individual studies.
+
+Design for ordinary laptops. Reuse meshes and materials, bake small detail and keep the grid in charge of visibility and destruction. Check frame times and peak memory alongside legibility. Record the machine tested, repeat noisy results and flag when a slower integrated GPU is still untested.
 
 ## Working across threads
 

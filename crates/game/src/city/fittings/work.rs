@@ -114,7 +114,7 @@ pub(super) fn prop(site: Location, p: GridPos, grid: &TileGrid) -> Option<Piece>
         Aqueduct => pair(Fern, Dial),
         Glasshouse => pair(Fern, Planter),
         Laboratory => pair(LaboratoryBench, Dispensary),
-        Beds => pair(Planter, Pallet),
+        Beds => pair(CropBed, Pallet),
         Security => pair(Files, Console),
         Detention => pair(Cot, Tea),
         Studio => pair(StudioCamera, Console),

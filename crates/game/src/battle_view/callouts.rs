@@ -3,7 +3,7 @@
 //! log holds the exact figures.
 use super::{feedback::Before, hud::HudAssets, *};
 use sim::equipment::Belt;
-use sim::grid::Flow;
+use sim::grid::{Flow, Latch};
 use sim::{
     battle::raid::Custody,
     events::Event,
@@ -107,6 +107,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             Belt::FlashCanister => (Over::Cell(at), "Flash", Tone::Hazard, Note),
             Belt::GasCanister => (Over::Cell(at), "Gas", Tone::Hazard, Note),
             Belt::WaterCanister => (Over::Cell(at), "Water", Tone::Plain, Note),
+            Belt::DaylightLamp => (Over::Cell(at), "Daylight", Tone::Help, Note),
             _ => (Over::Cell(at), "Decoy", Tone::Plain, Note),
         },
         Event::Dazzled { unit } => (Over::Unit(unit), "Dazzled", Tone::Harm, Note),
@@ -130,6 +131,13 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             Flow::Flood => (Over::Unit(unit), "Floods", Tone::Hazard, Note),
             Flow::Drain => (Over::Unit(unit), "Drains", Tone::Help, Note),
         },
+        Event::Sealed { at, latch, .. } => match latch {
+            Latch::Lock => (Over::Cell(at), "Locked", Tone::Help, Note),
+            Latch::Unlock => (Over::Cell(at), "Unlocked", Tone::Help, Note),
+        },
+        Event::Projected { at, .. } => (Over::Cell(at), "Stand-in", Tone::Help, Note),
+        Event::StruckStandIn { at, .. } => (Over::Cell(at), "Goes through", Tone::Help, Note),
+        Event::PlayedLitany { unit } => (Over::Unit(unit), "Litany", Tone::Help, Note),
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
         Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),
         Event::Watching { unit } => (Over::Unit(unit), "On guard", Tone::Plain, Note),

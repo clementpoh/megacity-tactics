@@ -64,6 +64,7 @@ impl TileGrid {
             (2, &t.switches),
             (3, &t.outages),
             (6, &t.tripped),
+            (8, &t.sealed),
         ] {
             for &p in cells {
                 h.write_u64(tag);

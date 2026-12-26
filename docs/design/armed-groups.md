@@ -237,5 +237,5 @@ Light on purpose. The numbers and details are Claude's picks.
 - Whether Ferrymen who can be ignored are a welcome rest or a wasted mission. If they are too easy, put the crate nearer the objective, or have them react from further away.
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
 - Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.
-- Whether the paintings agreed on 2026-12-25 change the clothes. The [line-up](../../art/concepts/armed-groups/README.md#line-up-v1) is painted; its greyscale and overhead checks are not done.
+- Whether the paintings agreed on 2026-12-25 change the clothes. The [line-up](../../art/concepts/armed-groups/README.md#line-up-v1) is painted. Its [greyscale and overhead checks](../../art/concepts/armed-groups/README.md#greyscale-and-overhead-checks) made the Tallymen's hat band and the silver on Quiet Hours larger.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.

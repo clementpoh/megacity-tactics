@@ -79,6 +79,7 @@ fn reel(
 
 #[allow(clippy::too_many_arguments)]
 fn frame(
+    film: Option<Res<BreakFilm>>,
     mut tick: Local<usize>,
     mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
     mut grid: ResMut<MapGrid>,
@@ -99,8 +100,13 @@ fn frame(
         _ => (v(15.7, 2.6, 7.9), v(18.5, 0.65, 10.5)),
     };
     *camera.0 = Transform::from_translation(eye).looking_at(aim, Vec3::Y);
+    if film.is_some() && (85..145).contains(&n) {
+        capture(&mut commands, camera.1, &out, n - 85);
+    }
     match n {
-        44 | 64 | 84 | 104 | 134 => capture(&mut commands, camera.1, &out, (n - 44) / 20),
+        44 | 64 | 84 | 104 | 134 if film.is_none() => {
+            capture(&mut commands, camera.1, &out, (n - 44) / 20)
+        }
         45 => view.0 = view.0.automatic(),
         65 => view.0 = view.0.at(0),
         105 => {
@@ -114,7 +120,7 @@ fn frame(
             let hp = grid.0.get(cell).unwrap().hp;
             grid.0.damage(cell, hp);
         }
-        135.. if pending.is_empty() => {
+        145.. if pending.is_empty() => {
             exit.write(AppExit::Success);
         }
         _ => {}

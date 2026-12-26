@@ -29,13 +29,15 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 61;
+const VERSION: u8 = 63;
 /// The first version that can field a Murmuration (ADR 0061).
-const MURMURATION: u8 = 61;
+const MURMURATION: u8 = 63;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 60;
 /// The first version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 59;
+/// First version with the seal, the lamp, the stand-in projector and the litany.
+const MORE_SECRETS: u8 = 61;
 /// The first version that can field a Husk (ADR 0060).
 const HUSK: u8 = 58;
 /// Personal press contact, Veteran slots and AP training.
@@ -123,8 +125,7 @@ pub enum Study {
 }
 
 impl Study {
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 11] = [
+    pub const ALL: [Self; 11] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
@@ -749,7 +750,7 @@ struct Header {
     /// The same for a Husk (ADR 0060). Since v57.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     husk: bool,
-    /// The same for a Murmuration (ADR 0061). Since v61.
+    /// The same for a Murmuration (ADR 0061). Since v63.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     murmuration: bool,
     /// What allies arranged (ADR 0057), by name. Since v53.
@@ -1257,6 +1258,22 @@ enum CommandDef {
         at: GridPos,
         #[serde(with = "StoreyDef")]
         storey: sim::grid::Storey,
+    },
+    Seal {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    Project {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    PlayLitany {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
     },
 }
 
@@ -2027,6 +2044,10 @@ fn read_recording(
                         if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range())
                             || version < FRIENDS_RANGE && items.iter().any(|i| i.is_for_friends())
                             || version < SECRETS && items.iter().any(|i| i.is_secret())
+                            || version < MORE_SECRETS
+                                && items
+                                    .iter()
+                                    .any(|&i| i.is_secret() && !crate::saves::is_first_secret(i))
                         {
                             return Err(invalid());
                         }
@@ -3185,6 +3206,15 @@ mod targeting_recordings {
                 at: sim::prototype_map::WATER_MAIN_AT,
                 storey: sim::grid::Storey::Below,
             },
+            Command::Seal {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Project {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::PlayLitany { unit },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),

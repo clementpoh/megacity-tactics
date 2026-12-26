@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 78;
+const VARIANTS: usize = 82;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -108,8 +108,12 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::WalksOn { .. } => (73, "WalksOn"),
         Event::Stunned { .. } => (74, "Stunned"),
         Event::TurnedKey { .. } => (75, "TurnedKey"),
-        Event::Swooped { .. } => (76, "Swooped"),
-        Event::Scattered { .. } => (77, "Scattered"),
+        Event::Sealed { .. } => (76, "Sealed"),
+        Event::Projected { .. } => (77, "Projected"),
+        Event::StruckStandIn { .. } => (78, "StruckStandIn"),
+        Event::PlayedLitany { .. } => (79, "PlayedLitany"),
+        Event::Swooped { .. } => (80, "Swooped"),
+        Event::Scattered { .. } => (81, "Scattered"),
     }
 }
 
@@ -316,6 +320,21 @@ fn samples() -> Vec<Event> {
             at: at(1, 0),
             down: true,
         },
+        Event::Sealed {
+            unit: s,
+            at: at(1, 0),
+            latch: sim::grid::Latch::Lock,
+        },
+        Event::Projected {
+            unit: s,
+            at: at(1, 0),
+        },
+        Event::StruckStandIn {
+            attacker: e,
+            owner: s,
+            at: at(1, 0),
+        },
+        Event::PlayedLitany { unit: s },
         Event::Chalked {
             unit: s,
             at: at(1, 0),

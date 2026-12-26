@@ -147,7 +147,7 @@ pub(crate) fn sees_within(grid: &TileGrid, from: GridPos, to: GridPos, radius: u
 }
 
 /// Every cell the squad can see: the union of what each living squad unit and each drone sees,
-/// and where a thermal visor shows somebody in steam, less what is `overlooked`.
+/// what a daylight lamp shows, and where a thermal visor shows somebody in steam, less what is `overlooked`.
 pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     let mut seen = BTreeSet::new();
     for unit in battle
@@ -165,6 +165,7 @@ pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     for (_, at) in battle.drones() {
         seen.extend(grid.iter().map(|(p, _)| p).filter(|&p| sees(grid, at, p)));
     }
+    seen.extend(grid.iter().map(|(p, _)| p).filter(|&p| battle.lit(p)));
     for cell in overlooked(grid, battle) {
         seen.remove(&cell);
     }
@@ -189,7 +190,7 @@ pub fn overlooked(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
             let cell = silt.pos();
             agents.iter().any(|a| a.sees_cell(grid, cell))
                 && !agents.iter().any(|a| a.sees_unit(grid, silt))
-                && !battle.drones().any(|(_, at)| sees(grid, at, cell))
+                && !battle.sees_remotely(grid, cell)
         })
         .map(Unit::pos)
         .collect()
