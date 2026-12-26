@@ -31,6 +31,7 @@ pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod dropped;
 mod goods;
+pub(super) mod orders;
 mod targeting;
 mod terrain;
 use crate::combat_log::{CombatLog, part_name, utility_name};
@@ -349,6 +350,11 @@ impl BattleSim {
         } else {
             state.without_lighter_blows()
         };
+        let state = if start.deliberate_area {
+            state
+        } else {
+            state.without_deliberate_area()
+        };
         self.begin(
             plan,
             if start.extraction {
@@ -459,6 +465,7 @@ impl BattleSim {
         let c = SimCommand::Battle(command);
         self.refusal = match apply_with_events(&mut self.state, &c) {
             Ok(mut events) => {
+                let raw = events.clone();
                 if let Some(visible) = &visible {
                     let moved = events.iter().find_map(|e| match e {
                         sim::events::Event::Reaction { target, at, .. } if visible.contains(at) => {
@@ -510,12 +517,27 @@ impl BattleSim {
                 }
                 before.log_casualties(&self.state, &mut self.combat_log);
                 if let Some(visible) = &visible {
+                    if let Some(line) = orders::heard_line(&before, visible, &raw) {
+                        self.combat_log.push(line);
+                    }
+                    for line in orders::aftermath_lines(&before, &self.state, visible) {
+                        self.combat_log.push(line);
+                    }
                     let new = callouts::collect(&before, &self.state, &events, visible);
                     self.pending.callouts.extend(new);
                     if let Some(enemy) = enemy {
-                        let at =
-                            follow::watched(&before, &self.state, enemy, command, &events, visible);
-                        self.pending.action = at.or(self.pending.action);
+                        let ends = follow::watched_ends(
+                            &before,
+                            &self.state,
+                            enemy,
+                            command,
+                            &events,
+                            visible,
+                        );
+                        if let Some((first, second)) = ends {
+                            self.pending.action = Some(first).or(self.pending.action);
+                            self.pending.follow_next = second.or(self.pending.follow_next);
+                        }
                     }
                 }
                 self.pending.process(before, command, &events);
@@ -1445,6 +1467,8 @@ pub struct ShotHover {
     landing: Option<GridPos>,
     overlay: targeting::Overlay,
     revision: Option<(u64, u64)>,
+    /// Standing with the owner of the hovered part, when a campaign is running.
+    standing: Option<i32>,
 }
 
 fn shot_hint(preview: sim::ranged::ShotPreview, grid: &TileGrid, names: &FactionNames) -> String {
@@ -1817,6 +1841,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<crate::cutaway::Cutaway>()
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
+            .init_resource::<orders::Armed>()
             .init_resource::<crate::knack_icons::KnackIcons>()
             .init_resource::<crate::symbols::Symbols>()
             .init_resource::<crate::portraits::Portraits>()
@@ -3638,6 +3663,33 @@ fn spare_crowd(
     true
 }
 
+fn hud_detail(sim: &BattleSim, hovered: Option<hud::Action>) -> Option<String> {
+    let report = mission_report(sim.state(), sim.context());
+    match hovered? {
+        hud::Action::Scrutiny => {
+            let next = sim::scrutiny::Band::next(report.scrutiny).map_or_else(
+                || "high band".to_owned(),
+                |(band, more)| format!("{more} more to {band:?}"),
+            );
+            Some(format!(
+                "Scrutiny {} · {:?} · low to {} · medium to {} · {next}",
+                report.scrutiny,
+                report.scrutiny_band,
+                sim::scrutiny::LOW_MAX,
+                sim::scrutiny::MEDIUM_MAX
+            ))
+        }
+        hud::Action::Press => {
+            let (_, _, _, press) = civic_status(sim.state(), sim.context());
+            Some(format!(
+                "{press} · press arrives at scrutiny {}",
+                sim::scrutiny::PRESS_ARRIVES
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -3656,11 +3708,16 @@ fn mouse_click(
         Res<FogMemory>,
         Res<crate::cutaway::Cutaway>,
     ),
-    (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
-    (mut aim, mut cache, mut asked): (
+    (playback, names, city): (
+        Res<CombatPlayback>,
+        Res<FactionNames>,
+        Option<Res<crate::city::CityLayer>>,
+    ),
+    (mut aim, mut cache, mut asked, mut armed): (
         ResMut<ShotHover>,
         Local<targeting::WalkCache>,
         Local<Option<Asked>>,
+        ResMut<orders::Armed>,
     ),
     mut sim: ResMut<BattleSim>,
 ) {
@@ -3668,6 +3725,9 @@ fn mouse_click(
         mode: input.mode,
         ..default()
     };
+    if let Some(line) = hud_detail(&sim, input.hovered) {
+        aim.text = Some(line);
+    }
     if input.pressed == Some(hud::Action::Target)
         && !sim.shot_in_progress(Some(&playback))
         && !sim.waiting_for_impact(Some(&playback))
@@ -3865,6 +3925,116 @@ fn mouse_click(
         }
         return;
     };
+    if let Some(owner) = sim.state().grid().get(cell).and_then(|part| part.owner)
+        && let Some(city) = city.as_ref()
+    {
+        aim.standing = Some(city.campaign.standing(owner));
+    }
+    if buttons.just_pressed(CONTEXT) && armed.0.is_some() {
+        armed.0 = None;
+        aim.text = Some("Belt item put away".into());
+        return;
+    }
+    if let Some(item) = armed.0
+        && let Some(battle) = sim.battle()
+        && let Some(unit) = squad_active(&sim)
+        && let Some(order) = orders::belt_order(battle, grid, unit, item, cell)
+    {
+        aim.text = Some(format!(
+            "{} · click the target",
+            crate::symbols::belt_name(item)
+        ));
+        if let Command::Toss { at, item, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::toss(&mut aim.overlay, &sim, &memory, unit, at, item, &mut text);
+            aim.text = Some(text);
+        } else if let Command::Throw { at, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::steam(&mut aim.overlay, &sim, &memory, at, &mut text);
+            aim.text = Some(text);
+        } else if let Command::PlaceCharge { at, .. } | Command::PlaceShaped { at, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            let shaped = matches!(order, Command::PlaceShaped { .. });
+            targeting::charge(&mut aim.overlay, &sim, &memory, at, shaped, &mut text);
+            aim.text = Some(text);
+        } else if let Command::Stun { .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::stun(&mut aim.overlay, &sim, &memory, bearer, &mut text);
+                aim.text = Some(text);
+            }
+        } else if let Command::TurnKey { flow, .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::turn_key(
+                    &mut aim.overlay,
+                    &sim,
+                    &memory,
+                    bearer.pos(),
+                    flow,
+                    &mut text,
+                );
+                aim.text = Some(text);
+            }
+        } else if let Command::PlaceKeystone { at, storey, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::keystone(&mut aim.overlay, &sim, &memory, at, storey, &mut text);
+            aim.text = Some(text);
+        }
+        let click = buttons.just_pressed(SELECT);
+        if battle.check(grid, order).is_ok()
+            && !spare_crowd(&mut asked, &mut aim, &sim, &memory, order, click)
+            && click
+        {
+            sim.send(order);
+            armed.0 = None;
+        } else if let Err(error) = battle.check(grid, order) {
+            aim.text = Some(explain(StepError::Battle(error)).to_owned());
+        }
+        return;
+    }
+    if let Some(item) = armed.0
+        && let Some(battle) = sim.battle()
+        && let Some(unit) = squad_active(&sim)
+        && let Some(line) = orders::belt_choice(battle, grid, unit, item, cell)
+    {
+        aim.text = Some(line.into());
+        return;
+    }
+    if force_shot
+        && let Some(battle) = sim.battle()
+        && let Some(order) = crate::battle_input::force_command(grid, battle, cell)
+    {
+        let click = buttons.just_pressed(SELECT);
+        aim.prompts.clear();
+        aim.text = Some(match order {
+            Command::SubdueCivilian { .. } => {
+                "Civilian: deliberate harm, +2 scrutiny · choose again to go ahead".into()
+            }
+            _ => "Kills (deliberate)".into(),
+        });
+        if let Err(error) = battle.check(grid, order) {
+            aim.text = Some(explain(StepError::Battle(error)).to_owned());
+            return;
+        }
+        if matches!(order, Command::SubdueCivilian { .. }) {
+            let now = (order, (sim.generation(), sim.version()));
+            let waiting = *asked == Some(now);
+            if click && waiting {
+                *asked = None;
+                sim.send(order);
+            } else if click {
+                *asked = Some(now);
+            } else if !waiting {
+                *asked = None;
+            }
+            return;
+        }
+        if click {
+            sim.send(order);
+        }
+        return;
+    }
     // Selecting a visible enemy is always a preview, even at melee range.
     if buttons.just_pressed(SELECT)
         && memory.visible.contains(&cell)
@@ -4049,11 +4219,36 @@ fn mouse_click(
     }
     if !force_shot && buttons.just_pressed(SELECT) {
         click_cell(&mut sim, cell);
-    } else if !force_shot && (aim.text.is_none() || alt) {
+        return;
+    }
+    if !force_shot && (aim.text.is_none() || alt) {
         cache.preview(&mut aim, &sim, &memory, cell, alt);
     }
-    if !force_shot && !alt && !buttons.just_pressed(SELECT) {
+    if !force_shot && !alt {
         inspection::describe(&sim, &memory, &names, cell, &mut aim);
+        if let Some(battle) = sim.battle()
+            && let Some(agent) = squad_active(&sim).and_then(|id| battle.unit(id))
+        {
+            if let Some(line) = orders::pickup_line(battle, agent.pos(), cell) {
+                let hint = aim.text.get_or_insert_default();
+                if !hint.is_empty() {
+                    hint.push('\n');
+                }
+                hint.push_str(&line);
+            }
+            if let Some(line) = orders::evacuate_line(&sim, cell)
+                && matches!(
+                    command_for_click(sim.state().grid(), battle, cell),
+                    Some(Command::Evacuate { .. })
+                )
+            {
+                let hint = aim.text.get_or_insert_default();
+                if !hint.is_empty() {
+                    hint.push('\n');
+                }
+                hint.push_str(&line);
+            }
+        }
     }
 }
 

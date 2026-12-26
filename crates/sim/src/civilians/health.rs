@@ -278,9 +278,21 @@ impl Crowd {
         }
     }
 
+    /// Mark a civilian the squad harmed on purpose, if they are still on the map.
+    pub(crate) fn mark_deliberate(&mut self, id: CivilianId) {
+        if self.get(id).is_some() {
+            self.deliberate.insert(id);
+        }
+    }
+
     /// People the squad harmed on purpose who are still alive, each counted once.
     pub fn harmed_on_purpose(&self) -> usize {
         self.deliberate.len()
+    }
+
+    /// Whether this person is one the squad harmed on purpose.
+    pub fn harmed_deliberately(&self, id: CivilianId) -> bool {
+        self.deliberate.contains(&id)
     }
 
     /// Surviving injuries, including evacuees and people who later turned.

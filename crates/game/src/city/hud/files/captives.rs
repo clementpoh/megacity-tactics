@@ -2,13 +2,31 @@
 use super::*;
 use crate::results::kind_name;
 use sim::{
+    battle::UnitKind,
     city::{
         CityError, Fate, HELD_EXPOSURE, HELD_SPREAD, Held, LiveFinding, QUESTION_DAYS, Research,
         STUDY_EXPOSURE, Source, Statement, StatementUse,
     },
     grid::FactionId,
     heat::DistrictId,
+    projects::Project,
 };
+
+/// Research that keeping this captive opens. A person opens none.
+fn keep_opens(held: Held) -> Option<String> {
+    if let Some(project) = Project::study_of(held.kind) {
+        return Some(format!(
+            "Keeping them opens {}.",
+            super::research::name(project)
+        ));
+    }
+    match LiveFinding::of(held.kind) {
+        Some(LiveFinding::Stoker) => Some("Keeping them opens the heat study.".into()),
+        Some(LiveFinding::Vatborn) => Some("Keeping them opens the maker's study.".into()),
+        Some(LiveFinding::Window | LiveFinding::Silt) | None => None,
+    }
+    .filter(|_| !matches!(held.kind, UnitKind::Standard))
+}
 
 impl Layout {
     pub(in crate::city::hud) fn captives(
@@ -84,6 +102,9 @@ impl Layout {
             (false, places) => format!("If kept: {places}. No other cost."),
         };
         p.spawn(self.label(keeping, 15., GREEN, true));
+        if let Some(opens) = keep_opens(held) {
+            p.spawn(self.label(opens, 15., GREEN, false));
+        }
         self.questions(p, c, names, held);
         rule(p);
         for fate in c.fates(held.id) {

@@ -191,6 +191,6 @@ The following wider consequences of civilian harm remain proposals.
 3. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
 4. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
 
-Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028, proposed). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
+Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation. Hidden civilians, chain reactions and cook-offs stay accidental.
 
-Shooting a civilian on purpose and a higher price for confirmed area harm remain proposals. Knocking a civilian out is built and counts as deliberate harm. Crowds that flee [add scrutiny](#scrutiny-and-the-press). The [confirmation itself](interface/tactical-ux.md#civilians-in-a-blast) is built.
+Shooting a civilian on purpose remains a proposal. Knocking a civilian out is built and counts as deliberate harm. Crowds that flee [add scrutiny](#scrutiny-and-the-press). The [confirmation itself](interface/tactical-ux.md#civilians-in-a-blast) is built.
