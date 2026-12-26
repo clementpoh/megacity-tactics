@@ -268,6 +268,7 @@ enum Growth {
     Talents,
     Reflexes,
     Veterans,
+    UncannyDeeds,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -342,7 +343,7 @@ impl Lineup {
         Some(Self {
             slots,
             pairs: [0; 15],
-            growth: Growth::Veterans,
+            growth: Growth::UncannyDeeds,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -438,6 +439,16 @@ impl Lineup {
     /// Personal press credit, Veteran slots and AP training arrived together.
     pub fn tracks_veterans(self) -> bool {
         self.growth >= Growth::Veterans
+    }
+
+    /// Additional ways to learn Cold Reader, Matador and Undertow.
+    pub fn tracks_uncanny_deeds(self) -> bool {
+        self.growth >= Growth::UncannyDeeds
+    }
+
+    pub fn pre_uncanny_deeds(mut self) -> Self {
+        self.growth = self.growth.min(Growth::Veterans);
+        self
     }
 
     pub fn pre_veterans(mut self) -> Option<Self> {

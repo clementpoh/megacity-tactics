@@ -77,9 +77,13 @@ impl Battle {
         if !self.lineup.is_some_and(|l| l.tracks_talents()) {
             return;
         }
+        let expanded = self.lineup.is_some_and(|l| l.tracks_uncanny_deeds());
         let mut sightings = Vec::new();
         for monster in self.units().filter(|u| u.down.is_none()) {
             let k = match monster.kind {
+                // A witnessed turn already counts. Only a first sighting
+                // without that credit can add the extra deed this case.
+                UnitKind::Window if expanded => Knack::ColdReader,
                 UnitKind::Silt => Knack::WaterReader,
                 UnitKind::Stoker(_) => Knack::HeatSense,
                 _ => continue,
@@ -171,7 +175,7 @@ impl Battle {
         &mut self,
         grid: &TileGrid,
         effects: &ActionEffects,
-        _command: Command,
+        command: Command,
     ) {
         // A landed punch, a forced move or a knockdown cancels the wind-up
         // without creating a dodge. A later wind-up may name someone else.
@@ -183,6 +187,25 @@ impl Battle {
         self.uncanny
             .ripples
             .retain(|(r, _)| r.saturating_add(1) >= self.round_number);
+        // Only a real crawl counts. A drain under a stationary Silt still
+        // belongs to its operator, and forced movement is not a crawl.
+        if self.lineup.is_some_and(|l| l.tracks_uncanny_deeds())
+            && let Command::Move { unit, to } = command
+            && !is_water(grid, to)
+            && let Some(silt) = self.unit(unit)
+            && silt.kind == UnitKind::Silt
+            && silt.down.is_none()
+            && silt.pos == to
+        {
+            let observers: Vec<_> = self
+                .observers()
+                .filter(|a| self.first_this_case(a.id, Knack::Undertow) && a.sees_unit(grid, silt))
+                .map(Unit::id)
+                .collect();
+            for id in observers {
+                self.practise(id, Knack::Undertow);
+            }
+        }
         for event in &effects.events {
             if let Event::Moved { unit, to } = *event
                 && is_water(grid, to)

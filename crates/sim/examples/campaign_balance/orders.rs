@@ -77,6 +77,8 @@ struct Memory {
     used_lift: [bool; 2],
     searches: BTreeMap<(GridPos, GridPos), u32>,
     occupied: BTreeSet<GridPos>,
+    revisit: Option<GridPos>,
+    surveyed: Vec<GridPos>,
     explored_height: u8,
     observed_round: u32,
     last: BTreeMap<sim::turn::UnitId, GridPos>,
@@ -102,6 +104,33 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         // writing off an entire floor on the strength of an old sighting.
         memory.occupied.retain(|p| p.z <= memory.explored_height);
         memory.observed_round = b.round_number();
+        // During the diagnostic extension, revisit distant parts of the entrance
+        // floor. Patrols can return to rooms we already searched.
+        if b.objective().task() == Task::Combat
+            && b.round_number() > MAX_ROUNDS
+            && memory.last.is_empty()
+            && memory.revisit.is_none()
+        {
+            memory.revisit = memory
+                .seen
+                .iter()
+                .copied()
+                .filter(|p| {
+                    p.z == 0
+                        && sim::path::is_standable(&memory.map, *p)
+                        && !memory.occupied.contains(p)
+                })
+                .max_by_key(|p| {
+                    memory
+                        .surveyed
+                        .iter()
+                        .map(|q| distance(*q, *p))
+                        .fold(distance(*p, actor.pos()), u32::min)
+                });
+            if let Some(p) = memory.revisit {
+                memory.surveyed.push(p);
+            }
+        }
     }
     memory.occupied.retain(|&p| !visible(p));
     memory.occupied.extend(
@@ -119,7 +148,13 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         .units()
         .filter(|u| u.side() == Side::Enemy && !u.is_shell() && visible(u.pos()))
     {
-        memory.last.insert(u.id(), u.pos());
+        // A captive still occupies its cell. Chasing that cell as a destination
+        // can make the squad turn back on every step of its search.
+        if u.down().is_none() {
+            memory.last.insert(u.id(), u.pos());
+        } else {
+            memory.last.remove(&u.id());
+        }
     }
     let unit = actor.id();
     let from = actor.pos();
@@ -268,7 +303,11 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
             if let Some(c) = shoot() {
                 return c;
             }
+            if !memory.last.is_empty() || memory.revisit.is_some_and(visible) {
+                memory.revisit = None;
+            }
             targets.extend(memory.last.values().copied());
+            targets.extend(memory.revisit);
         }
         Task::Investigation => targets.extend(b.objective().markers(b)),
         Task::Containment | Task::Infiltration if lead => targets.extend(b.objective().markers(b)),
@@ -634,6 +673,8 @@ pub(super) fn run_with_rounds(
         used_lift: [false; 2],
         searches: BTreeMap::new(),
         occupied: BTreeSet::new(),
+        revisit: None,
+        surveyed: Vec::new(),
         explored_height: 0,
         observed_round: 0,
         last: BTreeMap::new(),

@@ -132,6 +132,12 @@ The [pair abilities](../design/knacks.md#shared-knacks) belong to two service ID
 
 For the first playtest, Catfoot removes the cost of crossing doors and rubble since neither makes noise. Keep Bouncer and Follow-through separate. Bearer covers both types of rescue, Fireman’s Lift counts agents and Relay counts civilians. Cold Reader respects the autopsy prerequisite. Use an adjacent encounter for Bad Feeling and a witness site for Déjà Vu until exposure and Afterimages have rules. These substitutions, costs and milestones are provisional.
 
+## Discovering rarer deeds
+
+Show each deed and threshold on demand in the HQ catalogue, including at zero. In the 200 campaign trial, Cold Reader, Matador and Undertow were never earned. Keep three credits and the original deeds. Add a personal sighting of a turned Window for Cold Reader, a horror missing the agent in melee for Matador, and seeing a Silt crawl on dry land for Undertow. A sighting only counts as that Knack’s first credit of the case. This prevents repeated views or a witnessed transformation and the resulting sighting from paying twice. Keep the original effects, autopsy requirement and limits.
+
+Journal v75 and recording v60 distinguish these dispatches by their growth rules and state hash. Keep the original deeds for historical attempts across reload, resave and restart. A fresh deployment uses the expanded rules.
+
 ## Replay and scope
 
 Campaign journal v6 records whether each staffed attempt tracks proficiency. Replaying the decisions rebuilds the roster. Tactical recording v7 stores the starting Quick, Aimed and Guard values with each agent. The state hash covers the starting bonuses, pending mode credit, identity, growth, general hit credit, wounds and countdowns. Staffed v5 campaign attempts and v6 tactical recordings keep their original hashes and growth rules. New dispatches after an upgrade earn proficiency. A restart repeats the original deployment.

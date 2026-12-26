@@ -23,9 +23,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 75;
+pub const VERSION: u8 = 76;
 /// First version in which a Murmuration can come with a patrol (ADR 0061).
-const MURMURATION: u8 = 75;
+const MURMURATION: u8 = 76;
+/// First version with additional ways to earn uncanny Knacks.
+const UNCANNY_DEEDS: u8 = 75;
 /// First version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 74;
 /// First version in which a Husk can come with a patrol (ADR 0060).
@@ -198,6 +200,9 @@ struct Attempt {
     /// Keep fixed AP and team-wide press credit on resumed Reflex-era attempts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     legacy_growth: bool,
+    /// Keep the original uncanny deeds on resumed Veteran-era attempts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    legacy_uncanny: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -242,6 +247,9 @@ impl Attempt {
             borer: plan.borer,
             husk: plan.husk,
             murmuration: plan.murmuration,
+            legacy_uncanny: plan
+                .lineup
+                .is_some_and(|l| l.tracks_veterans() && !l.tracks_uncanny_deeds()),
             legacy_growth: plan
                 .lineup
                 .is_some_and(|l| l.tracks_reflexes() && !l.tracks_veterans()),
@@ -293,6 +301,8 @@ impl Attempt {
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
             || (self.reflexes && (version < REFLEXES || !self.talents))
             || (self.legacy_growth && !self.reflexes)
+            || (self.legacy_uncanny
+                && (version < UNCANNY_DEEDS || self.legacy_growth || !self.reflexes))
             || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
@@ -412,7 +422,14 @@ impl Attempt {
         if version < VETERANS && self.reflexes {
             self.legacy_growth = true;
         }
-        let plan = if self.legacy_growth {
+        if version < UNCANNY_DEEDS && self.reflexes && !self.legacy_growth {
+            self.legacy_uncanny = true;
+        }
+        let plan = if self.legacy_uncanny {
+            city.campaign
+                .recall_uncanny_deeds()
+                .map_err(|_| invalid("invalid dispatch"))?
+        } else if self.legacy_growth {
             city.campaign
                 .recall_veterans()
                 .map_err(|_| invalid("invalid dispatch"))?
@@ -484,6 +501,8 @@ impl Attempt {
             || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes
             || plan.lineup.is_some_and(|l| l.tracks_veterans())
                 != (self.reflexes && !self.legacy_growth)
+            || plan.lineup.is_some_and(|l| l.tracks_uncanny_deeds())
+                != (self.reflexes && !self.legacy_growth && !self.legacy_uncanny)
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker

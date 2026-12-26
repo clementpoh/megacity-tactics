@@ -146,7 +146,7 @@ impl Layout {
     }
 }
 
-fn deed(knack: Knack) -> &'static str {
+pub(in crate::city) fn deed(knack: Knack) -> &'static str {
     match knack {
         Knack::Quickdraw => "Land a direct Quick hit.",
         Knack::Sentinel => "Land a direct hit on Guard.",
@@ -171,7 +171,7 @@ fn deed(knack: Knack) -> &'static str {
         Knack::Scrambler => "Make a deliberate drop.",
         Knack::PressLiaison => "End a turn beside a reporter. Win with the crew unharmed.",
         Knack::Catfoot => "Win an infiltration as the courier.",
-        Knack::Slipstream => "Follow through a watched door by the next round.",
+        Knack::Slipstream => "Follow a teammate through a watched door by next round.",
         Knack::Sidestep => "Dodge a melee attack.",
         Knack::FiremansLift => "Carry a downed agent out.",
         Knack::Relay => "Deliver a carried civilian to safety.",
@@ -181,7 +181,7 @@ fn deed(knack: Knack) -> &'static str {
         Knack::Plumber => "Drain an active flood.",
         Knack::LiveWire => "Use a shutoff to isolate a live power line.",
         Knack::Doorman => "Close a door to break enemy sight of a colleague.",
-        Knack::FurnitureMover => "Move cover on another mission.",
+        Knack::FurnitureMover => "Move cover once per mission.",
         Knack::Locksmith => "Use a keypad to open a locked route.",
         Knack::Improviser => "Use a control and complete the primary objective.",
         Knack::FamiliarFace => "Guide a civilian to an exit.",
@@ -191,16 +191,16 @@ fn deed(knack: Knack) -> &'static str {
         Knack::Wrestler => "Restrain a captive.",
         Knack::Counterweight => "Survive forced movement.",
         Knack::Opportunist => "Land a flanking melee hit.",
-        Knack::WaterReader => "Spot a Silt on another mission.",
-        Knack::ColdReader => "Witness a Window turn.",
-        Knack::HeatSense => "See a Stoker on another mission.",
-        Knack::Matador => "Escape a marked Vatborn haymaker.",
-        Knack::Undertow => "Strand a Silt by draining water.",
-        Knack::BadFeeling => "End a turn beside a visible horror on another mission.",
-        Knack::DejaVu => "See a civilian become a witness on another mission.",
+        Knack::WaterReader => "Spot a Silt once per mission.",
+        Knack::ColdReader => "See a Window turn or spot a turned one once per case.",
+        Knack::HeatSense => "See a Stoker once per mission.",
+        Knack::Matador => "Escape a marked haymaker or dodge a horror’s melee attack.",
+        Knack::Undertow => "Strand a Silt or see it crawl on land once per case.",
+        Knack::BadFeeling => "End a turn beside a visible horror once per mission.",
+        Knack::DejaVu => "See a civilian become a witness once per mission.",
         Knack::Leapfrog => "Take a step while your partner is on Guard.",
-        Knack::OldRoutine => "Return from one more mission together.",
-        Knack::IOweYou => "Stabilise the agent who rescued you.",
+        Knack::OldRoutine => "Return from a mission together.",
+        Knack::IOweYou => "Stabilise each other, once in each direction.",
         Knack::DoubleAct => "Restrain a captive with your partner beside them.",
         Knack::WithoutAWord => "Win an infiltration together.",
     }
@@ -233,10 +233,16 @@ pub(super) fn description(knack: Knack) -> (&'static str, &'static str) {
         Knack::Counterweight => ("Displacements", "Brace beside a wall against a push."),
         Knack::Opportunist => ("Flanking hits", "React when a foe steps out of reach."),
         Knack::WaterReader => ("Silt seen", "Read last round’s ripples."),
-        Knack::ColdReader => ("Windows turning", "See which known Windows will turn."),
+        Knack::ColdReader => (
+            "Windows seen turning or turned",
+            "See which known Windows will turn.",
+        ),
         Knack::HeatSense => ("Stokers seen", "Trace a Stoker through its steam."),
-        Knack::Matador => ("Haymakers evaded", "Take a free step into an opening."),
-        Knack::Undertow => ("Silt stranded", "See a route back to water."),
+        Knack::Matador => ("Horror attacks evaded", "Take a free step into an opening."),
+        Knack::Undertow => (
+            "Silt stranded or seen crawling on land",
+            "See a route back to water.",
+        ),
         Knack::BadFeeling => ("Close encounters", "Sense an unseen presence nearby."),
         Knack::DejaVu => ("Witness echoes", "Recognise traces of a past sighting."),
         Knack::Leapfrog => ("Steps under Guard", "Walk through your partner’s tile."),
