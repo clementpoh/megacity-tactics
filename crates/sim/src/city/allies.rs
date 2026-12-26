@@ -14,6 +14,8 @@ pub const ALLY_DISCOUNT: i32 = 40;
 pub const RIVAL_LIMIT: i32 = 5;
 /// Standing with an ally whose request the Bureau turns down or lets slip.
 pub const REFUSED_STANDING: i32 = -6;
+/// Standing with an ally whose secret technology did not come back from a mission.
+pub const LOST_LOAN_STANDING: i32 = -4;
 /// Standing with an ally the Bureau walks away from.
 pub const LEAVING_STANDING: i32 = -12;
 /// Days to do what a faction asks, unless a case sets its own. A faction that was turned down
@@ -474,6 +476,8 @@ impl Campaign {
         self.allies
             .news
             .push(CityEvent::AllianceEnded { ally, how });
+        let returned = self.return_loans(ally);
+        self.allies.news.extend(returned);
     }
 
     /// End every alliance that has gone cold.
@@ -772,6 +776,7 @@ mod tests {
     use crate::battle::{Outcome, UnitKind};
     use crate::civilians::Nature;
     use crate::equipment::{Item, MainWeapon};
+    use crate::makers;
     use crate::results::mission_report;
     use crate::soldiers::SoldierId;
     use crate::turn::UnitId;
@@ -1111,6 +1116,110 @@ mod tests {
         c.heat.advance((REQUEST_DAYS + 1) * HOURS_PER_DAY);
         assert_eq!(overnight(&mut c), [CityEvent::RequestWithdrawn(SENATE)]);
         assert_eq!(c.standing(SENATE), ALLIED);
+    }
+
+    fn secret_of(ally: FactionId) -> Item {
+        let mut found = Item::all().filter(|i| {
+            i.is_secret() && makers::maker(*i).and_then(makers::Maker::faction) == Some(ally)
+        });
+        found.next().unwrap().stored()
+    }
+
+    /// An ally whose secret the first agent carries.
+    fn lent(ally: FactionId) -> (Campaign, Item) {
+        let mut c = allied(ally);
+        c.funding = 1_000;
+        let item = secret_of(ally);
+        c.buy(item).unwrap();
+        c.equip(SQUAD[0], item).unwrap();
+        (c, item)
+    }
+
+    #[test]
+    fn each_ally_lends_one_secret_at_the_full_price() {
+        for ally in [PAX, WATER_MONOPOLY, CAISSON] {
+            let item = secret_of(ally);
+            let mut friend = campaign();
+            friend.add_standing(ally, STANDING_LIMIT);
+            friend.funding = 1_000;
+            assert_eq!(friend.can_buy(item), Err(CityError::NotForSale));
+            let (c, _) = lent(ally);
+            assert_eq!(c.funding(), 1_000 - makers::SECRET_PRICE, "{item:?}");
+            assert_eq!(c.can_buy(item), Err(CityError::NotForSale), "one of each");
+            // It cannot be copied, licensed, traded or smuggled.
+            assert_eq!((item.pattern(), item.invention()), (None, None));
+            assert_ne!(c.spare(ally), Some(item));
+            assert!(!makers::RESTRICTED.contains(&item));
+            assert_eq!(c.smuggled_price(item), None);
+        }
+    }
+
+    #[test]
+    fn a_secret_goes_back_when_the_alliance_ends() {
+        let (mut c, item) = lent(PAX);
+        let news = c.leave_alliance(PAX).unwrap();
+        let ended = CityEvent::AllianceEnded {
+            ally: PAX,
+            how: Parting::Left,
+        };
+        let reissued = CityEvent::Reissued {
+            agent: SQUAD[0],
+            lost: item,
+        };
+        assert_eq!(news, [ended, CityEvent::LoanReturned(item), reissued]);
+        assert!(!c.on_loan(item));
+        assert_eq!(c.equip(SQUAD[0], item), Err(CityError::OutOfStock));
+
+        // A raid on its owner sets off without it.
+        let c = campaign();
+        let (site, owner) = Building::all()
+            .filter(|&b| c.can_raid(b, Goal::Evidence).is_ok())
+            .map(|b| (b, b.owner(c.district(b.district()).unwrap().owner)))
+            .find(|(_, owner)| [PAX, WATER_MONOPOLY, CAISSON].contains(owner))
+            .unwrap();
+        let (mut c, item) = lent(owner);
+        let plan = c.raid(site, Goal::Evidence, &SQUAD).unwrap();
+        let lineup = plan.lineup.unwrap();
+        assert!(!c.on_loan(item));
+        for (seat, _) in lineup.seats() {
+            assert!(!lineup.loadout(seat).unwrap().carries(item));
+        }
+    }
+
+    #[test]
+    fn a_lost_secret_costs_standing_and_can_be_borrowed_again() {
+        let (mut c, item) = lent(CAISSON);
+        let ward = cases(&c)[0].0;
+        let plan = c.launch_with_squad(ward, &SQUAD).unwrap();
+        let mut report = won(&c, plan);
+        report.cover_up_cost = 0;
+        report.injury_cost = 0;
+        let mut gear = crate::battle::GearReport::default();
+        gear.changes.insert(item, -1);
+        gear.parted.push((SQUAD[0], item));
+        report.gear = Some(gear);
+        let before = c.standing(CAISSON);
+        let mut unharmed = c.clone();
+        let filing = Filing::Account(Disclosure::Suppress);
+        let news = c.file_report(&report, filing, None).unwrap();
+        report.gear = None;
+        unharmed.file_report(&report, filing, None).unwrap();
+        let lost = CityEvent::LoanLost {
+            item,
+            standing: LOST_LOAN_STANDING,
+        };
+        assert!(news.contains(&lost), "{news:?}");
+        assert!(!news.iter().any(|e| matches!(e, CityEvent::GearLost { .. })));
+        assert_eq!(before, ALLIED);
+        assert_eq!(
+            c.standing(CAISSON) - unharmed.standing(CAISSON),
+            LOST_LOAN_STANDING
+        );
+        assert!(!c.on_loan(item));
+        c.funding = 1_000;
+        c.buy(item).unwrap();
+        assert!(c.on_loan(item));
+        c.equip(SQUAD[1], item).unwrap();
     }
 
     #[test]

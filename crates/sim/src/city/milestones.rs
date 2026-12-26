@@ -53,6 +53,8 @@ impl Milestone {
             | CityEvent::StaffWounded(_)
             | CityEvent::RoomWrecked(_)
             | CityEvent::GearLost { .. }
+            | CityEvent::LoanLost { .. }
+            | CityEvent::LoanReturned(_)
             | CityEvent::GearRecovered { .. }
             | CityEvent::Reissued { .. }
             | CityEvent::CaptivesTaken { .. }

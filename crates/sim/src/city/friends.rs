@@ -89,6 +89,12 @@ impl Campaign {
 
     /// Who sells one more `item`, and for how much, or `None` if nobody does.
     pub fn price(&self, item: Item) -> Option<(makers::Maker, i32)> {
+        if item.is_secret() {
+            // One of each, and nobody gets it cheaper.
+            let maker = makers::maker(item)?;
+            let lends = self.is_ally(maker.faction()?) && !self.on_loan(item);
+            return lends.then_some((maker, makers::price(item)?));
+        }
         let conservancy = makers::Maker::Conservancy;
         let (seller, full) = match makers::price(item) {
             Some(_)

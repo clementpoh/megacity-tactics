@@ -292,6 +292,19 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
+    /// An agent set off a crowd stunner. Whoever fell is reported as usual.
+    Stunned {
+        unit: UnitId,
+        at: GridPos,
+        /// Civilians it put on the floor.
+        people: usize,
+    },
+    /// An agent flooded or drained a room.
+    TurnedKey {
+        unit: UnitId,
+        at: GridPos,
+        flow: crate::grid::Flow,
+    },
     PlacedCharge {
         unit: UnitId,
         at: GridPos,

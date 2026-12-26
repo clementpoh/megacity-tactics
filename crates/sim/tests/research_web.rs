@@ -276,7 +276,7 @@ fn makers_sell_scarce_items_until_a_pattern_ends_the_shortage() {
     let mut c = start();
     for item in Item::all() {
         // `golden_wares` pins the prices themselves.
-        let price = makers::price(item).filter(|_| !item.is_for_friends());
+        let price = makers::price(item).filter(|_| !item.is_for_friends() && !item.is_secret());
         assert_eq!(
             c.can_buy(item),
             price.ok_or(CityError::NotForSale),
@@ -433,6 +433,7 @@ fn a_restricted_item_is_sold_once() {
     // Creature technology and the Bureau's own inventions are never among them.
     for item in RESTRICTED {
         assert!(makers::price(item).is_some() || item == suit, "{item:?}");
+        assert!(!item.is_secret(), "{item:?}");
     }
 }
 

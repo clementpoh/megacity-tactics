@@ -24,6 +24,16 @@ pub const VENT_STEAM_ROUNDS: u8 = 1;
 /// Damage a fire deals each round to flammable parts in its cell and next to it.
 pub const FIRE_PART_DAMAGE: u16 = 5;
 
+/// How far across a big room a mains key reaches, in steps.
+pub const KEY_RADIUS: u16 = 8;
+
+/// Which way a mains key is turned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flow {
+    Flood,
+    Drain,
+}
+
 /// What acts on a cell's surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Element {
@@ -319,25 +329,35 @@ impl TileGrid {
     pub(crate) fn flood(&mut self, origin: GridPos, radius: u16) {
         let mut seen = vec![false; self.cells.len()];
         let mut frontier = VecDeque::from([(origin, 0u16)]);
-        let mut added = Vec::new();
+        let mut wet = Vec::new();
         while let Some((p, distance)) = frontier.pop_front() {
             let Some(i) = self.index(p) else { continue };
             if seen[i] || !self.holds_surface(i) {
                 continue;
             }
             seen[i] = true;
-            if self.surfaces[i].is_none() {
-                added.push(p);
-            }
-            self.hit(p, Element::Water);
+            wet.push(p);
             if distance < radius {
                 frontier.extend(neighbours_on_level(p).map(|next| (next, distance + 1)));
             }
         }
 
+        self.soak(&wet);
+    }
+
+    /// Pour water over `cells`.
+    fn soak(&mut self, cells: &[GridPos]) {
+        let mut added = Vec::new();
+        for &p in cells {
+            if self.surface(p).is_none() {
+                added.push(p);
+            }
+            self.hit(p, Element::Water);
+        }
+
         // Check the completed flood. A newly wet tile can bridge two pools and carry
         // a remaining charge beyond the flood's radius into pre-existing water.
-        seen.fill(false);
+        let mut seen = vec![false; self.cells.len()];
         for p in added {
             let body = self.water_body(p, &mut seen);
             let rounds = body
@@ -352,6 +372,61 @@ impl TileGrid {
                 self.set_charge(body, rounds);
             }
         }
+    }
+
+    /// The open floor of the room around `from`: up to `KEY_RADIUS` steps, stopped by walls,
+    /// furniture and doorways.
+    pub fn room(&self, from: GridPos) -> Vec<GridPos> {
+        let mut found = vec![from];
+        let (mut start, mut steps) = (0, 0);
+        while start < found.len() && steps < KEY_RADIUS {
+            let ring = found.get(start..).unwrap_or_default().to_vec();
+            start = found.len();
+            steps += 1;
+            for q in ring.into_iter().flat_map(neighbours_on_level) {
+                let open = self.index(q).is_some_and(|i| self.holds_surface(i));
+                if open && !self.is_doorway(q) && !found.contains(&q) {
+                    found.push(q);
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether a water main runs through the part at `p`.
+    pub fn has_main(&self, p: GridPos) -> bool {
+        self.get(p)
+            .and_then(|part| part.embedded)
+            .is_some_and(|e| e.system == EmbeddedSystem::WaterMain)
+    }
+
+    /// The cells of the room around `from` that a mains key would change.
+    pub fn key_reach(&self, from: GridPos, flow: Flow) -> Vec<GridPos> {
+        let mut cells = self.room(from);
+        cells.retain(|&p| match flow {
+            // Water does nothing to foam, oil or a floor that is wet already.
+            Flow::Flood => matches!(self.surface(p), None | Some(Surface::Fire { .. })),
+            Flow::Drain => crate::silt::is_water(self, p) && !self.permanent_pool(p),
+        });
+        cells
+    }
+
+    /// Turn a mains key. Returns the cells it changed.
+    pub(crate) fn turn_key(&mut self, from: GridPos, flow: Flow) -> Vec<GridPos> {
+        let cells = self.key_reach(from, flow);
+        match flow {
+            Flow::Flood => self.soak(&cells),
+            Flow::Drain => {
+                for i in cells
+                    .iter()
+                    .filter_map(|&p| self.index(p))
+                    .collect::<Vec<_>>()
+                {
+                    self.surfaces[i] = None;
+                }
+            }
+        }
+        cells
     }
 
     /// A fresh electricity hit gives the whole connected body a full charge.
@@ -515,5 +590,22 @@ mod tests {
         for x in 0..3 {
             assert_eq!(grid.surface(GridPos { x, ..P }), Some(Surface::Water));
         }
+    }
+
+    #[test]
+    fn a_mains_key_spreads_a_charge_and_drains_live_water() {
+        let mut g = cell(Material::Concrete, Some(Surface::Water));
+        g.hit(P, Element::Electricity);
+        let end = GridPos { x: 0, ..P };
+        assert_eq!(g.key_reach(end, Flow::Drain), [P]);
+        assert_eq!(g.turn_key(end, Flow::Flood).len(), 2);
+        let live = |g: &TileGrid| {
+            g.iter()
+                .filter(|&(p, _)| crate::silt::is_live(g, p))
+                .count()
+        };
+        assert_eq!(live(&g), 3);
+        assert_eq!(g.turn_key(end, Flow::Drain).len(), 3);
+        assert!(g.key_reach(end, Flow::Drain).is_empty());
     }
 }

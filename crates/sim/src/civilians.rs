@@ -224,6 +224,8 @@ pub struct Civilian {
     treated: bool,
     /// Served with a gag order: they saw it, and nobody will hear about it (ADR 0058).
     gagged: bool,
+    /// Put on the floor by a crowd stunner, until the next civilian phase is over (ADR 0057).
+    dazed: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -249,6 +251,7 @@ impl Civilian {
             burning: 0,
             treated: false,
             gagged: false,
+            dazed: false,
             armed: false,
         }
     }
@@ -333,6 +336,10 @@ impl Civilian {
             (Awareness::Witness, Role::Bystander) => 1,
             (Awareness::Witness, Role::Press) => PRESS_WEIGHT,
         }
+    }
+
+    pub fn is_dazed(&self) -> bool {
+        self.dazed
     }
 
     pub fn is_gagged(&self) -> bool {
@@ -526,6 +533,23 @@ impl Crowd {
             .chain(&self.evacuated)
             .chain(&self.dead)
             .filter(|c| c.awareness == Awareness::Witness)
+    }
+
+    /// Put everyone on these cells on the floor for one civilian phase, unhurt. Returns how
+    /// many fell.
+    pub(crate) fn daze(&mut self, area: &[GridPos]) -> usize {
+        let standing = self
+            .present
+            .iter_mut()
+            .filter(|c| area.contains(&c.pos) && c.down().is_none());
+        standing.map(|c| c.dazed = true).count()
+    }
+
+    /// Everyone who missed this civilian phase gets up.
+    pub(crate) fn rise(&mut self) {
+        for c in &mut self.present {
+            c.dazed = false;
+        }
     }
 
     pub(crate) fn gag(&mut self, id: CivilianId) {

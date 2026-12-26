@@ -15,6 +15,17 @@ pub const PROP_HP: u16 = 8;
 /// A metal walkway. A gas tank going off on one blows a hole in it.
 pub const DECK_HP: u16 = 10;
 
+/// Steps from its pillar that a keystone charge brings the floor down.
+pub const KEYSTONE_RADIUS: u16 = 2;
+
+/// Which floor a keystone charge drops: the one that its pillar holds up, or the one that
+/// the pillar stands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Storey {
+    Above,
+    Below,
+}
+
 /// A part that dropped out of the grid, and the control that was on it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fallen {
@@ -99,6 +110,59 @@ impl TileGrid {
             && self
                 .get(p)
                 .is_some_and(|c| matches!(c.kind, PartKind::Floor | PartKind::Rubble))
+    }
+
+    /// The cells that a keystone charge on the wall at `pillar` would bring down. Other walls
+    /// and stairs stay. Empty if there is no such floor.
+    pub fn keystone_drop(&self, pillar: GridPos, storey: Storey) -> Vec<GridPos> {
+        let z = match storey {
+            Storey::Above => pillar.z.saturating_add(1),
+            Storey::Below => pillar.z,
+        };
+        if !self.collapses() || z == 0 {
+            return Vec::new();
+        }
+        let start = GridPos { z, ..pillar };
+        let falls = |p: GridPos| {
+            self.get(p).is_some_and(|part| {
+                matches!(
+                    part.kind,
+                    PartKind::Floor | PartKind::Rubble | PartKind::Prop
+                )
+            })
+        };
+        let mut seen = BTreeSet::from([start]);
+        let mut frontier = vec![start];
+        for _ in 0..KEYSTONE_RADIUS {
+            let near = frontier.iter().flat_map(|&p| neighbours_on_level(p));
+            frontier = near.filter(|&q| falls(q) && seen.insert(q)).collect();
+        }
+        if seen.len() == 1 && !falls(start) {
+            return Vec::new();
+        }
+        // A wall on the pillar stands or falls by what still joins it. The pillar goes with
+        // the floor under it.
+        seen.into_iter()
+            .filter(|&p| falls(p) || p == pillar)
+            .collect()
+    }
+
+    /// Set off a keystone charge. The caller brings down what was cut loose.
+    pub(crate) fn drop_keystone(
+        &mut self,
+        pillar: GridPos,
+        storey: Storey,
+        profile: BlastProfile,
+    ) -> Damage {
+        let cut = self.keystone_drop(pillar, storey);
+        let mut out = match storey {
+            Storey::Above => self.breach(pillar, profile),
+            Storey::Below => Damage::default(),
+        };
+        for p in cut {
+            out.fallen.extend(self.open_hole(p));
+        }
+        out
     }
 
     /// Hang every raised cell that nothing holds up yet. For a finished map, or for what an

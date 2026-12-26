@@ -4,7 +4,7 @@
 //! own state to it.
 use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
 use crate::makers::{
-    CELL_PRICE, CHARGE_PRICE, FRIENDS_PRICE, Maker, PACK_PRICE, PRICE, STIM_PRICE,
+    CELL_PRICE, CHARGE_PRICE, FRIENDS_PRICE, Maker, PACK_PRICE, PRICE, SECRET_PRICE, STIM_PRICE,
 };
 use crate::projects::Project;
 
@@ -24,6 +24,7 @@ enum Range {
     Ordinary,
     Open,
     Friends,
+    Secret,
 }
 
 #[derive(Clone, Copy)]
@@ -73,6 +74,14 @@ const fn for_friends(maker: Maker) -> Ware {
     Ware {
         range: Range::Friends,
         ..sold(maker, 0, FRIENDS_PRICE)
+    }
+}
+
+/// The secret piece that a faction lends to an ally alone.
+const fn lent(maker: Maker) -> Ware {
+    Ware {
+        range: Range::Secret,
+        ..sold(maker, 0, SECRET_PRICE)
     }
 }
 
@@ -151,6 +160,9 @@ impl Item {
                 Belt::WaterCanister => for_friends(Conservancy),
                 Belt::ShapedCharge => for_friends(Caisson),
                 Belt::WardingChalk => for_friends(Skyward),
+                Belt::CrowdStunner => lent(Pax),
+                Belt::MainsKey => lent(Conservancy),
+                Belt::KeystoneCharge => lent(Caisson),
             },
             Self::Backpack(backpack) => match backpack {
                 Backpack::None => NOTHING,
@@ -170,6 +182,12 @@ impl Item {
     /// The better item that each faction sells to its friends alone (ADR 0058).
     pub fn is_for_friends(self) -> bool {
         self.ware().range == Range::Friends
+    }
+
+    /// Secret technology: one piece on loan from each ally, and nobody else has heard of it
+    /// (ADR 0057).
+    pub fn is_secret(self) -> bool {
+        self.ware().range == Range::Secret
     }
 
     /// The project that has to be finished before the item exists.

@@ -2,7 +2,7 @@
 //! for, and what the owner makes of it. The mission is an ordinary section with an ordinary
 //! objective. The owner's own guards stand where a hired patrol would.
 use super::*;
-use crate::equipment::{Armour, Belt, MainWeapon, Pouch, Secondary};
+use crate::equipment::{Armour, Belt, Item, MainWeapon, Pouch, Secondary};
 use crate::factions::{Cooperation, TEAMS};
 use crate::prototype_map::BIOTECH_HOUSE;
 use crate::results::Raid;
@@ -221,7 +221,15 @@ impl Campaign {
         }
         self.alerts
             .insert(owner, self.day().saturating_add(ALERT_DAYS));
+        let loans = Item::all().any(|i| self.on_loan(i));
         self.betray(owner);
+        // Nobody walks in with the owner's own secret technology.
+        if loans {
+            plan.lineup = self
+                .roster
+                .selected(self.day(), ids)
+                .map(|lineup| lineup.briefed(self.briefing()));
+        }
         self.dispatched_to(location);
         self.mission = Some(plan);
         Ok(plan)

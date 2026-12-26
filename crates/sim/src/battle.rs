@@ -48,8 +48,10 @@ mod patrol;
 pub mod raid;
 mod salvage;
 mod sapper;
+mod secrets;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
+pub use secrets::{KEY_AP, STUN_AP, STUN_RADIUS};
 mod civic_knacks;
 mod field_knacks;
 mod partners;
@@ -811,6 +813,23 @@ pub enum Command {
     Chalk {
         unit: UnitId,
         at: GridPos,
+    },
+    /// Set off a crowd stunner where the agent stands (ADR 0057).
+    Stun {
+        unit: UnitId,
+    },
+    /// Turn a mains key in a water main within reach, to flood or drain the room (ADR 0057).
+    TurnKey {
+        unit: UnitId,
+        at: GridPos,
+        flow: crate::grid::Flow,
+    },
+    /// Fix a keystone charge to an adjacent wall, to drop the floor above it or below it
+    /// (ADR 0057).
+    PlaceKeystone {
+        unit: UnitId,
+        at: GridPos,
+        storey: crate::grid::Storey,
     },
 }
 
@@ -1861,6 +1880,11 @@ impl Battle {
                 self.shoot_drone(grid, effects, unit, owner, roll)
             }
             Command::Chalk { unit, at } => self.mark_doorway(grid, effects, unit, at),
+            Command::Stun { unit } => self.stun(grid, effects, unit),
+            Command::TurnKey { unit, at, flow } => self.turn_key(grid, effects, unit, at, flow),
+            Command::PlaceKeystone { unit, at, storey } => {
+                self.place_keystone(grid, effects, unit, at, storey)
+            }
             Command::Stim { unit, target } => self.stim(grid, effects, unit, target),
             Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
             Command::Heal { unit, target } => self.heal(grid, effects, unit, target),
@@ -2997,6 +3021,7 @@ impl Battle {
         if self.outcome().is_some() {
             return;
         }
+        self.crowd.rise();
         self.round_number += 1;
         self.round = Round::new(
             self.units

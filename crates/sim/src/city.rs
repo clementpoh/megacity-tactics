@@ -336,6 +336,13 @@ pub enum CityEvent {
         item: Item,
         count: u32,
     },
+    /// An ally's secret technology did not come back, and its owner takes it badly.
+    LoanLost {
+        item: Item,
+        standing: i32,
+    },
+    /// Secret technology went back to its owner with the alliance.
+    LoanReturned(Item),
     /// Items the Bureau did not own before.
     GearRecovered {
         item: Item,
