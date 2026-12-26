@@ -93,7 +93,7 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 
 ## Gangs and private forces
 
-The [five hired groups](armed-groups/README.md) have a [line-up](armed-groups/lineup-v1-agy.jpg). The Tallymen's lender has a prompt and no painting yet.
+The [five hired groups](armed-groups/README.md) have a [line-up](armed-groups/lineup-v1-agy.jpg). The Tallymen's lender has a [high-street branch](armed-groups/evenhand-branch-v1-agy.jpg).
 
 ## Other studies
 

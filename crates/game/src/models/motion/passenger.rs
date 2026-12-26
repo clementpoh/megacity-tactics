@@ -2,16 +2,25 @@
 //! clothes, helmets, hair and bags stay on the same person through the lift.
 use super::{Stance, WalkMotion, rig, stance::around};
 use crate::models::fall::UnitFall;
-use bevy::{prelude::*, world_serialization::WorldInstanceReady};
+use bevy::{
+    prelude::*, transform::helper::TransformHelper, world_serialization::WorldInstanceReady,
+};
+use sim::turn::UnitId;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Shoulder {
+    carrier: UnitId,
     pose: Transform,
     swing: f32,
 }
 
 impl Shoulder {
-    pub(crate) fn new(root: &Transform, walk: &WalkMotion, stance: Option<&Stance>) -> Self {
+    pub(crate) fn new(
+        carrier: UnitId,
+        root: &Transform,
+        walk: &WalkMotion,
+        stance: Option<&Stance>,
+    ) -> Self {
         // Both feet take a share of the load each stride. Derive the sway
         // from distance so there is no pendulum while waiting or paused.
         let gait = (walk.speed / super::CRUISE_SPEED).min(1.);
@@ -30,11 +39,16 @@ impl Shoulder {
                 ),
             ),
         );
-        Self { pose, swing }
+        Self {
+            carrier,
+            pose,
+            swing,
+        }
     }
 
     pub(crate) fn place(self, fall: &mut UnitFall, floor: Transform, amount: f32) -> Transform {
         fall.passenger = Some(Drape {
+            carrier: self.carrier,
             heading: fall.heading(floor.rotation),
             amount,
             swing: self.swing,
@@ -50,6 +64,7 @@ impl Shoulder {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Drape {
+    pub(super) carrier: UnitId,
     pub heading: f32,
     amount: f32,
     swing: f32,
@@ -71,6 +86,27 @@ struct Limbs {
 pub(crate) struct PassengerRig {
     trunk: [Bone; 3],
     limbs: [Limbs; 2],
+}
+
+impl PassengerRig {
+    // Read the folded skeleton before transform propagation. Last frame's
+    // world positions would leave the hands behind during a turn.
+    pub(super) fn grips(&self, transforms: &TransformHelper, amount: f32) -> Option<[Vec3; 2]> {
+        let point = |bone: Bone| {
+            Some(
+                transforms
+                    .compute_global_transform(bone.id)
+                    .ok()?
+                    .translation(),
+            )
+        };
+        let [left, right] = &self.limbs;
+        let hips = point(left.leg[0])?.midpoint(point(right.leg[0])?);
+        let knees = point(left.leg[2])?.midpoint(point(right.leg[2])?);
+        let thighs = hips.lerp(knees, 0.22 + 0.54 * amount);
+        let waist = hips.lerp(point(self.trunk[1])?, 0.36);
+        Some([thighs - Vec3::Y * (0.039 * amount), waist])
+    }
 }
 
 pub(crate) fn bind(

@@ -546,10 +546,17 @@ evacuation. Staff keep their transit uniform.
 Run `scripts/build-models.sh --civilians` with Sculta and Python 3 to rebuild
 civilian heads, hair, clothes and accessories, along with the Window that
 shares them. It keeps the skeleton and clips from the shipped GLBs and blends
-reshaped clothes across the same joints. New garments, joints and poses need
-the full build with BoneDry. Civilians wear their own jacket, trousers and
-shoes from `civilian.sculta`. The squad and enemies keep the padded shapes
-in `body.sculta`.
+reshaped clothes across the same joints. Civilians wear a fitted jacket,
+tapered trousers and shoes from `civilian.sculta`. The squad and enemies
+keep the padded shapes in `body.sculta`.
+
+For changes to civilian poses, joints or garments that need new bindings,
+run `scripts/build-models.sh --civilian-rigs` with BoneDry. This rebuilds
+the public, staff and press rigs and the matching Window model. The fall
+clips start in `art/bonedry/falls.bd` and get their poses in
+`scripts/rig-figure.py`. The civilian hair source uses operators supported
+by Sculta 0.5.1. The shipped figures were built with that version and
+BoneDry 0.2.0, then repacked with `scripts/build-models.sh --civilians`.
 
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
