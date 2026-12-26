@@ -285,7 +285,11 @@ impl Campaign {
                     accused,
                     recipient: held.host,
                 });
-                if held.crew == Some(Crew::Tallymen) {
+                let crew = held.crew;
+                if let Some(crew) = crew {
+                    self.mark(Milestone::Talked(crew));
+                }
+                if crew == Some(Crew::Tallymen) {
                     self.lender_trace(Trace::Statement, events);
                 }
             }
