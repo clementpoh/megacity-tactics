@@ -85,20 +85,24 @@ impl SimState {
         self.battle.as_ref().is_none_or(|b| b.amphibious_silt)
     }
 
-    /// Only a recording's initial layout selects the historical movement rule.
-    pub fn with_amphibious_silt(mut self, enabled: bool) -> Self {
-        if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
-            battle.amphibious_silt = enabled;
+    /// Change a battle that has not begun. Only a starting state can select old rules.
+    fn start_with(mut self, change: impl FnOnce(&mut Battle, &TileGrid)) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            change(b, &self.grid);
         }
         self
     }
 
+    /// Only a recording's initial layout selects the historical movement rule.
+    pub fn with_amphibious_silt(self, enabled: bool) -> Self {
+        self.start_with(|b, _| b.amphibious_silt = enabled)
+    }
+
     /// Select historical impact rules only when restoring an initial state.
-    pub fn with_impact_rules(mut self, rules: crate::battle::ImpactRules) -> Self {
-        if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
-            battle.impact_rules = rules;
-        }
-        self
+    pub fn with_impact_rules(self, rules: crate::battle::ImpactRules) -> Self {
+        self.start_with(|b, _| b.impact_rules = rules)
     }
     /// Fixed dispatch, separate from campaign case generation and journal replay.
     pub fn east_ward() -> Option<(crate::city::MissionPlan, Self)> {
@@ -136,33 +140,18 @@ impl SimState {
     }
     /// Restore a dispatch from before people committed to one exit (ADR 0025). Only a
     /// starting state can select old rules.
-    pub fn without_persistent_exits(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.forget_exits();
-        }
-        self
+    pub fn without_persistent_exits(self) -> Self {
+        self.start_with(|b, _| b.forget_exits())
     }
     /// Restore a dispatch from before people used cover on their own. Only a starting
     /// state can select old rules.
-    pub fn without_cover_seeking(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.forget_cover();
-        }
-        self
+    pub fn without_cover_seeking(self) -> Self {
+        self.start_with(|b, _| b.forget_cover())
     }
     /// Restore a dispatch from before people ran out through a hazard and a fleeing crowd
     /// made news (ADR 0028). Only a starting state can select old rules.
-    pub fn without_unrest(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.forget_unrest();
-        }
-        self
+    pub fn without_unrest(self) -> Self {
+        self.start_with(|b, _| b.forget_unrest())
     }
     /// Restore a map from before furniture and glass broke easily and floors could fall
     /// (ADR 0055). Only a starting state can select old rules.
@@ -182,44 +171,24 @@ impl SimState {
     }
     /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
     /// starting state can select old rules.
-    pub fn without_exit_queues(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.forget_queues();
-        }
-        self
+    pub fn without_exit_queues(self) -> Self {
+        self.start_with(|b, _| b.forget_queues())
     }
     /// Restore a dispatch from before agents and civilians shared the fire rule and
     /// evacuation orders worked diagonally (ADR 0028). Only a starting state can select
     /// old rules.
-    pub fn without_even_rescue(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.even_rescue = false;
-        }
-        self
+    pub fn without_even_rescue(self) -> Self {
+        self.start_with(|b, _| b.even_rescue = false)
     }
     /// Restore a dispatch from before people on a patrol struck more than once a turn, and
     /// more lightly (ADR 0003). Only a starting state can select old rules.
-    pub fn without_lighter_blows(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.lighter_blows = false;
-        }
-        self
+    pub fn without_lighter_blows(self) -> Self {
+        self.start_with(|b, _| b.lighter_blows = false)
     }
     /// Restore a dispatch from before confirmed area harm counted as deliberate (ADR 0028).
     /// Only a starting state can select old rules.
-    pub fn without_deliberate_area(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.deliberate_area = false;
-        }
-        self
+    pub fn without_deliberate_area(self) -> Self {
+        self.start_with(|b, _| b.deliberate_area = false)
     }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
@@ -257,22 +226,12 @@ impl SimState {
         }
     }
     /// Restore a pre-HP dispatch. Only a starting state can select old rules.
-    pub fn with_legacy_injuries(mut self) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.use_legacy_injuries();
-        }
-        self
+    pub fn with_legacy_injuries(self) -> Self {
+        self.start_with(|b, _| b.use_legacy_injuries())
     }
     /// Select individual extraction at deployment only. Old journals keep automatic endings.
-    pub fn with_extraction(mut self, survivor: Option<crate::soldiers::SoldierId>) -> Self {
-        if self.tick == 0
-            && let Some(b) = &mut self.battle
-        {
-            b.enable_extraction(&self.grid, survivor);
-        }
-        self
+    pub fn with_extraction(self, survivor: Option<crate::soldiers::SoldierId>) -> Self {
+        self.start_with(|b, g| b.enable_extraction(g, survivor))
     }
     pub fn civilian_health(&self) -> bool {
         self.battle().is_some_and(|b| !b.crowd().legacy_injuries)
