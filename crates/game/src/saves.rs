@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 66;
+pub const VERSION: u8 = 68;
+const ENDURANCE: u8 = 68;
+const PRESS_CONTACT: u8 = 67;
 /// First journal that can commission civilian suppression therapy.
 const SUPPRESSION: u8 = 66;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
@@ -162,6 +164,12 @@ struct Attempt {
     /// Track personal and shared deeds from the expanded catalogue since v63.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     talents: bool,
+    /// Preserve team-wide Press Liaison credit on a resumed older attempt.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    team_press: bool,
+    /// A v67 dispatch resumed after AP training was introduced.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fixed_ap: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -203,6 +211,12 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
+            fixed_ap: plan
+                .lineup
+                .is_some_and(|l| l.tracks_press_contact() && !l.tracks_endurance()),
+            team_press: plan
+                .lineup
+                .is_some_and(|l| l.tracks_talents() && !l.tracks_press_contact()),
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
@@ -248,6 +262,8 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.fixed_ap && (!self.talents || self.team_press || version < PRESS_CONTACT))
+            || (self.team_press && !self.talents)
             || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
@@ -354,7 +370,23 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.talents {
+        // The journal version advances on save. Keep the old rule on each
+        // historical and active dispatch, never on subsequent deployments.
+        if version < PRESS_CONTACT && self.talents {
+            self.team_press = true;
+        }
+        if version < ENDURANCE && self.talents && !self.team_press {
+            self.fixed_ap = true;
+        }
+        let plan = if self.fixed_ap {
+            city.campaign
+                .recall_endurance()
+                .map_err(|_| invalid("invalid dispatch"))?
+        } else if self.team_press && self.talents {
+            city.campaign
+                .recall_press_contact()
+                .map_err(|_| invalid("invalid dispatch"))?
+        } else if self.talents {
             plan
         } else if self.streetcraft {
             city.campaign
@@ -391,6 +423,10 @@ impl Attempt {
             || plan.breach != self.breach
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
+            || plan.lineup.is_some_and(|l| l.tracks_endurance())
+                != (self.talents && !self.team_press && !self.fixed_ap)
+            || plan.lineup.is_some_and(|l| l.tracks_press_contact())
+                != (self.talents && !self.team_press)
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
@@ -555,6 +591,8 @@ enum Decision {
     Appoint {
         id: u64,
         aid: bool,
+        #[serde(default)]
+        career_knack: bool,
     },
     Equip {
         id: u64,
@@ -894,11 +932,22 @@ impl Journal {
                     continue;
                 }
 
-                Decision::Appoint { id, aid } => {
-                    if self.version < 15 || *aid != city.campaign.aid_available() {
+                Decision::Appoint {
+                    id,
+                    aid,
+                    career_knack,
+                } => {
+                    if self.version < 15
+                        || (*career_knack && self.version < PRESS_CONTACT)
+                        || *aid != city.campaign.aid_available()
+                    {
                         return Err(invalid("invalid appointment terms"));
                     }
-                    let hired = city.campaign.recruit();
+                    let hired = if *career_knack {
+                        city.campaign.recruit()
+                    } else {
+                        city.campaign.recruit_before_career_knacks()
+                    };
                     if hired.map(|s| s.id.0) != Ok(*id) {
                         return Err(invalid("invalid appointment"));
                     }
@@ -1152,9 +1201,11 @@ pub(crate) struct Slot {
 
 impl Slot {
     pub fn recruit(&mut self, id: sim::soldiers::SoldierId, aid: bool) {
-        self.journal
-            .history
-            .push(Decision::Appoint { id: id.0, aid });
+        self.journal.history.push(Decision::Appoint {
+            id: id.0,
+            aid,
+            career_knack: true,
+        });
     }
     pub fn equip(&mut self, id: sim::soldiers::SoldierId, item: sim::equipment::Item) {
         self.journal.history.push(Decision::Equip {

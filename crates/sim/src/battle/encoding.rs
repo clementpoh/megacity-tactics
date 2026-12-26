@@ -36,6 +36,9 @@ fn encode_knacks(
     lineup: crate::soldiers::Lineup,
 ) {
     use crate::soldiers::Knack;
+    if lineup.tracks_press_contact() {
+        h.write_u64(progress.uncanny_cap() as u64);
+    }
     for k in Knack::ALL {
         if lineup.counts(k) {
             h.write_u64(u64::from(progress.count(k)));
@@ -82,6 +85,13 @@ impl Unit {
                 for id in &self.evacuation_orders {
                     h.write_u64(u64::from(id.0));
                 }
+            }
+            if lineup.is_some_and(|l| l.tracks_press_contact()) {
+                h.write_u64(u64::from(self.contacted_press));
+            }
+            if lineup.is_some_and(|l| l.tracks_endurance()) {
+                h.write_u64(u64::from(self.turn_spending));
+                h.write_u64(u64::from(self.trained_endurance));
             }
             h.write_u64(u64::from(self.hits));
             if self.practice != crate::soldiers::Proficiency::default() {
@@ -270,7 +280,11 @@ impl Battle {
                     h.write_u64(mask.into());
                 }
             }
-            h.write_u64(if lineup.tracks_talents() {
+            h.write_u64(if lineup.tracks_endurance() {
+                0x524f5341
+            } else if lineup.tracks_press_contact() {
+                0x524f5339
+            } else if lineup.tracks_talents() {
                 0x524f5338
             } else if lineup.tracks_streetcraft() {
                 0x524f5337
@@ -294,6 +308,9 @@ impl Battle {
                 h.write_u64(u64::from(s.toughness));
                 // Old lineups encode zero Reflex exactly as before. Credit is 0 or 1.
                 h.write_u64(u64::from(s.credit) | (u64::from(s.reflex) << 8));
+                if lineup.tracks_endurance() {
+                    h.write_u64(u64::from(s.endurance.returns()));
+                }
                 if lineup.tracks_proficiency() {
                     encode_proficiency(h, s.proficiency);
                 }

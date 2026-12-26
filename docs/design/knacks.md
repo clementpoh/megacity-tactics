@@ -2,7 +2,9 @@
 
 [Design guide](README.md) · [Progression](soldiers.md) · [Playable knacks](#playable) · [Shared knacks](#shared-knacks)
 
-Open **B → Knacks** at headquarters to see all 55 abilities. Agents can earn three of the 42 ordinary knacks and one of the eight uncanny knacks. Five more belong to pairs. New abilities take effect on the next deployment. Right-click a tile or press **Enter** for orders. See [soldier progression](soldiers.md#knacks-phase-4b) for credit and restarts.
+Open **B → Knacks** at headquarters to see all 55 abilities. Agents can hold three of the 42 ordinary knacks and one of the eight uncanny knacks. Veterans can earn a second uncanny knack. Five more belong to pairs. New abilities take effect on the next deployment. Right-click a tile or press **Enter** for orders. See [soldier progression](soldiers.md#knacks-phase-4b) for credit and restarts.
+
+When a filed report leaves someone one deed short, **One away** appears beside the new progress. In HQ, choose **One away** on the roster (default **B → 3**) for the names, next deed and reward. Use left and right to turn pages and Escape to go back. Gold cells in the catalogue mark the same opportunities. A filled category stops offering hints. Both partners must come back for shared credit. See [when agents earn Knacks](playtests/knacks.md) for the campaign trials.
 
 ## Playable
 
@@ -42,7 +44,7 @@ Clement’s shortlist of 2026-12-25. Six of these add an order to the context me
 | Judo | 3 enemies shoved into something or off a ledge | Shove to either side or diagonally ahead, as well as straight. The cost and hit chance stay the same. |
 | Load Bearer | 3 collapses seen | See what holds up the floors in view, without aiming at it. |
 | Discretion | 3 missions won against a horror with no witnesses | Send an adjacent civilian into shelter for 1 AP. |
-| Press Liaison | 3 missions won with a news crew present and unhurt | Ask an adjacent news crew to follow the agent for one round, for 1 AP. They still report what they see. |
+| Press Liaison | End a turn beside a reporter and return from 3 wins with the whole crew unharmed | Ask an adjacent news crew to follow the agent for one round, for 1 AP. They still report what they see. |
 | Borrowed Eyes (uncanny) | 3 missions in which a turned Window watched the agent | While a Window watches the agent, glimpse where its friends are. |
 
 ### Movement and positioning
@@ -95,7 +97,7 @@ Bearer counts both agents and civilians. The two specialist milestones count the
 
 ### Unsettling veterans
 
-These compete with Borrowed Eyes for the uncanny slot. Impressions give no targeting sight. Until mental exposure and Afterimages exist, Bad Feeling uses close encounters and Déjà Vu uses human witnesses.
+These compete with Borrowed Eyes for the available uncanny slots. Impressions give no targeting sight. Until mental exposure and Afterimages exist, Bad Feeling uses close encounters and Déjà Vu uses human witnesses.
 
 | Knack | Career milestone | Effect |
 | --- | --- | --- |
@@ -121,7 +123,18 @@ Both agents must return for their deeds to count. Progress follows the two servi
 
 ### How many each agent keeps
 
-The first three ordinary knacks stay permanent, so a career shapes the agent. A fourth slot takes one uncanny knack, something the horror taught, earned separately. Knacks are never swapped. Ordinary slots can fill early, which is accepted for now. Borrowed Eyes shares its slot with the seven [unsettling veteran knacks](#unsettling-veterans).
+The first three ordinary knacks stay permanent. From day 15, generated field applicants bring one of the three from their previous job. The hiring preview shows it before you decide. Earlier hires and the original founders keep their records.
+
+| Previous job | Starting knack |
+| --- | --- |
+| Lift technician | Locksmith |
+| Ward orderly | Second Pair of Hands |
+| Emergency dispatcher | Steady Voice |
+| Sound archivist | Spotter |
+| Water inspector | Plumber |
+| Substation operator | Live Wire |
+
+Each agent starts with one empty uncanny slot. On filing their tenth return, even from a failed mission, the agent becomes a Veteran and opens a second slot. Going missing does not count. From the next deployment, they can resume any partial progress and earn a different uncanny knack through its usual deeds. The ribbon grants no ability by itself. Pair abilities use neither kind of slot.
 
 Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye an Aimed target over cover, Anatomist a heart with a pulse, Steady an agent aiming from one knee, Knifework a knife, Bearer an agent with someone in their arms, Breacher a blast through a wall, Quiet hands an open hand, Bouncer someone pushed off their feet and Breakfall a fall that ends in a crouch. Guardian is a shield around two arrows, After You a figure with two arrows, Scrambler someone climbing onto a ledge, Judo a push that turns aside, Load Bearer a column under a floor, Discretion someone behind a wall with an eye on the far side, Press Liaison a camera and an arrow, and Borrowed Eyes an eye within an eye.
 
@@ -148,7 +161,7 @@ A spotting assist goes to the first agent who sees an enemy if a teammate damage
 - **Judo.** Never back towards the agent. Whatever stops an ordinary shove stops this one, and it counts towards Bouncer too. If a shove into something would fill the last slot with either, the agent learns Judo.
 - **Load Bearer.** Orange corners mark a support the floor above falls without. Blue corners mark one that shares the load. Only parts in view are marked, and floors nobody has seen are left out.
 - **Discretion.** The civilian moves out of sight of the nearest enemy the squad can see and stays calm there, whatever happens nearby. They ignore the order if they are down, already leaving or with the press. The deed only counts on missions where the squad met a horror, so a quiet case teaches nothing.
-- **Press Liaison.** The crew comes to within two tiles, then goes back to its own business after the round. A crew already following cannot be asked again.
+- **Press Liaison.** End Turn and Guard count when the reporter is within speaking reach. Delay and forced skips give no credit. Each qualifying agent earns at most one deed per mission. Once the Knack is earned, the crew comes to within two tiles, then goes back to its own business after the round. A crew already following cannot be asked again.
 - **Borrowed Eyes.** The marks show where enemies stand. They give no sight, so nobody can shoot by them. Nothing in the game explains why it happens ([ADR 0051](../decisions/0051-unexplained-horror.md)).
 
 Every deed counts for the agent who did it. Collapses, being watched and the two mission-long deeds count for everyone they apply to.

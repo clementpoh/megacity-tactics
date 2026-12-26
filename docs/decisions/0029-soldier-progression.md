@@ -49,7 +49,7 @@ What it has to fit:
 | Toughness | Added to max HP | 0 | `TOUGHNESS_CAP` (+10) | +1 for every mission survived |
 
 - **Only real fighting counts.** Hits on civilians, on the squad, on down units and on map parts teach nothing. That closes Apocalypse's friendly-fire farm, and finishing a down enemy is not practice.
-- **AP does not grow.** AP is the game's pacing unit (ADR 0003): a soldier with more AP takes longer turns and makes every preview harder to compare. Every soldier keeps the same pool.
+- **Veteran AP training.** The original proposal kept AP fixed to limit turn length. On 2026-12-26 Clement chose [three stages of training after ten returns](0037-campaign-soldiers.md#veteran-ap-training). Extra recovery comes last because it affects every fresh turn.
 - **Gains land at the debrief,** not mid-mission. Hit chances never change during a fight, and a replay of a mission never depends on its own outcome. The results screen shows each soldier's gains.
 - **Recruits start equal.** No rolled stats: recruits differ by background (section 4), not by hidden luck.
 
@@ -123,7 +123,7 @@ Every knack's AP cost and any exact numbers are for its own build step.
 ## Open
 
 - Whether a later project (for example a licensed Pax Mutual academy secondment, conventional track) should go further and let recruits start with some stats.
-- Whether AP should grow too (Apocalypse's time units did). Proposed no, because more AP means longer turns.
+- Whether trained Veterans make turns too long. Track actions per turn as well as rounds per case.
 - Whether a soldier can unlearn a knack to make room (for example at the Amarant clinic, factions.md).
 - Whether backgrounds also carry politics (an ex-Pax officer still talks to Pax Mutual).
 - Ranks or titles purely for flavour.

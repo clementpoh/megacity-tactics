@@ -38,7 +38,6 @@ use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
-use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind, in_melee_reach};
 use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
@@ -1580,10 +1579,11 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                     Side::Faction(_) => "independent",
                 };
                 lines.push(format!(
-                    "Round {} · Unit {} ({side}) · AP {}/{AP_CAP} · HP {}",
+                    "Round {} · Unit {} ({side}) · AP {}/{} · HP {}",
                     battle.round_number(),
                     u.id().0,
                     battle.ap(u.id()),
+                    u.endurance().cap(),
                     u.hp(),
                 ));
                 let order: Vec<String> = battle

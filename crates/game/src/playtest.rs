@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 52;
+const VERSION: u8 = 54;
+const ENDURANCE: u8 = 54;
+const PRESS_CONTACT: u8 = 53;
 /// The first version whose Old Garrison brings a breaching charge.
 const BREACH: u8 = 50;
 const TALENTS: u8 = 51;
@@ -694,6 +696,14 @@ struct Header {
     /// Agents with muscle grafts, by number. Since v38.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     grafted: Vec<u64>,
+    /// Fielded agents with a second uncanny slot, since v53.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    veterans: Vec<u64>,
+    /// Qualifying missions by Veteran ID, omitting zero counts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    endurance: Vec<(u64, u8)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fixed_ap: bool,
     /// Counts towards the second set of knacks, in squad order. Since v45.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fieldcraft: Option<Vec<[u8; 7]>>,
@@ -703,6 +713,9 @@ struct Header {
     /// Individual counts and flags for each pair of seats, since v51.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     talents: Option<(Vec<[u8; 28]>, [u8; 15])>,
+    /// Preserve team-wide Press Liaison credit on a resumed older attempt.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    team_press: bool,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1217,9 +1230,13 @@ impl Recorder {
             squad: None,
             research: Vec::new(),
             grafted: Vec::new(),
+            veterans: Vec::new(),
+            endurance: Vec::new(),
+            fixed_ap: false,
             fieldcraft: None,
             streetcraft: None,
             talents: None,
+            team_press: false,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1292,6 +1309,24 @@ impl Recorder {
                 let taught = l.briefing().projects();
                 taught.map(|p| p.code().into()).collect()
             }),
+            fixed_ap: mission
+                .lineup
+                .is_some_and(|l| l.tracks_press_contact() && !l.tracks_endurance()),
+            endurance: mission
+                .lineup
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .filter(|s| s.endurance.returns() != 0)
+                .map(|s| (s.id.0, s.endurance.returns()))
+                .collect(),
+            veterans: mission
+                .lineup
+                .filter(|l| l.tracks_press_contact())
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .filter(|s| s.knacks.uncanny_cap() > sim::soldiers::UNCANNY_CAP)
+                .map(|s| s.id.0)
+                .collect(),
             grafted: (mission.lineup.into_iter())
                 .flat_map(sim::soldiers::Lineup::members)
                 .filter(|s| s.grafted)
@@ -1303,6 +1338,9 @@ impl Recorder {
                 };
                 l.members().map(counts).collect()
             }),
+            team_press: mission
+                .lineup
+                .is_some_and(|l| l.tracks_talents() && !l.tracks_press_contact()),
             talents: mission.lineup.filter(|l| l.tracks_talents()).map(|l| {
                 let counts = l
                     .members()
@@ -1496,9 +1534,13 @@ fn read_recording(
         squad,
         research,
         grafted,
+        veterans,
+        endurance,
+        fixed_ap,
         fieldcraft,
         streetcraft,
         talents,
+        team_press,
         layout,
         version,
         site,
@@ -1524,6 +1566,24 @@ fn read_recording(
     if fieldcraft
         .as_ref()
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
+        || (fixed_ap && (version < PRESS_CONTACT || team_press || talents.is_none()))
+        || (!endurance.is_empty()
+            && (version < ENDURANCE
+                || fixed_ap
+                || endurance.iter().enumerate().any(|(i, &(id, n))| {
+                    n == 0
+                        || !veterans.contains(&id)
+                        || endurance[..i].iter().any(|&(other, _)| other == id)
+                })))
+        || (!veterans.is_empty()
+            && (version < PRESS_CONTACT
+                || team_press
+                || talents.is_none()
+                || veterans
+                    .iter()
+                    .enumerate()
+                    .any(|(i, id)| !fielded(id) || veterans[..i].contains(id))))
+        || (team_press && talents.is_none())
         || talents.as_ref().is_some_and(|(all, _)| {
             version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
         })
@@ -1840,7 +1900,18 @@ fn read_recording(
                         toughness,
                         credit,
                         grafted: grafted.contains(&id),
-                        knacks: sim::soldiers::Knacks::checked(counts).ok_or_else(invalid)?,
+                        endurance: sim::ap::Endurance::checked(
+                            endurance
+                                .iter()
+                                .find(|&&(who, _)| who == id)
+                                .map_or(0, |&(_, n)| n),
+                        )
+                        .ok_or_else(invalid)?,
+                        knacks: sim::soldiers::Knacks::checked_for_service(
+                            counts,
+                            veterans.contains(&id),
+                        )
+                        .ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
                             quick,
                             aimed,
@@ -1862,6 +1933,13 @@ fn read_recording(
                     if !specialists {
                         Err(invalid())
                     } else if let Some((_, flags)) = &talents {
+                        let lineup = if version < PRESS_CONTACT || team_press {
+                            lineup.pre_press_contact()
+                        } else if version < ENDURANCE || fixed_ap {
+                            lineup.pre_endurance().ok_or_else(invalid)?
+                        } else {
+                            lineup
+                        };
                         lineup.with_pairs(*flags).ok_or_else(invalid)
                     } else if streetcraft.is_some() {
                         lineup.pre_talents().ok_or_else(invalid)
@@ -2237,6 +2315,90 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut veteran_slots = slots;
+        let mut two = counts;
+        two[Knack::HeatSense as usize] = Knack::HeatSense.threshold();
+        veteran_slots[1].as_mut().unwrap().knacks = Knacks::checked_for_service(two, true).unwrap();
+        veteran_slots[1].as_mut().unwrap().endurance = sim::ap::Endurance::checked(11).unwrap();
+        let mut veteran_plan = plan;
+        veteran_plan.lineup = Lineup::checked(veteran_slots)
+            .unwrap()
+            .with_loadouts(kits)
+            .with_pairs(pairs);
+        let veteran_start = city.start_operation(veteran_plan);
+        let veteran_dir = tempfile::tempdir().unwrap();
+        let mut capture = Recorder::new(veteran_dir.path().to_path_buf());
+        capture.set_mission(veteran_plan, &veteran_start);
+        capture.restart();
+        drop(capture);
+        let file = fs::read_dir(veteran_dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let restored = replay_file(&file).unwrap();
+        assert_eq!(state_hash(&restored), state_hash(&veteran_start));
+        assert_eq!(
+            restored
+                .battle()
+                .unwrap()
+                .unit(UnitId(2))
+                .unwrap()
+                .soldier()
+                .unwrap()
+                .knacks
+                .uncanny(),
+            2
+        );
+        let mut bad: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        assert_eq!(
+            restored
+                .battle()
+                .unwrap()
+                .unit(UnitId(2))
+                .unwrap()
+                .endurance()
+                .recovery(),
+            5
+        );
+        for entries in [vec![(2, 12)], vec![(1, 3)], vec![(2, 11), (2, 11)]] {
+            let mut invalid = bad.clone();
+            invalid["endurance"] = serde_json::json!(entries);
+            fs::write(&file, format!("{invalid}\n")).unwrap();
+            assert!(replay_file(&file).is_err());
+        }
+        for ids in [vec![], vec![2, 2], vec![2, 99]] {
+            bad["veterans"] = serde_json::json!(ids);
+            fs::write(&file, format!("{bad}\n")).unwrap();
+            assert!(replay_file(&file).is_err());
+        }
+
+        let mut fixed = header.clone();
+        fixed["version"] = 53.into();
+        let mut previous_plan = plan;
+        previous_plan.lineup = plan.lineup.and_then(Lineup::pre_endurance);
+        let original = city.start_operation(previous_plan);
+        fixed["start_hash"] = state_hash(&original).into();
+        fs::write(&path, format!("{fixed}\n")).unwrap();
+        assert_eq!(
+            state_hash(&replay_file(&path).unwrap()),
+            state_hash(&original)
+        );
+
+        let mut prior_press = header.clone();
+        prior_press["version"] = 52.into();
+        let mut old_plan = plan;
+        old_plan.lineup = plan.lineup.map(Lineup::pre_press_contact);
+        let old_start = city.start_operation(old_plan);
+        assert_ne!(state_hash(&start), state_hash(&old_start));
+        prior_press["start_hash"] = state_hash(&old_start).into();
+        fs::write(&path, format!("{prior_press}\n")).unwrap();
+        assert_eq!(
+            state_hash(&replay_file(&path).unwrap()),
+            state_hash(&old_start)
+        );
+
         let mut legacy = header.clone();
         legacy["version"] = 50.into();
         fs::write(&path, format!("{legacy}\n")).unwrap();

@@ -17,7 +17,9 @@ pub use files::{Bookmarks, Kit};
 pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
-pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
+pub(super) use files::{
+    board, bureau, discovery, lender, live_finding, raid, research, senate, sharing,
+};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Goal, Incident},
@@ -134,6 +136,7 @@ pub(super) enum OfficePage {
     /// The third, which ends with the uncanny one.
     Streetcraft,
     Talents(usize),
+    OneAway(usize),
     Rooms(usize),
     Laboratory,
     Research(Shelf),
@@ -223,6 +226,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    OneAway,
     Inspectors,
     Senate,
     Catalogue(files::Topic),
@@ -464,6 +468,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
+            Action::OneAway => Some(self.keys.key(Bind::Three).into()),
             Action::Senate => Some(self.keys.key(Bind::Two).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::SuppressLink | Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
@@ -512,8 +517,8 @@ impl Layout {
                     padding: UiRect::axes(
                         px(pad),
                         px(match action {
-                            // One of these sits on nearly every line of a long list.
-                            Action::Sharing(_) => 3.,
+                            // Keep these controls compact on long lists.
+                            Action::Sharing(_) | Action::OneAway => 3.,
                             _ if primary => pad,
                             _ => pad * 0.65,
                         }),
@@ -1721,6 +1726,10 @@ pub(super) fn show_city(
         }
         if selection.office == OfficePage::Inspectors {
             ui.inspectors(&mut commands, &city.campaign);
+            return;
+        }
+        if let OfficePage::OneAway(page) = selection.office {
+            ui.one_away(&mut commands, city.campaign.roster(), page);
             return;
         }
         if let OfficePage::Memorial(page) = selection.office {

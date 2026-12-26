@@ -1,5 +1,6 @@
 //! New Campaign through the first fifteen days. Each CSV row is a settled day.
 //! Long missions continue to the extended deadline and then withdraw.
+mod knacks;
 mod management;
 #[path = "../campaign_balance/orders.rs"]
 mod orders;
@@ -166,14 +167,22 @@ fn complete(r: Research) -> bool {
     matches!(r, Research::Complete(_))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Story,
+    City,
+    Knacks { loud: bool },
+}
+
 fn trial(
     seed: u64,
     days: u32,
     policy: Policy,
     custody: SpecimenChoice,
-    integrated: bool,
+    mode: Mode,
     mut emit: impl FnMut(String),
 ) -> Result<Campaign, String> {
+    let integrated = mode != Mode::Story;
     let mut c = Campaign::opening(seed);
     let name = match policy {
         Policy::Fixed(r) => format!("{r:?}"),
@@ -205,6 +214,7 @@ fn trial(
         let mut offers = 0;
         let mut inspection = 0;
         let mut breach = 0;
+        let mut returns = Vec::new();
         let events = if let Some(plan) = mission {
             site = plan.location.key();
             breach = i32::from(plan.graft == Some(sim::city::Graft::Bulwark));
@@ -223,7 +233,7 @@ fn trial(
                 plan,
                 next.start_operation(plan),
                 orders::Strategy {
-                    loud: false,
+                    loud: mode == Mode::Knacks { loud: true },
                     first_out: false,
                     continuous: true,
                     capture: integrated && plan.raid.is_none(),
@@ -255,7 +265,11 @@ fn trial(
                 (false, true) => "win",
                 (false, false) => "loss",
             };
-            accepted(next.file_report(&report, filing, choice))?
+            let events = accepted(next.file_report(&report, filing, choice))?;
+            if matches!(mode, Mode::Knacks { .. }) {
+                returns = report.soldiers;
+            }
+            events
         } else {
             accepted(next.wait())?
         };
@@ -291,6 +305,12 @@ fn trial(
             return Err(format!("settlement mismatch day {day}"));
         }
         c = next;
+        if let Mode::Knacks { loud } = mode {
+            let style = if loud { "loud" } else { "discreet" };
+            let prefix = format!("{seed},{style},{day},{result}");
+            knacks::record(&prefix, c.roster(), &returns, &mut emit);
+            continue;
+        }
         let stances = |s| {
             c.standings()
                 .filter(|&(_, n)| invitation(n) == Some(s))
@@ -374,7 +394,7 @@ fn header(integrated: bool) -> String {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "first_act [seed count] [days] [first seed] [--city]";
+    let usage = "first_act [seed count] [days] [first seed] [--city|--knacks]";
     let count = args
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
@@ -387,16 +407,36 @@ fn main() -> Result<(), String> {
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
         .map_err(|_| usage)?;
-    let integrated = match args.next().as_deref() {
-        Some("--city") => true,
-        None => false,
+    let mode = match args.next().as_deref() {
+        Some("--knacks") => Mode::Knacks { loud: false },
+        Some("--city") => Mode::City,
+        None => Mode::Story,
         _ => return Err(usage.into()),
     };
+    let integrated = mode == Mode::City;
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
+    let seeds = start..=start.checked_add(count - 1).ok_or(usage)?;
+    if matches!(mode, Mode::Knacks { .. }) {
+        println!("{}", knacks::header());
+        for seed in seeds {
+            for loud in [false, true] {
+                trial(
+                    seed,
+                    days,
+                    Policy::Allies,
+                    SpecimenChoice::Retain,
+                    Mode::Knacks { loud },
+                    |row| println!("{row}"),
+                )
+                .map_err(|e| format!("seed {seed} loud={loud}: {e}"))?;
+            }
+        }
+        return Ok(());
+    }
     println!("{}", header(integrated));
-    for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
+    for seed in seeds {
         for (policy, custody) in Route::ALL
             .into_iter()
             .map(Policy::Fixed)
@@ -413,10 +453,8 @@ fn main() -> Result<(), String> {
             {
                 continue;
             }
-            trial(seed, days, policy, custody, integrated, |row| {
-                println!("{row}")
-            })
-            .map_err(|e| format!("seed {seed} {policy:?}: {e}"))?;
+            trial(seed, days, policy, custody, mode, |row| println!("{row}"))
+                .map_err(|e| format!("seed {seed} {policy:?}: {e}"))?;
         }
     }
     Ok(())
@@ -434,12 +472,19 @@ mod tests {
         let ward = column("ward").ok_or("missing ward column")?;
         let outcome = column("result").ok_or("missing result column")?;
         let mut result = None;
-        let c = trial(1, 20, Policy::Allies, SpecimenChoice::Retain, true, |row| {
-            let mut fields = row.split(',');
-            if result.is_none() && fields.clone().nth(ward) == Some("1") {
-                result = fields.nth(outcome).map(str::to_owned);
-            }
-        })?;
+        let c = trial(
+            1,
+            20,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::City,
+            |row| {
+                let mut fields = row.split(',');
+                if result.is_none() && fields.clone().nth(ward) == Some("1") {
+                    result = fields.nth(outcome).map(str::to_owned);
+                }
+            },
+        )?;
         let r = c
             .opening_file()
             .and_then(|f| f.ward)
@@ -458,7 +503,7 @@ mod tests {
             2,
             Policy::Fixed(Route::Pax),
             SpecimenChoice::Retain,
-            true,
+            Mode::City,
             |row| rows.push(row),
         )?;
         assert_eq!(c.day(), 3);
@@ -475,11 +520,53 @@ mod tests {
     }
 
     #[test]
+    fn knack_snapshots_follow_service_numbers_through_settlement() -> Result<(), String> {
+        use sim::soldiers::Knack;
+        let mut rows = Vec::new();
+        trial(
+            1,
+            5,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::Knacks { loud: false },
+            |row| rows.push(row),
+        )?;
+        let header = knacks::header();
+        let columns: Vec<_> = header.split(',').collect();
+        assert_eq!(columns.len(), 9 + Knack::ALL.len());
+        let routine = columns
+            .iter()
+            .position(|&c| c == "pair/Old Routine/5")
+            .unwrap();
+        let mut seen = std::collections::BTreeSet::new();
+        for row in &rows {
+            let cells: Vec<_> = row.split(',').collect();
+            assert_eq!(cells.len(), columns.len());
+            let day = cells[2].parse::<u32>().unwrap();
+            let id = cells[4].parse::<u64>().unwrap();
+            let other = cells[5].parse::<u64>().unwrap();
+            assert!(seen.insert((day, id, other)));
+            if other != 0 {
+                assert!(id < other);
+                assert_eq!(cells[6], "1");
+            }
+        }
+        assert!((0..=5).all(|d| seen.iter().any(|&(day, _, _)| day == d)));
+        assert!(rows.iter().any(|r| r.split(',').nth(routine) == Some("5")));
+        Ok(())
+    }
+
+    #[test]
     fn connected_opening_settles_before_the_first_city_day() -> Result<(), String> {
         let mut rows = Vec::new();
-        let city = trial(1, 1, Policy::Allies, SpecimenChoice::Retain, false, |row| {
-            rows.push(row)
-        })?;
+        let city = trial(
+            1,
+            1,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::Story,
+            |row| rows.push(row),
+        )?;
         assert_eq!(city.day(), 2);
         assert!(city.opening_file().is_some());
         assert_eq!(rows.len(), 2);

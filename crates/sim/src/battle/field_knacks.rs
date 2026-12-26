@@ -270,7 +270,7 @@ impl Battle {
             }
             let increased = self
                 .ap_of(other)
-                .assisted()
+                .assisted(self.endurance(other))
                 .ok_or(BattleError::Unavailable)?;
             self.set_ap(other, increased);
             self.field_skills.helped.insert(id, self.round_number);

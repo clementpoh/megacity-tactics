@@ -402,7 +402,7 @@ fn description(card: Card) -> &'static str {
     }
 }
 
-fn ap(units: u16) -> String {
+pub(super) fn ap(units: u16) -> String {
     let whole = units / UNITS_PER_AP;
     match (units % UNITS_PER_AP) * 100 / UNITS_PER_AP {
         0 => format!("{whole} AP"),

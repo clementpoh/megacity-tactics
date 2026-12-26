@@ -24,29 +24,47 @@ enum Face {
     Seat(u16, bool),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Progress {
+    Partial,
+    OneAway,
+    Earned,
+}
+
 pub(super) struct Entry {
     face: Face,
     name: String,
     status: String,
     color: Color,
     gains: Vec<(Mark, String)>,
-    knacks: Vec<(Knack, String, bool)>,
+    knacks: Vec<(Knack, String, Progress)>,
     deeds: Vec<(Mark, String)>,
     ribbons: Vec<Ribbon>,
 }
 
-pub(super) fn knack_gains(before: Knacks, after: Knacks) -> Vec<(Knack, String, bool)> {
+pub(super) fn knack_gains(before: Knacks, after: Knacks) -> Vec<(Knack, String, Progress)> {
     Knack::ALL
         .into_iter()
         .filter(|&k| after.count(k) > before.count(k))
         .map(|k| {
-            let earned = after.has(k);
-            let label = if earned {
-                format!("{} earned", k.name())
+            let progress = if after.has(k) {
+                Progress::Earned
+            } else if after.one_away(k) {
+                Progress::OneAway
             } else {
-                format!("{} {}/{}", k.name(), after.count(k), k.threshold())
+                Progress::Partial
             };
-            (k, label, earned)
+            let label = match progress {
+                Progress::Earned => format!("{} earned", k.name()),
+                Progress::OneAway => format!(
+                    "{} {}/{} · One away",
+                    k.name(),
+                    after.count(k),
+                    k.threshold()
+                ),
+                Progress::Partial => format!("{} {}/{}", k.name(), after.count(k), k.threshold()),
+            };
+            (k, label, progress)
         })
         .collect()
 }
@@ -114,6 +132,18 @@ impl Entry {
                     let gain = format!("{order:?} +{} ({to}/{PROFICIENCY_CAP})", to - from);
                     row.gains.push((Mark::Order(order), gain));
                 }
+            }
+            if before.endurance != after.endurance
+                && let Some((name, n, goal)) = before.endurance.training()
+            {
+                let gain = if after.endurance.cap() > before.endurance.cap() {
+                    format!("{name} · {} AP max", after.endurance.cap())
+                } else if after.endurance.recovery() > before.endurance.recovery() {
+                    format!("{name} · +{} AP/turn", after.endurance.recovery())
+                } else {
+                    format!("{name} {}/{goal}", n + 1)
+                };
+                row.gains.push((Mark::Symbol(Symbol::Reflex), gain));
             }
             row.knacks = knack_gains(before.knacks, after.knacks);
         }
@@ -193,6 +223,7 @@ pub(super) fn preview_ribbons(
         if let Face::File(id) = row.face {
             for k in Knack::PAIRS {
                 let mut names = Vec::new();
+                let mut close = Vec::new();
                 for other in report
                     .soldiers
                     .iter()
@@ -204,11 +235,23 @@ pub(super) fn preview_ribbons(
                     let after = filed.roster().joint_progress(id, other, k);
                     if after == k.threshold() && before < after {
                         names.push(other.name());
+                    } else if after + 1 == k.threshold() && before < after {
+                        close.push(other.name());
                     }
                 }
                 if !names.is_empty() {
-                    row.knacks
-                        .push((k, format!("{} with {}", k.name(), names.join(", ")), true));
+                    row.knacks.push((
+                        k,
+                        format!("{} with {}", k.name(), names.join(", ")),
+                        Progress::Earned,
+                    ));
+                }
+                if !close.is_empty() {
+                    row.knacks.push((
+                        k,
+                        format!("{} with {} · One away", k.name(), close.join(", ")),
+                        Progress::OneAway,
+                    ));
                 }
             }
             let previous = campaign.commendations(id).len();
@@ -454,7 +497,12 @@ impl Sheet<'_> {
                     .with_children(|p| {
                         p.spawn(self.symbols.ribbon(ribbon, font + 7.));
                         p.spawn(self.label(
-                            format!("Commendation  ·  {}", ribbon.title()),
+                            match ribbon {
+                                Ribbon::Veteran => {
+                                    "Veteran · Second uncanny slot and AP training open".to_owned()
+                                }
+                                _ => format!("Commendation  ·  {}", ribbon.title()),
+                            },
                             font,
                             GOLD,
                             true,
@@ -468,7 +516,7 @@ impl Sheet<'_> {
     fn knack_labels(
         &self,
         p: &mut ChildSpawnerCommands,
-        knacks: Vec<(Knack, String, bool)>,
+        knacks: Vec<(Knack, String, Progress)>,
         font: f32,
     ) {
         if !knacks.is_empty() {
@@ -478,8 +526,12 @@ impl Sheet<'_> {
                 ..default()
             })
             .with_children(|p| {
-                for (k, text, earned) in knacks {
-                    let color = if earned { GOLD } else { MUTED };
+                for (k, text, progress) in knacks {
+                    let color = match progress {
+                        Progress::Earned => GOLD,
+                        Progress::OneAway => MINT,
+                        Progress::Partial => MUTED,
+                    };
                     p.spawn(Node {
                         align_items: AlignItems::Center,
                         column_gap: px(4),
@@ -487,7 +539,7 @@ impl Sheet<'_> {
                     })
                     .with_children(|p| {
                         p.spawn(self.icons.icon(k, font + 3., color));
-                        p.spawn(self.label(text, font, color, earned));
+                        p.spawn(self.label(text, font, color, progress != Progress::Partial));
                     });
                 }
             });

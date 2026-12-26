@@ -972,6 +972,11 @@ impl Campaign {
         self.hire(self.roster.candidate(self.day()), true)
     }
 
+    /// Replay an appointment with a biography but no occupational knack.
+    pub fn recruit_before_career_knacks(&mut self) -> Result<Soldier, CityError> {
+        self.hire(self.roster.applicant(self.day(), false), true)
+    }
+
     /// Reconstruct hires recorded before the introduction of starting bonuses.
     pub fn recruit_legacy(&mut self) -> Result<Soldier, CityError> {
         self.hire(self.roster.legacy_candidate(self.day()), false)
@@ -1391,6 +1396,22 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Retain fixed action points for attempts recorded through journal v67.
+    pub fn recall_endurance(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_endurance().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
+
+    /// Restore the rule used when a saved mission began, through journal v66.
+    pub fn recall_press_contact(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.lineup = plan.lineup.map(|l| l.pre_press_contact());
+        Ok(*plan)
+    }
+
     pub fn recall_talents(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         if let Some(lineup) = plan.lineup {
@@ -1522,6 +1543,15 @@ impl Campaign {
         }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
+        // The casebook is the source of the Veteran milestone. Apply capacity
+        // only after filing so the tenth deployment still uses the old limit.
+        for soldier in report.soldiers.iter().filter_map(|s| s.after()) {
+            if !soldier.knacks.veteran && self.history(soldier.id).rev()
+                .filter(|e| matches!(e.event, ServiceEvent::Mission { service, .. } if service.after().is_some()))
+                .nth(VETERAN_RETURNS - 1).is_some() {
+                self.roster.recognise_veteran(soldier.id);
+            }
+        }
         self.creatures.report(self.day(), &report.encounters);
         self.mission = None;
         if let Some(defence) = plan.raid {

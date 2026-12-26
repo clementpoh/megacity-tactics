@@ -70,6 +70,14 @@ Clement, 2026-12-25: "i think we can have more than 7 knacks for sure". Add seve
 
 The first three stay permanent. The same day Clement suggested and agreed to one more slot for a separately earned uncanny knack, something the horror taught, with no swapping between missions. The next section builds it. The thresholds are guesses until somebody plays with them. Headquarters shows combat and fieldwork knacks on separate pages. The Morning Shift counts only the first seven, because its squad and rules are fixed.
 
+## Veteran AP training
+
+Agreed 2026-12-26. The tenth filed return opens training. The next three missions with a turn spending more than 4 AP raise the cap from 6 to 7. Three further missions spending at least 6 AP in one turn raise it to 8. Five further missions at the same threshold increase recovery from 4 to 5. The [training table](../design/soldiers.md#veteran-ap-training) describes the feedback.
+
+Count only the agent’s payments on their own turn, at quarter-point precision. A delay suspends that turn. A fresh turn resets its spending. A gain cannot cancel earlier spending. Penalised AP, another agent’s turn and refused orders give no credit. Record one qualifying return at most per mission, even after a loss. The soldier keeps the same AP budget until the next deployment. Training doctrine cannot double a mission.
+
+Campaign journal v68 replays this progress from the filed orders. Retain fixed AP on earlier attempts, including a v67 attempt resumed after upgrading. Tactical recording v54 includes nonzero counts by deployed Veteran ID. Hash the deployment count, current turn spending and pending credit for attempts under these rules. Preserve the previous encoding for older dispatches.
+
 ## Streetcraft and the uncanny slot (2026-12-25)
 
 Clement sent a shortlist of eight and agreed to build it after the second set. Unlike the first fourteen, six of these are orders of their own. They appear in the context menu only for agents who have earned them.
@@ -80,7 +88,7 @@ Clement sent a shortlist of eight and agreed to build it after the second set. U
 - **Judo** takes three enemies shoved into something that hurts them or off a level. The agent can then shove to either side or diagonally ahead. Clement's version counted any shove, which would have earned Bouncer with the same habit, so he agreed to this one.
 - **Load Bearer** takes three collapses seen. Aiming at a support already previews its collapse for everyone, so Clement agreed to a different effect: supports in view are marked without aiming, and a floor's only support looks different from a shared one.
 - **Discretion** takes three missions won against a horror with no witnesses. The agent can then send a civilian out of the enemy's sight for 1 AP. A mission with no horror is not counted, because it could make no witnesses.
-- **Press Liaison** takes three missions won with a news crew present and unhurt. The agent can then ask an adjacent crew to follow them through the next civilian phase for 1 AP. Witnessing and scrutiny are unchanged.
+- **Press Liaison** takes three wins in which the agent ends a turn beside a reporter, the whole crew stays unharmed and the agent returns. End Turn and Guard count. Repeated contact on one case counts once. Dispatches begun through journal v66 or recording v52 retain the old team-wide rule. The agent can then ask an adjacent crew to follow them through the next civilian phase for 1 AP. Witnessing and scrutiny are unchanged.
 - **Borrowed Eyes** takes three missions in which a turned Window watched the agent. While one is watching, the squad sees where every enemy stands. It gives positions, never sight, and [nothing explains it](0051-unexplained-horror.md).
 
 Borrowed Eyes is uncanny. It fills a fourth slot of its own and never takes one of the three. The slot holds one knack for good, so a second uncanny knack would compete with it. The AP prices and thresholds are guesses.
@@ -118,7 +126,7 @@ The following values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) exc
 
 ## Completing the catalogue (2026-12-25)
 
-Add the remaining 21 ordinary, seven uncanny and five shared abilities from the [catalogue](../design/knacks.md). Keep the three ordinary slots and single uncanny slot. The Morning Shift keeps the original seven. Use the same symbols at headquarters, in debrief and on applicable tactical orders. Check orders in the simulation before presenting them. An impression may draw a symbol in fog but cannot grant sight.
+Add the remaining 21 ordinary, seven uncanny and five shared abilities from the [catalogue](../design/knacks.md). Start with three ordinary slots and one uncanny slot. The Morning Shift keeps the original seven. Use the same symbols at headquarters, in debrief and on applicable tactical orders. Check orders in the simulation before presenting them. An impression may draw a symbol in fog but cannot grant sight.
 
 The [pair abilities](../design/knacks.md#shared-knacks) belong to two service IDs. File their deeds only when both return. Count mutual aid once in each direction. Deploying together enables the earned abilities, without reserving personal slots or adding a preparation step. A restart discards unfiled deeds.
 
@@ -137,6 +145,8 @@ Journal v11 records whether the dispatch tracks specialists. Tactical recording 
 Journal v52 records whether a dispatch counts the second set of knacks. Recording v45 stores those seven counts for each agent in squad order. Add starting and pending counts to the hash under a new tag, and a mark on a Breacher's charge. Older attempts keep the first seven, their hashes and their rules through restart.
 
 Journal v56 and recording v47 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
+
+Journal v67 and recording v53 introduce personal press contact and a second uncanny slot for Veterans. Hash the contact flag and capacity on new deployments. The casebook counts returns even on failed cases. Filing the tenth opens a slot for the next deployment, retaining any partial counts. Old attempts still use one slot and team-wide press credit through restart. Standalone recordings carry the IDs of deployed Veterans. From day 15 a generated applicant brings one of their three ordinary knacks from [prior work](0048-bureau-personnel.md).
 
 Journal v63 records whether a dispatch tracks the new catalogue. Recording v51 stores 28 additional counts per agent and five flags per possible pair of seats. Include the new orders, pending deeds and temporary effects in deterministic replay. Preserve earlier attempts on reload and restart, including their original hashes.
 

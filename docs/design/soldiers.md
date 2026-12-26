@@ -24,7 +24,7 @@ Filing awards growth once to returning agents and records [who helped whom](rela
 
 ## Stats
 
-New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Reflex adds to initiative. Aim and Toughness grow through field work. AP stays fixed. Open **File** to see all [five attributes](personnel.md#playable-files).
+New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Reflex adds to initiative. Aim and Toughness grow through field work. Veterans can [train their AP](#veteran-ap-training). Open **File** to see all [five attributes](personnel.md#playable-files).
 
 | Stat | Does | Grows from | Cap |
 | --- | --- | --- | --- |
@@ -53,6 +53,21 @@ An operation can proceed below capacity. The Bureau still needs to employ the pe
 
 A new campaign opens with [four founding colleagues](opening-chapter.md#the-founding-squad) on one search, and two more are the first to apply (proposed). Everyone can come home. Their backgrounds are authored. Names, appearance, skills, relationships and outcomes can vary. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) retains individual service records through [absence, capture, rehabilitation and return](recovery.md#a-missing-persons-case). Recovered agents can return to duty. A confirmed death is permanent. The empty lift, first filing and inspector rescue are playable. Renaming and reclamation remain planned.
 
+## Veteran AP training
+
+File ten returns to become a Veteran. From the next deployment, train by spending AP in a single turn and coming home. A failed case still counts if the agent returns. Each qualifying mission advances the current stage once, regardless of how many turns qualify. Progress appears at debrief and in the personnel file.
+
+| Stage | Spend in one turn | Further qualifying returns | AP maximum | AP per fresh turn |
+| --- | --- | ---: | ---: | ---: |
+| Newly recognised Veteran | — | 0 | 6 | 4 |
+| Endurance I | More than 4 AP | 3 | 7 | 4 |
+| Endurance II | At least 6 AP | 3 | 8 | 4 |
+| Conditioning | At least 6 AP | 5 | 8 | 5 |
+
+The earliest possible completion is return 10 + 3 + 3 + 5 = 21. For example, save 2 AP and take a fresh 4 to spend 6 in one turn. Spending 3 on each of two turns gives no credit. Delay keeps the same turn and spending total. A tonic can fund qualifying actions. A flash penalty and a partner acting out of turn give no credit. Restarting discards pending progress.
+
+The bonuses apply from the next dispatch, including the opening turn. A conditioned Veteran carrying 2 AP receives 5 more for 7. With 4 left they reach the cap of 8 instead. Training takes no Knack slots and requires no extra orders at headquarters.
+
 ## Mode proficiency (Phase 4A)
 
 Every agent starts with zero in Quick, Aimed and Guard. A direct hit that damages a standing enemy earns one percentage point in the mode used. Guard earns credit when the reaction hits. Standard shots improve general Aim alone. A stray that hits another enemy still counts toward Aim but gives no mode credit.
@@ -63,7 +78,7 @@ Apply the matching bonus alongside Aim before the 5–95% limit. An agent with A
 
 ## Knacks (Phase 4B)
 
-Open **B → Knacks** or press **Right** at headquarters to see progress. Use **Right** to move through Combat, Fieldwork, Streetcraft, Movement, Rescue, City, Uncanny and the Pairs pages. **Left** goes back towards the roster. Each agent keeps the first three knacks they earn, and one [uncanny knack](knacks.md#how-many-each-agent-keeps) in a slot of its own. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and can use it on their next deployment.
+Open **B → Knacks** or press **Right** at headquarters to see progress. Use **Right** to move through Combat, Fieldwork, Streetcraft, Movement, Rescue, City, Uncanny and the Pairs pages. **Left** goes back towards the roster. Each agent keeps three ordinary knacks, including a [job skill for applicants from day 15](knacks.md#how-many-each-agent-keeps). Agents start with one uncanny slot and gain a second after ten returns. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and can use it on their next deployment.
 
 The [knack catalogue](knacks.md) lists all 55 abilities with their milestones and effects. Five belong to pairs and use no individual slots.
 
@@ -95,7 +110,7 @@ For Aim, the accelerated rate ends at +30 ÷ 2 = +15. Starting at zero, two qual
 ## Open
 
 - Whether a later project should let recruits start with some stats (for example a licensed Pax Mutual academy secondment).
-- Whether AP grows too (proposed no: longer turns).
+- How long trained Veterans spend on a turn and whether extra recovery makes losses too easy to avoid.
 - Whether backgrounds carry politics, such as an ex-Pax officer who still reports to Pax Mutual.
 - Ranks or titles for flavour only.
 - Mental exposure's rules (separate ADR).

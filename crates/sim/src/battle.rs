@@ -76,7 +76,7 @@ pub use terrain::{
     SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
 };
 
-use crate::ap::{Ap, UNITS_PER_AP};
+use crate::ap::{Ap, Endurance, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
 use crate::equipment::Belt;
 use crate::events::Event;
@@ -394,6 +394,10 @@ pub struct Unit {
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
+    /// This agent finished a turn beside a reporter during this attempt.
+    contacted_press: bool,
+    turn_spending: u16,
+    trained_endurance: bool,
     deeds: Option<crate::soldiers::Knacks>,
     evacuation_orders: Vec<CivilianId>,
     soldier: Option<crate::soldiers::Soldier>,
@@ -437,6 +441,9 @@ impl Unit {
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
+            contacted_press: false,
+            turn_spending: 0,
+            trained_endurance: false,
             deeds: None,
             evacuation_orders: Vec::new(),
             soldier: None,
@@ -975,7 +982,6 @@ pub struct Battle {
 impl Battle {
     #[cfg(debug_assertions)]
     pub(crate) fn assert_invariants(&self) {
-        use crate::ap::AP_CAP;
         for u in self.units() {
             if let Some(id) = u.carrier {
                 debug_assert!(u.down.is_some());
@@ -995,7 +1001,7 @@ impl Battle {
         debug_assert!(
             self.units
                 .iter()
-                .all(|(_, ap)| ap.units() <= u16::from(AP_CAP) * UNITS_PER_AP),
+                .all(|(u, ap)| ap.units() <= u16::from(u.endurance().cap()) * UNITS_PER_AP),
             "a unit's action points exceeded the battle cap"
         );
     }
@@ -2813,6 +2819,7 @@ impl Battle {
     }
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.note_press_contact(grid);
         self.prepare_haymaker(grid, effects);
         self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
@@ -2895,9 +2902,9 @@ impl Battle {
                 continue;
             }
             if !resume {
-                let fresh = self.ap_of(id).begin_turn();
+                let fresh = self.ap_of(id).begin_turn_for(self.endurance(id));
                 let ap = self.dazzled(id, fresh);
-                self.set_ap(id, ap);
+                self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
             if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
@@ -3145,8 +3152,36 @@ impl Battle {
             .map_or(Ap::empty(), |(_, ap)| *ap)
     }
 
+    fn endurance(&self, id: UnitId) -> Endurance {
+        self.unit(id)
+            .map_or_else(Endurance::default, Unit::endurance)
+    }
+
+    // A fresh grant (including any flash penalty) starts a new tally. A
+    // delayed turn resumes without another grant or resetting the tally.
+    fn start_pool(&mut self, id: UnitId, ap: Ap) {
+        if let Some((unit, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            unit.turn_spending = 0;
+            *slot = ap;
+        }
+    }
+
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
-        if let Some((_, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        let own_turn = self.active() == Some(id);
+        let training = self.lineup.is_some_and(|l| l.tracks_endurance());
+        if let Some((unit, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            // Only accepted payments count. AP grants, partner reactions and
+            // clearing a casualty's pool do not train the agent.
+            if own_turn
+                && training
+                && !unit.trained_endurance
+                && let Some(s) = unit.soldier
+                && s.knacks.veteran
+                && s.endurance.training().is_some()
+            {
+                unit.turn_spending += slot.units().saturating_sub(ap.units());
+                unit.trained_endurance = unit.turn_spending >= s.endurance.required_units();
+            }
             *slot = ap;
         }
     }

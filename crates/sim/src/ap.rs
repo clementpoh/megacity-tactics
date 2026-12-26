@@ -12,9 +12,59 @@ pub const UNITS_PER_AP: u16 = 4;
 /// Points granted at the start of every turn, in whole AP.
 pub const TURN_AP: u8 = 4;
 
-/// The most points a unit can hold, in whole AP. Carryover can grow the pool up to this,
-/// never past.
+/// Base maximum, before Veteran training.
 pub const AP_CAP: u8 = 6;
+
+/// Qualifying returns after Veteran recognition. Stored as a single cumulative
+/// count so a later stage cannot be trained before its prerequisites.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Endurance(u8);
+
+impl Endurance {
+    const FIRST: u8 = 3;
+    const SECOND: u8 = Self::FIRST + 3;
+    pub const COMPLETE: u8 = Self::SECOND + 5;
+
+    pub fn checked(returns: u8) -> Option<Self> {
+        (returns <= Self::COMPLETE).then_some(Self(returns))
+    }
+
+    pub fn returns(self) -> u8 {
+        self.0
+    }
+
+    pub fn cap(self) -> u8 {
+        AP_CAP + u8::from(self.0 >= Self::FIRST) + u8::from(self.0 >= Self::SECOND)
+    }
+
+    pub fn recovery(self) -> u8 {
+        TURN_AP + u8::from(self.0 == Self::COMPLETE)
+    }
+
+    /// Current training, returns completed in this stage, and returns required.
+    pub fn training(self) -> Option<(&'static str, u8, u8)> {
+        let (name, from, to) = match self.0 {
+            n if n < Self::FIRST => ("Endurance I", 0, Self::FIRST),
+            n if n < Self::SECOND => ("Endurance II", Self::FIRST, Self::SECOND),
+            n if n < Self::COMPLETE => ("Conditioning", Self::SECOND, Self::COMPLETE),
+            _ => return None,
+        };
+        Some((name, self.0 - from, to - from))
+    }
+
+    /// Minimum payment in a single turn, measured in quarter-points.
+    pub fn required_units(self) -> u16 {
+        if self.0 < Self::FIRST {
+            u16::from(TURN_AP) * UNITS_PER_AP + 1
+        } else {
+            u16::from(AP_CAP) * UNITS_PER_AP
+        }
+    }
+
+    pub(crate) fn trained(self) -> Self {
+        Self((self.0 + 1).min(Self::COMPLETE))
+    }
+}
 
 /// A unit's action points, in quarter-points (ADR 0011). Never negative and never above
 /// the cap: both invariants are enforced by the only ways to change it.
@@ -39,12 +89,20 @@ impl Ap {
 
     /// Start a turn: add `TURN_AP` on top of what carried over, capped at `AP_CAP`.
     pub fn begin_turn(self) -> Self {
-        self.gain(u16::from(TURN_AP) * UNITS_PER_AP)
+        self.begin_turn_for(Endurance::default())
+    }
+
+    pub(crate) fn begin_turn_for(self, training: Endurance) -> Self {
+        self.gain_for(u16::from(training.recovery()) * UNITS_PER_AP, training)
     }
 
     /// Add `more` points, up to the cap.
     pub fn gain(self, more: u16) -> Self {
-        let cap = u16::from(AP_CAP) * UNITS_PER_AP;
+        self.gain_for(more, Endurance::default())
+    }
+
+    pub(crate) fn gain_for(self, more: u16, training: Endurance) -> Self {
+        let cap = u16::from(training.cap()) * UNITS_PER_AP;
         Self(self.0.saturating_add(more).min(cap))
     }
 
@@ -54,9 +112,9 @@ impl Ap {
     }
 
     /// A colleague contributes one whole point. Never waste a partial transfer.
-    pub(crate) fn assisted(self) -> Option<Self> {
+    pub(crate) fn assisted(self, training: Endurance) -> Option<Self> {
         let new = self.0 + UNITS_PER_AP;
-        (new <= u16::from(AP_CAP) * UNITS_PER_AP).then_some(Self(new))
+        (new <= u16::from(training.cap()) * UNITS_PER_AP).then_some(Self(new))
     }
 
     /// Spend `cost` points. Returns `None` and leaves the pool unchanged when there are
@@ -69,6 +127,38 @@ impl Ap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn veteran_ap_respects_each_personal_cap_and_fractional_carryover() {
+        for (returns, cap, recovery) in [
+            (0, 6, 4),
+            (2, 6, 4),
+            (3, 7, 4),
+            (5, 7, 4),
+            (6, 8, 4),
+            (10, 8, 4),
+            (11, 8, 5),
+        ] {
+            let e = Endurance::checked(returns).unwrap();
+            let opening = Ap::empty().begin_turn_for(e);
+            assert_eq!(opening.get(), recovery);
+            let full = opening.begin_turn_for(e);
+            assert_eq!(full.get(), cap);
+            assert_eq!(full.gain_for(8, e), full);
+            assert_eq!(full.spend(4).unwrap().assisted(e), Some(full));
+            assert!(full.spend(3).unwrap().assisted(e).is_none());
+            assert_eq!(
+                opening
+                    .spend(opening.units() - 1)
+                    .unwrap()
+                    .begin_turn_for(e)
+                    .units(),
+                opening.units() + 1
+            );
+            assert_eq!(e.training().is_none(), returns == 11);
+        }
+        assert!(Endurance::checked(12).is_none());
+    }
 
     #[test]
     fn a_new_unit_has_no_points_until_its_first_turn() {

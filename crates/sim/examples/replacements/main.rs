@@ -71,7 +71,25 @@ fn lineup(city: &Campaign, veterans: [bool; 4]) -> Result<Lineup, String> {
         .ok_or_else(|| "invalid seats".to_string())
 }
 
-fn field(seed: u64) -> Result<(), String> {
+// Each arm has the same veteran stats, jobs and equipment. Only AP training differs.
+fn trained(city: &Campaign, returns: u8) -> Result<Lineup, String> {
+    use sim::{
+        ap::Endurance,
+        soldiers::{Knack, Knacks},
+    };
+    let mut seats = [None; 4];
+    for (slot, mut s) in seats.iter_mut().zip(lineup(city, [true; 4])?.members()) {
+        s.knacks = Knacks::checked_for_service(Knack::ALL.map(|k| s.knacks.count(k)), true)
+            .ok_or("invalid veteran")?;
+        s.endurance = Endurance::checked(returns).ok_or("invalid endurance")?;
+        *slot = Some(s);
+    }
+    Lineup::checked(seats)
+        .map(|l| l.with_loadouts([Loadout::default(); FIELD_SIZE]))
+        .ok_or_else(|| "invalid veteran lineup".to_string())
+}
+
+fn field(seed: u64, endurance: bool) -> Result<(), String> {
     let (mut city, _) = Campaign::new(prototype_districts(), seed);
     accepted(city.research(Project::Training))?;
     let mut needed = vec![Task::Rescue, Task::Investigation];
@@ -91,14 +109,24 @@ fn field(seed: u64) -> Result<(), String> {
                     return Err("missing doctrine".into());
                 }
                 let mixed = std::array::from_fn(|i| (i as u64 + seed % 2).is_multiple_of(2));
+                let teams = if endurance {
+                    [
+                        ("base", trained(&city, 0)?),
+                        ("endurance_i", trained(&city, 3)?),
+                        ("endurance_ii", trained(&city, 6)?),
+                        ("conditioned", trained(&city, 11)?),
+                    ]
+                } else {
+                    let new = lineup(&city, [false; 4])?;
+                    [
+                        ("veteran", lineup(&city, [true; 4])?),
+                        ("mixed", lineup(&city, mixed)?),
+                        ("new", new),
+                        ("no_training", new),
+                    ]
+                };
                 for (policy, loud) in [("quiet", false), ("loud", true)] {
-                    for (team, mask) in [
-                        ("veteran", [true; 4]),
-                        ("mixed", mixed),
-                        ("new", [false; 4]),
-                        ("no_training", [false; 4]),
-                    ] {
-                        let agents = lineup(&city, mask)?;
+                    for (team, agents) in teams {
                         let agents = if team == "no_training" {
                             agents
                         } else {
@@ -145,18 +173,26 @@ fn field(seed: u64) -> Result<(), String> {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let trial = match args.next().as_deref() {
-        Some("field") => {
+    let trial: fn(u64) -> Result<(), String> = match args.next().as_deref() {
+        Some(mode @ ("field" | "endurance")) => {
             println!(
                 "seed,policy,task,day,site,mission_seed,team,objective,win,rounds,dead,missing,withdrawn,aim,toughness"
             );
-            field
+            if mode == "endurance" {
+                |seed| field(seed, true)
+            } else {
+                |seed| field(seed, false)
+            }
         }
         Some("recovery") => {
             println!("{}", recovery::HEADER);
             recovery::trial
         }
-        _ => return Err("usage: replacements <field|recovery> [seed count] [first seed]".into()),
+        _ => {
+            return Err(
+                "usage: replacements <field|endurance|recovery> [seed count] [first seed]".into(),
+            );
+        }
     };
     let count = args
         .next()

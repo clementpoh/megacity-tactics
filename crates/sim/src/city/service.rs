@@ -538,6 +538,23 @@ mod tests {
             }
             let district = *c.incidents.keys().next().unwrap();
             let plan = c.launch(district).unwrap();
+            let lead = plan
+                .lineup
+                .unwrap()
+                .members()
+                .find(|s| s.id == mara)
+                .unwrap();
+            assert_eq!(
+                lead.knacks.uncanny_cap(),
+                if deployment > VETERAN_RETURNS { 2 } else { 1 }
+            );
+            if deployment > VETERAN_RETURNS {
+                let mut legacy = plan;
+                legacy.lineup = plan.lineup.map(|l| l.pre_press_contact());
+                let old = legacy.start();
+                let agent = old.battle().unwrap().unit(UnitId(1)).unwrap();
+                assert_eq!(agent.soldier().unwrap().knacks.uncanny_cap(), 1);
+            }
             if deployment == 10 {
                 // Going missing on the tenth dispatch preserves the two
                 // previous citations but does not count as a tenth return.
@@ -587,6 +604,12 @@ mod tests {
                 });
             }
             c.debrief(&report).unwrap();
+            let filed = c.roster().members()[0].soldier.knacks;
+            assert_eq!(
+                filed.uncanny_cap(),
+                if deployment >= VETERAN_RETURNS { 2 } else { 1 }
+            );
+            assert_eq!(filed.uncanny(), 0);
             assert_eq!(c.commendations(mara), expected);
             assert_eq!(
                 c.commendations(SoldierId(2)).len(),
