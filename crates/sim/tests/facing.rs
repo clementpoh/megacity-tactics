@@ -1,14 +1,12 @@
 //! Facing and sight arcs (ADR 0019, provisional): a unit with a facing sees the front arc
 //! only, turning costs AP, and a unit with no facing keeps all-round sight.
 
+mod support;
 use sim::battle::{Battle, BattleError, Command, Side, Unit};
 use sim::fog::{Arc, Facing, sees_from_facing};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::at;
 
 fn floor(w: u16, h: u16) -> TileGrid {
     let mut b = TileGridBuilder::new(w, h, 1);

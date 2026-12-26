@@ -433,33 +433,23 @@ pub(super) fn skylight() -> (Mesh, Mesh) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::check;
     use super::*;
 
     #[test]
     fn senate_galleries_and_skylight_clear_the_playable_volume() {
-        let check = |mesh: Mesh, inside: fn(Vec3) -> bool| {
-            for &xyz in mesh
-                .attribute(Mesh::ATTRIBUTE_POSITION)
-                .unwrap()
-                .as_float3()
-                .unwrap()
-            {
-                let p = Vec3::from_array(xyz);
-                assert!(p.is_finite() && inside(p), "{p:?}");
-            }
-        };
         for quarter in 0..4 {
             let gate = if matches!(quarter, 0 | 3) { 0.5 } else { -0.5 };
             let mut high = Batch::enamel();
             let mut base = Batch::enamel();
             chamber(&mut base, &mut high, gate, quarter);
             for mesh in [base.mesh(), high.mesh()] {
-                check(mesh, |p| p.z <= -12. + 1e-5);
+                check(&mesh, |p| p.z <= -12. + 1e-5);
             }
         }
         let (roof, ribs) = skylight();
         for mesh in [roof, ribs] {
-            check(mesh, |p| p.y > 13.);
+            check(&mesh, |p| p.y > 13.);
         }
     }
 }

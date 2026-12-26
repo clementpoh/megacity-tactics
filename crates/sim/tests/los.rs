@@ -1,21 +1,12 @@
 //! Line of sight: scenarios for each rule in ADR 0007, and properties that must hold on
 //! any map.
 
+mod support;
 use proptest::prelude::*;
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, PartKind, TileGrid, TileGridBuilder};
 use sim::los::has_line_of_sight;
 use sim::prototype_map::prototype_map;
-
-fn part(kind: PartKind) -> MapPart {
-    MapPart {
-        kind,
-        material: Material::Concrete,
-        owner: None,
-        value: 10,
-        hp: 5,
-        embedded: None,
-    }
-}
+use support::part;
 
 const fn at(x: u16, y: u16, z: u8) -> GridPos {
     GridPos { x, y, z }

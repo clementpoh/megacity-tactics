@@ -2,6 +2,7 @@
 //! map's exits, heads for the chaos, takes no orders, is stopped by steam like anyone
 //! else, and its sightings count double in the cover-up.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, BattleError, Command as BattleCommand, Side, Unit};
 use sim::civilians::{
@@ -19,25 +20,11 @@ use sim::scrutiny::{
     BURST, Band, GRACE_ROUNDS, PRESS_ARRIVES, WITNESS_COVER_UP, press_rounds_left, press_travel,
 };
 use sim::turn::UnitId;
+use support::{at, thick_floor as floor};
 
 const SQUAD: UnitId = UnitId(1);
 const ENEMY: UnitId = UnitId(2);
 const PRESS: CivilianId = CivilianId(PRESS_FIRST_ID);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 20,
-        embedded: None,
-    }
-}
 
 fn system_wall(system: EmbeddedSystem) -> MapPart {
     MapPart {

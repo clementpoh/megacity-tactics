@@ -26,23 +26,12 @@ const EDGES: [(i32, i32); 4] = [(0, -1), (-1, 0), (1, 0), (0, 1)];
 type Shade4 = [u32; 4];
 
 fn probe(mesh: &Mesh, pose: &Transform) -> Shade4 {
-    let points = mesh
-        .attribute(Mesh::ATTRIBUTE_POSITION)
-        .and_then(|a| a.as_float3())
-        .expect("fittings have positions");
-    let points: Vec<Vec3> = points
-        .iter()
-        .map(|p| pose.transform_point(Vec3::from(*p)))
-        .collect();
-    let index: Vec<usize> = mesh
-        .indices()
-        .map_or_else(|| (0..points.len()).collect(), |i| i.iter().collect());
+    let triangles = measure::triangles(mesh, pose);
     let mut out = [0; 4];
     for (edge, mask) in EDGES.iter().zip(&mut out) {
         let toward = Vec3::new(edge.0 as f32, 0., edge.1 as f32);
         let side = Vec3::new(-toward.z, 0., toward.x);
-        for tri in index.as_chunks::<3>().0 {
-            let [a, b, c] = [points[tri[0]], points[tri[1]], points[tri[2]]];
+        for &[a, b, c] in &triangles {
             let mut bit = 0;
             for across in ACROSS {
                 for height in HEIGHTS {

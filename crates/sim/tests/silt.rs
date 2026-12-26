@@ -1,6 +1,7 @@
 //! Silt scenarios (ADR 0020, provisional): crawls briefly on dry ground, dies in
 //! electrified water, and one hit kills it.
 
+mod support;
 use sim::battle::{Battle, BattleError, Command, Side, Unit, UnitKind};
 use sim::enemy_ai::plan_turn;
 use sim::grid::{
@@ -9,21 +10,7 @@ use sim::grid::{
 use sim::replay::{SimState, state_hash};
 use sim::silt::{SILT_HP, is_live, is_water, silt};
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 20,
-        embedded: None,
-    }
-}
+use support::{at, thick_floor as floor};
 
 fn wall_with(system: EmbeddedSystem) -> MapPart {
     MapPart {

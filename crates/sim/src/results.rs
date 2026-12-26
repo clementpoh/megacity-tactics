@@ -23,7 +23,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::battle::Outcome;
+use crate::battle::{Battle, Outcome};
 use crate::civilians::{Affiliation, Role};
 use crate::grid::FactionId;
 use crate::replay::SimState;
@@ -314,7 +314,8 @@ const OLD_WITNESS_PRICE: u32 = 10;
 
 /// Build the report for a mission from its current state.
 pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionReport {
-    let outcome = state.battle().and_then(|b| b.outcome());
+    let battle = state.battle();
+    let outcome = battle.and_then(Battle::outcome);
     let mut public_witnesses = 0u32;
     let mut press_witnesses = 0u32;
     let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
@@ -324,7 +325,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let mut civilians_taken = 0u32;
     let mut weighted = 0u32;
     let mut teams = Vec::new();
-    if let Some(battle) = state.battle() {
+    if let Some(battle) = battle {
         for team in battle.responders() {
             let count = team.witnesses(battle);
             if count > 0 {
@@ -365,28 +366,17 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .get(&mission.district_owner)
         .copied()
         .unwrap_or(0);
-    let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
+    let injury_cost = scrutiny_band.multiply(battle.map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
         raid: crate::office::aftermath(state),
         teams,
-        protection: state
-            .battle()
-            .and_then(crate::battle::Battle::contract_result),
+        protection: battle.and_then(Battle::contract_result),
         assistance: assistance(state),
-        gear: state.battle().and_then(crate::battle::Battle::gear_report),
-        encounters: state
-            .battle()
-            .map(crate::battle::Battle::reported_encounters)
-            .unwrap_or_default(),
-        captives: state
-            .battle()
-            .map(crate::battle::Battle::captives)
-            .unwrap_or_default(),
-        field: state.battle().and_then(|b| b.field_report()),
-        soldiers: state
-            .battle()
-            .map(crate::soldiers::report)
-            .unwrap_or_default(),
+        gear: battle.and_then(Battle::gear_report),
+        encounters: battle.map(Battle::reported_encounters).unwrap_or_default(),
+        captives: battle.map(Battle::captives).unwrap_or_default(),
+        field: battle.and_then(Battle::field_report),
+        soldiers: battle.map(crate::soldiers::report).unwrap_or_default(),
         outcome,
         collateral: state.collateral().clone(),
         sabotage: state.sabotage().clone(),
@@ -397,10 +387,8 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         civilians_hurt,
         civilians_dead,
         civilians_taken,
-        goods: state
-            .battle()
-            .is_some_and(crate::battle::Battle::goods_secured),
-        chalk: state.battle().map_or(0, crate::battle::Battle::chalk_used),
+        goods: battle.is_some_and(Battle::goods_secured),
+        chalk: battle.map_or(0, Battle::chalk_used),
         standing: StandingChange {
             from_deaths: i32::try_from(civilians_dead)
                 .unwrap_or(i32::MAX)
@@ -413,7 +401,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         scrutiny,
         heat_added: scrutiny::drawn(state)
             .saturating_add(mission.stance.raid().map_or(0, |_| RAID_HEAT)),
-        press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
+        press_on_site: battle.is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
         injury_cost,
         cover_up_cost: (if state.legacy_prices {
