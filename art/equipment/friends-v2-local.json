@@ -1,0 +1,30 @@
+{
+  "created": "2026-12-25T23:52:11+00:00",
+  "status": "used in the game, not reviewed",
+  "generator": "Pillow and NumPy",
+  "tool": "local retouch",
+  "edit": "Redrew the chalk line under the warding chalk in solid ivory with a dark outline, because the painted one had magenta speckles. Everything else is unchanged.",
+  "repo": {
+    "commit": "1ec5ae69f6c9d5e6ed4af5e8d957897fd02017b4",
+    "branch": "friends-paintings",
+    "dirty": true
+  },
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/friends-v1-agy.jpg",
+      "role": "original painting",
+      "sha256": "debb158c5e4bb107cac8e3620a4ed52c77ae97c64f7ba00b7082209b22809f21",
+      "width": 1152,
+      "height": 864,
+      "format": "JPEG"
+    }
+  ],
+  "output": {
+    "path": "art/equipment/friends-v2-local.png",
+    "sha256": "57ccd3b2cd65238546b6b35124ce6b5b9ee890fe76d60e5fd11381496a11ab0d",
+    "width": 1152,
+    "height": 864,
+    "format": "PNG"
+  }
+}
