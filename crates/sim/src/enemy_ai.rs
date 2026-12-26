@@ -7,7 +7,8 @@
 //!
 //! Policy, in order:
 //! 1. If a visible enemy is within melee reach (an orthogonal neighbour, or a diagonal one past
-//!    an open corner) and there is AP for an attack, attack the lowest-id one.
+//!    an open corner) and there is AP for an attack, attack the lowest-id one. A person
+//!    keeps striking while there is AP for it, and a creature strikes once a turn.
 //! 2. Otherwise walk toward the nearest enemy while AP lasts, one step at a time along a
 //!    shortest route (`path::find_path_weighted`) around walls, units and civilians, so a wall
 //!    between it and its target does not stop it. With no route, it takes the first
@@ -233,6 +234,24 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
+        // Someone still beside an agent keeps striking. Creatures strike once a turn, and so
+        // does everyone in a dispatch from before blows got lighter.
+        if work.lighter_blows()
+            && work
+                .unit(me_id)
+                .is_some_and(|u| u.kind() == UnitKind::Standard)
+            && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
+            && let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
+        {
+            let blow = Command::Attack {
+                unit: me_id,
+                target,
+            };
+            if !take(&mut work, &mut plan, blow) {
+                return plan;
+            }
+            continue;
+        }
         let errand = work.errand(me_id);
         let hurrying = errand.is_some_and(|(_, hurry)| hurry);
         // An armed enemy that can see a target settles the rest of its turn at once.

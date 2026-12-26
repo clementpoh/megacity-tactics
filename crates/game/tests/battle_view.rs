@@ -1457,7 +1457,7 @@ fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
 
 #[test]
 fn agents_wear_the_helmet_they_carry_and_change_it_in_the_field() {
-    use sim::equipment::{Helmet, Item, Loadout};
+    use sim::equipment::{Armour, Helmet, Item, Loadout};
     let agent = |id: u16, helmet| {
         let kit = Loadout {
             helmet,
@@ -1468,6 +1468,7 @@ fn agents_wear_the_helmet_they_carry_and_change_it_in_the_field() {
     let striker = Unit::new(UnitId(6), Side::Enemy, at(3, 1), 10, 30);
     let victim = Unit::new(UnitId(7), Side::Squad, at(2, 1), 1, 1).with_loadout(Loadout {
         helmet: Helmet::RangeVisor,
+        armour: Armour::None,
         ..Loadout::default()
     });
     let units = vec![
@@ -2780,7 +2781,7 @@ fn a_hurt_agent_guards_their_side_until_restart_without_moving_the_marker() {
     let (agent, enemy) = (UnitId(1), UnitId(2));
     let from = at(2, 2);
     let mut app = app_with_models(state(vec![
-        Unit::new(agent, Side::Squad, from, 5, 8),
+        Unit::new(agent, Side::Squad, from, 3, 8),
         Unit::new(enemy, Side::Enemy, at(2, 1), 10, 9),
     ]));
     app.update();

@@ -312,7 +312,17 @@ mod tests {
         }]);
         let plan = plan_turn(&grid, &b);
         assert!(matches!(plan.first(), Some(Command::Turn { .. })));
-        assert!(plan.iter().all(|c| !matches!(c, Command::Attack { .. })));
+        // It may strike only once the turn has brought the scout into its own sight.
+        for (i, order) in plan.iter().enumerate() {
+            if matches!(order, Command::Attack { .. }) {
+                let mut seen = b.clone();
+                for &earlier in &plan[..i] {
+                    seen.apply(&mut grid, earlier).unwrap();
+                }
+                let guard = seen.unit(GUARD).unwrap();
+                assert!(guard.sees_unit(&grid, seen.unit(SCOUT).unwrap()));
+            }
+        }
     }
 
     #[test]

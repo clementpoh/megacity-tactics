@@ -3,7 +3,10 @@
 
 use proptest::prelude::*;
 use sim::{
-    battle::{ATTACK_DAMAGE, Battle, BattleError, Command, SUBDUE_DAMAGE, Side, Unit, UnitKind},
+    battle::{
+        ATTACK_DAMAGE, Battle, BattleError, Command, PERSON_DAMAGE, SUBDUE_DAMAGE, Side, Unit,
+        UnitKind,
+    },
     city::{Campaign, CityError, Supply},
     civilians::{Affiliation, Civilian, CivilianId, Movement},
     equipment::{
@@ -304,10 +307,7 @@ fn armour_soaks_melee_and_a_baton() {
     };
     give(&mut s, blow).unwrap();
     let me = unit(&s, AGENT);
-    assert_eq!(
-        (me.hp(), me.armour()),
-        (10 - (ATTACK_DAMAGE - VEST_POINTS), 0)
-    );
+    assert_eq!((me.hp(), me.armour()), (10, VEST_POINTS - PERSON_DAMAGE));
     let subdue = Command::Subdue {
         unit: AGENT,
         target: ENEMY,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    battle::{ATTACK_DAMAGE, Command, Side, Unit},
+    battle::{Command, PERSON_DAMAGE, Side, Unit},
     city::{Campaign, CityError, MissionPlan, Supply},
     grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder},
     ranged::{self, CARBINE},
@@ -113,7 +113,7 @@ fn field_against(plan: MissionPlan, enemy: Unit) -> SimState {
         }
     }
     let mut b = Battle::new(vec![
-        Unit::new(LEAD, Side::Squad, at(1, 1), ATTACK_DAMAGE, 8).with_weapon(CARBINE),
+        Unit::new(LEAD, Side::Squad, at(1, 1), PERSON_DAMAGE, 8).with_weapon(CARBINE),
         Unit::new(MEDIC, Side::Squad, at(1, 2), 10, 9).with_weapon(CARBINE),
         Unit::new(UnitId(3), Side::Squad, at(4, 4), 10, 6),
         Unit::new(UnitId(4), Side::Squad, at(5, 4), 10, 5),
