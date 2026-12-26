@@ -339,6 +339,13 @@ Use `floors` for a revealed view of every floor in both wings of each area
 type. The last digit is the local level, counting up from zero. For example,
 `0460.png` through `0464.png` show the five decks of the excavation.
 
+For a [matched art review](docs/design/art-direction.md#matched-reviews) run
+`scripts/review-art.sh glasshouse` or `scripts/review-art.sh market`.
+Use `scripts/review-art.sh atlas` for all tactical area types or
+`scripts/review-art.sh city` for the strategic map and its landmark tour.
+Open the reported HTML file to compare pictures, frame intervals and memory.
+Pass `--baseline <previous-run-directory>` to compare a new pass.
+
 For a [Glasshouse before and after comparison](docs/design/fittings.md#glasshouse-visual-study),
 run `cargo run --example calyx_landmarks_check -- /tmp/seedling-before 1440 810 glasshouse`.
 After the change, run it again with `/tmp/seedling-after` as the output directory.
@@ -503,9 +510,15 @@ the results as `01.png` through `04.png` in `crates/game/assets/portraits/`.
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk
 cycle are in `art/bonedry/`. Bevy loads the shipped GLBs in `crates/game/assets/models/`.
-To regenerate them, run `scripts/build-models.sh` with Sculta, Python 3, and
+To regenerate the Sculta models, run `scripts/build-models.sh` with Sculta, Python 3, and
 BoneDry on your path. Set `BONEDRY` to the executable path to use a local
 BoneDry build, including the WASM CLI from its source checkout.
+
+The Glasshouse cases and foliage use the [Blender library](art/blender/mesh.py).
+Run `scripts/build-art.sh glasshouse` with Blender 5.3.1 on your path to rebuild
+the five GLBs. Use `scripts/build-art.sh city` for the two groups of landmark
+ornaments. Run `scripts/build-art.sh --check` with the same Blender version
+to compare a fresh export byte for byte. Players only need the shipped assets.
 
 Ship a single GLB per figure. Bevy applies status colors to the named accent
 material while reusing the mesh and rig. The asset tests check that the shipped

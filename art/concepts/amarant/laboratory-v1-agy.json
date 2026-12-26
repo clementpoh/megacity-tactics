@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-26T00:01:36+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/amarant/laboratory.txt",
+  "prompt_sha256": "ee469adb3c142c7cfff95ef684dbd5efecfddb57b7bcca3dd88d1ac3290d4a23",
+  "prompt": "Use: Original architectural key painting for House Amarant in Daymark, a hopeful retrofuture city.\nScene: An elevated botanical research gallery inside an optimistic mid-century city. A procession of tall translucent celadon display cabinets with slender curved ivory crowns, plum enamel bases and brass clips. Backlit pressed leaves behind the glass. A large white and brass microscope on a deep plum bench in the foreground echoes the arches. An avenue of pale lilac terrazzo with a dark plum band inset with cream slide shapes. Warm artificial morning light on one tiny porter in the distance. Keep the gaps between the cases clear.\nFinish: Traditional luminous gouache on warm ivory paper, broad quiet shapes and finely painted details where people work. Rich shadows, subtle unease, restrained brass highlights.\nExclude: open sky, words, letters, numbers, logos, captions, neon, photorealism, collage, watermarks, borders or interface.\nOutput: A single landscape painting, 16:9.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "1ec5ae69f6c9d5e6ed4af5e8d957897fd02017b4",
+    "branch": "codex/amarant-gardens",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/amarant/laboratory-v1-agy.jpg",
+    "sha256": "f088b43284fb7983960099518c58c29f197ed8ee03f792a1d573b80ed5b60ed7",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "6561258d-2d39-4471-b01b-121de92ea1f3",
+    "denied_actions": null,
+    "reply": "Waiting for image generation...\n/Users/cpoh/.gemini/antigravity-cli/brain/6561258d-2d39-4471-b01b-121de92ea1f3/house_amarant_gallery_1798243346178.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/6561258d-2d39-4471-b01b-121de92ea1f3/house_amarant_gallery_1798243346178.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

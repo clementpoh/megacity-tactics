@@ -31,6 +31,8 @@
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
 //! Use `reserve-live` for all six Reserve entrances, `banking`, `offices` or `vault` for details.
+//! Use `amarant-live` for both wings of the lab and terraces, `laboratory` or `terraces` for details.
+//! Use `panorama-live` for all four entrances, `studio` or `transmission` for details.
 //! Use `depths-live` for the Caisson halls and dig entrances, `halls` or `excavation` for details.
 //! Use `wellspring-live` for both wings of the control hall and substation, `control` or `substation` for details.
 //! Use `waterworks-live` for all four wings, `reservoir` or `treatment` for details.
@@ -46,8 +48,15 @@
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! Add a section name to time only that one, for example `profile caisson`.
+//! Use `atlas`, `atlas-detail` and `atlas-time` for both wings, optionally followed by a location key.
+//! Use `atlas-preview` for the tile cursor and `atlas-stories` for authored scenarios.
+//! Use `atlas-city` and `atlas-city-time` for all nine landmarks and district conditions.
+//! Use `profile-window <section>` for actual window timing including an orbit.
+//! Use `orbit <section>` for 90 HUD frames and `market-break` or `glasshouse-break` for damage.
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/atlas.rs"]
+mod atlas;
 #[path = "calyx_landmarks_check/boulevards.rs"]
 mod boulevards;
 #[path = "calyx_landmarks_check/caisson.rs"]
@@ -131,8 +140,28 @@ fn main() {
     })
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f32(1. / 30.),
-    ))
-    .add_systems(PostStartup, setup);
+    ));
+    if !matches!(
+        mode.as_deref(),
+        Some("profile-window" | "atlas-time" | "atlas-city-time")
+    ) {
+        app.add_systems(PostStartup, setup);
+    }
+    if mode.as_deref() == Some("atlas-detail") {
+        atlas::setup(&mut app, "atlas-detail", args.next().as_deref());
+        app.run();
+        return;
+    }
+    if matches!(mode.as_deref(), Some("market-break" | "glasshouse-break")) {
+        app.insert_resource(BreakFilm);
+        if mode.as_deref() == Some("market-break") {
+            market::setup(&mut app, "market");
+        } else {
+            glasshouse::setup(&mut app, false);
+        }
+        app.run();
+        return;
+    }
     if let Some((area, film)) = mode.as_deref().and_then(works::study) {
         works::setup(&mut app, area, film);
         app.run();
@@ -196,7 +225,13 @@ fn main() {
     })
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());
-    if mode.as_deref() == Some("catalogue") {
+    if let Some(
+        mode @ ("atlas" | "atlas-stories" | "atlas-preview" | "atlas-orbit" | "atlas-time"
+        | "atlas-city" | "atlas-city-time"),
+    ) = mode.as_deref()
+    {
+        atlas::setup(&mut app, mode, args.next().as_deref());
+    } else if mode.as_deref() == Some("catalogue") {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
             catalogue::drive
@@ -248,14 +283,29 @@ fn main() {
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
-    } else if mode.as_deref() == Some("profile") {
-        profile::setup(&mut app, args.next().as_deref());
+    } else if mode.as_deref() == Some("orbit") {
+        let name = args.next().expect("section");
+        let (_, plan) = megacity_tactics::playtest::sections()
+            .find(|(id, _)| *id == name)
+            .expect("unknown section");
+        app.world_mut()
+            .resource_mut::<megacity_tactics::battle_view::BattleSim>()
+            .launch(plan);
+        app.add_systems(PreUpdate, orbit.after(bevy::input::InputSystems));
+    } else if matches!(mode.as_deref(), Some("profile" | "profile-window")) {
+        profile::setup(
+            &mut app,
+            args.next().as_deref(),
+            mode.as_deref() == Some("profile-window"),
+        );
     } else if matches!(
         mode.as_deref(),
         Some(
             "pax"
                 | "factory-live"
                 | "waterworks-live"
+                | "amarant-live"
+                | "panorama-live"
                 | "depths-live"
                 | "wellspring-live"
                 | "reserve-live"
@@ -286,6 +336,8 @@ fn main() {
             Some(
                 "factory-live"
                     | "waterworks-live"
+                    | "amarant-live"
+                    | "panorama-live"
                     | "depths-live"
                     | "wellspring-live"
                     | "reserve-live"
@@ -332,6 +384,13 @@ fn main() {
                     }
                     Some("factory-live") => p.location.area() == sim::sites::Area::Factory,
                     Some("reserve-live") => p.location.building() == sim::sites::Building::Reserve,
+                    Some("amarant-live") => matches!(
+                        p.location.area(),
+                        sim::sites::Area::Laboratory | sim::sites::Area::Beds
+                    ),
+                    Some("panorama-live") => {
+                        p.location.building() == sim::sites::Building::Panorama
+                    }
                     Some("depths-live") => matches!(
                         p.location.area(),
                         sim::sites::Area::Halls | sim::sites::Area::Excavation
@@ -469,6 +528,34 @@ fn main() {
 fn hide_hud(mut roots: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>) {
     for mut visibility in &mut roots {
         *visibility = Visibility::Hidden;
+    }
+}
+
+#[derive(Resource)]
+struct BreakFilm;
+
+fn orbit(
+    mut frame: Local<usize>,
+    mut target: ResMut<megacity_tactics::camera::CameraTarget>,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    mut commands: Commands,
+    out: Res<Output>,
+    pending: Query<(), With<Screenshot>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let n = *frame;
+    *frame += 1;
+    match n {
+        45..135 => {
+            if (54..=125).contains(&n) {
+                target.rig.rotate(std::f32::consts::PI / 72.);
+            }
+            capture(&mut commands, &camera, &out, n - 45);
+        }
+        135.. if pending.is_empty() => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
     }
 }
 

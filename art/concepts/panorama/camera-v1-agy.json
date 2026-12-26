@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T01:57:42+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/panorama/camera.txt",
+  "prompt_sha256": "569e7bc43a6b7e73d80e54c2f0fd10f42a78671981777cb3785126049414c3a3",
+  "prompt": "Use: Original prop painting for Panorama in Daymark. Use Image 1 as the studio design and palette reference.\nScene: A close three-quarter view from behind the same ivory enamel television camera on a short rotating pedestal on a turquoise control desk. The rear square viewfinder has a small hand-cut ivory paper face over it, dark almond eye holes, a crescent smile and two visibly crooked tan strips of tape. The camera head has a single red tally lamp on top, a row of black cooling slots, a chunky cylindrical glass lens projecting from the far end. A row of cream and brass controls below. Across the stage empty coral opera seats recede under a cyan glow. Make the small paper face unmistakable and strangely cheerful.\nFinish: Traditional luminous gouache, warm paper, precise mechanical shapes and brushed shadows.\nExclude: people, words, letters, logos, labels, numbers, captions, photorealism, watermarks, borders, interface.\nOutput: Single landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/panorama/studio-v1-agy.jpg",
+      "role": "Panorama studio design reference",
+      "sha256": "e458f0b741202b050d8f83458504a83a4cc30974eb4c824d6f2dcecc4cdb0de1",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b0a3e5d383d12ffbe96e291dd38381e2428cce5b",
+    "branch": "codex/panorama-studios",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/panorama/camera-v1-agy.jpg",
+    "sha256": "4e16c8c0ba2ae455c955e08f3ec54616dfecbe08b0b0c307f2d9d7b2b5d8cf6f",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "13dd432e-f947-4397-8c59-b3ab8acd807a",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/13dd432e-f947-4397-8c59-b3ab8acd807a/panorama_camera_prop_1798250351412.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/13dd432e-f947-4397-8c59-b3ab8acd807a/panorama_camera_prop_1798250351412.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

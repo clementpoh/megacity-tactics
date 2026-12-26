@@ -149,6 +149,7 @@ fn platform() -> Mesh {
             }
         }
     }
+    m.shade_vertices(|p| 0.63 + 0.37 * (p.y / 2.15).clamp(0., 1.));
     m.mesh()
 }
 
@@ -249,6 +250,7 @@ fn gallery() -> Mesh {
             );
         }
     }
+    m.shade_vertices(|p| 0.63 + 0.37 * (p.y / 2.15).clamp(0., 1.));
     m.mesh()
 }
 

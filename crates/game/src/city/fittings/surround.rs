@@ -23,7 +23,7 @@ pub(crate) struct Tram(Vec3);
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Scene {
     Section(Location, sim::objectives::Task),
-    /// A map with upper decks and no scenery of its own.
+    /// An authored map without a section surround or the Orchard Row backdrop.
     Bare(u16, u16),
 }
 
@@ -33,8 +33,8 @@ fn scene(sim: &crate::battle_view::BattleSim) -> Option<Scene> {
     if let Some(site) = sim.location() {
         return Some(Scene::Section(site, battle.objective().task()));
     }
-    let (width, depth, levels) = start.grid().dims();
-    (levels > 1 && !sim.is_orchard()).then_some(Scene::Bare(width, depth))
+    let (width, depth, _) = start.grid().dims();
+    (!sim.is_orchard()).then_some(Scene::Bare(width, depth))
 }
 
 pub(crate) fn pass_trams(time: Res<Time>, mut cars: Query<(&Tram, &mut Transform)>) {
@@ -79,6 +79,7 @@ pub(crate) fn show_surround(
         Some(Scene::Bare(width, depth)) => {
             let mut m = Batch::enamel();
             ground(&mut m, width, depth, true);
+            foundation(&mut m, width, depth);
             commands.spawn((
                 Name::new("Ground"),
                 Edge(None),
@@ -101,7 +102,13 @@ pub(crate) fn show_surround(
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let palette = &assets.fittings.palette;
     let mat = match site.area().architecture() {
-        _ if site.building() == sim::sites::Building::Reserve => assets.fittings.finish.clone(),
+        _ if matches!(
+            site.building(),
+            sim::sites::Building::Reserve | sim::sites::Building::Panorama
+        ) =>
+        {
+            assets.fittings.finish.clone()
+        }
         Works if site.area() == Area::Tunnels => palette.vault(),
         Civic if site.floor() < 0 => palette.vault(),
         Works
@@ -116,7 +123,12 @@ pub(crate) fn show_surround(
         Works if site.area() == Area::Treatment => palette.piece(Skin::Porcelain),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
-        Garden | Arcade if matches!(site.area(), Area::Hospital | Area::Market) => {
+        Garden | Arcade
+            if matches!(
+                site.area(),
+                Area::Hospital | Area::Market | Area::Laboratory | Area::Beds
+            ) =>
+        {
             assets.fittings.finish.clone()
         }
         Garden | Arcade => palette.piece(Skin::Porcelain),
@@ -137,6 +149,10 @@ pub(crate) fn show_surround(
     let (tint, power) = match site.area() {
         Area::Glasshouse => (0xaeebe7, 26000.),
         Area::Hospital => (0xc9ebff, 66000.),
+        Area::Laboratory => (0xffedd6, 41000.),
+        Area::Beds => (0xffd79d, 53000.),
+        Area::Studio => (0xffcc9a, 65000.),
+        Area::Transmission => (0xc8ebff, 62000.),
         Area::Factory => (0xffad56, 82000.),
         // Pax lights its cells white. Everywhere else below ground is amber.
         Area::Detention => (0xffe6c8, 230000.),
@@ -217,6 +233,9 @@ pub(crate) fn show_surround(
     ))
     .then(|| meshes.add(tram(track, site.floor() < 0, livery(owner))));
     let lamps = (site.area() == Area::Tunnels).then(|| meshes.add(caisson::shaft::lamps()));
+    // The three walls without the lift have identical displays. Keep one
+    // set of buffers, but let each wall cut away independently as we turn.
+    let shared = displays(site, &mut meshes);
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
         let transform = Transform::from_xyz(12., 0., 12.).with_rotation(Quat::from_rotation_y(yaw));
@@ -228,7 +247,12 @@ pub(crate) fn show_surround(
             threshold(&mut base, site, owner);
             traces::incident(&mut base, site, task);
         }
-        let mut lit = Batch::enamel();
+        // Preserve the window finish for the transparent cabinet fronts.
+        let mut lit = if site.area() == Area::Laboratory {
+            Batch::default()
+        } else {
+            Batch::enamel()
+        };
         edge(
             &mut base,
             &mut high,
@@ -238,6 +262,9 @@ pub(crate) fn show_surround(
             i,
             address.wrapping_add(i * 7),
         );
+        // Recess the lower shopfronts under the gallery without another
+        // shadow pass. Leave the sill, seals and illuminated signs bright.
+        recess(&mut high, rise);
         // Grazing light across the die faces and the rock seams. The lift
         // occupies the north wall and already has its own pool of light.
         if i != 0 && matches!(site.area(), Area::Halls | Area::Excavation) {
@@ -274,11 +301,37 @@ pub(crate) fn show_surround(
                 ));
             }
         }
-        for (_, mesh) in lit.surfaces() {
+        if i != 0
+            && let Some(displays) = &shared
+        {
+            for (mesh, upper, finish) in displays {
+                let n = upper.then_some(radial(yaw));
+                let material = match finish {
+                    None => mat.clone(),
+                    Some(Skin::Windows) => assets.fittings.case_glass.clone(),
+                    Some(_) => assets.fittings.junction.lit.clone(),
+                };
+                commands.spawn((
+                    Mesh3d(mesh.clone()),
+                    MeshMaterial3d(material),
+                    transform,
+                    Edge(n),
+                    visible(n),
+                    bevy::light::NotShadowCaster,
+                ));
+            }
+        }
+        for (finish, mesh) in lit.surfaces() {
             let n = Some(radial(yaw));
             commands.spawn((
                 Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(assets.fittings.junction.lit.clone()),
+                MeshMaterial3d(
+                    if finish == Skin::Windows && site.area() == Area::Laboratory {
+                        assets.fittings.case_glass.clone()
+                    } else {
+                        assets.fittings.junction.lit.clone()
+                    },
+                ),
                 transform,
                 Edge(n),
                 visible(n),
@@ -340,6 +393,41 @@ pub(crate) fn show_surround(
     }
 }
 
+// Cut face of the city slab on standalone boards. Stay below the floor
+// and outside the last tile. The pattern reads no unseen terrain.
+fn foundation(m: &mut Batch, width: u16, depth: u16) {
+    for i in 0..4 {
+        let yaw = i as f32 * FRAC_PI_2;
+        let (length, across) = if i % 2 == 0 {
+            (width, depth)
+        } else {
+            (depth, width)
+        };
+        let normal = radial(yaw);
+        let edge = normal * (f32::from(across) * 0.5 + 0.075);
+        let span = f32::from(length);
+        m.block(edge - up(0.68), v(span + 0.14, 1.18, 0.15), yaw, IRON);
+        m.block(edge - up(0.13), v(span + 0.19, 0.10, 0.21), yaw, BRASS);
+        for j in 0..length {
+            let p = edge + tangent(yaw) * (f32::from(j) + 0.5 - span * 0.5);
+            m.block(p + normal * 0.09 - up(0.61), v(0.84, 0.61, 0.04), yaw, DARK);
+            m.block(
+                p + normal * 0.134 - up(0.55),
+                v(0.74, 0.24, 0.056),
+                yaw,
+                if j % 4 == 1 { LAMP } else { GLASS },
+            );
+            m.block(
+                p + normal * 0.13 - up(0.76),
+                v(0.84, 0.045, 0.07),
+                yaw,
+                COPPER,
+            );
+        }
+    }
+    m.shade_vertices(|p| 0.35 + 0.65 * (1.1 + p.y).clamp(0., 1.));
+}
+
 // A neutral shadow plane conceals the void under unseen cells. Joints one cell apart
 // make it read as a floor below the open edges of any upper decks. They are the same
 // everywhere and say nothing about unseen cells.
@@ -377,6 +465,7 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
     }
     m.block(p + v(0., 1.73, -2.9), v(3.56, 0.51, 0.35), 0., NAVY);
     m.block(p + v(0., 2., -2.9), v(3.61, 0.06, 0.4), 0., BRASS);
+    jambs(m, p, site);
     // A second enamel plate lies flush on the sill, legible from above
     // even when the camera is looking over the entrance lintel.
     m.block(p + v(0., 0.13, -1.2), v(2.84, 0.03, 1.15), 0., DARK);
@@ -453,6 +542,62 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
         }
     }
 }
+// Set the two entrances apart at squad scale. The public lift has fluted
+// brass and frosted globes. The freight lift has ribbed steel and amber
+// cages. Keep the entire assembly behind the first row of playable cells.
+fn jambs(m: &mut Batch, p: Vec3, site: Location) {
+    let public = site.wing() == sim::sites::Wing::Front;
+    let paint = tiles::trim(site.area());
+    for side in [-1., 1.] {
+        let end = p + v(side * 1.68, 0., -0.30);
+        m.block(end + up(0.50), v(0.36, 1., 0.42), 0., DARK);
+        m.block(end + up(0.54), v(0.37, 0.61, 0.43), 0., paint);
+        let cap = if public { BRASS } else { IRON };
+        for h in [0.19, 0.93] {
+            m.block(end + up(h), v(0.44, 0.094, 0.48), 0., cap);
+        }
+        if public {
+            for i in -1..=1 {
+                m.block(
+                    end + v(i as f32 * 0.106, 0.54, 0.),
+                    v(0.031, 0.63, 0.45),
+                    0.,
+                    BRASS,
+                );
+            }
+            m.drum(end + up(0.98), 0.16, 0.084, 0.121, 8, BRASS);
+            m.drum(end + up(1.10), 0.104, 0.19, 0.17, 8, LAMP);
+            m.drum(end + up(1.27), 0.19, 0.115, 0.116, 8, IVORY);
+            m.drum(end + up(1.386), 0.12, 0.031, 0.06, 8, BRASS);
+        } else {
+            for i in -1..=1 {
+                m.block(
+                    end + up(0.54 + i as f32 * 0.18),
+                    v(0.40, 0.075, 0.45),
+                    0.,
+                    LIGHT,
+                );
+            }
+            m.block(end + up(1.12), v(0.28, 0.25, 0.31), 0., LIGHT);
+            m.block(end + up(1.27), v(0.38, 0.07, 0.39), 0., IRON);
+            for x in [-0.12, 0.12] {
+                m.block(end + v(x, 1.12, 0.), v(0.043, 0.26, 0.35), 0., IRON);
+            }
+        }
+        // Inset panel and handrail along the outside of the car.
+        let rail = p + v(side * 1.68, 0., -1.65);
+        m.block(rail + up(0.49), v(0.17, 0.45, 2.18), 0., paint);
+        for i in -2..=2 {
+            m.block(
+                rail + v(0., 0.49, i as f32 * 0.41),
+                v(0.20, 0.49, 0.057),
+                0.,
+                cap,
+            );
+        }
+    }
+}
+
 pub(super) fn glyph(c: char) -> u16 {
     match c {
         'F' => 0o74744,
@@ -532,6 +677,64 @@ fn lift_bank(m: &mut Batch, site: Location, gate: f32) {
         }
     }
 }
+// The low sill uses the ordinary wall material. Only the upper windows,
+// signs and foliage disappear when they come between camera and squad.
+type DisplayMesh = (Handle<Mesh>, bool, Option<Skin>);
+
+fn has_displays(area: Area) -> bool {
+    matches!(
+        area,
+        Area::Glasshouse | Area::Laboratory | Area::Beds | Area::Studio | Area::Transmission
+    )
+}
+
+fn display(base: &mut Batch, high: &mut Batch, lit: &mut Batch, p: Vec3, area: Area, j: i32) {
+    match area {
+        Area::Glasshouse => glasshouse::bay(base, high, p, j),
+        Area::Laboratory | Area::Beds => amarant::bay(base, high, lit, p, area, j),
+        Area::Studio | Area::Transmission => panorama::bay(base, high, lit, p, area, j),
+        _ => unreachable!("display area"),
+    }
+}
+
+fn displays(site: Location, meshes: &mut Assets<Mesh>) -> Option<Vec<DisplayMesh>> {
+    let area = site.area();
+    if !has_displays(area) {
+        return None;
+    }
+    let mut base = Batch::enamel();
+    let mut high = Batch::enamel();
+    let mut lit = if area == Area::Laboratory {
+        Batch::default()
+    } else {
+        Batch::enamel()
+    };
+    for j in [-3, -2, -1, 1, 2, 3] {
+        display(
+            &mut base,
+            &mut high,
+            &mut lit,
+            v(j as f32 * 3.45, 0., -12.),
+            area,
+            j,
+        );
+    }
+    recess(&mut high, crate::view::Storey::for_area(area).rise());
+    let mut parts = vec![
+        (meshes.add(base.mesh()), false, None),
+        (meshes.add(high.mesh()), true, None),
+    ];
+    parts.extend(
+        lit.surfaces()
+            .map(|(finish, mesh)| (meshes.add(mesh), true, Some(finish))),
+    );
+    Some(parts)
+}
+
+fn recess(high: &mut Batch, rise: f32) {
+    high.shade_vertices(|p| 0.58 + 0.42 * (p.y / rise).clamp(0., 1.));
+}
+
 fn edge(
     base: &mut Batch,
     high: &mut Batch,
@@ -554,9 +757,13 @@ fn edge(
         Area::Residence
             | Area::Hospital
             | Area::Factory
+            | Area::Laboratory
+            | Area::Beds
             | Area::Reservoir
             | Area::Treatment
             | Area::Control
+            | Area::Studio
+            | Area::Transmission
     ) || (site.building() == sim::sites::Building::Reserve && site.floor() > 0)
     {
         residence::skyline(high);
@@ -623,8 +830,10 @@ fn edge(
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
-            if site.area() == Area::Glasshouse {
-                glasshouse::bay(base, high, p, j);
+            if has_displays(site.area()) {
+                if north {
+                    display(base, high, lit, p, site.area(), j);
+                }
             } else if site.building() == sim::sites::Building::Reserve {
                 reserve::bay(base, high, lit, p, site.area(), j, quarter);
             } else if matches!(site.area(), Area::Control | Area::Substation) {
@@ -1028,4 +1237,51 @@ fn tram(p: Vec3, underground: bool, stripe: Paint) -> Mesh {
         }
     }
     m.mesh()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standalone_slab_stays_below_the_board() {
+        let mut m = Batch::enamel();
+        foundation(&mut m, 14, 15);
+        super::super::measure::check(&m.mesh(), |p| {
+            p.y < 0. && (p.x.abs() >= 6.95 || p.z.abs() >= 7.45)
+        });
+    }
+
+    #[test]
+    fn shared_walls_have_one_uncut_sill_and_separate_glass() {
+        use sim::sites::Building;
+        let mut meshes = Assets::default();
+        let mut seen = std::collections::BTreeSet::new();
+        for site in Building::all().flat_map(Building::locations) {
+            if !seen.insert(site.area()) {
+                continue;
+            }
+            let Some(parts) = displays(site, &mut meshes) else {
+                continue;
+            };
+            assert_eq!(parts.iter().filter(|(_, upper, _)| !*upper).count(), 1);
+            assert_eq!(
+                parts
+                    .iter()
+                    .any(|(_, _, skin)| *skin == Some(Skin::Windows)),
+                site.area() == Area::Laboratory
+            );
+            for (mesh, upper, _) in parts {
+                super::super::measure::check(meshes.get(&mesh).unwrap(), |p| {
+                    // The nursery shift notice reaches 0.452 + 0.43 + 0.22.
+                    let sill = if site.area() == Area::Glasshouse {
+                        1.103
+                    } else {
+                        0.6
+                    };
+                    p.z <= -12. && (upper || p.y < sill)
+                });
+            }
+        }
+    }
 }

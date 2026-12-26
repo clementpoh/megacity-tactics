@@ -91,12 +91,12 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Laboratory => (
             "The porter found a second set of slides in the lift.",
             "Slide bench · Each label names the person looking through the lens.",
-            Some(LaboratoryBench),
+            Some(SlideBench),
         ),
         Beds => (
             "The pickers are being paid for a harvest still on the vine.",
             "Seed tray · Every envelope has been sewn shut with a single root.",
-            Some(Planter),
+            Some(SeedTray),
         ),
         Security => (
             "The reception camera signed in a visitor without a face.",
@@ -111,12 +111,12 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Studio => (
             "The presenter keeps hearing applause from an empty gallery.",
             "Studio camera · A paper face is taped over the viewfinder.",
-            Some(StudioCamera),
+            Some(MaskedCamera),
         ),
         Transmission => (
             "The relay picked up yesterday’s closing music.",
             "Signal rack · The warm channel has no cable.",
-            Some(Relay),
+            Some(SignalRack),
         ),
         Nave => (
             "The singers stopped. The last note is still here.",

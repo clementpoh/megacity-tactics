@@ -1,4 +1,4 @@
-//! Compare Caisson, the Reserve, utilities and factory interiors from matching cameras.
+//! Compare Amarant, Panorama, Caisson, the Reserve, utilities and factory interiors from matching cameras.
 //! Only the display copy of the reception desk is damaged.
 use super::*;
 use megacity_tactics::{
@@ -15,6 +15,10 @@ pub(super) fn study(mode: &str) -> Option<(Area, bool)> {
         "vault" => Area::Vault,
         "factory" => Area::Factory,
         "control" => Area::Control,
+        "laboratory" => Area::Laboratory,
+        "terraces" => Area::Beds,
+        "studio" => Area::Studio,
+        "transmission" => Area::Transmission,
         "halls" => Area::Halls,
         "excavation" => Area::Excavation,
         "substation" => Area::Substation,
@@ -62,11 +66,25 @@ fn frame(
 ) {
     let v = Vec3::new;
     let site = sim.location().unwrap();
+    let (gallery, near) = match site.area() {
+        Area::Laboratory | Area::Beds => (
+            (v(11.34, 1.64, 21.68), v(6.3, 1.93, 26.)),
+            (v(10.61, 1.28, 24.33), v(7.62, 1.08, 26.1)),
+        ),
+        Area::Studio | Area::Transmission => (
+            (v(11.45, 1.48, 21.4), v(6.5, 2.13, 26.)),
+            (v(9.9, 1.3, 24.12), v(7.2, 1.74, 26.)),
+        ),
+        _ => (
+            (v(12.7, 1.35, 22.91), v(7.5, 1.86, 26.4)),
+            (v(11.42, 1.34, 25.24), v(7.62, 1.08, 26.1)),
+        ),
+    };
     let shots = [
         (site.levels() - 1, v(-6., 20., -0.1), v(12., 0.5, 12.)),
         (0, v(23., 18., -4.), v(12., 0.2, 12.)),
-        (0, v(12.7, 1.35, 22.91), v(7.5, 1.86, 26.4)),
-        (0, v(11.42, 1.34, 25.24), v(7.62, 1.08, 26.1)),
+        (0, gallery.0, gallery.1),
+        (0, near.0, near.1),
         (0, v(10.2, 4.56, -1.32), v(8.42, 0.43, 3.1)),
         (0, v(8.09, 1.34, 3.42), v(7.5, 0.68, 2.5)),
         (0, v(8.09, 1.34, 3.42), v(7.5, 0.68, 2.5)),
@@ -113,6 +131,15 @@ fn desk_view(
         eye.y += 0.37;
         eye.z -= 0.19;
     }
+    if close && matches!(site.area(), Area::Laboratory | Area::Beds) {
+        // Clear the marker just beside the tray.
+        eye += Vec3::new(-0.37, 0.22, 0.09);
+    } else if close && site.area() == Area::Studio {
+        // Shoot above the filing cabinet immediately behind the camera.
+        eye += Vec3::new(-0.41, 0.17, -0.22);
+    } else if close && site.area() == Area::Transmission {
+        eye += Vec3::new(-0.29, 0.05, 0.22);
+    }
     face(target, eye + dx, aim + dx)
 }
 
@@ -154,6 +181,20 @@ fn line(
     let site = sim.location().unwrap();
     view.0 = view.0.at(0);
     let (eye, aim) = match n {
+        0..=104 if matches!(site.area(), Area::Laboratory | Area::Beds) => {
+            let t = ease(0, 105);
+            (
+                v(11.34 - 2.6 * t, 1.64, 21.68 + 1.18 * t),
+                v(6.3 - 1.72 * t, 1.93 - 0.32 * t, 26.),
+            )
+        }
+        0..=104 if site.building() == sim::sites::Building::Panorama => {
+            let t = ease(0, 105);
+            (
+                v(11.45 - 2.56 * t, 1.48, 21.4 + 1.36 * t),
+                v(6.5 - 1.95 * t, 2.13 - 0.41 * t, 26.),
+            )
+        }
         0..=104 => {
             let t = ease(0, 105);
             (
