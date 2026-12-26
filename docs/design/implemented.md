@@ -682,7 +682,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0060.guard | Guard does not fire at a shell, and Subdue is not offered against one | Built | `ranged.rs`, `battle/capture.rs` | `guard_and_the_baton_are_not_wasted_on_a_shell` | 2026-12-25 |
 | 0060.captive | A living Husk can be taken alive. Killing it while it is unconscious raises the shell | Built | `battle/capture.rs`, `battle/husk.rs` | `a_husk_can_be_taken_alive_until_somebody_finishes_it` | 2026-12-25 |
 | 0060.campaign | From day 12 one ordinary case in four has a Husk in place of one of the patrol. Never a scripted case, a Stoker or Borer case or a raid | Built | `city.rs` `meets_husk` | `husks_join_ordinary_patrols_from_day_twelve` | 2026-12-25 |
-| 0060.old | Saves and recordings from before the Husk never have one | Built | `saves.rs`, `playtest.rs` | `a_v71_dispatch_meets_no_husk` | 2026-12-25 |
+| 0060.old | Saves and recordings from before the Husk never have one | Built | `saves.rs`, `playtest.rs` | `a_v72_dispatch_meets_no_husk` | 2026-12-25 |
 | 0060.study | Its body opens the Husk tissue study, which leads to Last stand and the Replacement Veil source | Not built | none | none | 2026-12-25 |
 
 ## Standalone missions
