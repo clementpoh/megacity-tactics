@@ -548,14 +548,14 @@ fn repack(app: &App, path: &std::path::Path) {
     // The Tomas fixture will be read as v24. Play the commands with that
     // patrol and salvage policy from the start, before recording either hash.
     if lost_tomas(app) {
-        packed.recall_issue().unwrap();
-        packed.recall_crew().unwrap();
-        packed.recall_salvage().unwrap();
+        packed.play_without(sim::city::Rule::Issue).unwrap();
+        packed.play_without(sim::city::Rule::Crew).unwrap();
+        packed.play_without(sim::city::Rule::Salvage).unwrap();
     }
-    packed.recall_spread().unwrap();
-    packed.recall_goods().unwrap();
-    packed.recall_breach().unwrap();
-    let plan = packed.recall_fieldcraft().unwrap();
+    packed.play_without(sim::city::Rule::Spread).unwrap();
+    packed.play_without(sim::city::Rule::Goods).unwrap();
+    packed.play_without(sim::city::Rule::Breach).unwrap();
+    let plan = packed.play_without(sim::city::Rule::Fieldcraft).unwrap();
     let start = state_hash(&packed.start_operation(plan));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

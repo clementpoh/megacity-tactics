@@ -70,10 +70,10 @@ const KEYS: [KeyCode; 4] = [
 /// that what is played from here can stand in for an older journal.
 fn repack(game: &App, path: &std::path::Path) {
     let mut campaign = city(game).campaign.clone();
-    campaign.recall_spread().unwrap();
-    campaign.recall_goods().unwrap();
-    campaign.recall_breach().unwrap();
-    let plan = campaign.recall_fieldcraft().unwrap();
+    campaign.play_without(sim::city::Rule::Spread).unwrap();
+    campaign.play_without(sim::city::Rule::Goods).unwrap();
+    campaign.play_without(sim::city::Rule::Breach).unwrap();
+    let plan = campaign.play_without(sim::city::Rule::Fieldcraft).unwrap();
     let hash = state_hash(&campaign.start_operation(plan));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

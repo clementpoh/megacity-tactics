@@ -47,6 +47,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/city/friends.rs` | What a friendly faction gives (ADR 0057): discounts, licences and the other offers, and the limit on standing. Every price the campaign charges goes through it. |
 | `crates/sim/src/city/tips.rs` | Tip-offs from friends (ADR 0057): tomorrow's case, settled a day early, or a raid two days away. |
 | `crates/sim/src/city/allies.rs`, `battle/aid.rs` | Alliances (ADR 0057): requests, rivals, and the favour each ally can do. `battle/aid.rs` is what allies change in a mission. `city/hud/files/allies.rs` in the game is the Factions page. |
+| `crates/sim/src/city/history.rs` | Starting a mission under older rules, so an older journal replays the way it was played. A new mission rule that changes the start adds a `Rule` here. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
 | `crates/sim/src/factions.rs` | Outside factions bidding for unanswered cases and sending visiting crews (ADR 0034). |
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |
@@ -64,7 +65,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/game/src/fog.rs`, `combat_log.rs`, `results.rs` | Fog drawing and terrain memory, the combat log from sim events, and the results and filing screen. |
 | `crates/game/src/models/`, `destruction/`, `mechanisms.rs`, `lighting.rs`, `atmosphere.rs`, `ambience.rs`, `water.rs`, `hazards.rs` | Visuals and sound: shared models (sources in `art/sculta/` and `art/blender/`), animation, debris and wear, moving fixtures, daylight, weather and room tone. Presentation only. |
 | `crates/game/src/city.rs`, `city/` | The city map of Daymark: districts, landmarks, the HUD with dossiers and correspondence, the office, `input.rs` and `input/` for what each key and click does, and `fittings/`, the reusable pieces for tactical interiors. The title menu in `city/title.rs` shares the city view. |
-| `crates/game/src/saves.rs` | The versioned campaign journal (new slots in `saves/`), replayed through the same command boundaries as live play. |
+| `crates/game/src/saves.rs`, `saves/` | The versioned campaign journal (save files go in the working folder's `saves/`), replayed through the same command boundaries as live play. `versions.rs` has the version number and what each version brought: a new saved feature starts there. `decision.rs` is each order and how it is carried out again, `attempt.rs` a recorded mission and the rules it was played by, `restore.rs` rebuilding a campaign, and `slot.rs` logging orders and the autosave. |
 | `crates/game/src/playtest.rs` | Tactical recordings in `playtests/`, the standalone `--section` cases and `--replay`. |
 | `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. `settings.rs` keeps enemy turn speed and camera following in `saves/settings.json`. |
 | `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `build-art.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
