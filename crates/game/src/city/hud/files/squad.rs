@@ -100,6 +100,7 @@ impl Layout {
                 true,
             );
             p.spawn(self.label(case.location.title(), 22., INK, true));
+            self.case_politics(p, c, names, case.location);
             let bonus = c.board_standing(case.task,case.stance,Outcome::SquadWon);
             if bonus > 0 {
                 p.spawn(self.label(format!("Requested {} · Win for +{bonus} extra host standing",case.task.name()),15.,GREEN,true));
