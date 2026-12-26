@@ -48,28 +48,12 @@ fn main() -> std::io::Result<()> {
                 section = Some(megacity_tactics::playtest::third_shift());
             } else if id == "two-taps" {
                 section = Some(megacity_tactics::playtest::two_taps());
-            } else if id == "stoker" {
-                study = Some(Study::Stoker);
-            } else if id == "stoker-large" {
-                study = Some(Study::LargeStoker);
-            } else if id == "vatborn" {
-                study = Some(Study::Vatborn);
-            } else if id == "borer" {
-                study = Some(Study::Borer);
-            } else if id == "husk" {
-                study = Some(Study::Husk);
-            } else if id == "murmuration" {
-                study = Some(Study::Murmuration);
-            } else if id == "office" {
-                study = Some(Study::Office);
-            } else if id == "bulwark" {
-                study = Some(Study::Bulwark);
+            } else if let Some(found) = Study::from_section(id.to_str().unwrap_or("")) {
+                study = Some(found);
             } else if id == "east-ward" {
                 trial = Some((TrialKind::EastWard, None));
             } else if id == "last-tram" {
                 trial = Some((TrialKind::LastTram, None));
-            } else if id == "orchard" {
-                study = Some(Study::Orchard);
             } else if id == "dry-ledger" {
                 trial = Some((TrialKind::DryLedger, None));
             } else {

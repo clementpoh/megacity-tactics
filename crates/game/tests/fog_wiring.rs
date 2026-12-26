@@ -1,35 +1,24 @@
 //! The fog layer on the live battle (ADR 0013), headless: an enemy the squad cannot see is
 //! hidden, one it can see is shown, and a squad unit is always shown.
 
+#[path = "support/arena.rs"]
+mod floors;
+
 use bevy::prelude::*;
+use floors::at;
 use megacity_tactics::battle_view::{BattleSim, UnitMarker, sync_units};
 use megacity_tactics::fog::{FogMemory, apply_fog};
 use sim::battle::{Battle, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, MapPart, PartKind, TileGrid, TileGridBuilder};
 use sim::replay::SimState;
 use sim::turn::UnitId;
 
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
+fn floor() -> sim::grid::MapPart {
+    floors::concrete(0, 1)
 }
 
 fn arena(w: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, 1, 1);
-    for x in 0..w {
-        b.place(GridPos { x, y: 0, z: 0 }, floor());
-    }
-    b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
+    floors::floor(w, 1, 0, 1)
 }
 
 fn app(units: Vec<Unit>, w: u16) -> App {

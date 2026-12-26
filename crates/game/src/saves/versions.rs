@@ -1,7 +1,9 @@
 //! What each journal version brought. A new feature starts with a constant here.
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = CHARTER;
+pub const VERSION: u8 = PRICE_HASH;
+/// First version whose battle hashes include historical witness prices.
+pub(super) const PRICE_HASH: u8 = 84;
 /// First journal that can sign and issue orders under the Continuity Charter.
 pub(super) const CHARTER: u8 = 83;
 /// First version with the projects behind the Borer, the Husk and the Murmuration, and what

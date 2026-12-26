@@ -23,6 +23,7 @@ fn each_context_has_unique_defaults_and_every_screen_uses_registered_keycaps() {
             }
             if path.extension().is_some_and(|e| e == "rs")
                 && path.file_name().unwrap() != "controls.rs"
+                && path.file_name().unwrap() != "tests.rs"
             {
                 let src = std::fs::read_to_string(&path).unwrap();
                 let handlers = src.split("#[cfg(test)]\nmod tests").next().unwrap();

@@ -144,7 +144,17 @@ fn fresh(opening: bool, seed: u64) -> Journal {
     }
 }
 
+/// Campaign journals larger than this are refused before they are parsed.
+const MAX_SAVE_BYTES: u64 = 32 * 1024 * 1024;
+
 fn read(path: &Path) -> io::Result<Journal> {
+    let meta = fs::metadata(path)?;
+    if meta.len() > MAX_SAVE_BYTES {
+        return Err(invalid(&format!(
+            "{}: save is larger than {MAX_SAVE_BYTES} bytes",
+            path.display()
+        )));
+    }
     serde_json::from_slice(&fs::read(path)?)
         .map_err(|e| invalid(&format!("{}: {e}", path.display())))
 }
@@ -196,15 +206,25 @@ pub(crate) fn listings(directory: &Path) -> io::Result<Vec<Listing>> {
         if path.extension().is_none_or(|ext| ext != "json") || !entry.file_type()?.is_file() {
             continue;
         }
-        let Ok(journal) = read(&path) else { continue };
-        let description = match (
-            journal.morning_shift,
-            journal.active.is_some(),
-            journal.history.is_empty(),
-        ) {
-            (_, true, _) => "In mission",
-            (true, false, true) => "The Morning Shift",
-            _ => "Daymark",
+        let description = match read(&path) {
+            Ok(journal) => match (
+                journal.morning_shift,
+                journal.active.is_some(),
+                journal.history.is_empty(),
+            ) {
+                (_, true, _) => "In mission",
+                (true, false, true) => "The Morning Shift",
+                _ => "Daymark",
+            },
+            Err(_)
+                if path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("daymark-")) =>
+            {
+                "Unreadable save"
+            }
+            Err(_) => continue,
         };
         files.push((entry.metadata()?.modified()?, Listing { path, description }));
     }
@@ -412,5 +432,16 @@ mod tests {
         // A request nobody made cannot be answered.
         journal.history.push(Pact::Refuse(faction).into());
         assert!(journal.restore().is_err());
+    }
+
+    #[test]
+    fn an_unreadable_journal_stays_in_the_save_list() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("daymark-001.json"), b"{").unwrap();
+        std::fs::write(dir.path().join("controls.json"), b"{}").unwrap();
+        let listed = listings(dir.path()).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].description, "Unreadable save");
+        assert_eq!(listed[0].path.file_name().unwrap(), "daymark-001.json");
     }
 }

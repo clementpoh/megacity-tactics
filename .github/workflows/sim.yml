@@ -39,4 +39,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Run campaign and debrief tests without a display
         run: |
-          cargo test --locked -p megacity-tactics --lib --test city_flow --test morning_shift --test results_screen
+          cargo test --locked -p megacity-tactics

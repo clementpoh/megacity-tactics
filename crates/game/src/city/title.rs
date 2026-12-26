@@ -433,11 +433,11 @@ fn launch(world: &mut World) {
         return;
     }
     // The filing desk stays in title mode, keeping the city paused.
-    if !world.contains_resource::<disclosure::Desk>() {
-        let menu = world.remove_resource::<Menu>().expect("title choice");
-        if developer {
-            world.insert_resource(Developer(menu));
-        }
+    if !world.contains_resource::<disclosure::Desk>()
+        && let Some(menu) = world.remove_resource::<Menu>()
+        && developer
+    {
+        world.insert_resource(Developer(menu));
     }
     let roots: Vec<_> = world
         .query_filtered::<Entity, With<paper::Root>>()

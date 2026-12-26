@@ -24,6 +24,41 @@ pub(super) fn label(d: Device) -> &'static str {
     }
 }
 
+pub(super) fn fixture_heading(
+    fixture: Option<Fixture>,
+    part: &sim::grid::MapPart,
+    g: &TileGrid,
+    at: GridPos,
+) -> &'static str {
+    match fixture {
+        Some(Fixture::Device(Device::Cart)) => "Trolley",
+        Some(Fixture::Device(Device::Barrel)) => match part.embedded.map(|e| e.system) {
+            Some(sim::grid::EmbeddedSystem::OilBarrel) => "Oil barrel",
+            Some(_) => "Gas barrel",
+            None => "Empty barrel",
+        },
+        Some(Fixture::Device(Device::Sprinkler(_))) => "Sprinkler control",
+        Some(Fixture::Device(Device::Shelf(_))) => "Sliding shelves",
+        Some(Fixture::Device(Device::Shutoff(_))) => "Utility control",
+        Some(Fixture::Door) => "Shutter",
+        Some(Fixture::Console { .. }) => "Console",
+        Some(Fixture::Lift) => "Lift",
+        Some(Fixture::Vent) => "Steam vent",
+        Some(Fixture::Device(Device::Door)) if g.sealed(at) => "Sealed door",
+        Some(Fixture::Device(Device::Door)) => "Door",
+        Some(Fixture::Device(Device::Locked)) => "Locked door",
+        Some(Fixture::Device(Device::Keypad(_))) => "Keypad",
+        Some(Fixture::Device(Device::Hydrant)) => "Hydrant",
+        Some(Fixture::Device(Device::Hatch(_))) => "Service hatch",
+        Some(Fixture::Device(Device::Bridge(_))) => "Retractable walkway",
+        Some(Fixture::Device(Device::Load(_))) => "Suspended load",
+        Some(Fixture::Device(Device::Curtain)) => "Privacy curtain",
+        Some(Fixture::Device(Device::Drain)) => "Drain",
+        Some(Fixture::Device(Device::Address)) => "Public address terminal",
+        None => part_name(part.kind),
+    }
+}
+
 use sim::ap::UNITS_PER_AP;
 use sim::battle::goods::{LIFT_AP, Place};
 use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
@@ -1392,22 +1427,20 @@ pub(super) fn choices(
             let wall = near && part.blocks();
             // A raised floor can be blown out, even from on top of it.
             let floor = (near || at == from) && g.breaks_through(at);
-            let charge = Command::PlaceCharge { unit, at };
-            let charge = ((wall || floor) && actor.holds(Belt::BreachingCharge)).then_some(charge);
-            let throw = Command::Throw { unit, at };
-            let throw = (!part.blocks()
-                && actor.holds(Belt::SteamCanister)
-                && b.check(g, throw) != Err(BattleError::OutOfRange))
-            .then_some(throw);
-            let orders = charge.into_iter().chain(throw);
-            items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
-            if (wall || floor) && actor.holds(Belt::ShapedCharge) {
-                let place = Command::PlaceShaped { unit, at };
-                items.push(item(sim, memory, actor, place));
+            let belt = |kind| orders::belt_orders(b, g, unit, kind, at).into_iter();
+            if wall || floor {
+                items.extend(belt(Belt::BreachingCharge).map(|cmd| item(sim, memory, actor, cmd)));
             }
-            if (wall || floor) && actor.holds(Belt::HomeCharge) {
-                let place = Command::PlaceHomeCharge { unit, at };
-                items.push(item(sim, memory, actor, place));
+            if !part.blocks() {
+                items.extend(
+                    belt(Belt::SteamCanister)
+                        .filter(|&cmd| b.check(g, cmd) != Err(BattleError::OutOfRange))
+                        .map(|cmd| item(sim, memory, actor, cmd)),
+                );
+            }
+            if wall || floor {
+                items.extend(belt(Belt::ShapedCharge).map(|cmd| item(sim, memory, actor, cmd)));
+                items.extend(belt(Belt::HomeCharge).map(|cmd| item(sim, memory, actor, cmd)));
             }
             if (wall || floor) && actor.backpack() == sim::equipment::Backpack::CuttingRig {
                 items.push(item(sim, memory, actor, Command::Cut { unit, at }));
@@ -1415,48 +1448,41 @@ pub(super) fn choices(
             if b.leap_reach(g, unit).contains(&at) {
                 items.push(item(sim, memory, actor, Command::Leap { unit, to: at }));
             }
-            if near && actor.holds(Belt::KeystoneCharge) {
-                use sim::grid::Storey;
-                let orders = [Storey::Above, Storey::Below]
-                    .map(|storey| Command::PlaceKeystone { unit, at, storey })
-                    .into_iter()
-                    .filter(|cmd| {
+            if near {
+                items.extend(
+                    belt(Belt::KeystoneCharge)
+                        .filter(|cmd| {
+                            !matches!(
+                                b.check(g, *cmd),
+                                Err(BattleError::NotTargetable | BattleError::Unavailable)
+                            )
+                        })
+                        .map(|cmd| item(sim, memory, actor, cmd)),
+                );
+            }
+            if near || at == from {
+                items.extend(belt(Belt::MainsKey).map(|cmd| item(sim, memory, actor, cmd)));
+            }
+            if (near || at == from) && g.is_doorway(at) {
+                items.extend(belt(Belt::WardingChalk).map(|cmd| item(sim, memory, actor, cmd)));
+            }
+            if g.latch(at).is_some() {
+                items.extend(belt(Belt::MasterSeal).map(|cmd| item(sim, memory, actor, cmd)));
+            }
+            items.extend(
+                belt(Belt::StandInProjector)
+                    .filter(|&cmd| {
                         !matches!(
-                            b.check(g, *cmd),
-                            Err(BattleError::NotTargetable | BattleError::Unavailable)
+                            b.check(g, cmd),
+                            Err(BattleError::NotTargetable
+                                | BattleError::Occupied
+                                | BattleError::OutOfRange)
                         )
-                    });
-                items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
-            }
-            if (near || at == from) && actor.holds(Belt::MainsKey) && g.has_main(at) {
-                use sim::grid::Flow;
-                let orders = [Flow::Flood, Flow::Drain];
-                let orders = orders.map(|flow| Command::TurnKey { unit, at, flow });
-                items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
-            }
-            if (near || at == from) && actor.holds(Belt::WardingChalk) && g.is_doorway(at) {
-                items.push(item(sim, memory, actor, Command::Chalk { unit, at }));
-            }
-            if actor.holds(Belt::MasterSeal) && g.latch(at).is_some() {
-                items.push(item(sim, memory, actor, Command::Seal { unit, at }));
-            }
-            if actor.holds(Belt::StandInProjector) && at != from {
-                let project = Command::Project { unit, at };
-                if !matches!(
-                    b.check(g, project),
-                    Err(BattleError::NotTargetable
-                        | BattleError::Occupied
-                        | BattleError::OutOfRange)
-                ) {
-                    items.push(item(sim, memory, actor, project));
-                }
-            }
-            if near
-                && actor.holds(Belt::GagOrder)
-                && let Some(c) = person.filter(|c| c.can_be_gagged())
-            {
-                let civilian = c.id();
-                items.push(item(sim, memory, actor, Command::Gag { unit, civilian }));
+                    })
+                    .map(|cmd| item(sim, memory, actor, cmd)),
+            );
+            if near && person.is_some_and(|c| c.can_be_gagged()) {
+                items.extend(belt(Belt::GagOrder).map(|cmd| item(sim, memory, actor, cmd)));
             }
             if b.drone_reach(g, unit).contains(&at) {
                 items.push(item(sim, memory, actor, Command::Fly { unit, to: at }));
@@ -1469,29 +1495,29 @@ pub(super) fn choices(
                 Belt::DecoySpeaker,
                 Belt::DaylightLamp,
             ];
-            let tosses = kinds
-                .into_iter()
-                .filter(|&kind| !part.blocks() && actor.holds(kind))
-                .map(|item| Command::Toss { unit, at, item })
-                .filter(|&cmd| b.check(g, cmd) != Err(BattleError::OutOfRange));
-            items.extend(tosses.map(|cmd| item(sim, memory, actor, cmd)));
+            if !part.blocks() {
+                for kind in kinds {
+                    items.extend(
+                        belt(kind)
+                            .filter(|&cmd| b.check(g, cmd) != Err(BattleError::OutOfRange))
+                            .map(|cmd| item(sim, memory, actor, cmd)),
+                    );
+                }
+            }
             if at == from {
                 use sim::equipment::Secondary;
-                let armed = |kind| actor.loadout().is_some_and(|l| l.secondary == kind);
-                let orders = [
-                    (armed(Secondary::Loudhailer), Command::Hail { unit }),
-                    (
-                        actor.holds(Belt::SpareCell)
-                            && actor.charge().is_some()
-                            && actor.weapon().is_some_and(|w| w.electric),
-                        Command::Reload { unit },
-                    ),
-                    (actor.holds(Belt::Tonic), Command::Dose { unit }),
-                    (actor.holds(Belt::CrowdStunner), Command::Stun { unit }),
-                    (actor.holds(Belt::Litany), Command::PlayLitany { unit }),
-                ];
-                let orders = orders.into_iter().filter(|(held, _)| *held);
-                items.extend(orders.map(|(_, cmd)| item(sim, memory, actor, cmd)));
+                if actor
+                    .loadout()
+                    .is_some_and(|l| l.secondary == Secondary::Loudhailer)
+                {
+                    items.push(item(sim, memory, actor, Command::Hail { unit }));
+                }
+                if actor.charge().is_some() && actor.weapon().is_some_and(|w| w.electric) {
+                    items.extend(belt(Belt::SpareCell).map(|cmd| item(sim, memory, actor, cmd)));
+                }
+                items.extend(belt(Belt::Tonic).map(|cmd| item(sim, memory, actor, cmd)));
+                items.extend(belt(Belt::CrowdStunner).map(|cmd| item(sim, memory, actor, cmd)));
+                items.extend(belt(Belt::Litany).map(|cmd| item(sim, memory, actor, cmd)));
             }
             if actor.holds(Belt::FieldStim) {
                 let patients = b.units().filter(|u| u.pos() == at);
@@ -1527,33 +1553,7 @@ pub(super) fn choices(
                 items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
             }
         }
-        let heading = match fixture {
-            Some(Fixture::Device(Device::Cart)) => "Trolley",
-            Some(Fixture::Device(Device::Barrel)) => match part.embedded.map(|e| e.system) {
-                Some(sim::grid::EmbeddedSystem::OilBarrel) => "Oil barrel",
-                Some(_) => "Gas barrel",
-                None => "Empty barrel",
-            },
-            Some(Fixture::Device(Device::Sprinkler(_))) => "Sprinkler control",
-            Some(Fixture::Device(Device::Shelf(_))) => "Sliding shelves",
-            Some(Fixture::Device(Device::Shutoff(_))) => "Utility control",
-            Some(Fixture::Door) => "Shutter",
-            Some(Fixture::Console { .. }) => "Console",
-            Some(Fixture::Lift) => "Lift",
-            Some(Fixture::Vent) => "Steam vent",
-            Some(Fixture::Device(Device::Door)) if g.sealed(at) => "Sealed door",
-            Some(Fixture::Device(Device::Door)) => "Door",
-            Some(Fixture::Device(Device::Locked)) => "Locked door",
-            Some(Fixture::Device(Device::Keypad(_))) => "Keypad",
-            Some(Fixture::Device(Device::Hydrant)) => "Hydrant",
-            Some(Fixture::Device(Device::Hatch(_))) => "Service hatch",
-            Some(Fixture::Device(Device::Bridge(_))) => "Retractable walkway",
-            Some(Fixture::Device(Device::Load(_))) => "Suspended load",
-            Some(Fixture::Device(Device::Curtain)) => "Privacy curtain",
-            Some(Fixture::Device(Device::Drain)) => "Drain",
-            Some(Fixture::Device(Device::Address)) => "Public address terminal",
-            None => part_name(part.kind),
-        };
+        let heading = fixture_heading(fixture, part, g, at);
         let title = if let Some(station) = crate::trial::station(b, at) {
             station.into()
         } else if let Some(u) = occupant {

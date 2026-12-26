@@ -1,7 +1,7 @@
 //! Disk recording for the prototype battle. I/O and the file format live outside `sim`.
 
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 65;
+const VERSION: u8 = 66;
+/// First recording version whose hashes include historical witness prices.
+const PRICE_HASH: u8 = 66;
 /// The first version that can field a Murmuration (ADR 0061).
 const MURMURATION: u8 = 63;
 /// First version with additional ways to earn uncanny Knacks.
@@ -206,6 +208,21 @@ impl Study {
             _ => return None,
         })
     }
+    /// The `--section` name for a standalone study, if the command line can launch it.
+    pub fn from_section(name: &str) -> Option<Self> {
+        Some(match name {
+            "stoker" => Self::Stoker,
+            "stoker-large" => Self::LargeStoker,
+            "vatborn" => Self::Vatborn,
+            "borer" => Self::Borer,
+            "husk" => Self::Husk,
+            "murmuration" => Self::Murmuration,
+            "office" => Self::Office,
+            "bulwark" => Self::Bulwark,
+            "orchard" => Self::Orchard,
+            _ => return None,
+        })
+    }
     fn seed(self) -> u64 {
         match self {
             Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
@@ -327,69 +344,30 @@ impl Layout {
             ImpactRules::Original
         }
     }
-    fn apply_rules(&self, state: SimState) -> SimState {
+    pub(crate) fn apply_rules(&self, state: SimState) -> SimState {
         let holes: Vec<_> = self
             .breaches
             .iter()
             .map(|&(x, y, z)| sim::grid::GridPos { x, y, z })
             .collect();
         let state = state.with_charter(self.charter, &holes);
-        let state = state
-            .with_impact_rules(self.impact_rules())
-            .with_amphibious_silt(self.amphibious_silt);
-        // Orchard Row used the first exit rule until its crowd joined the later missions.
-        let state = if self.persistent_exits {
-            state
-        } else {
-            state.without_persistent_exits()
-        };
-        let state = if self.uses_cover {
-            state
-        } else {
-            state.without_cover_seeking()
-        };
-        let state = if self.counts_unrest {
-            state
-        } else {
-            state.without_unrest()
-        };
-        let state = if self.collapses {
-            state
-        } else {
-            state.without_collapse()
-        };
-        let state = if self.spills {
-            state
-        } else {
-            state.without_spills()
-        };
-        let state = if self.queues_at_exits {
-            state
-        } else {
-            state.without_exit_queues()
-        };
-        let state = if self.even_rescue {
-            state
-        } else {
-            state.without_even_rescue()
-        };
-        let state = if self.lighter_blows {
-            state
-        } else {
-            state.without_lighter_blows()
-        };
-        let state = if self.deliberate_area {
-            state
-        } else {
-            state.without_deliberate_area()
-        };
-        if self.extraction {
-            state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
-        } else if self.civilian_health {
-            state
-        } else {
-            state.with_legacy_injuries()
+        RuleFlags {
+            impact_rules: self.impact_rules(),
+            amphibious_silt: self.amphibious_silt,
+            persistent_exits: self.persistent_exits,
+            uses_cover: self.uses_cover,
+            counts_unrest: self.counts_unrest,
+            collapses: self.collapses,
+            spills: self.spills,
+            queues_at_exits: self.queues_at_exits,
+            even_rescue: self.even_rescue,
+            lighter_blows: self.lighter_blows,
+            deliberate_area: self.deliberate_area,
+            health: self.civilian_health,
+            extraction: self.extraction,
+            survivor: self.survivor.map(sim::soldiers::SoldierId),
         }
+        .apply(state)
     }
     pub(crate) fn capture(city_seed: u64, start: &SimState) -> Self {
         use sim::grid::Fixture;
@@ -1404,6 +1382,7 @@ pub(crate) struct Recorder {
     directory: PathBuf,
     header: Option<Header>,
     file: Option<File>,
+    last_hash: Option<u64>,
 }
 
 impl Recorder {
@@ -1412,9 +1391,18 @@ impl Recorder {
             directory,
             header: None,
             file: None,
+            last_hash: None,
         }
     }
+}
 
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        self.finish();
+    }
+}
+
+impl Recorder {
     pub(crate) fn set_study(&mut self, study: Study, party: Party, start: &SimState) {
         self.header = Some(Header {
             issue: None,
@@ -1596,8 +1584,22 @@ impl Recorder {
         });
     }
 
-    pub(crate) fn restart(&mut self) {
+    pub(crate) fn note_hash(&mut self, hash: u64) {
+        self.last_hash = Some(hash);
+    }
+
+    fn finish(&mut self) {
+        if let (Some(file), Some(hash)) = (self.file.as_mut(), self.last_hash)
+            && let Err(error) = write_line(file, &serde_json::json!({ "end_hash": hash }))
+        {
+            bevy::log::warn!("Playtest recording trailer stopped: {error}");
+        }
         self.file = None;
+        self.last_hash = None;
+    }
+
+    pub(crate) fn restart(&mut self) {
+        self.finish();
         if let Some(header) = &self.header {
             match create_recording(&self.directory, header) {
                 Ok((path, file)) => {
@@ -1673,6 +1675,8 @@ pub(crate) struct TrialStart {
     pub deliberate_area: bool,
     pub health: bool,
     pub extraction: bool,
+    /// People commit to one exit (ADR 0025).
+    pub persistent_exits: bool,
 }
 impl TrialStart {
     pub fn fresh(kind: TrialKind) -> Self {
@@ -1690,6 +1694,103 @@ impl TrialStart {
             deliberate_area: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
+            persistent_exits: true,
+        }
+    }
+    pub(crate) fn apply_rules(&self, state: SimState) -> SimState {
+        RuleFlags {
+            impact_rules: self.impact_rules,
+            amphibious_silt: self.amphibious_silt,
+            persistent_exits: self.persistent_exits,
+            uses_cover: self.uses_cover,
+            counts_unrest: self.counts_unrest,
+            collapses: self.collapses,
+            spills: self.spills,
+            queues_at_exits: self.queues_at_exits,
+            even_rescue: self.even_rescue,
+            lighter_blows: self.lighter_blows,
+            deliberate_area: self.deliberate_area,
+            health: self.health,
+            extraction: self.extraction,
+            survivor: None,
+        }
+        .apply(state)
+    }
+}
+
+struct RuleFlags {
+    impact_rules: ImpactRules,
+    amphibious_silt: bool,
+    persistent_exits: bool,
+    uses_cover: bool,
+    counts_unrest: bool,
+    collapses: bool,
+    spills: bool,
+    queues_at_exits: bool,
+    even_rescue: bool,
+    lighter_blows: bool,
+    deliberate_area: bool,
+    health: bool,
+    extraction: bool,
+    survivor: Option<sim::soldiers::SoldierId>,
+}
+impl RuleFlags {
+    fn apply(self, state: SimState) -> SimState {
+        let state = state
+            .with_impact_rules(self.impact_rules)
+            .with_amphibious_silt(self.amphibious_silt);
+        // Orchard Row used the first exit rule until its crowd joined the later missions.
+        let state = if self.persistent_exits {
+            state
+        } else {
+            state.without_persistent_exits()
+        };
+        let state = if self.uses_cover {
+            state
+        } else {
+            state.without_cover_seeking()
+        };
+        let state = if self.counts_unrest {
+            state
+        } else {
+            state.without_unrest()
+        };
+        let state = if self.collapses {
+            state
+        } else {
+            state.without_collapse()
+        };
+        let state = if self.spills {
+            state
+        } else {
+            state.without_spills()
+        };
+        let state = if self.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
+        let state = if self.even_rescue {
+            state
+        } else {
+            state.without_even_rescue()
+        };
+        let state = if self.lighter_blows {
+            state
+        } else {
+            state.without_lighter_blows()
+        };
+        let state = if self.deliberate_area {
+            state
+        } else {
+            state.without_deliberate_area()
+        };
+        if self.extraction {
+            state.with_extraction(self.survivor)
+        } else if self.health {
+            state
+        } else {
+            state.with_legacy_injuries()
         }
     }
 }
@@ -1703,7 +1804,9 @@ pub(crate) fn trial_commands(
     if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
         return Err(io::Error::other("recording belongs to another mission"));
     }
-    if expected.is_some_and(|hash| state_hash(&state) != hash) {
+    if expected.is_some_and(|hash| {
+        state_hash(&state) != hash && sim::replay::pre_price_state_hash(&state) != hash
+    }) {
         return Err(io::Error::other(
             "checkpoint no longer reaches its decision",
         ));
@@ -1724,7 +1827,32 @@ pub(crate) fn trial_commands(
         deliberate_area: state.battle().is_some_and(|b| b.deliberate_area()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
+        persistent_exits: state.persistent_exits(),
     })
+}
+
+/// Replay lines and command counts above these are refused before they are applied.
+const MAX_REPLAY_LINE: usize = 1024 * 1024;
+const MAX_REPLAY_COMMANDS: usize = 100_000;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EndHash {
+    end_hash: u64,
+}
+
+fn read_capped(reader: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<()> {
+    line.clear();
+    reader
+        .take((MAX_REPLAY_LINE as u64) + 1)
+        .read_until(b'\n', line)?;
+    if line.len() > MAX_REPLAY_LINE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "replay line is too long",
+        ));
+    }
+    Ok(())
 }
 
 fn read_recording(
@@ -1732,7 +1860,13 @@ fn read_recording(
     mut observe: impl FnMut(Command),
 ) -> io::Result<SimState> {
     let mut line = Vec::new();
-    reader.read_until(b'\n', &mut line)?;
+    read_capped(&mut reader, &mut line)?;
+    if line.len() > MAX_REPLAY_LINE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "replay header is too long",
+        ));
+    }
     if !line.ends_with(b"\n") {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -2316,6 +2450,8 @@ fn read_recording(
     };
     let fingerprint = if version < 5 {
         sim::replay::legacy_state_hash
+    } else if version < PRICE_HASH {
+        sim::replay::pre_price_state_hash
     } else {
         state_hash
     };
@@ -2325,14 +2461,30 @@ fn read_recording(
             "replay starting state differs from this build",
         ));
     }
+    let mut commands = 0usize;
     loop {
-        line.clear();
-        reader.read_until(b'\n', &mut line)?;
+        read_capped(&mut reader, &mut line)?;
         // A crash or write error can leave an incomplete final line.
         if !line.ends_with(b"\n") {
             return Ok(state);
         }
+        if let Ok(EndHash { end_hash }) = serde_json::from_slice(&line) {
+            if fingerprint(&state) != end_hash && state_hash(&state) != end_hash {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "replay end hash differs from this build",
+                ));
+            }
+            return Ok(state);
+        }
         let Entry(command) = serde_json::from_slice(&line)?;
+        commands += 1;
+        if commands > MAX_REPLAY_COMMANDS {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "replay has too many commands",
+            ));
+        }
         observe(command);
         let _ = apply(&mut state, &SimCommand::Battle(command));
     }
@@ -3355,5 +3507,75 @@ mod targeting_recordings {
             let bytes = serde_json::to_vec(&Entry(command)).unwrap();
             assert_eq!(serde_json::from_slice::<Entry>(&bytes).unwrap().0, command);
         }
+    }
+
+    #[test]
+    fn a_recording_trailer_must_match_the_replayed_end_hash() {
+        let (plan, start) = SimState::trial(TrialKind::EastWard).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        recorder.append(Command::EndTurn);
+        let mut expected = start.clone();
+        apply(&mut expected, &SimCommand::Battle(Command::EndTurn)).unwrap();
+        recorder.note_hash(state_hash(&expected));
+        drop(recorder);
+        let path = fs::read_dir(dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            state_hash(&replay_file(&path).unwrap()),
+            state_hash(&expected)
+        );
+        let text = fs::read_to_string(&path).unwrap();
+        let bad = text.replace(
+            &format!("\"end_hash\":{}", state_hash(&expected)),
+            "\"end_hash\":1",
+        );
+        fs::write(&path, bad).unwrap();
+        assert!(replay_file(&path).is_err());
+    }
+
+    #[test]
+    fn a_replay_refuses_an_oversized_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("huge.jsonl");
+        let mut body = vec![b'x'; MAX_REPLAY_LINE + 2];
+        body.push(b'\n');
+        fs::write(&path, body).unwrap();
+        assert!(replay_file(&path).is_err());
+    }
+
+    #[test]
+    fn resuming_a_trial_keeps_whether_people_commit_to_one_exit() {
+        use crate::battle_view::BattleSim;
+        let (plan, start) = SimState::trial(TrialKind::EastWard).unwrap();
+        let start = start.without_persistent_exits();
+        assert!(!start.persistent_exits());
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let path = fs::read_dir(dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let resumed = trial_commands(
+            BufReader::new(File::open(&path).unwrap()),
+            TrialKind::EastWard,
+            None,
+        )
+        .unwrap();
+        assert!(!resumed.persistent_exits);
+        let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
+        sim.start_trial(TrialKind::EastWard, resumed).unwrap();
+        assert!(!sim.state().persistent_exits());
     }
 }

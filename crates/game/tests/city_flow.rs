@@ -147,6 +147,7 @@ fn restarting_at_results_cannot_debrief_or_save_the_previous_attempt() {
     running.insert_resource(old);
     tap(&mut running, KeyCode::Enter);
     assert_eq!(city(&running).campaign, before);
+    assert!(city(&running).refusal.is_some());
     let mut restored = app();
     megacity_tactics::saves::install(&mut restored, path).unwrap();
     assert_eq!(city(&restored).campaign, before);
@@ -375,7 +376,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 65);
+    assert_eq!(header["version"], 66);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -789,7 +790,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 65);
+    assert_eq!(old["version"], 66);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -2164,7 +2165,9 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
             .unwrap()
             .remove(field);
     }
-    let start = state_hash(&old.start());
+    let begun = old.start();
+    let stored = sim::replay::pre_assistance_state_hash(&begun);
+    let start = state_hash(&begun);
     let attempt = &mut file["active"];
     for field in [
         "staffed",
@@ -2191,8 +2194,8 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
     ] {
         attempt.as_object_mut().unwrap().remove(field);
     }
-    attempt["start_hash"] = start.into();
-    attempt["hash"] = start.into();
+    attempt["start_hash"] = stored.into();
+    attempt["hash"] = stored.into();
     std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
     for _ in 0..2 {
         let mut restored = app();
@@ -2242,7 +2245,9 @@ fn check_staffed_lineup(version: u8) {
     }
     .unwrap();
     assert_eq!(old.lineup.unwrap().members().count(), 4);
-    let start = state_hash(&old.start());
+    let begun = old.start();
+    let stored = sim::replay::pre_assistance_state_hash(&begun);
+    let start = state_hash(&begun);
     tap(&mut game, key);
     let read = |p: &std::path::Path| -> serde_json::Value {
         serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
@@ -2286,8 +2291,8 @@ fn check_staffed_lineup(version: u8) {
             attempt.as_object_mut().unwrap().remove(field);
         }
     }
-    attempt["start_hash"] = start.into();
-    attempt["hash"] = start.into();
+    attempt["start_hash"] = stored.into();
+    attempt["hash"] = stored.into();
     std::fs::write(&path, serde_json::to_vec(&journal).unwrap()).unwrap();
     for _ in 0..2 {
         let mut restored = app();
@@ -2330,7 +2335,7 @@ fn check_staffed_lineup(version: u8) {
     if version < 7 {
         header.as_object_mut().unwrap().remove("conditions");
     }
-    header["start_hash"] = start.into();
+    header["start_hash"] = sim::replay::pre_price_state_hash(&begun).into();
     let fields = match version {
         5 => 4,
         6 | 7 => 5,

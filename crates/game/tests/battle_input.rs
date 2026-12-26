@@ -1,34 +1,22 @@
 //! The pure part of battle input: which command a click on a cell means for the active
 //! unit. No window is involved; the cursor-to-cell step is drawn and checked visually.
 
+#[path = "support/arena.rs"]
+mod floors;
+
+use floors::at;
 use megacity_tactics::battle_input::{command_for_click, commands_for_click, force_command};
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::replay::{Command as SimCommand, SimState, apply};
 use sim::turn::UnitId;
 
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
+fn floor() -> sim::grid::MapPart {
+    floors::concrete(0, 1)
 }
 
 fn arena() -> TileGrid {
-    let mut b = TileGridBuilder::new(5, 5, 1);
-    for y in 0..5 {
-        for x in 0..5 {
-            b.place(GridPos { x, y, z: 0 }, floor());
-        }
-    }
-    b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
+    floors::floor(5, 5, 0, 1)
 }
 
 fn battle() -> Battle {
@@ -88,6 +76,45 @@ fn remembered_cells_allow_walking_but_never_select_hidden_occupants() {
 #[test]
 fn clicking_a_friendly_unit_does_nothing() {
     assert_eq!(command_for_click(&arena(), &battle(), at(1, 2)), None);
+}
+
+#[test]
+fn clicking_a_bleeding_ally_behind_the_facing_does_not_stabilise() {
+    let battle = Battle::new(vec![
+        Unit::with_facing(
+            UnitId(1),
+            Side::Squad,
+            at(2, 2),
+            10,
+            4,
+            sim::fog::Facing::North,
+        ),
+        Unit::new(UnitId(3), Side::Squad, at(2, 3), 1, 1),
+        Unit::new(UnitId(2), Side::Enemy, at(2, 4), 10, 20),
+    ]);
+    // Extraction keeps a downed agent on the map. The enemy acts first and
+    // drops the one-hit ally. The north-facing agent still cannot see the
+    // cell behind them, so the click must not stabilise.
+    let mut state = SimState::mission(arena(), 1, battle, 0).with_extraction(None);
+    assert_eq!(state.battle().unwrap().active(), Some(UnitId(2)));
+    apply(
+        &mut state,
+        &SimCommand::Battle(Command::Attack {
+            unit: UnitId(2),
+            target: UnitId(3),
+        }),
+    )
+    .unwrap();
+    apply(&mut state, &SimCommand::Battle(Command::EndTurn)).unwrap();
+    while state.battle().unwrap().active() != Some(UnitId(1)) {
+        apply(&mut state, &SimCommand::Battle(Command::EndTurn)).unwrap();
+    }
+    let battle = state.battle().unwrap();
+    assert!(matches!(
+        battle.unit(UnitId(3)).unwrap().down(),
+        Some(sim::soldiers::Down::Bleeding(_))
+    ));
+    assert_eq!(command_for_click(state.grid(), battle, at(2, 3)), None);
 }
 
 #[test]

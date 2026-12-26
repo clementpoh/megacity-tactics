@@ -105,7 +105,7 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - The game records each tactical mission attempt to `playtests/` as its starting parameters and command log. Run `cargo run -- --replay <file>` to replay it headlessly.
 5. **Feedback loop.**
     - The pre-push hook checks ancestry against the latest `origin/main`, then runs `scripts/check.sh`: documentation links and indexes, the rules ledger check, workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (documentation, ledger, formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
-    - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The separate campaign-ui job runs headless game library, city, opening and results tests. The local hook covers the full workspace.
+    - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The separate campaign-ui job runs the headless game crate tests. The local hook covers the full workspace.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
 

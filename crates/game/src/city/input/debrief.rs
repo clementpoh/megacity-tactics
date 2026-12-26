@@ -80,9 +80,11 @@ impl Input<'_, '_> {
     fn file(&mut self, plan: MissionPlan, filing: Filing) {
         let sim = self.sim.as_deref();
         let Some(dispatch) = sim.and_then(|battle| battle.dispatch(plan)) else {
+            self.city.refusal = Some(sim::city::CityError::NoMission);
             return;
         };
         let Some(report) = dispatch.report() else {
+            self.city.refusal = Some(sim::city::CityError::MissionUnfinished);
             return;
         };
         let specimen = self.selection.specimen;
