@@ -19,7 +19,7 @@ Prototype rules, named constants in `crates/sim`:
 
 **Squad vision.** The squad's visible set is the union of what its units see. A cell the squad can see now is *visible*.
 
-**Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown.
+**Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown, except a contact marked by a [Spotter](../design/knacks.md).
 
 **Enemy sight.** Direct targeting requires personal sight or a turned Window sharing sight. [ADR 0038](0038-campaign-pressure.md) lets standard enemies exchange fresh observations locally. A remembered location can guide a search for three rounds. Moving out of sight leaves that location behind.
 
@@ -53,7 +53,7 @@ Accepted by Clement on 2026-12-12. On how far anyone sees, the options were one 
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 6 (enemies hear noise and turn toward it). Until it is accepted, the text above stands.
+ADR 0028 (proposed) amends this record: section 6 (enemies hear noise and turn toward it). Built 2026-12-20.
 
 ## Amendment (2026-12-24): bodies and dropped gear stay
 

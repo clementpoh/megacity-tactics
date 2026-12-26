@@ -23,7 +23,7 @@ The campaign keeps missing people in service order within each incident, oldest 
 
 Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
 
-Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP unchanged. Reflex adds to initiative, from a starting bonus (ADR 0048) and from [Guard hits and enemy melee misses](0029-soldier-progression.md#reflex-2026-12-25) since 2026-12-25.
+Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP unchanged, apart from [Veteran AP training](#veteran-ap-training). Reflex adds to initiative, from a starting bonus (ADR 0048) and from [Guard hits and enemy melee misses](0029-soldier-progression.md#reflex-2026-12-25) since 2026-12-25.
 
 ## Phase 4A. Mode proficiency
 

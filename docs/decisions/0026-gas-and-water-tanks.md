@@ -120,7 +120,7 @@ Clement agreed all five recommended picks: blast spreads like a flood and walls 
 
 ## Amendment (2026-12-17): oil tanks, barrels and leaks
 
-Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. The [interactive terrain amendment](0036-interactive-terrain-forced-movement-and-falling.md) implements the gas barrel and its radius 1 blast. Only blasts of radius 2 or greater cause knockback. The other containers and leaks remain proposals.
+Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. The [interactive terrain amendment](0036-interactive-terrain-forced-movement-and-falling.md) implements the gas barrel and its radius 1 blast. Only blasts of radius 2 or greater cause knockback. Oil barrels and gas leaks were built on 2026-12-25. Oil tanks and water barrels remain proposals.
 
 **Contents and sizes.** A stored fluid is gas, water or oil, and each comes in two sizes: a tank (the rules above) and a barrel. Both are props holding an `EmbeddedSystem`, with the part's owner and the contents' owner, as above. Oil's contents belong to the Caisson Syndicate (machine oil) or House Amarant (cooking oil), set on the map.
 

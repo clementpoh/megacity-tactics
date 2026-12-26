@@ -15,7 +15,7 @@ Prefer, in order: codebase shape (types, crate boundaries), static analysis (lin
 - Enforce determinism in `sim` with lints: no floats, wall-clock time, unseeded RNG or randomly-hashed collections.
 - Golden replay tests: seed plus command log reproduces the same final state.
 - Property-based tests for simulation invariants.
-- Gates on fmt, clippy with warnings denied, and tests. The full gates run locally: `scripts/check.sh` via a git `pre-push` hook. A hosted GitHub Actions job runs fmt plus clippy and tests for `sim` only, so gates still apply in clones where the hook isn't enabled, without paying to compile Bevy on every push.
+- Gates on fmt, clippy with warnings denied, and tests. The full gates run locally: `scripts/check.sh` via a git `pre-push` hook. A hosted GitHub Actions job runs fmt plus clippy and tests for `sim` only, so gates still apply in clones where the hook isn't enabled, without paying to compile Bevy on every push. (Amended since: a second hosted job also runs the headless game library, city, opening and results tests.)
 
 ## Reasons
 

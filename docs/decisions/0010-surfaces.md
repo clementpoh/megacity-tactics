@@ -114,7 +114,7 @@ Clement asked on 2026-12-17 for oil as a surface, and which other surfaces make 
 
 **Foam** is fire suppressant from Watershed sprinkler heads and from the Watershed's licensed foam gear (`docs/design/research.md`).
 
-- Sources: a new embedded system, the sprinkler, set in ceilings and walls of buildings the Watershed supplies. A broken sprinkler covers its cell and the cells next to it with foam. The squad's foam gear, once licensed, sprays the same.
+- Sources: a new embedded system, the sprinkler, set in ceilings and walls of buildings the Watershed supplies. A broken sprinkler covers its cell and the cells next to it with foam. The squad's foam gear, once licensed, sprays the same. (A foam canister that anyone can buy is built, [ADR 0058](0058-more-gear-from-every-faction.md).)
 
 - It covers whatever ground surface is there: it puts out fire and burning oil without leaving steam, and it smothers oil, water and electrified water.
 - It does not conduct and does not burn, so it is a safe path through live water.
@@ -207,6 +207,6 @@ Clement approved building the 2026-12-17 amendment on 2026-12-25. It is in `grid
 - **Steam displaces gas,** as well as keeping it out.
 - **Civilians flee gas. Enemies walk around burning oil** as they do around fire, but do not avoid gas.
 - **On the maps,** Caisson works (factories, tunnels, excavations, treatment plants and substations) get an oil line with a shut-off and one oil barrel. Markets, shops and halls get one barrel of Amarant cooking oil. Every indoor section gets a Watershed sprinkler and its pull on each of its first two floors.
-- **Not built:** the squad's own foam gear, which waits for the Watershed licence in [research](../design/research.md).
+- **Not built:** the squad's own foam projector, which waits for the Watershed licence in [research](../design/research.md).
 
 Missions, saves and recordings from before the rule start without any of it.

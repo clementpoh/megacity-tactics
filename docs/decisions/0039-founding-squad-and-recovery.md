@@ -1,7 +1,7 @@
 # 0039. The founding squad, withdrawal and reclamation
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. **New Campaign** carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting. [ADR 0054](0054-changed-worker.md) (2026-12-24) replaces the scripted loss of Tomas in every new campaign. Older campaigns keep the rules below.
+- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. **New Campaign** carries the opening through HQ, the inspector case, Two Taps, The Third Shift, The Returnees and The Early Ward. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting. [ADR 0054](0054-changed-worker.md) (2026-12-24) replaces the scripted loss of Tomas in every new campaign. Older campaigns keep the rules below.
 
 ## Context
 
