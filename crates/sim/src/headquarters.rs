@@ -32,7 +32,7 @@ impl Room {
         match self {
             Self::Quarters => 50,
             Self::Workshop => 70,
-            Self::Laboratory => 90,
+            Self::Laboratory => 60,
             Self::Containment => 110,
         }
     }

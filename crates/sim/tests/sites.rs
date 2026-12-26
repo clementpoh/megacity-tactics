@@ -397,7 +397,9 @@ fn restoration_is_paid_once_and_runs_during_waits_and_missions() {
             .expect("return")
             .contains(&CityEvent::RoomOpened(Quarters))
     );
+    let before_lab = c.funding();
     c.restore(Laboratory).expect("order");
+    assert_eq!(c.funding(), before_lab - 60);
     c.wait().expect("day");
     assert_eq!(
         c.headquarters().status(Laboratory, c.day()),

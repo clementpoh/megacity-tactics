@@ -22,7 +22,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 66;
+pub const VERSION: u8 = 67;
+/// Older laboratory work orders keep their original price on every replay.
+const LAB_PRICE: u8 = 67;
 /// First journal that can commission civilian suppression therapy.
 const SUPPRESSION: u8 = 66;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
@@ -600,6 +602,9 @@ enum Decision {
     LegacyWait,
     Wait,
     Restore(String),
+    LegacyLab {
+        depth: Option<u8>,
+    },
     Dig,
     Build {
         depth: u8,
@@ -816,6 +821,19 @@ impl Journal {
             }
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
+            }
+            if self.version < LAB_PRICE {
+                match action {
+                    Decision::Restore(name) if name == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab { depth: None };
+                    }
+                    Decision::Build { depth, room } if room == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab {
+                            depth: Some(*depth),
+                        };
+                    }
+                    _ => {}
+                }
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
@@ -1053,6 +1071,15 @@ impl Journal {
                 Decision::Wait => {
                     let news = city.campaign.wait();
                     city.report(news.map_err(|_| invalid("invalid wait"))?);
+                    continue;
+                }
+                Decision::LegacyLab { depth } => {
+                    if depth.is_some() && self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    city.campaign
+                        .replay_legacy_lab(*depth)
+                        .map_err(|_| invalid("invalid laboratory work order"))?;
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -1557,6 +1584,43 @@ fn autosave(
 mod tests {
     use super::*;
     use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
+
+    #[test]
+    fn laboratory_orders_keep_the_price_paid_across_upgrades() {
+        for (version, upgrade_before_bay, house, bay) in [
+            (66, false, 90, 90),
+            (66, true, 90, 60),
+            (VERSION, false, 60, 60),
+        ] {
+            let mut journal = fresh(false, PROTOTYPE_SEED);
+            journal.version = version;
+            journal.history.extend([
+                Decision::Restore(Room::Quarters.name().into()),
+                Decision::Wait,
+                Decision::Restore(Room::Laboratory.name().into()),
+            ]);
+            if upgrade_before_bay {
+                assert_eq!(
+                    journal.restore().unwrap().campaign.funding(),
+                    200 - 50 + 10 - house
+                );
+            }
+            // Finish the room, dig a level and wait until either price is affordable.
+            journal
+                .history
+                .extend([Decision::Wait, Decision::Wait, Decision::Dig]);
+            journal.history.extend((0..6).map(|_| Decision::Wait));
+            journal.history.push(Decision::Build {
+                depth: 1,
+                room: Room::Laboratory.name().into(),
+            });
+            let expected = 200 + 9 * 10 - 50 - house - 60 - bay;
+            assert_eq!(journal.restore().unwrap().campaign.funding(), expected);
+            let mut loaded: Journal =
+                serde_json::from_slice(&serde_json::to_vec(&journal).unwrap()).unwrap();
+            assert_eq!(loaded.restore().unwrap().campaign.funding(), expected);
+        }
+    }
 
     /// Before the shutters were solid, Sera could walk through the dead lift.
     /// A campaign saved after doing that must still load.
