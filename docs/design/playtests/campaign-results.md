@@ -4,12 +4,34 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
+- **2026-12-26** · [Laboratory access](#laboratory-access-on-2026-12-26)
 - **2026-12-25** · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Laboratory access on 2026-12-26
+
+In the [Early Ward trial](#early-ward-on-2026-12-25), 12 of 24 teams never opened the Laboratory. Ten of those twelve came within 10 funds of its 90-fund price when the crew was ready. The other two peaked at 77 and 42. Saving for the lab helped, but the script then rarely hired a scientist.
+
+Each row uses the [connected city trial](first-act.md#connected-city-trial) on `1ec5ae69` with 16 seeds × 3 filing policies = 48 campaigns. Only the room price or the script's reserve changed. Counts are campaigns reaching each milestone by day 60. Debt and completed boards are measured on day 60. Staffed means an open lab and a scientist on the same day.
+
+| Lab price and strategy | Open by day 10 | Open by day 60 | Staffed | Screened | Patient stable | All three boards | In debt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 90 | 13 | 28 | 22 | 25 | 24 | 21 | 38 |
+| 90, save for lab | 38 | 43 | 10 | 37 | 31 | 19 | 33 |
+| 80 | 32 | 45 | 25 | 33 | 31 | 21 | 30 |
+| 70 | 41 | 47 | 27 | 36 | 35 | 15 | 34 |
+| **60** | **46** | **47** | **33** | **39** | **33** | **21** | **34** |
+| 50 | 46 | 47 | 30 | 38 | 36 | 18 | 33 |
+
+**Use 60 funds.** In seeds 1–8 the lab opened in 23 campaigns instead of 12. In seeds 9–16 it opened in 24 instead of 16. Of the prices that reached 47 teams, 60 had the most staffed labs and kept all three boards within reach of as many teams as before. At 50 three more teams stabilised a patient, with no gain in access. The [restoration route](../../decisions/0038-campaign-pressure.md#funding-and-assistance) on grants alone now takes 10 days.
+
+**Where teams still struggle.** At 60, Pax opened 15 labs but staffed only two and stabilised five patients. Senate stabilised 13 and Allies 15. Across all policies 47 labs led to 42 assessments, 39 screenings and 33 stabilisations. All six teams that screened patients but missed therapy ended every day from screening through day 60 in debt. Even the best of those daily balances was −3. Check spending before the ward next. These balances omit transactions during morning orders, so they cannot tell us whether the team could have paid for therapy by changing its priorities.
+
+The trial cannot tell us how human players would budget or how often they would reach the ward. Different spending decisions can change later missions.
 
 ## A Borer in one case out of four
 

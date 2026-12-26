@@ -957,11 +957,25 @@ impl Campaign {
     /// Build a room in the first free bay of a dug level.
     pub fn build(&mut self, depth: u8, room: Room) -> Result<(), CityError> {
         self.crew_free()?;
+        self.commission_works(self.bay_order(depth, room)?)
+    }
+    fn bay_order(&self, depth: u8, room: Room) -> Result<Order, CityError> {
         let bay = self
             .headquarters
             .free_bay(depth)
             .ok_or(CityError::RoomUnavailable)?;
-        self.commission_works(Order::Build { depth, bay, room })
+        Ok(Order::Build { depth, bay, room })
+    }
+    /// Replay a laboratory paid for before the price fell. Only the house can need repair.
+    pub fn replay_legacy_lab(&mut self, depth: Option<u8>) -> Result<(), CityError> {
+        let room = Room::Laboratory;
+        let order = match depth {
+            Some(d) => self.bay_order(d, room)?,
+            None => Order::Restore(room),
+        };
+        let repair = depth.is_none() && self.headquarters.wrecked(room);
+        let price = if repair { 90 / 2 } else { 90 };
+        self.commission_at_price(order, price)
     }
     /// All ordinary HQ orders pause at the door. Dispatch and standing aside
     /// have their own checks so the player can always resolve the raid.
@@ -980,11 +994,13 @@ impl Campaign {
         Ok(())
     }
     fn commission_works(&mut self, order: Order) -> Result<(), CityError> {
+        self.commission_at_price(order, self.headquarters.price(order))
+    }
+    fn commission_at_price(&mut self, order: Order, price: i32) -> Result<(), CityError> {
         self.crew_free()?;
         if !self.headquarters.allows(order, self.day()) {
             return Err(CityError::RoomUnavailable);
         }
-        let price = self.headquarters.price(order);
         if self.funding < price {
             return Err(CityError::InsufficientFunds);
         }

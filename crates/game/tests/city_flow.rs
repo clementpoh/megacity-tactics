@@ -2215,7 +2215,7 @@ fn check_staffed_lineup(version: u8) {
         ("streetcraft", 56),
         ("goods", 58),
         ("breach", 62),
-        ("borer", 69),
+        ("borer", 70),
     ] {
         if version < since {
             attempt.as_object_mut().unwrap().remove(field);
@@ -3434,9 +3434,9 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
 }
 
 #[test]
-fn a_v68_dispatch_meets_no_borer() {
+fn a_v69_dispatch_meets_no_borer() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("v68.json");
+    let path = dir.path().join("v69.json");
     let load = || {
         let mut game = app();
         megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
@@ -3478,7 +3478,7 @@ fn a_v68_dispatch_meets_no_borer() {
     let journal = read();
     assert_eq!(journal["active"]["borer"], true);
     let mut old = journal.clone();
-    old["version"] = 68.into();
+    old["version"] = 69.into();
     std::fs::write(&path, old.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path.clone()).is_err());
     old["active"].as_object_mut().unwrap().remove("borer");
