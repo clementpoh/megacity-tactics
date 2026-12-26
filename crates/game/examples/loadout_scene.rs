@@ -291,7 +291,7 @@ fn lasting() -> SimState {
         agent(1, (5, 7), Belt::MasterSeal),
         agent(2, (4, 10), Belt::DaylightLamp),
         agent(3, (2, 3), Belt::StandInProjector),
-        agent(4, (3, 8), Belt::Litany),
+        agent(4, (4, 8), Belt::Litany),
         Unit::with_facing(UnitId(11), Side::Enemy, at(10, 11), 12, 1, Facing::West)
             .with_weapon(sim::ranged::PISTOL),
         Unit::with_facing(UnitId(12), Side::Enemy, at(8, 1), 12, 2, Facing::West)
@@ -299,7 +299,7 @@ fn lasting() -> SimState {
         Unit::with_facing(
             UnitId(13),
             Side::Enemy,
-            at(7, 6),
+            at(7, 5),
             sim::battle::HUSK_HP,
             3,
             Facing::West,
@@ -849,7 +849,7 @@ fn drive_lasting(
         (KeyL, Some("10-log")),
     ];
     // When to open a menu, and where.
-    let menus = [(4, DOOR), (9, at(8, 10)), (14, at(6, 3)), (19, at(3, 8))];
+    let menus = [(4, DOOR), (9, at(8, 10)), (14, at(6, 3)), (19, at(4, 8))];
     let step = frame.saturating_sub(60) / 16;
     let (_, target) = menus
         .into_iter()
