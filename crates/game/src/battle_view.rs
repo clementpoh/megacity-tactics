@@ -784,11 +784,10 @@ fn hurry_enemies(sim: &mut BattleSim, pace: &mut EnemyPace, animated: bool) {
     }
 }
 
-/// The enemy whose turn it is.
+/// Whoever is taking a turn without the player: an enemy, or the Vatborn on loan.
 fn enemy_active(sim: &BattleSim) -> Option<UnitId> {
     let b = sim.battle().filter(|b| b.outcome().is_none())?;
-    b.active()
-        .filter(|&id| b.unit(id).is_some_and(|u| u.side() == Side::Enemy))
+    b.active().filter(|&id| b.plays_itself(id))
 }
 
 fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
@@ -1610,7 +1609,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                 let order: Vec<String> = battle
                     .queue_ids()
                     .filter_map(|id| battle.unit(id))
-                    .filter(|u| !matches!(u.side(), Side::Faction(_)))
+                    .filter(|u| !matches!(u.side(), Side::Faction(_)) || battle.is_lent(u.id()))
                     .map(|u| {
                         let tag = crate::combat_log::prefix(u.side());
                         format!("{tag}{} ({})", u.id().0, unit_condition(battle, u))
@@ -3508,8 +3507,9 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     }
 }
 
-fn unit_role(side: Side) -> &'static str {
-    match side {
+fn unit_role(unit: &sim::battle::Unit) -> &'static str {
+    match unit.side() {
+        Side::Faction(_) if unit.kind() == UnitKind::Vatborn => "Vatborn on loan",
         Side::Squad => "Agent",
         Side::Enemy => "Enemy",
         Side::Faction(sim::sites::PAX) => "Pax officer",
@@ -4396,6 +4396,44 @@ mod tests {
             log.contains("E11 walked out") && !log.contains("extracted"),
             "{log}"
         );
+    }
+
+    #[test]
+    fn a_vatborn_on_loan_takes_its_own_turn_and_is_named_as_ours() {
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut wards = city.districts().iter().map(|d| d.id);
+        let ward = wards.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(ward).unwrap();
+        plan.aid.vatborn = true;
+        let mut sim = BattleSim::new(city.start_operation(plan));
+        let lent = |sim: &BattleSim| {
+            let b = sim.battle().unwrap();
+            b.units().find(|u| b.is_lent(u.id())).unwrap().clone()
+        };
+        let unit = lent(&sim);
+        let mut memory = FogMemory::default();
+        memory.visible.insert(unit.pos());
+        let mut aim = ShotHover::default();
+        let names = prototype_faction_names();
+        inspection::describe(&sim, &memory, &names, unit.pos(), &mut aim);
+        assert!(aim.text.unwrap().contains("Vatborn on loan"));
+
+        let mut pace = EnemyPace::new(Duration::from_millis(1));
+        let mut turns = 0;
+        for _ in 0..500 {
+            let b = sim.battle().unwrap();
+            if b.round_number() > 2 {
+                break;
+            }
+            turns += u32::from(enemy_active(&sim) == Some(unit.id()));
+            if enemy_active(&sim).is_some() {
+                run_enemy_paced(&mut sim, &mut pace, Duration::from_millis(1));
+            } else {
+                sim.send(Command::EndTurn);
+            }
+        }
+        assert!(sim.battle().unwrap().round_number() > 2, "nobody got stuck");
+        assert!(turns > 0);
     }
 
     #[test]

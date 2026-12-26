@@ -3,6 +3,7 @@
 use super::*;
 use crate::disclosure::Route;
 use crate::factions::TEAMS;
+use crate::makers::SECRET_PRICE;
 use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
 use std::collections::BTreeSet;
 
@@ -16,6 +17,8 @@ pub const RIVAL_LIMIT: i32 = 5;
 pub const REFUSED_STANDING: i32 = -6;
 /// Standing with an ally whose secret technology did not come back from a mission.
 pub const LOST_LOAN_STANDING: i32 = -4;
+/// Standing with House Amarant when its Vatborn is killed on loan.
+pub const LOST_VATBORN_STANDING: i32 = -6;
 /// Standing with an ally the Bureau walks away from.
 pub const LEAVING_STANDING: i32 = -12;
 /// Days to do what a faction asks, unless a case sets its own. A faction that was turned down
@@ -198,6 +201,8 @@ pub struct Aid {
     pub marked: bool,
     /// The mains are dry, and so are the Silt.
     pub dry: bool,
+    /// House Amarant's Vatborn fights beside the squad.
+    pub vatborn: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -374,22 +379,51 @@ impl Campaign {
                     Favour::GasLeak => aid.emptied,
                     _ => aid.marked,
                 };
-                // The cases with a story of their own are played as they are written.
-                let ordinary = self.incidents.get(&d).is_some_and(|case| {
-                    case.early_ward.is_none()
-                        && case.third_shift.is_none()
-                        && case.two_taps.is_none()
-                        && case.graft.is_none()
-                        // Nobody is left to evacuate from an empty building.
-                        && (favour != Favour::GasLeak || case.task != Task::Evacuation)
+                let fits = self.ordinary_case(d).is_some_and(|case| {
+                    // Nobody is left to evacuate from an empty building.
+                    favour != Favour::GasLeak || case.task != Task::Evacuation
                 });
-                ordinary && !given
+                fits && !given
             }
             (Favour::LendCrew, None) => self.headquarters.can_hurry(self.day()),
             (Favour::PrivateWard, None) => self.roster.anyone_recovering(self.day()),
             (_, None) => !self.favour_ready(favour),
         };
         useful.then_some(()).ok_or(CityError::NoUse)
+    }
+
+    /// The case waiting in `district`, unless it has a story of its own. Those are played as they
+    /// are written.
+    fn ordinary_case(&self, district: DistrictId) -> Option<&Incident> {
+        self.incidents.get(&district).filter(|case| {
+            case.early_ward.is_none()
+                && case.third_shift.is_none()
+                && case.two_taps.is_none()
+                && case.graft.is_none()
+        })
+    }
+
+    /// Whether House Amarant would lend its Vatborn for the case in `district` today.
+    pub fn can_borrow_vatborn(&self, district: DistrictId) -> Result<(), CityError> {
+        self.office_available()?;
+        if !self.is_ally(BIOTECH_HOUSE) {
+            return Err(CityError::NotAllied);
+        }
+        if self.ordinary_case(district).is_none() || self.aid(district).vatborn {
+            return Err(CityError::NoUse);
+        }
+        if self.funding < SECRET_PRICE {
+            return Err(CityError::InsufficientFunds);
+        }
+        Ok(())
+    }
+
+    /// Pay for a Vatborn to fight beside the squad in one mission. It goes home afterwards.
+    pub fn borrow_vatborn(&mut self, district: DistrictId) -> Result<(), CityError> {
+        self.can_borrow_vatborn(district)?;
+        self.funding -= SECRET_PRICE;
+        self.allies.aid.entry(district).or_default().vatborn = true;
+        Ok(())
     }
 
     /// Call in a favour. The ally asks for something back within `REQUEST_DAYS`.
@@ -476,6 +510,11 @@ impl Campaign {
         self.allies
             .news
             .push(CityEvent::AllianceEnded { ally, how });
+        if ally == BIOTECH_HOUSE {
+            for aid in self.allies.aid.values_mut() {
+                aid.vatborn = false;
+            }
+        }
         let returned = self.return_loans(ally);
         self.allies.news.extend(returned);
     }
@@ -1468,6 +1507,59 @@ mod tests {
                 .iter()
                 .find(|t| t.assignment == Assignment::HoldExit);
             assert_eq!(team.unwrap().intent(), "holding the exit");
+        }
+    }
+
+    #[test]
+    fn a_vatborn_is_lent_for_one_case_at_the_full_price() {
+        let mut c = allied(BIOTECH_HOUSE);
+        c.funding = 200;
+        let ward = cases(&c)[0].0;
+        c.borrow_vatborn(ward).unwrap();
+        assert_eq!(c.funding(), 200 - SECRET_PRICE);
+        assert_eq!(c.borrow_vatborn(ward), Err(CityError::NoUse));
+        let mut parted = c.clone();
+        parted.leave_alliance(BIOTECH_HOUSE).unwrap();
+        assert!(!parted.aid(ward).vatborn);
+        assert_eq!(parted.borrow_vatborn(ward), Err(CityError::NotAllied));
+
+        let plan = c.launch_with_squad(ward, &SQUAD).unwrap();
+        assert!(plan.aid.vatborn && !c.aid(ward).vatborn);
+        let mut report = won(&c, plan);
+        assert!(!report.vatborn_lost);
+        let mut safe = c.clone();
+        safe.debrief(&report).unwrap();
+        report.vatborn_lost = true;
+        let news = c.debrief(&report).unwrap();
+        let standing = LOST_VATBORN_STANDING;
+        assert!(news.contains(&CityEvent::VatbornLost { standing }));
+        assert_eq!(
+            safe.standing(BIOTECH_HOUSE) - c.standing(BIOTECH_HOUSE),
+            -standing
+        );
+        let mut poor = allied(BIOTECH_HOUSE);
+        poor.funding = SECRET_PRICE - 1;
+        assert_eq!(
+            poor.borrow_vatborn(cases(&poor)[0].0),
+            Err(CityError::InsufficientFunds)
+        );
+    }
+
+    #[test]
+    fn a_vatborn_on_loan_arrives_beside_the_squad_in_every_kind_of_mission() {
+        use crate::battle::Side;
+        let id = UnitId(97);
+        for (before, after) in missions(|aid| aid.vatborn = true) {
+            assert!(before.battle().unwrap().unit(id).is_none());
+            let b = after.battle().unwrap();
+            let lent = b.unit(id).unwrap();
+            assert_eq!(lent.side(), Side::Faction(BIOTECH_HOUSE));
+            assert_eq!(lent.kind(), UnitKind::Vatborn);
+            let mut squad = b.units().filter(|u| u.side() == Side::Squad);
+            let near = |u: &crate::battle::Unit| {
+                crate::civilians::noise_distance(u.pos(), lent.pos()) <= 4
+            };
+            assert!(squad.any(near), "{:?}", lent.pos());
         }
     }
 

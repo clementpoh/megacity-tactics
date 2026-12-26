@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [seven pieces of secret technology](#seven-secrets-in-play). The other two and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [all nine secrets](#the-nine-secrets-in-play). Tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -119,9 +119,9 @@ Nobody else in Daymark knows these exist. Each does something no other gear does
 - **It is on loan.** You can't copy, trade or license it. If you lose one, a replacement costs 60 again and the owner takes 4 standing.
 - **Some of these give secrets away.** The Vatborn shows who grows them, and the lamp hints at where the daylight comes from. An ally tells you things an investigation would otherwise have to prove.
 
-### Seven secrets in play
+### The nine secrets in play
 
-Everything in the table can be borrowed except the Vatborn and the Garrison rifle. The seven go on the belt, work once a mission and are ready again for the next.
+Everything in the table can be borrowed. Seven go on the belt, work once a mission and are ready again for the next. The rifle is a main weapon, and the Vatborn is hired for one mission at a time.
 
 - **Nobody mentions them until you are allied.** The Factions page only says that the faction has something it talks about with allies. Then the item appears on the Equipment page, in the Daybook and in the letter that seals the alliance.
 - **Crowd stunner, 2 AP.** It goes off where its carrier stands, and only the carrier stays up. Walls stop it. Enemies and agents lose their footing as they do after a fall, and bystanders miss one turn on the floor, unhurt. It is as loud as breaking furniture, so enemies nearby hear it and the crowd takes fright.
@@ -131,6 +131,9 @@ Everything in the table can be borrowed except the Vatborn and the Garrison rifl
 - **Daylight lamp, 2 AP.** Thrown up to 6 tiles. Until three rounds have ended, the squad sees every tile within 3 of it on that level, through walls and steam. Like the drone, it is not a line of fire. It adds 3 spread even if it shows nobody.
 - **Stand-in projector, 2 AP.** The copy appears on an empty tile up to 6 tiles away that the agent can see, and stays until that agent's next turn. Armed people shoot at it and others walk up and swing at it, exactly as if it were one more agent. Everything goes through it, and it stays up for the next one. Horrors never look at it.
 - **The litany, 1 AP.** Until the agent's next turn, horrors within 6 tiles of that agent leave the whole squad alone, and it moves with the agent. A horror that anyone attacks, even with a miss, stops listening. It adds 5 spread. It does nothing to people.
+- **Garrison rifle, 3 AP.** 8 damage, 80% base hit and best within 8 tiles. It fires through one tile of wall, steam or smoke at an enemy that another conscious agent sees. No wall or furniture is cover against it, but a riot shield is. Two shots a mission, and a spare cell adds none. A miss flies on along the same line, through one wall, and hits the first person or wall up to 4 tiles behind the target. Each shot is as loud as a blast and adds as much scrutiny. The wall itself takes no damage.
+- **A Vatborn on loan, 60 funds for each mission.** Pick one of today's cases on the Factions page. It can't go to a case with a story of its own, or to a raid. The money is gone if the case expires. It starts beside the squad and takes its own turns: it goes for whatever it or the squad can see, with the usual [punch and Haymaker](enemies.md#within), and otherwise stays within 2 tiles of an agent. Enemies fight it as they fight the squad. Bystanders and Windows take it for the horror it is. Killing blows it lands are kills. The Daybook opens its page once the squad has seen it.
+- **A dead Vatborn costs 6 standing.** You can borrow another at the same price. The Bureau pays nothing else for it, and one that is only knocked out goes home.
 - **The lamp and the litany make a ward worse.** The debrief says by how much, as it does for [Skyward's chalk](gear-range.md#the-nine-for-friends-in-play).
 - **Each has a preview.** The menu marks the tiles and counts who is there before you confirm.
 - **A lost one costs 4 standing,** and you can borrow another for 60.
@@ -175,4 +178,4 @@ The policy that answers no cases never made a friend.
 
 1. Discounts, licences, friendly offers and the +20 limit. Built.
 2. Alliances, requests, favours and rivals. Built.
-3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game. All but the Vatborn and the Garrison rifle are built.
+3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game. Built.

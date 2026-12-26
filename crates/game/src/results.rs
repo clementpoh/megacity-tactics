@@ -827,6 +827,7 @@ mod tests {
             goods: false,
             chalk: 0,
             secret_spread: 0,
+            vatborn_lost: false,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,

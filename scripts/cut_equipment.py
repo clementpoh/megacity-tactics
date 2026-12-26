@@ -23,6 +23,7 @@ ITEMS = [
     ("cells-v1-agy.jpg", 2, 1, 0, 0.94),  # CellCarbine
     ("range-v1-agy.jpg", 3, 3, 0, 0.94),  # Shotgun
     ("friends-v2-local.png", 3, 3, 0, 1.0),  # HeavyGun
+    ("secrets-v1-local.png", 4, 2, 3, 0.98),  # GarrisonRifle
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
@@ -239,7 +240,7 @@ def heads(size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (20, 41):
+    for empty in (21, 42):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

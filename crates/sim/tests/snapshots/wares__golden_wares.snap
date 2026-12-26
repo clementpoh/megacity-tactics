@@ -7,6 +7,7 @@ marksman-rifle            Greaves      stock 2  price 15  range -        pattern
 cell-carbine              Pax          stock 0  price 30  range -        pattern CellCarbine  invention -
 shotgun                   Greaves      stock 0  price 15  range open     pattern -            invention -
 heavy-gun                 Greaves      stock 0  price 30  range friends  pattern -            invention -
+garrison-rifle            Greaves      stock 0  price 60  range secret   pattern -            invention -
 knife                     Caisson      stock -  price -   range -        pattern -            invention -
 baton                     Pax          stock -  price -   range -        pattern -            invention -
 pistol                    Greaves      stock -  price -   range -        pattern -            invention -

@@ -352,6 +352,12 @@ pub(super) fn held(
             Midnight,
             V::new(0.103, 0.053, 0.193),
         ),
+        GarrisonRifle => (
+            V::new(1.24, 1.16, 1.4),
+            "Garrison action",
+            Brass,
+            V::new(0.082, 0.045, 0.16),
+        ),
     };
     let root = commands
         .spawn((

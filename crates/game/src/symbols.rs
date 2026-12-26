@@ -142,6 +142,7 @@ sheet! {
         CellCarbine,
         Shotgun,
         HeavyGun,
+        GarrisonRifle,
         Knife,
         Baton,
         Pistol,
@@ -199,6 +200,7 @@ impl From<Item> for Gear {
             Item::Main(MainWeapon::CellCarbine) => Self::CellCarbine,
             Item::Main(MainWeapon::Shotgun) => Self::Shotgun,
             Item::Main(MainWeapon::HeavyGun) => Self::HeavyGun,
+            Item::Main(MainWeapon::GarrisonRifle) => Self::GarrisonRifle,
             Item::Secondary(Secondary::Knife) => Self::Knife,
             Item::Secondary(Secondary::Baton) => Self::Baton,
             Item::Secondary(Secondary::Pistol) => Self::Pistol,
@@ -274,7 +276,7 @@ impl Figure {
             | MainWeapon::CellCarbine
             | MainWeapon::Shotgun
             | MainWeapon::HeavyGun => 0,
-            MainWeapon::MarksmanRifle => 1,
+            MainWeapon::MarksmanRifle | MainWeapon::GarrisonRifle => 1,
         };
         grid_cell(row * columns + armour as usize, columns, Self::SIZE)
     }
@@ -404,6 +406,7 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Main(MainWeapon::CellCarbine) => "Cell carbine",
         Item::Main(MainWeapon::Shotgun) => "Shotgun",
         Item::Main(MainWeapon::HeavyGun) => "Heavy gun",
+        Item::Main(MainWeapon::GarrisonRifle) => "Garrison rifle",
         Item::Secondary(Secondary::Knife) => "Knife",
         Item::Secondary(Secondary::Baton) => "Stun baton",
         Item::Secondary(Secondary::Pistol) => "Pistol",

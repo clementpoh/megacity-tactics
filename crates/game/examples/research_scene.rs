@@ -493,9 +493,19 @@ fn drive_city(
         Key(KeyCode::Enter),
         Shot("loan-5-borrowed"),
     ];
+    let vatborn = [
+        Court(sim::prototype_map::BIOTECH_HOUSE, true),
+        Key(KeyCode::KeyM),
+        Shot("vatborn-1-letter"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
+        Press("Factions · 1 ally"),
+        Shot("vatborn-2-ally"),
+    ];
     let steps: &[Step] = match mode.0.as_str() {
         "allies" => &allies,
         "loan" => &loan,
+        "vatborn" => &vatborn,
         "board" => &casework,
         "bureau" => &bureau,
         "senate" => &senate,

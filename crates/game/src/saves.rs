@@ -23,13 +23,15 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 76;
+pub const VERSION: u8 = 77;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 75;
 /// First version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 74;
 /// First version with the seal, the lamp, the stand-in projector and the litany.
 const MORE_SECRETS: u8 = 76;
+/// First version with the Garrison rifle and the Vatborn on loan.
+const LAST_SECRETS: u8 = 77;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -127,6 +129,7 @@ fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
         Item::Helmet(_) => HELMETS,
+        Item::Main(_) if item.is_secret() => LAST_SECRETS,
         _ if is_first_secret(item) => SECRETS,
         _ if item.is_secret() => MORE_SECRETS,
         _ if item.is_open_range() => OPEN_RANGE,
@@ -626,6 +629,8 @@ pub(crate) enum Pact {
     Refuse(FactionId),
     Leave(FactionId),
     Favour(sim::city::Favour, Option<DistrictId>),
+    /// Borrow House Amarant's Vatborn for the case in a ward.
+    Vatborn(DistrictId),
 }
 
 impl Pact {
@@ -638,6 +643,7 @@ impl Pact {
             Self::Refuse(faction) => c.refuse_request(faction),
             Self::Leave(faction) => c.leave_alliance(faction),
             Self::Favour(favour, ward) => c.call_favour(favour, ward),
+            Self::Vatborn(ward) => c.borrow_vatborn(ward).map(|()| Vec::new()),
         }
     }
 }
@@ -653,6 +659,7 @@ impl From<Pact> for Decision {
                 favour: favour.key().into(),
                 ward: ward.map(|d| d.0),
             },
+            Pact::Vatborn(ward) => Self::BorrowVatborn(ward.0),
         }
     }
 }
@@ -672,6 +679,7 @@ impl Decision {
                 let favour = sim::city::Favour::from_key(favour)?;
                 Some(Pact::Favour(favour, ward.map(DistrictId)))
             }
+            Self::BorrowVatborn(ward) => Some(Pact::Vatborn(DistrictId(*ward))),
             _ => None,
         }
     }
@@ -761,6 +769,8 @@ enum Decision {
         favour: String,
         ward: Option<u8>,
     },
+    /// House Amarant's Vatborn, for the case in a ward.
+    BorrowVatborn(u8),
     /// A professional signed, by file number.
     Employ(u64),
     LetGo(u64),
@@ -1252,8 +1262,12 @@ impl Journal {
                     }
                     continue;
                 }
-                Decision::Ally { .. } | Decision::Favour { .. } => {
-                    let pact = action.pact().filter(|_| self.version >= ALLIANCES);
+                Decision::Ally { .. } | Decision::Favour { .. } | Decision::BorrowVatborn(_) => {
+                    let since = match action {
+                        Decision::BorrowVatborn(_) => LAST_SECRETS,
+                        _ => ALLIANCES,
+                    };
+                    let pact = action.pact().filter(|_| self.version >= since);
                     if !pact.is_some_and(|pact| city.agree(pact).is_ok()) {
                         return Err(invalid("invalid business with a faction"));
                     }
@@ -1901,6 +1915,7 @@ mod tests {
             Pact::Refuse(faction),
             Pact::Leave(faction),
             Pact::Favour(sim::city::Favour::LendCrew, None),
+            Pact::Vatborn(DistrictId(2)),
         ];
         for pact in favours.into_iter().chain(answers) {
             let text = serde_json::to_string(&Decision::from(pact)).unwrap();

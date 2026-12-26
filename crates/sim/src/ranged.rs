@@ -5,7 +5,7 @@ use crate::battle::{Battle, Unit};
 use crate::civilians::Noise;
 use crate::fog::{SIGHT_RADIUS, in_front_arc};
 use crate::grid::{GridPos, PartKind, TileGrid};
-use crate::los::{Obstruction, trace, trace_shot};
+use crate::los::{Obstruction, trace, trace_boring, trace_shot};
 use crate::turn::UnitId;
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -46,6 +46,8 @@ pub struct Weapon {
     pub heavy: bool,
     /// Fires a dart that puts someone to sleep and breaks nothing (ADR 0058).
     pub sedative: bool,
+    /// Its shot goes through one tile of wall and on past whoever it misses (ADR 0057).
+    pub boring: bool,
 }
 
 impl Weapon {
@@ -67,13 +69,22 @@ impl Weapon {
         }
     }
 
+    /// Shots in a mission, or `None` if it never runs dry.
+    pub fn shots(self) -> Option<u8> {
+        if self.electric {
+            Some(CELL_SHOTS)
+        } else {
+            self.boring.then_some(GARRISON_SHOTS)
+        }
+    }
+
     /// Whether a target this near is inside the muzzle.
     pub fn too_close(self, range: u16) -> bool {
         self.heavy && range <= 1
     }
 
     pub fn noise(self) -> Noise {
-        if self.heavy {
+        if self.heavy || self.boring {
             Noise::Explosion
         } else if self.suppressed {
             Noise::Muffled
@@ -83,7 +94,7 @@ impl Weapon {
     }
 
     pub fn scrutiny(self) -> u32 {
-        if self.heavy {
+        if self.heavy || self.boring {
             crate::scrutiny::EXPLOSION_ROUND
         } else if self.suppressed {
             0
@@ -105,6 +116,7 @@ pub const CARBINE: Weapon = Weapon {
     scatter: false,
     heavy: false,
     sedative: false,
+    boring: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -119,6 +131,7 @@ pub const PISTOL: Weapon = Weapon {
     scatter: false,
     heavy: false,
     sedative: false,
+    boring: false,
 };
 
 /// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
@@ -133,6 +146,7 @@ pub const MARKSMAN_RIFLE: Weapon = Weapon {
     scatter: false,
     heavy: false,
     sedative: false,
+    boring: false,
 };
 
 /// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
@@ -147,6 +161,7 @@ pub const SUPPRESSED_PISTOL: Weapon = Weapon {
     scatter: false,
     heavy: false,
     sedative: false,
+    boring: false,
 };
 
 /// How close a shotgun has to be to do its full damage and push.
@@ -167,6 +182,7 @@ pub const SHOTGUN: Weapon = Weapon {
     scatter: true,
     heavy: false,
     sedative: false,
+    boring: false,
 };
 
 /// Kills in one hit and tears cover away, for a squad that does not mind being heard
@@ -185,6 +201,23 @@ pub const SEDATIVE_PISTOL: Weapon = Weapon {
     optimal_range: 3,
     sedative: true,
     ..SUPPRESSED_PISTOL
+};
+
+/// Shots for the Garrison rifle in one mission. Nothing gives it more.
+pub const GARRISON_SHOTS: u8 = 2;
+/// How far past its target a miss from the Garrison rifle can still hit somebody.
+pub const GARRISON_CARRY: u16 = 4;
+
+/// What the Founders' Reserve lends an ally (ADR 0057): it shoots through a wall at someone a
+/// teammate can see, and no wall or prop is cover against it.
+pub const GARRISON_RIFLE: Weapon = Weapon {
+    ap: 3,
+    damage: 8,
+    accuracy: 80,
+    optimal_range: 8,
+    max_range: 8,
+    boring: true,
+    ..CARBINE
 };
 
 /// Shots in a Pax cell carbine's cell. A spare cell on the belt fills it again.
@@ -421,7 +454,8 @@ fn own_aim(
 
 /// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
 /// can use a teammate's view: the target may stand behind them or beyond steam or smoke, if the
-/// bullet has a clear path and the gun reaches.
+/// bullet has a clear path and the gun reaches. The Garrison rifle needs no such training, and
+/// needs only one tile of wall or less in the way.
 pub fn aim_at(
     grid: &TileGrid,
     battle: &Battle,
@@ -434,6 +468,14 @@ pub fn aim_at(
     }
     let to = target_cell(grid, attacker, target);
     let own = own_aim(grid, attacker, target, mode);
+    if let Some(gun) = attacker.gun(mode).filter(|g| g.boring)
+        && matches!(own, Err(AimError::Cold | AimError::Blocked(_)))
+        && battle.teammate_sees(grid, attacker, target)
+    {
+        return trace_boring(grid, attacker.pos(), to)
+            .map(|()| gun)
+            .map_err(AimError::Blocked);
+    }
     if !matches!(
         own,
         Err(AimError::Facing
@@ -497,6 +539,7 @@ pub fn shot_details(
     let (cover, at) = match cover_source(grid, to, from) {
         // A dart that misses breaks nothing.
         (cover, _) if weapon.sedative => (cover, None),
+        _ if weapon.boring => (Cover::None, None),
         found => found,
     };
     let (cover, at) = if cover != Cover::Full && target.shielded_from(from) {
@@ -547,6 +590,8 @@ pub(crate) fn chance_from(
     }
     let cover = if target.shielded_from(from) {
         Cover::Full
+    } else if weapon.boring {
+        Cover::None
     } else {
         cover_against(grid, to, from)
     };
@@ -741,6 +786,45 @@ pub fn strays(
             hit
         }
     })
+}
+
+/// Where a miss that no cover stopped can go, each as likely as the next. A shot from the
+/// Garrison rifle keeps to its line and meets the first thing past the target.
+pub fn misses(
+    grid: &TileGrid,
+    battle: &Battle,
+    gun: Option<Weapon>,
+    from: GridPos,
+    to: GridPos,
+    known: impl Fn(GridPos) -> bool,
+) -> [Stray; 8] {
+    if !gun.is_some_and(|g| g.boring) {
+        return strays(grid, battle, from, to, known);
+    }
+    let range = i32::from(distance(from, to).max(1));
+    let past = |step: u16| {
+        let along = |a: u16, b: u16| {
+            let run = (i32::from(b) - i32::from(a)) * i32::from(step) * 2;
+            // Round to the nearest tile, the same way in every direction.
+            (run + run.signum() * range) / (2 * range)
+        };
+        offset(to, (along(from.x, to.x), along(from.y, to.y))).filter(|&p| grid.in_bounds(p))
+    };
+    let struck = (1..=GARRISON_CARRY).map_while(past).find_map(|at| {
+        if !known(at) {
+            return Some(Stray::Lost);
+        }
+        if grid.get(at).is_some_and(|part| part.blocks()) {
+            return Some(Stray::Part(at));
+        }
+        let standing = battle.occupant(at).filter(|u| !u.occupies(to));
+        if let Some(unit) = standing {
+            return Some(Stray::Combatant(at, unit.id()));
+        }
+        let person = battle.crowd().present().iter().any(|c| c.pos() == at);
+        person.then_some(Stray::Civilian(at))
+    });
+    [struck.unwrap_or(Stray::Lost); 8]
 }
 
 /// Old recordings used a three-neighbour fan and discarded open misses.

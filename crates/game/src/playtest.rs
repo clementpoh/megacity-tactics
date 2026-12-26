@@ -29,13 +29,15 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 61;
+const VERSION: u8 = 62;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 60;
 /// The first version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 59;
 /// First version with the seal, the lamp, the stand-in projector and the litany.
 const MORE_SECRETS: u8 = 61;
+/// First version with the Garrison rifle and the Vatborn on loan.
+const LAST_SECRETS: u8 = 62;
 /// The first version that can field a Husk (ADR 0060).
 const HUSK: u8 = 58;
 /// Personal press contact, Veteran slots and AP training.
@@ -688,6 +690,7 @@ enum Arranged {
     Emptied,
     Marked,
     Dry,
+    Vatborn,
 }
 
 impl Arranged {
@@ -697,6 +700,7 @@ impl Arranged {
             (aid.emptied, Self::Emptied),
             (aid.marked, Self::Marked),
             (aid.dry, Self::Dry),
+            (aid.vatborn, Self::Vatborn),
         ]
         .into_iter()
         .filter_map(|(given, what)| given.then_some(what))
@@ -709,6 +713,7 @@ impl Arranged {
             emptied: list.contains(&Self::Emptied),
             marked: list.contains(&Self::Marked),
             dry: list.contains(&Self::Dry),
+            vatborn: list.contains(&Self::Vatborn),
         }
     }
 }
@@ -1862,6 +1867,7 @@ fn read_recording(
         || (borer && (version < BORER || crew.is_none()))
         || (husk && (version < HUSK || crew.is_none() || borer))
         || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
+        || (aid.contains(&Arranged::Vatborn) && version < LAST_SECRETS)
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -2021,6 +2027,10 @@ fn read_recording(
                         if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range())
                             || version < FRIENDS_RANGE && items.iter().any(|i| i.is_for_friends())
                             || version < SECRETS && items.iter().any(|i| i.is_secret())
+                            || version < LAST_SECRETS
+                                && items
+                                    .iter()
+                                    .any(|i| i.is_secret() && matches!(i, Item::Main(_)))
                             || version < MORE_SECRETS
                                 && items
                                     .iter()
@@ -2443,6 +2453,7 @@ mod targeting_recordings {
             emptied: true,
             marked: true,
             dry: true,
+            vatborn: true,
         };
         let start = city.start_operation(plan);
         assert_ne!(state_hash(&start), plain);
@@ -2458,9 +2469,12 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let mut header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
-        header["version"] = 52.into();
-        fs::write(&path, format!("{header}\n")).unwrap();
-        assert!(replay_file(&path).is_err(), "older games had no allies");
+        // Alliances came first, and the Vatborn on loan long after.
+        for older in [52, LAST_SECRETS - 1] {
+            header["version"] = older.into();
+            fs::write(&path, format!("{header}\n")).unwrap();
+            assert!(replay_file(&path).is_err(), "{older}");
+        }
     }
 
     #[test]

@@ -2809,7 +2809,7 @@ impl Battle {
             }
             self.set_ap(id, ap);
         }
-        if weapon.electric
+        if weapon.shots().is_some()
             && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
         {
             u.charge = u.charge.map(|shots| shots.saturating_sub(1));
@@ -3046,7 +3046,9 @@ impl Battle {
                 self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
-            if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side) {
+            if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side)
+                && !self.is_lent(id)
+            {
                 self.respond(grid, id, effects);
                 if self.active() == Some(id) {
                     self.round.finish_turn();
@@ -3351,6 +3353,8 @@ impl Battle {
         self.drop_register(id);
         let kind = self.unit(id).map(Unit::kind);
         // A shell was counted when the Husk died.
+        // The one on loan was no enemy, and its owner is paid in goodwill.
+        let kind = kind.filter(|_| !self.is_lent(id));
         if let Some(kind) = kind.filter(|&k| k != UnitKind::Husk(HuskState::Shell)) {
             self.encounters.defeat(kind);
         }

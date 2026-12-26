@@ -651,6 +651,7 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         | CityEvent::AllianceEnded { .. }
         | CityEvent::FavourUsed { .. }
         | CityEvent::LoanLost { .. }
+        | CityEvent::VatbornLost { .. }
         | CityEvent::LoanReturned(_) => hud::allies::news(e, c, names).unwrap_or_default(),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
@@ -3353,40 +3354,53 @@ mod tests {
         assert_eq!(again.supply(rifle), Supply::Unlimited);
     }
 
-    #[test]
-    fn the_factions_page_answers_a_request_calls_a_favour_and_ends_an_alliance() {
+    /// A clean win that pleases `ally`, at the case it wants answered if there is one.
+    fn win_for(c: &mut Campaign, ally: sim::grid::FactionId) -> Result<(), CityError> {
         use sim::{
             battle::Outcome,
-            city::{ALLIED, Errand as Wish, Favour, LEAVING_STANDING},
+            city::Errand as Wish,
             soldiers::{Lineup, Service},
         };
+        let wanted = c.request(ally).and_then(|r| match r.errand {
+            Wish::TakeCase(at) => Some(at.building().district()),
+            _ => None,
+        });
+        let first = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+        let Some(ward) = wanted.or_else(|| first().map(|d| d.id)) else {
+            return c.wait().map(drop);
+        };
+        let plan = c.launch(ward)?;
+        let start = c.start_operation(plan);
+        let mut report = sim::results::mission_report(&start, plan.context);
+        report.outcome = Some(Outcome::SquadWon);
+        report.standing.faction = ally;
+        report.standing.from_outcome = 10;
+        report.field = None;
+        report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+            .map(|agent| Service::returned(agent, 0, false))
+            .collect();
+        c.debrief(&report).map(drop)
+    }
+
+    /// Win until `ally` is one.
+    fn befriend(c: &mut Campaign, ally: sim::grid::FactionId) {
+        while !c.is_ally(ally) {
+            assert!(c.day() < 60);
+            if c.grant_request(ally).is_err() {
+                win_for(c, ally).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn the_factions_page_answers_a_request_calls_a_favour_and_ends_an_alliance() {
+        use sim::city::{ALLIED, Favour, LEAVING_STANDING};
         // Clean wins for the Reserve, until it asks for something and gets it.
         let (mut c, _) = Campaign::prototype();
         let ally = sim::sites::RESERVE;
-        let win = |c: &mut Campaign| {
-            let wanted = c.request(ally).and_then(|r| match r.errand {
-                Wish::TakeCase(at) => Some(at.building().district()),
-                _ => None,
-            });
-            let first = || c.districts().iter().find(|d| c.incident(d.id).is_some());
-            let Some(ward) = wanted.or_else(|| first().map(|d| d.id)) else {
-                return c.wait().map(drop);
-            };
-            let plan = c.launch(ward)?;
-            let start = c.start_operation(plan);
-            let mut report = sim::results::mission_report(&start, plan.context);
-            report.outcome = Some(Outcome::SquadWon);
-            report.standing.faction = ally;
-            report.standing.from_outcome = 10;
-            report.field = None;
-            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
-                .map(|agent| Service::returned(agent, 0, false))
-                .collect();
-            c.debrief(&report).map(drop)
-        };
         while c.request(ally).is_none() {
             assert!(c.day() < 30);
-            win(&mut c).unwrap();
+            win_for(&mut c, ally).unwrap();
         }
         let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
         let mut app = city_app();
@@ -3415,12 +3429,7 @@ mod tests {
         let news = app.world().resource::<CityLayer>().news.last().copied();
         assert!(matches!(news, Some(CityEvent::RequestBroken { .. })));
 
-        while !c.is_ally(ally) {
-            assert!(c.day() < 60);
-            if c.grant_request(ally).is_err() {
-                win(&mut c).unwrap();
-            }
-        }
+        befriend(&mut c, ally);
         app.world_mut().resource_mut::<CityLayer>().campaign = c;
         app.update();
         assert!(hud_text(&mut app).iter().any(|t| t == "OUR ALLY"));
@@ -3437,6 +3446,39 @@ mod tests {
         let left = campaign(&app);
         assert!(!left.is_ally(ally));
         assert_eq!(left.standing(ally), c.standing(ally) + LEAVING_STANDING);
+    }
+
+    #[test]
+    fn a_vatborn_is_borrowed_on_the_factions_page_and_the_case_says_so() {
+        use sim::{city::LOST_VATBORN_STANDING, makers::SECRET_PRICE};
+        let ally = sim::prototype_map::BIOTECH_HOUSE;
+        let (mut c, _) = Campaign::prototype();
+        befriend(&mut c, ally);
+        let ready = |c: &Campaign| {
+            let mut wards = c.districts().iter().map(|d| d.id);
+            wards.find(|&d| c.can_borrow_vatborn(d).is_ok())
+        };
+        while ready(&c).is_none() {
+            assert!(c.day() < 60);
+            c.wait().unwrap();
+        }
+        let ward = ready(&c).unwrap();
+        let funds = c.funding();
+        let mut app = city_app();
+        app.world_mut().resource_mut::<CityLayer>().campaign = c;
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Factions);
+        let page = hud_text(&mut app).join("\n");
+        let cost = LOST_VATBORN_STANDING.unsigned_abs();
+        assert!(page.contains("A Vatborn on loan"), "{page}");
+        assert!(page.contains(&format!("we lose {cost} standing")), "{page}");
+        click(&mut app, Action::Ally(Pact::Vatborn(ward)));
+        let c = app.world().resource::<CityLayer>().campaign.clone();
+        assert!(c.aid(ward).vatborn);
+        assert_eq!(c.funding(), funds - SECRET_PRICE);
+        let name = c.district(ward).unwrap().name;
+        let page = hud_text(&mut app).join("\n");
+        assert!(page.contains(&format!("Waiting for our case in {name}.")));
     }
 
     #[test]

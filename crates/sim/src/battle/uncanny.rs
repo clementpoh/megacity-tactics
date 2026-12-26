@@ -228,7 +228,8 @@ impl Battle {
             && let Some(a) = self.unit(id)
             && a.down.is_none()
             && self.units().any(|u| {
-                u.kind.is_horror()
+                u.side == Side::Enemy
+                    && u.kind.is_horror()
                     && u.down.is_none()
                     && u.cells()
                         .any(|p| in_melee_reach(grid, a.pos, p) && a.sees_part(grid, u, p))
@@ -363,7 +364,8 @@ impl Battle {
         }
         if agent.has_knack(Knack::BadFeeling)
             && self.units().any(|u| {
-                u.kind.is_horror()
+                u.side == Side::Enemy
+                    && u.kind.is_horror()
                     && u.down.is_none()
                     && unseen(u)
                     && u.cells().any(|p| {

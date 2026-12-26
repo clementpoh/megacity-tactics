@@ -66,6 +66,9 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Main(MainWeapon::HeavyGun) => {
             "It gets through whatever they are hiding behind. Keep someone close to whoever carries it."
         }
+        Item::Main(MainWeapon::GarrisonRifle) => {
+            "The Reserve never says what its garrison was for. Somebody has to tell you where to point it."
+        }
         Item::Secondary(Secondary::Knife) => {
             "Quiet, cheap and issued to everyone. You have to be standing next to them."
         }
@@ -202,6 +205,9 @@ pub(super) fn lines(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
             let mut lines = unusual(item, Item::Main(MainWeapon::Carbine), 6);
             if main.weapon().electric {
                 lines.push(("Its cell", cell_shots(c)));
+            } else if let Some(shots) = main.weapon().shots() {
+                lines.push(("Its magazine", format!("{shots} shots a mission")));
+                lines.push(("Walls", "goes through one".into()));
             }
             lines
         }
@@ -292,7 +298,7 @@ mod tests {
         // Nor does anything say what an ally would lend us.
         let (secret, waiting): (Vec<Item>, Vec<_>) =
             waiting.into_iter().partition(|item| item.is_secret());
-        assert_eq!(secret.len(), 7);
+        assert_eq!(secret.len(), 8);
         assert_eq!(waiting, invented.map(Item::Armour));
         // One mark for both places: looking at the card reads the page.
         let mut looked = Bookmarks::default();

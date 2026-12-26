@@ -859,13 +859,14 @@ impl Layout<'_> {
                     }
                     // Automatic team turns are represented by assignment in the
                     // mission panel. Never expose a hidden member's health here.
-                    if matches!(unit.side(), Side::Faction(_)) {
+                    let lent = battle.is_lent(unit.id());
+                    if matches!(unit.side(), Side::Faction(_)) && !lent {
                         continue;
                     }
                     let squad = unit.side() == Side::Squad;
                     let active = battle.active() == Some(unit.id());
-                    let tint = if squad { MINT } else { CORAL };
-                    let tag = if squad { "S" } else { "E" };
+                    let tint = if squad || lent { MINT } else { CORAL };
+                    let tag = crate::combat_log::prefix(unit.side());
                     let hp = if unit.is_shell() {
                         "Shell".to_owned()
                     } else {
@@ -1354,6 +1355,14 @@ impl Layout<'_> {
                                 p.spawn(f.label(advice, 14., WHITE, false));
                                 continue;
                             }
+                            if battle.is_lent(u.id()) {
+                                p.spawn(f.label("VATBORN   /   On loan", 16., GOLD, true));
+                                p.spawn(f.label("House Amarant · fights by itself, on our side", 14., MINT, true));
+                                let cost = sim::city::LOST_VATBORN_STANDING.unsigned_abs();
+                                let advice = format!("Whoever sees it is a horror witness. If it is killed, we lose {cost} standing.");
+                                p.spawn(f.label(advice, 14., WHITE, false));
+                                continue;
+                            }
                             if u.kind() == UnitKind::Vatborn {
                                 let title = if sim.vatborn_escape() { "VATBORN   /   Escape" } else { "VATBORN   /   Field study" };
                                 p.spawn(f.label(title, 16., GOLD, true));
@@ -1778,7 +1787,9 @@ impl Layout<'_> {
                         }
                         if let Some(shots) = unit.charge() {
                             let tint = if shots > 0 { WHITE } else { GOLD };
-                            p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                            let cell = unit.weapon().is_some_and(|w| w.electric);
+                            let name = if cell { "Cell" } else { "Shots" };
+                            p.spawn(f.label(format!("{name} {shots}"), 13., tint, true));
                         }
                         if let Some((state, tint)) = helmet_state(battle, unit) {
                             p.spawn(f.label(state, 13., tint, true));
@@ -1918,7 +1929,7 @@ impl Layout<'_> {
                     }
                     f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
                     f.button(p, Action::End, &self.state.keys, "End turn", layout);
-                } else if active.is_some_and(|u| u.side() == Side::Enemy) && !narrow {
+                } else if active.is_some_and(|u| battle.plays_itself(u.id())) && !narrow {
                     f.hint(p, &[self.state.keys.key(Bind::End).into()], "Hold to skip");
                 }
             });

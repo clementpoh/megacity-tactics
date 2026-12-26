@@ -353,6 +353,10 @@ pub enum CityEvent {
         item: Item,
         standing: i32,
     },
+    /// The Vatborn on loan was killed.
+    VatbornLost {
+        standing: i32,
+    },
     /// Secret technology went back to its owner with the alliance.
     LoanReturned(Item),
     /// Items the Bureau did not own before.
@@ -1793,6 +1797,11 @@ impl Campaign {
                 district: plan.district,
                 amount,
             });
+        }
+        if report.vatborn_lost {
+            let standing = LOST_VATBORN_STANDING;
+            self.add_standing(BIOTECH_HOUSE, standing);
+            events.push(CityEvent::VatbornLost { standing });
         }
         // The clinic's disclosure affects tomorrow's fee and hearings.
         // Resolve the dispatch terms first, before any treatment leaks.

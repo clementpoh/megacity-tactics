@@ -173,7 +173,8 @@ impl Battle {
     /// Fill a cell carbine that has fired.
     pub(super) fn reload(&mut self, e: &mut ActionEffects, id: UnitId) -> Result<(), BattleError> {
         let (unit, left) = self.belt_actor(id, Belt::SpareCell, RELOAD_AP)?;
-        if unit.charge.is_none_or(|shots| shots >= CELL_SHOTS) {
+        let runs_on_cells = unit.weapon.is_some_and(|w| w.electric);
+        if !runs_on_cells || unit.charge.is_none_or(|shots| shots >= CELL_SHOTS) {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, Belt::SpareCell, left);
