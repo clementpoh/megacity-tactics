@@ -1,6 +1,7 @@
 //! Surface scenarios (ADR 0010): city systems create surfaces, the environment phase
 //! ticks them, units are burnt or knocked down by them, and steam blocks sight.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{BURN_DAMAGE, Battle, Command as BattleCommand, Side, Status, Unit};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId};
@@ -12,16 +13,13 @@ use sim::grid::{
 use sim::los::has_line_of_sight;
 use sim::replay::{Command, SimState, replay, state_hash};
 use sim::turn::UnitId;
+use support::at;
 
 const OWNER: FactionId = FactionId(1);
 const WATER: FactionId = FactionId(2);
 const POWER: FactionId = FactionId(3);
 const GAS: FactionId = FactionId(4);
 const CAISSON: FactionId = FactionId(10);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 fn floor(material: Material) -> MapPart {
     MapPart {

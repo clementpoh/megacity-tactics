@@ -1,20 +1,22 @@
 //! Backpacks (ADR 0024): the field medical pack, the jammer, and stocking them.
 #![allow(clippy::unwrap_used)]
 
+mod support;
 use sim::{
     battle::{Battle, BattleError, Command, HEAL_AP, HEAL_HP, JAM_RADIUS, Side, Unit, UnitKind},
     city::{Campaign, CityError, START_FUNDING, Supply},
     civilians::{Affiliation, Awareness, Civilian, CivilianId},
     equipment::{Backpack, Belt, Item, Loadout, PACK_USES, Pouch},
-    events::{Event, apply_with_events_decided},
-    grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder},
+    events::Event,
+    grid::{MapPart, Material, PartKind, TileGridBuilder},
     makers::{Maker, PACK_PRICE, maker},
     prototype_map::BIOTECH_HOUSE,
-    replay::{Command::Battle as Order, SimState, StepError, state_hash},
+    replay::{SimState, state_hash},
     sites::PANORAMA,
     soldiers::SoldierId,
     turn::UnitId,
 };
+use support::{at, give};
 
 const MEDIC: UnitId = UnitId(1);
 const FRIEND: UnitId = UnitId(2);
@@ -23,10 +25,6 @@ const TREAT: Command = Command::Heal {
     unit: MEDIC,
     target: FRIEND,
 };
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 fn wearing(backpack: Backpack) -> Loadout {
     Loadout {
@@ -59,10 +57,6 @@ fn scene(kit: Loadout) -> SimState {
         unit(ENEMY, Side::Enemy, at(3, 3), 5),
     ]);
     SimState::mission(b.build(), 1, battle, 0)
-}
-
-fn give(s: &mut SimState, command: Command) -> Result<Vec<Event>, StepError> {
-    apply_with_events_decided(s, &Order(command), true)
 }
 
 fn refused(s: &SimState, command: Command) -> BattleError {

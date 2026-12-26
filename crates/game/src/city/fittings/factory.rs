@@ -199,17 +199,8 @@ pub(super) fn bay(m: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::vertices;
     use super::*;
-
-    fn vertices(mesh: &Mesh) -> impl Iterator<Item = Vec3> + '_ {
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-            .iter()
-            .copied()
-            .map(Vec3::from_array)
-    }
 
     #[test]
     fn parcel_stays_on_its_tile_and_the_long_belts_stay_outside() {

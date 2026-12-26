@@ -337,17 +337,8 @@ pub(super) fn paving(m: &mut Batch, area: Area, variant: u8) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::vertices;
     use super::*;
-    fn positions(mesh: &Mesh) -> impl Iterator<Item = Vec3> + '_ {
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-            .iter()
-            .copied()
-            .map(Vec3::from_array)
-    }
-
     #[test]
     fn reserve_desks_stay_in_one_cell_during_each_cycle() {
         for (piece, pose) in [
@@ -360,17 +351,17 @@ mod tests {
             let inside = |p: Vec3| {
                 p.is_finite() && p.x.abs() <= 0.5 && p.z.abs() <= 0.5 && (0.0..=1.).contains(&p.y)
             };
-            assert!(positions(&body).all(inside), "{piece:?}");
+            assert!(vertices(&body).all(inside), "{piece:?}");
             for i in 0..=240 {
                 let t = pose(i as f32 / 60.);
                 assert!(
-                    positions(&part).all(|p| inside(t.transform_point(p))),
+                    vertices(&part).all(|p| inside(t.transform_point(p))),
                     "{piece:?}"
                 );
             }
         }
         let bottom = |t| {
-            positions(&mesh(BondPress).1.unwrap())
+            vertices(&mesh(BondPress).1.unwrap())
                 .map(|p| stamp(t).transform_point(p).y)
                 .fold(1., f32::min)
         };
@@ -387,10 +378,10 @@ mod tests {
                 bay(&mut low, &mut high, &mut lit, Vec3::NEG_Z * 12., area, j, 2);
                 let safe =
                     |p: Vec3| p.is_finite() && p.x.abs() <= 1.7251 && p.z < -12. && p.z > -16.;
-                assert!(positions(&low.mesh()).all(|p| safe(p) && p.y < 0.6));
-                assert!(positions(&high.mesh()).all(safe));
+                assert!(vertices(&low.mesh()).all(|p| safe(p) && p.y < 0.6));
+                assert!(vertices(&high.mesh()).all(safe));
                 if area != Area::Offices {
-                    assert!(positions(&lit.mesh()).all(safe));
+                    assert!(vertices(&lit.mesh()).all(safe));
                 }
             }
         }

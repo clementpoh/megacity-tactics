@@ -282,7 +282,19 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
         lines.extend(house_losses(after).into_iter().map(Detail::plain));
         return lines;
     }
-    lines.push(Detail::plain("Collateral damage by faction"));
+    lines.extend(property(report, names));
+    lines.push(Detail::plain(""));
+    lines.extend(people(report, names));
+    lines.push(Detail::plain(""));
+    lines.extend(attention(report));
+    lines.push(Detail::plain(""));
+    lines.extend(standing(report, names));
+    lines
+}
+
+/// Whose property broke, and what that costs.
+fn property(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
+    let mut lines = vec![Detail::plain("Collateral damage by faction")];
     if report.collateral.is_empty() {
         lines.push(Detail::plain("  none"));
     }
@@ -309,15 +321,21 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             format!("  Compensation to {}: {amount}", names.name(owner)),
         ));
     }
-    lines.push(Detail::plain(""));
-    lines.push(Detail::plain("Witnesses"));
-    lines.push(Detail::symbol(
-        Symbol::Witness,
-        format!(
-            "  Citizens (lower city secrecy): {}",
-            report.public_witnesses
+    lines
+}
+
+/// Who saw it, who got out and who was hurt.
+fn people(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
+    let mut lines = vec![
+        Detail::plain("Witnesses"),
+        Detail::symbol(
+            Symbol::Witness,
+            format!(
+                "  Citizens (lower city secrecy): {}",
+                report.public_witnesses
+            ),
         ),
-    ));
+    ];
     for (faction, count) in &report.faction_witnesses {
         lines.push(Detail::faction(
             *faction,
@@ -387,34 +405,44 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             sim::city::GOODS_FUNDS
         )));
     }
-    lines.push(Detail::plain(""));
-    lines.push(Detail::symbol(
-        Symbol::Scrutiny,
-        format!(
-            "Scrutiny: {} ({})",
-            report.scrutiny,
-            match report.scrutiny_band {
-                Band::Low => "low, cover-ups x1",
-                Band::Medium => "medium, cover-ups x1.5",
-                Band::High => "high, cover-ups x2",
-            }
+    lines
+}
+
+/// How much notice the mission drew.
+fn attention(report: &MissionReport) -> [Detail; 3] {
+    [
+        Detail::symbol(
+            Symbol::Scrutiny,
+            format!(
+                "Scrutiny: {} ({})",
+                report.scrutiny,
+                match report.scrutiny_band {
+                    Band::Low => "low, cover-ups x1",
+                    Band::Medium => "medium, cover-ups x1.5",
+                    Band::High => "high, cover-ups x2",
+                }
+            ),
         ),
-    ));
-    lines.push(Detail::symbol(
-        Symbol::Funds,
-        format!(
-            "  Cost to cover up every witness: {}",
-            report.cover_up_cost.saturating_sub(report.injury_cost)
+        Detail::symbol(
+            Symbol::Funds,
+            format!(
+                "  Cost to cover up every witness: {}",
+                report.cover_up_cost.saturating_sub(report.injury_cost)
+            ),
         ),
-    ));
-    lines.push(Detail::symbol(
-        Symbol::Heat,
-        format!(
-            "  Adds {} to the district's heat, which fades a point a day",
-            report.heat_added
+        Detail::symbol(
+            Symbol::Heat,
+            format!(
+                "  Adds {} to the district's heat, which fades a point a day",
+                report.heat_added
+            ),
         ),
-    ));
-    lines.push(Detail::plain(""));
+    ]
+}
+
+/// What the host thinks of the Bureau now, and why.
+fn standing(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
+    let mut lines = Vec::new();
     let s = report.standing;
     let transfer = report
         .field
@@ -514,6 +542,96 @@ pub struct ReportAssets<'w> {
     symbols: Res<'w, Symbols>,
 }
 
+/// The lines above the figures, and the contract they were for.
+fn mission_heading(
+    sim: Option<&BattleSim>,
+    report: &MissionReport,
+) -> (Vec<String>, Option<Symbol>) {
+    let mut lines = heading(report);
+    let mut contract = None;
+    if let Some(b) = sim.and_then(BattleSim::battle)
+        && let Some(search) = b.objective().search()
+    {
+        let safe = sim::objectives::Objective::evacuated(b);
+
+        lines[0] = "THE MORNING SHIFT  /  INCIDENT 001".into();
+        lines[1] = if search.contact {
+            "Gallery searched  ·  Evacuation ordered"
+        } else {
+            "Gallery search incomplete"
+        }
+        .into();
+        lines.splice(
+            3..3,
+            [
+                format!("Arcade  ·  Bystanders safe  {safe}"),
+                if sim.is_some_and(BattleSim::lost_tomas) {
+                    "Bureau  ·  Tomas missing at the lift."
+                } else {
+                    "Inspection lift  ·  Came up empty, then stopped answering."
+                }
+                .into(),
+                "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
+            ],
+        );
+        if search.radio {
+            lines.insert(
+                6,
+                "Duty radio  ·  Supervisor recognised a retired colleague.".into(),
+            );
+        }
+    }
+
+    if let Some(raid) = sim.and_then(|s| s.battle()?.raid()) {
+        lines[0] = "MISSION RESULTS  /  Raid on the office".into();
+        lines[2] = crate::battle_view::raid::outcome(raid, report.outcome);
+    }
+
+    if let Some(sim) = sim
+        && let Some(location) = sim.location()
+    {
+        if let Some(b) = sim.battle() {
+            let task = b.objective().task();
+            lines[0] = match sim.raid() {
+                Some(raid) => format!("RAID RESULTS  /  {}", raid.goal.name()),
+                None => format!("MISSION RESULTS  /  {}", task.name()),
+            };
+            contract = Some(Symbol::contract(task));
+        }
+        lines[1] = format!("{} / {}", location.title(), location.address());
+        if sim.bulwark_breach() {
+            lines[0] = "MISSION RESULTS  /  Bulwark breach".into();
+            contract = Some(Symbol::Bulwark);
+        }
+        if sim.vatborn_escape() {
+            lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
+            contract = Some(Symbol::Vatborn);
+            lines.insert(
+                3,
+                if report.outcome == Some(sim::battle::Outcome::SquadWon) {
+                    "Body recovered · Standing below excludes the custody decision.".into()
+                } else {
+                    "Isolation wing lost · No body recovered.".into()
+                },
+            );
+        }
+        if let Some(contact) = sim.contact() {
+            let result = if report.primary_complete() {
+                "Rescued"
+            } else {
+                "Whereabouts unconfirmed"
+            };
+            lines[3] = format!(
+                "{} · {result} · {}’s {}",
+                contact.name(),
+                contact.agent.name(),
+                contact.relationship.to_lowercase()
+            );
+        }
+    }
+    (lines, contract)
+}
+
 /// Refresh the report when the outcome, filing, labels or window size change.
 pub fn show_results(
     (sim, city): (Option<Res<BattleSim>>, Option<Res<crate::city::CityLayer>>),
@@ -570,88 +688,7 @@ pub fn show_results(
     let mut lines = if let Some(sim) = trial {
         crate::trial::debrief(sim, report, &bindings)
     } else {
-        let mut lines = heading(report);
-        let mut contract = None;
-        if let Some(b) = sim.as_deref().and_then(BattleSim::battle)
-            && let Some(search) = b.objective().search()
-        {
-            let safe = sim::objectives::Objective::evacuated(b);
-
-            lines[0] = "THE MORNING SHIFT  /  INCIDENT 001".into();
-            lines[1] = if search.contact {
-                "Gallery searched  ·  Evacuation ordered"
-            } else {
-                "Gallery search incomplete"
-            }
-            .into();
-            lines.splice(
-                3..3,
-                [
-                    format!("Arcade  ·  Bystanders safe  {safe}"),
-                    if sim.as_deref().is_some_and(BattleSim::lost_tomas) {
-                        "Bureau  ·  Tomas missing at the lift."
-                    } else {
-                        "Inspection lift  ·  Came up empty, then stopped answering."
-                    }
-                    .into(),
-                    "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
-                ],
-            );
-            if search.radio {
-                lines.insert(
-                    6,
-                    "Duty radio  ·  Supervisor recognised a retired colleague.".into(),
-                );
-            }
-        }
-
-        if let Some(raid) = sim.as_deref().and_then(|s| s.battle()?.raid()) {
-            lines[0] = "MISSION RESULTS  /  Raid on the office".into();
-            lines[2] = crate::battle_view::raid::outcome(raid, report.outcome);
-        }
-
-        if let Some(sim) = sim.as_deref()
-            && let Some(location) = sim.location()
-        {
-            if let Some(b) = sim.battle() {
-                let task = b.objective().task();
-                lines[0] = match sim.raid() {
-                    Some(raid) => format!("RAID RESULTS  /  {}", raid.goal.name()),
-                    None => format!("MISSION RESULTS  /  {}", task.name()),
-                };
-                contract = Some(Symbol::contract(task));
-            }
-            lines[1] = format!("{} / {}", location.title(), location.address());
-            if sim.bulwark_breach() {
-                lines[0] = "MISSION RESULTS  /  Bulwark breach".into();
-                contract = Some(Symbol::Bulwark);
-            }
-            if sim.vatborn_escape() {
-                lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
-                contract = Some(Symbol::Vatborn);
-                lines.insert(
-                    3,
-                    if report.outcome == Some(sim::battle::Outcome::SquadWon) {
-                        "Body recovered · Standing below excludes the custody decision.".into()
-                    } else {
-                        "Isolation wing lost · No body recovered.".into()
-                    },
-                );
-            }
-            if let Some(contact) = sim.contact() {
-                let result = if report.primary_complete() {
-                    "Rescued"
-                } else {
-                    "Whereabouts unconfirmed"
-                };
-                lines[3] = format!(
-                    "{} · {result} · {}’s {}",
-                    contact.name(),
-                    contact.agent.name(),
-                    contact.relationship.to_lowercase()
-                );
-            }
-        }
+        let (mut lines, contract) = mission_heading(sim.as_deref(), report);
         let details = consequences(report, &names);
         let mut rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
         if !rows.is_empty() {

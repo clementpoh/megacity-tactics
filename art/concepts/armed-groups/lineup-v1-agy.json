@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-25T07:57:01+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/armed-groups/lineup.txt",
+  "prompt_sha256": "c5a08f6a76a9db74209c3239e091a3313afef1a88e3bd9b0cda5cc78ac53661d",
+  "prompt": "Use: costume design lineup for the five hired gangs and private forces of an optimistic, bureaucratic domed garden city, to test whether their clothes are worth modelling in more detail. Image 1 shows the current small 3D models, one group to a column, in the order below: keep each hat, colour block and object on the back. Image 2 sets the human proportions, the painterly finish and the everyday, buttoned, well-kept quality of clothes in this city.\nComposition: exactly FIVE adults, one complete head-to-toe figure per group, in a single evenly spaced horizontal line with all shoes visible. Each stands separately in a quiet three-quarter pose, turned enough to show the object carried on the back or hip. Above each figure, a little apart from it, one hexagonal cloth patch with a stitched border. Warm grey paper background with soft shadows below the feet. All five at the same scale. Mixed ages, builds and complexions.\nLeft to right in this precise order:\n1. Debt collector: a polite, heavyset person in a well-brushed oxblood coat, black bowler with a cream band, dark scarf and trousers, a leather account book strapped at the back. Patch: five cream tally strokes on oxblood, the fifth crossing the other four.\n2. Water thief: a wiry person in yellow oilskins and tall rubber waders, wide yellow sou'wester, a coil of red hose slung over one shoulder. Patch: a dark dripping tap on yellow.\n3. Smuggler: a relaxed, sunburnt person in a teal work jacket with orange straps, sand trousers, a broad flat straw hat, a small wooden crate carried on the back. Patch: a pale laden ferry on teal.\n4. Private night guard: a still, slim person in a fitted indigo uniform with silver shoulder caps, a smooth indigo helmet with one narrow silver ridge, nothing on the back. Patch: a silver crescent and keyhole on indigo.\n5. Mercenary: an upright older person in an olive coat with cream webbing and one steel shoulder plate, a brimmed steel helmet with a low red crest, a rolled cream blanket across the back. Patch: a cream gatehouse on olive.\nFinish: painterly character sheet, crisp value design. Every group must be recognisable in grey from the hat and outer contour alone, and from above.\nExclude: weapons, skulls, spikes, chains, masks, tattoos, grime, menace, text, lettering, digits, watermark, captions, extra people, scenery, overlaps, duplicate poses, cut-off feet.\nOutput: one panoramic sheet in landscape orientation, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/armed-groups/models-v1-local.jpg",
+      "role": "current game models",
+      "sha256": "05089fd6e5a4efe6e673af40c144ef59932da92811e036c3fd1e136a7a981b9f",
+      "width": 1900,
+      "height": 663,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/morning-shift/faction-staff-v1-agy.jpg",
+      "role": "proportions and finish",
+      "sha256": "0cea0280624950c4098d2a240155cd2cc51ab298a8db7510eaf399dde4dd83e8",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "fe1327a74b03c5fe329f1e6af082975023f1e6fb",
+    "branch": "",
+    "dirty": false
+  },
+  "output": {
+    "path": "art/concepts/armed-groups/lineup-v1-agy.jpg",
+    "sha256": "68c017de7cd88e4d1af94cc714f82537de3319784168085f8b36e1b800f71484",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "bb19caf3-0713-453b-aaf9-0342bfe603b6",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/bb19caf3-0713-453b-aaf9-0342bfe603b6/armed_groups_lineup_1798185530352.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/bb19caf3-0713-453b-aaf9-0342bfe603b6/armed_groups_lineup_1798185530352.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
