@@ -519,7 +519,10 @@ fn taking(
         _ => Some(kit.item(item.slot())).filter(|old| !old.is_empty()),
     };
     if let Some(old) = old {
-        text.push_str(&format!("\nLeaves {} here", item_name(old).to_lowercase()));
+        // A standard helmet is not worth a mark on the floor.
+        if old.is_dropped() {
+            text.push_str(&format!("\nLeaves {} here", item_name(old).to_lowercase()));
+        }
         for line in crate::city::gear_difference(old, item) {
             text.push_str(&format!("\n{line}"));
         }
@@ -1489,7 +1492,7 @@ fn forecast(
         let suffix = if let Some(target) = b.occupant(at) {
             format!(
                 "{}%",
-                sim::battle::hit_chance(actor.pos(), at, target.facing())
+                sim::battle::hit_chance(actor.pos(), at, target.facing(), target.helmet().arc())
             )
         } else if matches!(g.device(at), Some(Device::Cart | Device::Barrel)) {
             "no roll".into()

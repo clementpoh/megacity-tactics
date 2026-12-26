@@ -2,7 +2,7 @@
 //! what one more costs and which project changes that (ADR 0022, 0024, 0058). One row for
 //! each item, in `Item::ware`. `Campaign::price` and `Campaign::supply` apply the campaign's
 //! own state to it.
-use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary};
+use crate::equipment::{Armour, Backpack, Belt, Helmet, Item, MainWeapon, Secondary};
 use crate::makers::{
     CELL_PRICE, CHARGE_PRICE, FRIENDS_PRICE, Maker, PACK_PRICE, PRICE, SECRET_PRICE, STIM_PRICE,
 };
@@ -61,7 +61,7 @@ const fn sold(maker: Maker, stock: usize, price: i32) -> Ware {
     }
 }
 
-/// The one item that a faction sells to anybody.
+/// What a faction sells to anybody: one item each, and four of them a helmet as well.
 const fn open(maker: Maker) -> Ware {
     Ware {
         range: Range::Open,
@@ -69,7 +69,7 @@ const fn open(maker: Maker) -> Ware {
     }
 }
 
-/// The better item that a faction sells to its friends alone.
+/// What a faction sells to its friends alone: one better item each, and Wellspring a helmet.
 const fn for_friends(maker: Maker) -> Ware {
     Ware {
         range: Range::Friends,
@@ -170,16 +170,24 @@ impl Item {
                 Backpack::Jammer => sold(Panorama, 2, PACK_PRICE),
                 Backpack::SpotterDrone => for_friends(Panorama),
             },
+            Self::Helmet(helmet) => match helmet {
+                Helmet::Standard => issue(Greaves),
+                Helmet::RangeVisor => open(Greaves),
+                Helmet::TunnelHelmet => open(Caisson),
+                Helmet::FlashVisor => open(Pax),
+                Helmet::ListeningHeadset => open(Panorama),
+                Helmet::ThermalVisor => for_friends(Wellspring),
+            },
         }
     }
 
-    /// The one item that each faction sells to anybody, and that the Bureau starts without
+    /// What factions sell to anybody, and the Bureau starts without
     /// (ADR 0058, `docs/design/gear-range.md`).
     pub fn is_open_range(self) -> bool {
         self.ware().range == Range::Open
     }
 
-    /// The better item that each faction sells to its friends alone (ADR 0058).
+    /// What factions sell to their friends alone (ADR 0058).
     pub fn is_for_friends(self) -> bool {
         self.ware().range == Range::Friends
     }

@@ -523,10 +523,11 @@ Edit the surface patterns and material mapping there, and the base paint in
 Sculta. Texture coordinates follow the mesh through animation. Status colors
 multiply the surface pattern.
 
-The squad shares a navy uniform, ivory armor, a Patrol helmet and a Patrol
-pack. Service numbers 01–04 attach to the vest. Only the status bands
-change color during play. The other helmet and pack designs stay in the
-asset catalog for future loadouts and are not loaded into missions.
+The squad shares a navy uniform and ivory armor. Service numbers 01–06 attach
+to the vest. Only the status bands change color during play. `models/gear.rs`
+lists what each loadout puts on: the helmet sets the shape of the head, and
+the suit or a specialist pack sets the bag. `python3 scripts/build_visors.py`
+builds the visors and mirrors that fit over the helmet shells.
 
 Each agent has a distinct build, breathing pace, glance and lean. The
 animation layer in `crates/game/src/models/motion/stance.rs` keeps those

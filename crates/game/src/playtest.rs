@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 53;
+const VERSION: u8 = 54;
+/// The first version with helmets (ADR 0024).
+const HELMETS: u8 = 54;
 /// The first version with help from allies (ADR 0057).
 const ALLIANCES: u8 = 53;
 /// The first version whose Old Garrison brings a breaching charge.
@@ -1847,6 +1849,7 @@ fn read_recording(
                         let slots = match version {
                             ..BELTS => 3,
                             BELTS..BACKPACKS => 5,
+                            BACKPACKS..HELMETS => 6,
                             _ => Slot::ALL.len(),
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
@@ -2155,10 +2158,12 @@ mod targeting_recordings {
         assert_eq!(header["salvage"], true);
         assert_eq!(header["spread"], true);
         header["version"] = 34.into();
-        // Nor could it name a backpack.
+        // Nor could it name a backpack or a helmet.
         for agent in header["squad"].as_array_mut().unwrap() {
             let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
-            assert_eq!(kit.as_array_mut().unwrap().pop().unwrap(), "no-backpack");
+            let kit = kit.as_array_mut().unwrap();
+            assert_eq!(kit.pop().unwrap(), "standard-helmet");
+            assert_eq!(kit.pop().unwrap(), "no-backpack");
         }
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
@@ -2314,7 +2319,14 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
-        let mut legacy = header.clone();
+        // Helmets came later than each of these older versions.
+        let mut bare = header.clone();
+        for agent in bare["squad"].as_array_mut().unwrap() {
+            let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
+            let helmet = kit.as_array_mut().unwrap().pop();
+            assert_eq!(helmet.unwrap(), "standard-helmet");
+        }
+        let mut legacy = bare.clone();
         legacy["version"] = 50.into();
         fs::write(&path, format!("{legacy}\n")).unwrap();
         assert!(replay_file(&path).is_err());
@@ -2334,9 +2346,9 @@ mod targeting_recordings {
         assert!(legacy_knacks.has(Knack::BorrowedEyes));
         assert!(!legacy_knacks.has(Knack::Plumber));
 
-        let mut old = header.clone();
+        let mut old = bare.clone();
         old["version"] = 44.into();
-        let mut prior = header.clone();
+        let mut prior = bare;
         prior["version"] = 46.into();
         let mut third = header.clone();
         third.as_object_mut().unwrap().remove("talents");
