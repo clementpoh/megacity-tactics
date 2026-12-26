@@ -35,6 +35,10 @@ pub(super) struct Salvage {
 /// What the mission did to the Bureau's stores.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GearReport {
+    pub regarded: Vec<SoldierId>,
+    pub breaches: Vec<GridPos>,
+    pub replacements: u32,
+    pub repairs: u32,
     /// How many more or fewer of each item came back than went out.
     pub changes: BTreeMap<Item, i32>,
     /// What each surviving agent went out with and no longer had at the end.
@@ -280,6 +284,25 @@ impl Battle {
         let home = carried.map(|(item, _)| item).chain(floor).chain(used);
 
         let mut report = GearReport::default();
+        if self.charter != 0 {
+            report.replacements = salvage
+                .used
+                .iter()
+                .filter(|&&kind| !Item::Belt(Pouch::First, kind).is_secret())
+                .count() as u32;
+            for (id, _) in lineup.seats() {
+                if let Some(u) = safe.get(&id).or_else(|| self.unit(id).filter(|_| held))
+                    && let Some(kit) = u.loadout()
+                {
+                    if u.regarded
+                        && let Some(person) = lineup.at(id)
+                    {
+                        report.regarded.push(person.id);
+                    }
+                    report.repairs += u32::from(kit.armour.points().saturating_sub(u.armour()));
+                }
+            }
+        }
         for item in home {
             *report.changes.entry(item).or_default() += 1;
         }

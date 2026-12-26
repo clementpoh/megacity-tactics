@@ -1,8 +1,10 @@
 # Research web
 
+**[Continuity Charter · Studies and workshop](continuity-charter.md#studies-and-workshop)** — The charter adds a parallel study list and a workshop queue alongside the original research screen.
+
 [Design guide](README.md) · [Case boards](#case-boards) · [Sharing a finding](#sharing-a-finding) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Sixteen projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [suppression therapy](#suppression-therapy), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
+**Playable today** · [Twenty-five HQ projects](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [suppression therapy](#suppression-therapy), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8), the [case boards](#case-boards) and [sharing a finding](#sharing-a-finding).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the revelation boards' place in the story.
 
@@ -100,7 +102,7 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 
 **What a check costs**
 
-- Staff check one link at a time. It takes one day and no funds.
+- By default staff check one link at a time. In a charter campaign independent links run together. Each takes one day and no funds.
 - A right link answers the question for good.
 - A false lead adds 1 lab exposure and 5 spread in the district the evidence came from. The evidence stays on file, and that pair cannot be checked again.
 
@@ -179,7 +181,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 27 are playable: U3, U8 and the twenty-five under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening) and [suppression therapy](#suppression-therapy) are available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. The ordinary campaign has 27 projects including U3, U8 and the twenty-five under [What you can research](#what-you-can-research). The [charter](continuity-charter.md#studies-and-workshop) adds the other 26 codes as trial orders. Several of their effects differ from the design tables below. The separate [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening) and [suppression therapy](#suppression-therapy) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |

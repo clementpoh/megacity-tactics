@@ -206,6 +206,14 @@ impl Attempt {
         {
             return Err(invalid("invalid recovery assignment"));
         }
+        // The charter is an opt-in order, not a version-wide change to existing missions.
+        if (self.layout.charter_rules_enabled() || city.campaign.signed())
+            && (version < CHARTER
+                || Layout::capture(plan.city_seed, &city.campaign.start_operation(plan))
+                    != self.layout)
+        {
+            return Err(invalid("campaign charter deployment changed"));
+        }
         let mut state = self.layout.start(plan);
         let fingerprint = match version {
             2 => sim::replay::legacy_state_hash,

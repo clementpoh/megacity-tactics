@@ -156,6 +156,11 @@ impl Unit {
             h.write_u64(self.worn as u64);
             h.write_u64(u64::from(self.armour));
         }
+        if self.charter_kit {
+            h.write_u64(0x43484152544552);
+            h.write_u64(u64::from(self.reserve_shots));
+            h.write_u64(u64::from(self.regarded));
+        }
         if let Some(shots) = self.charge {
             h.write_u64(CHARGE_TAG);
             h.write_u64(u64::from(shots));
@@ -407,6 +412,18 @@ impl Battle {
         self.encode_lasting(h);
         self.encode_drones(h);
         self.encode_ears(h);
+        if self.charter != 0 {
+            h.write_u64(0x564947494C);
+            h.write_u64(u64::from(self.charter));
+            if let Some(p) = self.trace_anchor {
+                h.write_u64(1);
+                h.write_u64(u64::from(p.x));
+                h.write_u64(u64::from(p.y));
+                h.write_u64(u64::from(p.z));
+            } else {
+                h.write_u64(0);
+            }
+        }
         self.encode_salvage(h);
     }
 }

@@ -83,6 +83,7 @@ See [the complete rules and worked examples](docs/decisions/0035-mission-consequ
 | --- | --- |
 | Click a building | Its dossier, owner, accessible areas and latest case |
 | **Dossier** or **I** | The selected district's incident file. The button also opens the directory in quiet districts. |
+| **Charter** | [Long campaign](docs/design/continuity-charter.md), including Operations, Careers, Studies, Workshop, Districts, Support, Cases and a pausable city clock. |
 | **M** | Correspondence from the latest campaign update. **Open file** follows a case to its property. |
 | **L** | Tour of the [nine faction headquarters](docs/design/factions.md#headquarters), including Skyward on the Rim and Caisson underground. **File** opens the property. |
 | **B** | Headquarters. Hire an agent for 40 funding or pay for one restoration at a time. Waiting or completing a mission advances construction. **Enter** opens the [room tour](docs/design/campaign.md#headquarters). Use **←** and **→** to browse and **Esc** to return to the ledger. |
@@ -594,4 +595,4 @@ the crack positions in `wear.rs`. Debris has no effect on movement or cover.
 
 ## Status
 
-Campaign prototype. The opening chapter leads into a campaign of daily cases, with six contracts, research, equipment, captives and headquarters restoration. It has no ending yet. The question is whether the political consequences of a mission stay fun from one mission to the next. See the [current milestone](AGENTS.md#current-milestone-campaign-prototype) for its scope and the [rules ledger](docs/design/implemented.md) for what is built.
+Campaign prototype. The opening chapter leads into a campaign of daily cases, with six contracts, research, equipment, captives and headquarters restoration. Open **Charter → Accept the charter** on the city map for the optional [long campaign and four endings](docs/design/continuity-charter.md). Signing is permanent for that save. The question is whether the political consequences of a mission stay fun from one mission to the next. See the [current milestone](AGENTS.md#current-milestone-campaign-prototype) for its scope and the [rules ledger](docs/design/implemented.md) for what is built.

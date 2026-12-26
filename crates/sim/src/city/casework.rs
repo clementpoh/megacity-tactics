@@ -17,7 +17,7 @@ pub(super) struct Casework {
     /// Records and accounts, oldest first, with the district each came from.
     found: Vec<(Clue, DistrictId)>,
     /// The link being tested, with the day the answer is due.
-    testing: Option<(Link, u64)>,
+    testing: Vec<(Link, u64)>,
     answered: BTreeMap<Thread, Clue>,
     false_leads: BTreeSet<Link>,
 }
@@ -83,8 +83,13 @@ impl Campaign {
 
     /// The link being tested, with the days left.
     pub fn link_test(&self) -> Option<(Link, u64)> {
-        let (link, ready) = self.casework.testing?;
-        Some((link, ready.saturating_sub(self.day())))
+        self.link_tests().next()
+    }
+    pub fn link_tests(&self) -> impl Iterator<Item = (Link, u64)> + '_ {
+        self.casework
+            .testing
+            .iter()
+            .map(|&(link, due)| (link, due.saturating_sub(self.day())))
     }
 
     pub fn is_false_lead(&self, link: Link) -> bool {
@@ -94,7 +99,9 @@ impl Campaign {
     /// Whether the evidence office can test `link` today.
     pub fn can_test(&self, link: Link) -> Result<(), CityError> {
         self.office_available()?;
-        if self.casework.testing.is_some() {
+        if self.link_tests().any(|(other, _)| {
+            !self.signed() || other.thread == link.thread || other.clue == link.clue
+        }) {
             return Err(CityError::EvidenceBusy);
         }
         let open = self.board().is_some_and(|b| {
@@ -111,13 +118,20 @@ impl Campaign {
     /// Have the evidence office find out whether `clue` answers `thread`.
     pub fn test_link(&mut self, link: Link) -> Result<(), CityError> {
         self.can_test(link)?;
-        self.casework.testing = Some((link, self.day().saturating_add(LINK_DAYS)));
+        self.casework
+            .testing
+            .push((link, self.day().saturating_add(LINK_DAYS)));
         Ok(())
     }
 
     pub(super) fn advance_casework(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
-        if let Some((link, _)) = self.casework.testing.take_if(|(_, ready)| day >= *ready) {
+        let due = self
+            .casework
+            .testing
+            .partition_point(|&(_, ready)| ready <= day);
+        let links: Vec<_> = self.casework.testing.drain(..due).collect();
+        for (link, _) in links {
             if link.clue.answers() == Some(link.thread) {
                 self.casework.answered.insert(link.thread, link.clue);
                 events.push(CityEvent::QuestionAnswered(link));
@@ -143,7 +157,7 @@ impl Campaign {
     }
 
     /// A question on `board` that nothing on file can answer yet.
-    fn loose_thread(&self, board: Board, pick: u64) -> Option<Thread> {
+    pub(super) fn loose_thread(&self, board: Board, pick: u64) -> Option<Thread> {
         let evidence = self.evidence();
         let loose: Vec<_> = board
             .threads()
@@ -180,7 +194,12 @@ impl Campaign {
         }
     }
 
-    fn file_clue(&mut self, clue: Clue, district: DistrictId, events: &mut Vec<CityEvent>) {
+    pub(super) fn file_clue(
+        &mut self,
+        clue: Clue,
+        district: DistrictId,
+        events: &mut Vec<CityEvent>,
+    ) {
         self.casework.found.push((clue, district));
         events.push(CityEvent::ClueFiled { clue, district });
     }

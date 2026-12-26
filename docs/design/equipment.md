@@ -1,5 +1,7 @@
 # Equipment
 
+**[Continuity Charter · Districts, gear and support](continuity-charter.md#districts-gear-and-support)** — See the charter rules for automatic refills, field bills, strength, captured patterns and resale.
+
 [Design guide](README.md) · [Current combat](tactical.md#ranged-combat) · [Loadout design](#in-the-fight) · [Candidate items](#prototype-set)
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
@@ -300,7 +302,7 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 - **Magazines can be picked up** from the dead like any item, if they fit a gun the unit carries.
 - Placeholder sizes: carbine 6 shots (3 turns of firing at 2 AP a shot), pistol 8, energy weapons 4 per cell.
 
-**Prototype: only the cell carbine counts its shots.** Every other gun never runs dry (ADR 0023). The cell is whole again for the next mission at no cost. Buying recharges from the Wellspring, reloading and spare magazines are not built.
+**Ordinary campaign.** Only the cell carbine counts shots. [Charter agents](continuity-charter.md#districts-gear-and-support) also count ordinary main and sidearm shots. The cell is whole again for the next mission at no cost. Buying recharges from the Wellspring, reloading and spare magazines are not built.
 
 **Picking things up**
 
@@ -318,7 +320,7 @@ Playable, except for the standing cost. See [What you can play](#what-you-can-pl
 
 **Recovery after the mission**
 
-Playable for the squad's own gear and what enemies carried. Not built: tags for how an item was obtained, factions finding what was left behind, and projects opened by a capture.
+Playable for the squad's own gear and what enemies carried. Charter recovery can open a manufacturing pattern and track an owner by equipment type. Individual provenance and subsequent discovery by factions remain proposals.
 
 - **If the agency holds the field** (the mission ends with no enemy left standing), everything dropped on the map comes home: enemy gear, the squad's dead soldiers' gear, and any evidence.
 - **If the squad withdraws,** only what squad units carry comes home. Gear left behind is lost, and a faction may find it (what it learns is for later).

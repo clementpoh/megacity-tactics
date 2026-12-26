@@ -14,6 +14,7 @@ New to the project? Start with the [one-page introduction](introduction.md), whi
 
 | Question | Start here | Related detail |
 | --- | --- | --- |
+| How can I play through to an ending? | [Continuity Charter](continuity-charter.md) | [Trial decisions](../decisions/0062-continuity-charter.md) |
 | What will a day cost? | [Campaign](campaign.md) | [Deferred city systems](city-proposals.md) |
 | How did the campaign perform in trials? | [The first fifteen days](playtests/first-act.md) · [Replacement squads](playtests/replacements.md) · [Senate votes](playtests/senate.md) · [Balance and methods](playtests/campaign-balance.md) | [Dated results](playtests/campaign-results.md) |
 | What ends a mission? | [Six contracts](tactical.md#section-objectives) | [Tactical rules](tactical.md) |

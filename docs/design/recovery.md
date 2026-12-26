@@ -1,5 +1,7 @@
 # Leaving people behind
 
+**[Continuity Charter · Careers and care](continuity-charter.md#careers-and-care)** — A patient left missing after a search can return hostile. A nonlethal recovery opens reclamation.
+
 [Design guide](README.md) · [Founders](opening-chapter.md#the-founding-squad) · [Current rescue rules](tactical.md#civilian-harm) · [Reclamation](#reclamation)
 
 **Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. In the [connected opening](opening-chapter.md#play-the-connected-campaign), the five missing workers stay on a separate enquiry outside the routine district rescue queue. [The Returnees](opening-chapter.md#the-returnees) introduces the first observation and optional baseline assessment. [The Early Ward](opening-chapter.md#the-early-ward) adds [diagnostic screening](research.md#diagnostic-screening) and [suppression therapy](research.md#suppression-therapy) for evacuated patients. Equipment custody, requests for help, squad screening and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
@@ -76,7 +78,7 @@ Allow medical observation, restricted headquarters work, investigation at the la
 
 A former colleague might appear at another search in an old Bureau coat. Recognition depends on who is present and what they remember. A former technician could operate a familiar lift. An orderly might try to take another missing person away. A survivor on the squad can try to reach them. Let the player pursue, let them go or recover them alive when possible.
 
-One of the workers missing since the first mission [returns changed](narrative/campaign-structure.md#the-changed-worker-and-the-finale) (the finale is not built). They keep their habits and never explain them. A rescued [inspector](opening-chapter.md#the-missing-inspector) can describe someone holding the door. A familiar gesture alone does not prove an active connection.
+One of the workers missing since the first mission [returns changed](narrative/campaign-structure.md#the-changed-worker-and-the-finale) (the charter includes the final sighting in the written report). They keep their habits and never explain them. A rescued [inspector](opening-chapter.md#the-missing-inspector) can describe someone holding the door. A familiar gesture alone does not prove an active connection.
 
 **Treatment and allegiance.** Agents who complete reclamation and rehabilitation can return to duty. Never apply a hidden refusal chance to a recovered agent. Whether the same treatment can restore the changed worker, and what they would remember, is open.
 

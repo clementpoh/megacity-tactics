@@ -593,6 +593,12 @@ impl TileGrid {
     }
 
     /// Damage one part, turning it to rubble if destroyed. Releases nothing.
+    /// Restore old breaches without billing their owner or releasing a utility twice.
+    pub(crate) fn old_breach(&mut self, p: GridPos) {
+        if self.fixture(p).is_none() && self.get(p).is_some_and(MapPart::blocks) {
+            self.damage_part(p, u16::MAX);
+        }
+    }
     fn damage_part(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
         let Some(i) = self.index(p) else {
             return DamageOutcome::NoPart;

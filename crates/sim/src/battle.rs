@@ -38,6 +38,7 @@ pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
 pub use chalk::{CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD};
 pub use drone::{DRONE_RANGE, FLY_AP};
 mod casualties;
+pub(crate) mod charter;
 #[cfg(test)]
 mod creature_tests;
 mod encoding;
@@ -440,6 +441,9 @@ pub struct Unit {
     drilled: bool,
     armour: u16,
     /// Shots left in a cell carbine, or `None` for a gun that never runs dry.
+    charter_kit: bool,
+    regarded: bool,
+    reserve_shots: u8,
     charge: Option<u8>,
     /// What is left on the belt.
     belt: [crate::equipment::Belt; 2],
@@ -493,6 +497,9 @@ impl Unit {
             worn: crate::equipment::Armour::None,
             drilled: false,
             armour: 0,
+            charter_kit: false,
+            regarded: false,
+            reserve_shots: 0,
             charge: None,
             belt: Default::default(),
             pack_uses: 0,
@@ -1051,6 +1058,8 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    pub(crate) charter: u16,
+    trace_anchor: Option<GridPos>,
     early_ward: Option<early_ward::Ward>,
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
@@ -1163,6 +1172,8 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            charter: 0,
+            trace_anchor: None,
             early_ward: None,
             shift: None,
             taps: None,
@@ -2047,6 +2058,20 @@ impl Battle {
                 let knelt = self.unit(unit).is_some_and(Unit::kneeling);
                 let from = self.unit(unit).map(Unit::pos);
                 self.move_unit(grid, unit, to, 0)?;
+                let to = if self.unit(unit).is_some_and(|u| u.side == Side::Squad)
+                    && let Some(exit) = self.folded_exit(grid, to)
+                {
+                    if grid.walk_door(exit) {
+                        grid.change_door(exit);
+                    }
+                    if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == unit) {
+                        u.pos = exit;
+                    }
+                    self.follow_passengers(unit, exit);
+                    exit
+                } else {
+                    to
+                };
                 if let Some(at) =
                     from.filter(|&p| grid.device(p) == Some(crate::grid::Device::Door))
                 {
@@ -2995,10 +3020,12 @@ impl Battle {
             }
             self.set_ap(id, ap);
         }
-        if weapon.shots().is_some()
-            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
-        {
-            u.charge = u.charge.map(|shots| shots.saturating_sub(1));
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            if mode == Some(ShotMode::Sidearm) && u.charter_kit {
+                u.reserve_shots = u.reserve_shots.saturating_sub(1);
+            } else if mode != Some(ShotMode::Sidearm) {
+                u.charge = u.charge.map(|shots| shots.saturating_sub(1));
+            }
         }
         face_target(&mut self.units, id, from, to);
         effects.acts.push(Act {
@@ -3239,6 +3266,7 @@ impl Battle {
                 let fresh = self.ap_of(id).begin_turn_for(self.endurance(id));
                 let ap = self.dazzled(id, fresh);
                 let ap = self.listen_in(grid, effects, id, ap);
+                let ap = self.service_kit(id, ap);
                 self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
@@ -3259,6 +3287,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.charter_round(grid);
         self.advance_shift(grid);
         self.advance_passage();
         let supported: Vec<_> = self
@@ -3284,6 +3313,9 @@ impl Battle {
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
+        if self.charter & charter::SUPPLIED != 0 {
+            self.crowd.cross_street(grid, &units, self.round_number);
+        }
         self.ward_procession(grid, &units);
         self.tram_departures();
         self.credit_evacuations(previous_exits);
@@ -3344,7 +3376,11 @@ impl Battle {
         self.round = Round::new(
             self.units
                 .iter()
-                .filter(|(u, _)| self.survivor().is_none() || u.id != withdrawal::SURVIVOR)
+                .filter(|(u, _)| {
+                    self.survivor().is_none()
+                        || u.id != withdrawal::SURVIVOR
+                        || u.side == Side::Enemy
+                })
                 .map(|(u, _)| Entry {
                     unit: u.id,
                     initiative: u.initiative,

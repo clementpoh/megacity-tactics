@@ -1,5 +1,7 @@
 # When they come to the office
 
+**[Continuity Charter · Districts, gear and support](continuity-charter.md#districts-gear-and-support)** — Support lets you rotate the defender pairs before a raid.
+
 The Bureau spends the campaign walking into other people's buildings. Once in a while somebody walks into yours, for something you chose to keep there. You know every room, because you paid for it.
 
 Raids happen in a campaign, and the fight is also playable on its own. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-raids-on-the-headquarters-built-partly-proposed) records which rules Clement chose and which are still proposals. Every number is a placeholder.
@@ -66,11 +68,11 @@ An earlier figure of 80 to 89% was measured against raiders who carried only one
 
 [Scripted campaigns](playtests/campaign-results.md#raids-on-the-office-on-2026-12-24) seldom hold a captive, so they say little about how often raids come or what they cost over a campaign.
 
-## Not built
+## Charter defence
 
-- **Its own kind.** A living horror in Containment does not bring others.
-- **Placing your people.** Agents start at fixed posts. You choose who defends, but not where.
-- **The wounded.** Recovering agents are out of the building and are not at risk.
+- **Specimen recovery.** After two days a held horror can draw Quiet Hours on Amarant business with two Windows. The usual warning and cooldown apply. The prisoner can be lost as in an ordinary raid.
+- **Posts.** Choose the floor of the first pair in Support before the alarm. The next pairs rotate through the other floors. The six individual posts remain fixed.
+- **Infirmary.** Up to six recovering field agents appear in the ward as civilians. Courses, isolation and reclamation are excluded. A new injury adds three days. Death is permanent. The list is fixed at deployment, before the defending squad can take casualties.
 
 ## Risks
 

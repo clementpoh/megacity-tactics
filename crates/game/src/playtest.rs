@@ -224,6 +224,10 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    #[serde(default)]
+    charter: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    breaches: Vec<(u16, u16, u8)>,
     /// The Morning Shift search closes the dead lift with solid shutters.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     lift_shutters: bool,
@@ -287,6 +291,9 @@ fn legacy_levels() -> u8 {
 }
 
 impl Layout {
+    pub(crate) fn charter_rules_enabled(&self) -> bool {
+        self.charter != 0
+    }
     pub(crate) fn legacy(&self) -> bool {
         self.version == 1
     }
@@ -321,6 +328,12 @@ impl Layout {
         }
     }
     fn apply_rules(&self, state: SimState) -> SimState {
+        let holes: Vec<_> = self
+            .breaches
+            .iter()
+            .map(|&(x, y, z)| sim::grid::GridPos { x, y, z })
+            .collect();
+        let state = state.with_charter(self.charter, &holes);
         let state = state
             .with_impact_rules(self.impact_rules())
             .with_amphibious_silt(self.amphibious_silt);
@@ -402,6 +415,12 @@ impl Layout {
             .map_or(ImpactRules::Current, |b| b.impact_rules());
         let search = start.battle().and_then(|b| b.objective().search());
         Self {
+            charter: start.charter_rules(),
+            breaches: if start.charter_rules() == 0 {
+                vec![]
+            } else {
+                start.breaches().iter().map(|p| (p.x, p.y, p.z)).collect()
+            },
             lift_shutters: search.is_some() && sim::orchard::shuttered(grid),
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,

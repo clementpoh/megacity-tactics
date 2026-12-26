@@ -1,5 +1,7 @@
 # Campaign structure
 
+**[Continuity Charter · From the first warning to the last report](../continuity-charter.md#from-the-first-warning-to-the-last-report)** — The calendar and endings have playable contract variants. The full scenes below remain design targets.
+
 [Design guide](../README.md) · [Story and endings](story.md) · [Story arc](#story-arc) · [The changed worker](#the-changed-worker-and-the-finale) · [Calendar anchors](#calendar-anchors) · [Fun to the end](#fun-to-the-end)
 
 **Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).
@@ -35,7 +37,7 @@ Start with [The Morning Shift](../opening-chapter.md). The founders search for f
 
 ## The changed worker and the finale
 
-**Agreed direction. The first two beats are playable and the finale is not built** ([ADR 0054](../../decisions/0054-changed-worker.md)). One of the workers missing since the first mission keeps turning up, changed. Each campaign casts Silva, Yip or Bell. They keep a few habits and never say what they want or why. The sleeper remains the threat behind the crisis. A campaign saved before 24 December 2026 keeps Tomas, a founder, in this role.
+**Agreed direction. The first two beats are playable. The charter includes the final beat in its report** ([ADR 0054](../../decisions/0054-changed-worker.md)). One of the workers missing since the first mission keeps turning up, changed. Each campaign casts Silva, Yip or Bell. They keep a few habits and never say what they want or why. The sleeper remains the threat behind the crisis. A campaign saved before 24 December 2026 keeps Tomas, a founder, in this role.
 
 **Beats**
 
