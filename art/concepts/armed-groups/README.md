@@ -15,7 +15,7 @@ The hats, colours, patches and order follow the prompt. Before modelling from it
 
 - The debt collector's account book hangs at the hip. Keep it at the back, where it shows from above.
 - The night guard's helmet has a brim. Keep the model's smooth, brimless one: a brim brings it closer to the Tallymen's bowler. The mercenary's crest should be low.
-- The prompt asks for mixed ages, builds and complexions, but the five look much alike. Vary them in the models.
+- The prompt asks for mixed ages, builds and complexions, but the five look much alike. In the game, masks hide the gunmen's faces, so only their height and breadth vary.
 
 ### Greyscale and overhead checks
 
@@ -25,7 +25,7 @@ Checked by eye on 2026-12-26, with the painting in grey and the models in grey f
 - The night guard and the debt collector were too close: both are dark from hat to shoes. The models now have a wider cream band on the bowler, larger silver shoulder caps and a wider helmet ridge. [Before and after](silhouettes-v1-local.jpg).
 - The Sumpers and the Ferrymen read clearly.
 
-The figures stood still in daylight on one map. Dim light is not checked.
+The figures stood still in daylight on one map. The same check in the lamp-lit [Caisson tunnels](tunnels-v1-local.jpg), with the wider band and larger silver in place, separates all five groups in grey.
 
 ## Evenhand branch v1
 
