@@ -98,6 +98,7 @@ impl Entry {
             let new = after.proficiency;
             for (symbol, from, to) in [
                 (Symbol::Aim, before.aim, after.aim),
+                (Symbol::Reflex, before.reflex, after.reflex),
                 (Symbol::Toughness, before.toughness, after.toughness),
             ] {
                 if to > from {

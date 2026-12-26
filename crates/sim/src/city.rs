@@ -1486,6 +1486,16 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Return the current mission to the fixed Reflex of journals through v70. Call it before
+    /// the mission starts.
+    pub fn recall_reflexes(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_reflexes().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
+
     pub fn recall_talents(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         if let Some(lineup) = plan.lineup {
