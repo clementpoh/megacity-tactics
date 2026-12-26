@@ -1,5 +1,5 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
-use crate::equipment::{Armour, Backpack, Belt, Item, MainWeapon, Pouch, Secondary};
+use crate::equipment::{Armour, Backpack, Belt, Helmet, Item, MainWeapon, Pouch, Secondary};
 use crate::grid::FactionId;
 use crate::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
 use crate::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
@@ -16,7 +16,7 @@ pub const RESTRICTED_PRICE: i32 = 50;
 pub const RESTRICTED_DAY: u64 = 15;
 /// What their one restricted item can be, a different one each week. Factions make all of
 /// these, and each keeps one of them for its friends (ADR 0058). Nothing the Bureau invents and nothing made from a creature belongs here.
-pub const RESTRICTED: [Item; 15] = [
+pub const RESTRICTED: [Item; 16] = [
     Item::Armour(Armour::SealedSuit),
     Item::Secondary(Secondary::RiotShield),
     Item::Belt(Pouch::First, Belt::WardingChalk),
@@ -32,7 +32,11 @@ pub const RESTRICTED: [Item; 15] = [
     Item::Belt(Pouch::First, Belt::FieldStim),
     Item::Belt(Pouch::First, Belt::ShapedCharge),
     Item::Backpack(Backpack::MedicalPack),
+    Item::Helmet(Helmet::ThermalVisor),
 ];
+/// How much of that list there was before helmets. Campaigns from then keep to it, so the item
+/// of each week stays what it was.
+pub(crate) const RESTRICTED_BEFORE_HELMETS: usize = 15;
 /// Funds for the better item that each faction keeps for its friends (ADR 0058).
 pub const FRIENDS_PRICE: i32 = 30;
 /// Funds for one more breaching charge, which comes back after use.

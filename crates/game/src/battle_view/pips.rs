@@ -135,6 +135,8 @@ enum Who {
     Pool(GridPos),
     /// An enemy out of sight, while a Window watches a Borrowed Eyes agent.
     Glimpse(GridPos),
+    /// Somebody that a listening headset heard, wherever they stand now.
+    Footstep(GridPos),
 }
 
 #[derive(Component)]
@@ -256,7 +258,9 @@ pub(super) fn show(
         let pools = pools.map(|p| (p, Who::Pool(p), Symbol::Silt));
         let glimpses = battle.borrowed_eyes(grid).into_iter();
         let glimpses = glimpses.map(|p| (p, Who::Glimpse(p), Symbol::Marked));
-        for (p, who, symbol) in pools.chain(glimpses) {
+        let steps = battle.footsteps().iter();
+        let steps = steps.map(|&p| (p, Who::Footstep(p), Symbol::Footsteps));
+        for (p, who, symbol) in pools.chain(glimpses).chain(steps) {
             let seen = units.iter().any(|(marker, .., visibility)| {
                 *visibility != Visibility::Hidden
                     && battle.unit(marker.0).is_some_and(|u| u.pos() == p)
