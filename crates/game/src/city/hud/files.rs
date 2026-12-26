@@ -12,6 +12,7 @@ mod laboratory;
 pub(in crate::city) mod lender;
 mod loadout;
 mod personnel;
+mod places;
 pub(in crate::city) mod raid;
 pub(in crate::city) mod research;
 mod returnees;
@@ -385,6 +386,9 @@ impl Layout {
         }
         let owner = site.owner(d.owner);
         let active = c.incident(d.id).filter(|a| a.location.building() == site);
+        if let Some(case) = active {
+            self.place(commands, site, case.location.area());
+        }
         let m = self.margin;
         let short = self.size.y < 620.;
         let w = (self.size.x * 0.34).clamp(282., 389.);

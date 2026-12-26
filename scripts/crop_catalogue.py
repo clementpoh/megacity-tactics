@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the Catalogue's pictures from the reviewed concept paintings (Pillow).
+"""Rebuild the Catalogue's and the case files' pictures from the reviewed concept paintings (Pillow).
 
 The VIGIL mark in art/catalogue comes from art/ui/crests.svg.
 """
@@ -74,6 +74,37 @@ CROPS = [
     ("reports", "concepts/daybook/hazards-v1-agy.jpg", 0.3550, 0.6883, 0.29),
 ]
 
+# Paintings of places for the case files, and how much of the width to trim as a paper border.
+PLACES_OUT = ROOT / "crates/game/assets/places"
+PLACES = [
+    ("banking", "reserve/banking-v1-agy.jpg", 0),
+    ("offices", "reserve/offices-v1-agy.jpg", 0),
+    ("vault", "reserve/vault-v1-agy.jpg", 0),
+    ("control", "wellspring/control-v1-agy.jpg", 0),
+    ("substation", "wellspring/substation-v1-agy.jpg", 0),
+    ("reservoir", "waterworks/reservoir-v1-agy.jpg", 0),
+    ("treatment", "waterworks/treatment-v1-agy.jpg", 0),
+    ("halls", "caisson-depths/halls-v1-agy.jpg", 0.03),
+    ("tunnels", "caisson/descent-v1-agy.jpg", 0),
+    ("factory", "factory/line-v1-agy.jpg", 0),
+    ("hospital", "east-ward/gallery-v1-agy.jpg", 0),
+    ("residence", "east-apartments/landing-v1-agy.jpg", 0),
+    ("market", "pump-street/morning-v1-agy.jpg", 0.04),
+]
+
+
+def place(name, source, trim):
+    with Image.open(ART / "concepts" / source) as image:
+        w, h = image.size
+        image = image.convert("RGB").crop(
+            tuple(round(v) for v in (w * trim, h * trim, w * (1 - trim), h * (1 - trim)))
+        )
+    image = image.resize((640, 360), Image.Resampling.LANCZOS)
+    image.quantize(256, method=Image.Quantize.MAXCOVERAGE).save(
+        PLACES_OUT / f"{name}.png", optimize=True
+    )
+
+
 def crop(name, source, left, top, side):
     with Image.open(ART / source) as image:
         image = image.convert("RGB")
@@ -94,3 +125,6 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for entry in CROPS:
         crop(*entry)
+    PLACES_OUT.mkdir(exist_ok=True)
+    for entry in PLACES:
+        place(*entry)
