@@ -706,7 +706,9 @@ impl Crowd {
 
     /// Put a civilian back on the map, keeping id order.
     pub(crate) fn return_civilian(&mut self, c: Civilian) {
-        self.injured_before_turning -= usize::from(c.is_hurt());
+        self.injured_before_turning = self
+            .injured_before_turning
+            .saturating_sub(usize::from(c.is_hurt()));
         self.present.push(c);
         self.present.sort_by_key(|c| c.id);
     }

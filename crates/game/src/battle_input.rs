@@ -31,6 +31,9 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     }
     // The caller can still request a walk to remembered terrain. A click
     // must never select a hidden occupant or operate an unseen fixture.
+    if !squad_sees(grid, battle, cell) {
+        return None;
+    }
     if let Some(patient) = battle
         .units()
         .find(|u| u.occupies(cell) && matches!(u.down(), Some(sim::soldiers::Down::Bleeding(_))))
@@ -39,9 +42,6 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
             unit: me.id(),
             target: patient.id(),
         });
-    }
-    if !squad_sees(grid, battle, cell) {
-        return None;
     }
     let occupant = battle.occupant(cell);
     if let Some(u) = occupant {

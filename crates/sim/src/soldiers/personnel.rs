@@ -400,13 +400,16 @@ pub(super) fn applicant(seed: u64, id: SoldierId, experienced: bool) -> Soldier 
     if experienced {
         // Each field career has its own employer in CAREERS. No extra draw.
         let knack = match employer {
-            Building::Caisson => Knack::Locksmith,
-            Building::Amarant => Knack::SecondPairOfHands,
-            Building::Pax => Knack::SteadyVoice,
-            Building::Panorama => Knack::Spotter,
-            Building::Palace => Knack::Plumber,
-            Building::Wellspring => Knack::LiveWire,
-            _ => unreachable!("field applicant outside CAREERS"),
+            Building::Caisson => Some(Knack::Locksmith),
+            Building::Amarant => Some(Knack::SecondPairOfHands),
+            Building::Pax => Some(Knack::SteadyVoice),
+            Building::Panorama => Some(Knack::Spotter),
+            Building::Palace => Some(Knack::Plumber),
+            Building::Wellspring => Some(Knack::LiveWire),
+            _ => None,
+        };
+        let Some(knack) = knack else {
+            return soldier;
         };
         for _ in 0..knack.threshold() {
             soldier.knacks.record(knack);

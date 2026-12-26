@@ -399,10 +399,9 @@ impl Input<'_, '_> {
                     let sites: Vec<_> = Building::all()
                         .filter(|b| b.district() == site.district())
                         .collect();
-                    let index = sites
-                        .iter()
-                        .position(|b| *b == site)
-                        .expect("registered building");
+                    let Some(index) = sites.iter().position(|b| *b == site) else {
+                        return;
+                    };
                     Screen::File(sites[step(index, sites.len(), next)])
                 }
                 Screen::Mail(i) => Screen::Mail(step(i, self.city.news.len(), next)),
