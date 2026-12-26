@@ -31,6 +31,25 @@ pub(super) fn drawer(item: Item) -> Drawer {
     }
 }
 
+/// The items with a painting. The rest show their picture from the equipment screen.
+pub(super) fn picture(item: Item) -> Option<&'static str> {
+    Some(match item {
+        Item::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
+        Item::Secondary(Secondary::Knife) => "knife",
+        Item::Secondary(Secondary::Baton) => "baton",
+        Item::Secondary(Secondary::Pistol) => "pistol",
+        Item::Secondary(Secondary::SuppressedPistol) => "suppressed-pistol",
+        Item::Armour(Armour::Vest) => "vest",
+        Item::Armour(Armour::Plate) => "plate",
+        Item::Armour(Armour::Composite) => "composite-vest",
+        Item::Armour(Armour::SealedSuit) => "sealed-suit",
+        Item::Armour(Armour::BulwarkPlate) => "bulwark-plate",
+        Item::Belt(_, Belt::SteamCanister) => "steam-canister",
+        Item::Belt(_, Belt::BreachingCharge) => "breaching-charge",
+        _ => return None,
+    })
+}
+
 /// No digits: every number comes from the rules.
 pub(super) fn description(item: Item) -> &'static str {
     match item {

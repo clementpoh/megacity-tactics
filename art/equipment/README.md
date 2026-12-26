@@ -25,7 +25,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 
 ## Daybook pages
 
-A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). The carbine's page uses its painting. The other items' pages show the picture from the equipment screen, because most items have no painting. To use one, add its square to `CROPS` in `scripts/crop_catalogue.py` and name it in `Topic::picture`.
+A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). Every square below is on its item's page, except the work shirt, which has no page. The other items' pages show the picture from the equipment screen, because they have no painting. To add one, put its square in `CROPS` in `scripts/crop_catalogue.py` and name it in `picture` in `crates/game/src/city/hud/files/catalogue/gear.rs`.
 
 | Painting | Top row | Bottom row |
 | --- | --- | --- |
