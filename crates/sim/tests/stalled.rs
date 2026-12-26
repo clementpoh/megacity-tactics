@@ -295,8 +295,8 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             .unwrap()
             .and_then(|(r, _)| r.outcome)
         };
-        // These routes were frozen against unarmed patrols.
-        let unarmed = run(plan.start().without_cover_seeking());
+        // These routes were frozen against unarmed patrols that came straight on.
+        let unarmed = run(plan.start().without_cover_seeking().without_lighter_blows());
         assert_eq!(unarmed, Some(Outcome::SquadWon), "{city_seed} {site}");
         // A gun can change who wins. It must not bring back the stall.
         assert!(run(plan.start()).is_some(), "{city_seed} {site}");

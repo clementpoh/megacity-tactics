@@ -4,13 +4,34 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-26** · [People who keep striking](#people-who-keep-striking) · [A Murmuration in one case out of four](#a-murmuration-in-one-case-out-of-four) · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-26** · [People who come from cover to cover](#people-who-come-from-cover-to-cover) · [People who keep striking](#people-who-keep-striking) · [A Murmuration in one case out of four](#a-murmuration-in-one-case-out-of-four) · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
 - **2026-12-25** · [Knack progression](knacks.md) · [A Husk in one case out of four](#a-husk-in-one-case-out-of-four) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## People who come from cover to cover
+
+**People without guns are harder to catch in the open, and the missions are no harder.** They used to walk straight at the nearest agent they saw. Both rules played seeds 1 to 32 for 25 days under the four active policies on `467acc40`. The scripted squad never uses Guard, so a second set makes it go on Guard near enemies in odd rounds.
+
+| | Campaigns | Won | Lost | Lost, of those finished | Agents killed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Straight approach | 128 | 2,865 | 263 | 8.4% | 229 |
+| Cover to cover (chosen) | 128 | 2,881 | 265 | 8.4% | 236 |
+| Straight approach, squad on Guard | 128 | 2,900 | 231 | 7.4% | 254 |
+| Cover to cover, squad on Guard | 128 | 2,886 | 240 | 7.7% | 277 |
+
+The next table counts turns that began with an agent in sight and nobody beside them, for people without a gun, a post or an errand.
+
+| | Straight approach | Cover to cover |
+| --- | ---: | ---: |
+| Ended in the open | 172 of 366 (47%) | 70 of 404 (17%) |
+| Ended in the open, squad on Guard | 150 of 372 (40%) | 68 of 373 (18%) |
+| Guard shots drawn from an agent they could see on Guard | 45 in 372 turns (12%) | 30 in 373 turns (8%) |
+
+The Guard counts are small. Most people without guns are guarding a post or running their gang's errand, and those have not changed.
 
 ## People who keep striking
 
