@@ -172,6 +172,7 @@ impl Unit {
                 UnitKind::Stoker(super::HeatOrgan::Disabled) => 5,
                 UnitKind::Bulwark => 6,
                 UnitKind::Vatborn => 7,
+                UnitKind::Borer => 8,
             });
         }
         if !legacy {

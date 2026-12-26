@@ -166,14 +166,22 @@ fn complete(r: Research) -> bool {
     matches!(r, Research::Complete(_))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Cases,
+    City,
+    LabFirst,
+}
+
 fn trial(
     seed: u64,
     days: u32,
     policy: Policy,
     custody: SpecimenChoice,
-    integrated: bool,
+    mode: Mode,
     mut emit: impl FnMut(String),
 ) -> Result<Campaign, String> {
+    let integrated = mode != Mode::Cases;
     let mut c = Campaign::opening(seed);
     let name = match policy {
         Policy::Fixed(r) => format!("{r:?}"),
@@ -183,7 +191,7 @@ fn trial(
         let mut activity = management::Day::default();
         if day > 0 {
             if integrated {
-                management::office(&mut c, &mut activity)?;
+                management::office(&mut c, &mut activity, mode)?;
             } else {
                 prepare(&mut c)?;
             }
@@ -350,7 +358,7 @@ fn trial(
         ];
         let values = metrics.map(|n| n.to_string()).join(",");
         let extra = if integrated {
-            format!(",{}", activity.columns(&c))
+            format!(",{}", activity.columns(&c, mode))
         } else {
             String::new()
         };
@@ -363,7 +371,7 @@ fn trial(
 
 fn header(integrated: bool) -> String {
     let extra = if integrated {
-        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened,ward,door,transferred,patients,stabilised"
+        ",boards,projects,staff,leases,trades,captures,questions,statements,issued,attacks,defences,yielded,evictions,upkeep,board_standing,screened,ward,door,transferred,patients,stabilised,lab_open,lab_price,lab_first,lab_budget"
     } else {
         ""
     };
@@ -374,7 +382,7 @@ fn header(integrated: bool) -> String {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "first_act [seed count] [days] [first seed] [--city]";
+    let usage = "first_act [seed count] [days] [first seed] [--city|--lab-first]";
     let count = args
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
@@ -387,11 +395,13 @@ fn main() -> Result<(), String> {
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
         .map_err(|_| usage)?;
-    let integrated = match args.next().as_deref() {
-        Some("--city") => true,
-        None => false,
+    let mode = match args.next().as_deref() {
+        Some("--city") => Mode::City,
+        Some("--lab-first") => Mode::LabFirst,
+        None => Mode::Cases,
         _ => return Err(usage.into()),
     };
+    let integrated = mode != Mode::Cases;
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
@@ -413,10 +423,8 @@ fn main() -> Result<(), String> {
             {
                 continue;
             }
-            trial(seed, days, policy, custody, integrated, |row| {
-                println!("{row}")
-            })
-            .map_err(|e| format!("seed {seed} {policy:?}: {e}"))?;
+            trial(seed, days, policy, custody, mode, |row| println!("{row}"))
+                .map_err(|e| format!("seed {seed} {policy:?}: {e}"))?;
         }
     }
     Ok(())
@@ -434,12 +442,19 @@ mod tests {
         let ward = column("ward").ok_or("missing ward column")?;
         let outcome = column("result").ok_or("missing result column")?;
         let mut result = None;
-        let c = trial(1, 20, Policy::Allies, SpecimenChoice::Retain, true, |row| {
-            let mut fields = row.split(',');
-            if result.is_none() && fields.clone().nth(ward) == Some("1") {
-                result = fields.nth(outcome).map(str::to_owned);
-            }
-        })?;
+        let c = trial(
+            1,
+            20,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::City,
+            |row| {
+                let mut fields = row.split(',');
+                if result.is_none() && fields.clone().nth(ward) == Some("1") {
+                    result = fields.nth(outcome).map(str::to_owned);
+                }
+            },
+        )?;
         let r = c
             .opening_file()
             .and_then(|f| f.ward)
@@ -458,7 +473,7 @@ mod tests {
             2,
             Policy::Fixed(Route::Pax),
             SpecimenChoice::Retain,
-            true,
+            Mode::City,
             |row| rows.push(row),
         )?;
         assert_eq!(c.day(), 3);
@@ -475,11 +490,48 @@ mod tests {
     }
 
     #[test]
+    fn lab_trial_reports_the_budget_before_construction_and_opening_afterwards()
+    -> Result<(), String> {
+        for mode in [Mode::City, Mode::LabFirst] {
+            let mut rows = Vec::new();
+            trial(
+                1,
+                3,
+                Policy::Fixed(Route::Pax),
+                SpecimenChoice::Retain,
+                mode,
+                |row| rows.push(row),
+            )?;
+            let header = header(true);
+            let field = |day: usize, key: &str| {
+                let index = header.split(',').position(|name| name == key)?;
+                rows.get(day)?.split(',').nth(index)
+            };
+            assert_eq!(field(1, "lab_budget"), Some(""));
+            assert_eq!(field(2, "lab_budget"), Some("82"));
+            assert_eq!(field(2, "lab_price"), Some("60"));
+            assert_eq!(
+                field(2, "lab_first"),
+                Some(if mode == Mode::LabFirst { "1" } else { "0" })
+            );
+            assert_eq!(field(2, "lab_open"), Some("0"));
+            assert_eq!(field(3, "lab_budget"), Some(""));
+            assert_eq!(field(3, "lab_open"), Some("1"));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn connected_opening_settles_before_the_first_city_day() -> Result<(), String> {
         let mut rows = Vec::new();
-        let city = trial(1, 1, Policy::Allies, SpecimenChoice::Retain, false, |row| {
-            rows.push(row)
-        })?;
+        let city = trial(
+            1,
+            1,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::Cases,
+            |row| rows.push(row),
+        )?;
         assert_eq!(city.day(), 2);
         assert!(city.opening_file().is_some());
         assert_eq!(rows.len(), 2);

@@ -190,6 +190,10 @@ pub fn prototype_districts() -> Vec<District> {
 }
 
 pub const BREACH_DAY: u64 = 10;
+/// The first day a Borer can turn up, and how many ordinary cases there are to each one that
+/// has it (ADR 0059).
+pub const BORER_DAY: u64 = 8;
+pub const BORER_ODDS: u64 = 4;
 
 /// The two Amarant incidents share a district and a single progression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,6 +284,9 @@ pub struct MissionPlan {
     /// Whether one of the Old Garrison has a breaching charge (ADR 0053). False for every
     /// other group, or a dispatch from before this rule.
     pub breach: bool,
+    /// Whether a Borer takes one of the patrol's places (ADR 0059). False for a scripted
+    /// case, or a dispatch from before this rule.
+    pub borer: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -726,6 +733,14 @@ impl MissionPlan {
         state.legacy_terrain();
         self.prepare(state)
     }
+    /// A case with its own cast.
+    fn is_scripted(self) -> bool {
+        self.graft.is_some()
+            || self.early_ward.is_some()
+            || self.third_shift.is_some()
+            || self.two_taps.is_some()
+    }
+
     // Install permanent pools and fixtures before district flooding adds spills.
     fn prepare(self, mut state: crate::replay::SimState) -> crate::replay::SimState {
         if let Some(lineup) = self.lineup {
@@ -737,6 +752,9 @@ impl MissionPlan {
         state.arrange(self.aid);
         if let Some(graft) = self.graft {
             state.field_graft(graft);
+        }
+        if self.borer {
+            state.field_borer();
         }
         state.prepare(
             self.conditions,
@@ -939,11 +957,25 @@ impl Campaign {
     /// Build a room in the first free bay of a dug level.
     pub fn build(&mut self, depth: u8, room: Room) -> Result<(), CityError> {
         self.crew_free()?;
+        self.commission_works(self.bay_order(depth, room)?)
+    }
+    fn bay_order(&self, depth: u8, room: Room) -> Result<Order, CityError> {
         let bay = self
             .headquarters
             .free_bay(depth)
             .ok_or(CityError::RoomUnavailable)?;
-        self.commission_works(Order::Build { depth, bay, room })
+        Ok(Order::Build { depth, bay, room })
+    }
+    /// Replay a laboratory paid for before the price fell. Only the house can need repair.
+    pub fn replay_legacy_lab(&mut self, depth: Option<u8>) -> Result<(), CityError> {
+        let room = Room::Laboratory;
+        let order = match depth {
+            Some(d) => self.bay_order(d, room)?,
+            None => Order::Restore(room),
+        };
+        let repair = depth.is_none() && self.headquarters.wrecked(room);
+        let price = if repair { 90 / 2 } else { 90 };
+        self.commission_at_price(order, price)
     }
     /// All ordinary HQ orders pause at the door. Dispatch and standing aside
     /// have their own checks so the player can always resolve the raid.
@@ -962,11 +994,13 @@ impl Campaign {
         Ok(())
     }
     fn commission_works(&mut self, order: Order) -> Result<(), CityError> {
+        self.commission_at_price(order, self.headquarters.price(order))
+    }
+    fn commission_at_price(&mut self, order: Order, price: i32) -> Result<(), CityError> {
         self.crew_free()?;
         if !self.headquarters.allows(order, self.day()) {
             return Err(CityError::RoomUnavailable);
         }
-        let price = self.headquarters.price(order);
         if self.funding < price {
             return Err(CityError::InsufficientFunds);
         }
@@ -1320,6 +1354,7 @@ impl Campaign {
                 ..Aid::default()
             },
             breach: false,
+            borer: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1353,17 +1388,25 @@ impl Campaign {
         plan.spread = plan.raid.is_none();
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
         plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
+        plan.borer = self.meets_borer(plan);
         self.mission = Some(plan);
         Ok(plan)
     }
 
+    /// An ordinary case, late enough, with no other creature in the patrol's place.
+    fn meets_borer(&self, plan: MissionPlan) -> bool {
+        !plan.is_scripted()
+            && plan.stoker.is_none()
+            && plan.raid.is_none()
+            && plan.context.stance.raid().is_none()
+            && plan.conditions.is_some()
+            && self.day() >= BORER_DAY
+            && (plan.seed >> 8).is_multiple_of(BORER_ODDS)
+    }
+
     /// Scripted cases and the earliest rules keep their own enemies.
     fn issue_for(&self, plan: MissionPlan) -> Option<Issue> {
-        let scripted = plan.graft.is_some()
-            || plan.early_ward.is_some()
-            || plan.third_shift.is_some()
-            || plan.two_taps.is_some();
-        if scripted
+        if plan.is_scripted()
             || plan.conditions.is_none()
             || !matches!(plan.response, ResponseRules::Teams { .. })
         {
@@ -1422,6 +1465,14 @@ impl Campaign {
     pub fn recall_breach(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.breach = false;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the patrols of journals through v67, which never met a
+    /// Borer. Call it before the mission starts.
+    pub fn recall_borer(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.borer = false;
         Ok(*plan)
     }
 
@@ -1567,6 +1618,9 @@ impl Campaign {
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.creatures.report(self.day(), &report.encounters);
+        if let Some(crew) = report.encounters.crew() {
+            self.mark(Milestone::Met(crew));
+        }
         self.mission = None;
         if let Some(defence) = plan.raid {
             // Nobody outside owns the office or files a report on it, so there is no fee,
@@ -2077,6 +2131,7 @@ impl crate::battle::trial::TrialKind {
             goods: false,
             aid: Aid::default(),
             breach: false,
+            borer: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

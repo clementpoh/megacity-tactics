@@ -1,6 +1,7 @@
 //! Civilians flee chaos toward map exits (ADR 0008, amended): who flees, where they
 //! go, what they avoid, and what they still see on the way.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{
@@ -11,10 +12,7 @@ use sim::grid::{
     TileGridBuilder,
 };
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::at;
 
 fn part(kind: PartKind, embedded: Option<EmbeddedSystem>) -> MapPart {
     MapPart {

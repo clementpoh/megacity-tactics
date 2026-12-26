@@ -1,23 +1,21 @@
 //! Results scenarios (AGENTS.md, "Current milestone", item 5): the per-faction
 //! collateral tally, witness counts and the one standing change.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, Command as BattleCommand, Outcome, Side, Unit};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
-use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{FactionId, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::replay::{Command, SimState, replay, state_hash};
 use sim::results::{
     DEFEAT_STANDING, MissionContext, REQUESTED_TOLERANCE, Stance, UNINVITED_TOLERANCE,
     VICTORY_STANDING, mission_report, standing_change,
 };
 use sim::turn::UnitId;
+use support::at;
 
 const DISTRICT: FactionId = FactionId(1);
 const WATER: FactionId = FactionId(2);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 fn part(kind: PartKind, owner: Option<FactionId>, value: u32) -> MapPart {
     MapPart {

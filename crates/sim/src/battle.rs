@@ -18,8 +18,10 @@ pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
 mod aid;
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
+mod borer;
 mod bulwark;
 mod vatborn;
+pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
@@ -135,13 +137,20 @@ pub enum UnitKind {
     Stoker(HeatOrgan),
     Bulwark,
     Vatborn,
+    /// Bites through walls and floors to reach the squad (ADR 0059).
+    Borer,
 }
 
 impl UnitKind {
     pub fn is_horror(self) -> bool {
         matches!(
             self,
-            Self::Silt | Self::Window | Self::Stoker(_) | Self::Bulwark | Self::Vatborn
+            Self::Silt
+                | Self::Window
+                | Self::Stoker(_)
+                | Self::Bulwark
+                | Self::Vatborn
+                | Self::Borer
         )
     }
 }
@@ -2029,11 +2038,12 @@ impl Battle {
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
+        let down = self.unit(id).is_some_and(|u| u.digs_down(grid, at));
         let from = self
             .unit(id)
-            .and_then(|u| u.cells().find(|&p| in_melee_reach(grid, p, at)))
+            .and_then(|u| u.cells().find(|&p| down || in_melee_reach(grid, p, at)))
             .ok_or(BattleError::OutOfRange)?;
-        if !grid.targetable(at) {
+        if !grid.targetable(at) && !down {
             return Err(BattleError::NotTargetable);
         }
         let ap = self
@@ -2042,6 +2052,10 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
+        if down {
+            // It lands on its back with nothing left to get up with.
+            self.set_ap(id, Ap::empty());
+        }
         let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::part_damage);
         Ok(grid.damage_chain(at, damage))
     }
@@ -2056,7 +2070,15 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
         let pipe = Self::worth_breaking(grid, at) && self.wrecking(id);
+        let digging = self.unit(id).is_some_and(|u| u.kind == UnitKind::Borer);
         let damage = self.attack_part(grid, id, at)?;
+        if digging {
+            let through = damage
+                .outcomes
+                .first()
+                .is_some_and(|(_, o)| matches!(o, DamageOutcome::Destroyed { .. }));
+            effects.events.push(Event::Dug { at, through });
+        }
         if pipe {
             effects.events.push(Event::Sabotage {
                 unit: id,
@@ -3048,6 +3070,9 @@ impl Battle {
             .find(|(u, _)| u.id == id)
             .map(|(u, _)| u)
             .ok_or(BattleError::UnknownUnit)?;
+        if status == Status::Burning && unit.kind == UnitKind::Borer {
+            return Ok(());
+        }
         match unit.conditions.iter_mut().find(|c| c.status == status) {
             Some(existing) => existing.turns = turns,
             None => unit.conditions.push(Condition { status, turns }),

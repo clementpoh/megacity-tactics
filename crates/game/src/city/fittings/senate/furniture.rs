@@ -323,6 +323,7 @@ fn ballot() -> Mesh {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::measure::check;
     use super::*;
 
     #[test]
@@ -335,17 +336,9 @@ mod tests {
             ledger(false),
             ballot(),
         ] {
-            for &[x, y, z] in mesh
-                .attribute(Mesh::ATTRIBUTE_POSITION)
-                .unwrap()
-                .as_float3()
-                .unwrap()
-            {
-                assert!(
-                    x.abs() <= 0.5 && z.abs() <= 0.5 && (0.0..1.4).contains(&y),
-                    "{x}, {y}, {z}"
-                );
-            }
+            check(&mesh, |p| {
+                p.x.abs() <= 0.5 && p.z.abs() <= 0.5 && (0.0..1.4).contains(&p.y)
+            });
         }
     }
 }

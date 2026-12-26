@@ -1,16 +1,14 @@
 //! The event list (ADR 0006, amended 2026-12-15): a command reports what it caused, as a value.
 //! Events are not state: they are not stored on SimState and not in the state hash.
 
+mod support;
 use sim::battle::{Battle, Command as BattleCommand, Side, Unit};
 use sim::events::{Event, apply_with_events, apply_with_events_decided};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
+use sim::grid::{MapPart, Material, PartKind, TileGridBuilder};
 use sim::replay::Command;
 use sim::replay::SimState;
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::at;
 
 fn state(hp: u16) -> SimState {
     let mut b = TileGridBuilder::new(9, 9, 1);

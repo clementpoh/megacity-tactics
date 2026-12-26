@@ -106,15 +106,21 @@ impl Round {
         Some(self.queue.remove(0).unit)
     }
 
-    /// Move `unit` to the end of the queue. Only the unit whose turn it is may delay, and
-    /// only once per round, and only when another unit is still to act after it.
-    pub fn delay(&mut self, unit: UnitId) -> Result<(), DelayError> {
+    /// Only the unit whose turn it is may delay, and only once per round.
+    fn check_delay(&self, unit: UnitId) -> Result<(), DelayError> {
         if self.delayed.contains(&unit) {
             return Err(DelayError::AlreadyDelayed);
         }
         if self.next_actor() != Some(unit) {
             return Err(DelayError::NotWaiting);
         }
+        Ok(())
+    }
+
+    /// Move `unit` to the end of the queue. Only the unit whose turn it is may delay, and
+    /// only once per round, and only when another unit is still to act after it.
+    pub fn delay(&mut self, unit: UnitId) -> Result<(), DelayError> {
+        self.check_delay(unit)?;
         if self.queue.len() < 2 {
             return Err(DelayError::NothingToWaitFor);
         }
@@ -126,12 +132,7 @@ impl Round {
 
     /// `delay`, but `unit` acts straight after `after`, who must still be waiting.
     pub fn delay_after(&mut self, unit: UnitId, after: UnitId) -> Result<(), DelayError> {
-        if self.delayed.contains(&unit) {
-            return Err(DelayError::AlreadyDelayed);
-        }
-        if self.next_actor() != Some(unit) {
-            return Err(DelayError::NotWaiting);
-        }
+        self.check_delay(unit)?;
         let place = self
             .queue
             .iter()

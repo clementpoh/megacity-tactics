@@ -2,20 +2,17 @@
 //! they move: it never makes a witness. An unturned Window ignores it, and the press never
 //! flee. Each test hides the enemy from every civilian, so no one flees a horror instead.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{
-    Affiliation, Awareness, CRASH_RADIUS, Civilian, CivilianId, LEVEL_NOISE, Movement, Nature,
-    PANIC_RADIUS,
+    Awareness, CRASH_RADIUS, Civilian, CivilianId, LEVEL_NOISE, Movement, Nature, PANIC_RADIUS,
 };
 use sim::grid::{
     Embedded, EmbeddedSystem, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder,
 };
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::{at, citizen};
 
 fn part(kind: PartKind, hp: u16, embedded: Option<EmbeddedSystem>) -> MapPart {
     MapPart {
@@ -65,10 +62,6 @@ fn map(
         b.exit(*p);
     }
     b.build()
-}
-
-fn citizen(id: u16, pos: GridPos) -> Civilian {
-    Civilian::new(CivilianId(id), pos, Affiliation::Public)
 }
 
 /// A squad unit at `squad` that acts first, an enemy at `enemy`, and `civilians`.

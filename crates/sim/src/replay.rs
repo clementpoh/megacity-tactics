@@ -419,6 +419,12 @@ impl SimState {
         }
     }
 
+    pub(crate) fn field_borer(&mut self) {
+        if let Some(battle) = &mut self.battle {
+            battle.field_borer();
+        }
+    }
+
     pub(crate) fn prepare(
         &mut self,
         conditions: Option<crate::pressure::Conditions>,

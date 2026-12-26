@@ -86,6 +86,7 @@ python3 scripts/test_summarize_campaign.py
 | `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. Compare each with `ordinary`. |
 | `ordinary` | Every patrol that belongs to a group comes from the Old Garrison without its charge, which fights like anyone did before the groups. Until 2026-12-25 `old-garrison` meant this. |
 | `pre-breach` | As `team`, with no charge for the Old Garrison. |
+| `pre-borer` | As `team`, with no [Borers](../../decisions/0059-borer.md). |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |
 | `pre-guns` | Also keep the unarmed patrols and civilians who never hide. The other `pre-` variants below do the same, and so does `pre-escape`. |

@@ -4,7 +4,13 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-No screenshot stand-ins remain. If a new page needs one, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
+`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
+
+The five hired groups use stills of their game models until the [line-up](../concepts/armed-groups/README.md) is painted: `tallymen.jpg`, `sumpers.jpg`, `ferrymen.jpg`, `quiet-hours.jpg` and `old-garrison.jpg`. They come from `crew_scene` at 3840 by 2160, the near view.
+
+If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
+
+Evenhand's page shows its counter flyer, which is drawn in `evenhand.svg` and rendered to `evenhand.png`. The [painted branch](../concepts/armed-groups/README.md) can replace it.
 
 The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 
@@ -26,5 +32,5 @@ See the [enemy roster](../../docs/design/enemies.md#shape-of-the-roster) for spo
 | Act | Creatures without a picked painting |
 | --- | --- |
 | 1 | Afterimages, Murmurations |
-| 2 | Seep, Borers, Keelworm |
+| 2 | Seep, Keelworm |
 | 3 | Folds, the Regard, Husks, Shepherd |

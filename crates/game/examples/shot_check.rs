@@ -1,10 +1,11 @@
 //! Renders the prototype battle after the squad's second unit fires at the enemy it can see
 //! from the start, so the frame shows the shot and the log shows its line.
-//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn|office]
+//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn|borer|office]
 //! Append `walk` after bulwark or stoker-large to capture a moving creature,
 //! one frame per file. Disable the Stoker organ first so steam cannot hide it.
 //! Append `actions` to capture plate deflection and collapse, or a live breach and vent.
 //! Use `vatborn dodge` to evade the swing, or `vatborn haymaker` to step back a tile and wait for a charged strike.
+//! `borer` captures every fourth frame as the creature digs through a wall and comes at the squad.
 //! Use `stoker-large defeat` for the disabled Stoker’s final collapse.
 //! The optional Pump Street duel covers a blocked shot, stray risks and a direct map shot.
 
@@ -31,6 +32,7 @@ enum CreatureCapture {
     Defeat,
     Vatborn,
     Haymaker { dodge: bool },
+    Borer,
 }
 
 impl CreatureCapture {
@@ -43,6 +45,9 @@ impl CreatureCapture {
             (Self::Vatborn | Self::Haymaker { .. }, 1) => {
                 sim.launch_study(megacity_tactics::playtest::Study::Vatborn)
             }
+            (Self::Borer, 1) => sim.launch_study(megacity_tactics::playtest::Study::Borer),
+            (Self::Borer, 24 | 30 | 100 | 106 | 176 | 182) => keys.press(KeyCode::Space),
+            (Self::Borer, _) => {}
             (Self::Haymaker { .. }, 14) => sim.send(Command::Move {
                 unit: UnitId(1),
                 to: sim::grid::GridPos { x: 3, y: 5, z: 0 },
@@ -108,6 +113,8 @@ fn main() {
         sim::office::mission(sim::office::SEED)
     } else if std::env::args().nth(2).as_deref() == Some("vatborn") {
         sim::battle::vatborn_study()
+    } else if std::env::args().nth(2).as_deref() == Some("borer") {
+        sim::battle::borer_study()
     } else if cover {
         use sim::battle::{Battle, Side, Unit};
         use sim::ranged::CARBINE;
@@ -146,6 +153,8 @@ fn main() {
             Some("haymaker") => CreatureCapture::Haymaker { dodge: false },
             _ => CreatureCapture::Vatborn,
         });
+    } else if std::env::args().nth(2).as_deref() == Some("borer") {
+        app.insert_resource(CreatureCapture::Borer);
     } else if let Some(mode) = std::env::args().nth(3) {
         app.insert_resource(match (std::env::args().nth(2).as_deref(), mode.as_str()) {
             (Some("bulwark"), "walk") => CreatureCapture::Bulwark,
@@ -238,11 +247,14 @@ fn drive(
             CreatureCapture::Haymaker { dodge } => {
                 (if dodge { "dodge" } else { "haymaker" }, 12..=188)
             }
+            CreatureCapture::Borer => ("borer", 12..=252),
             CreatureCapture::Defeat => ("defeat", 179..=220),
             CreatureCapture::Deflect | CreatureCapture::Vent => ("actions", 12..=124),
             _ => ("walk", 12..=124),
         };
+        let every = if name == "borer" { 4 } else { 1 };
         if frames.contains(&*frame)
+            && *frame % every == 0
             && let RenderTarget::Image(image) = camera.2
         {
             commands

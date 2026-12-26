@@ -1,25 +1,29 @@
 //! The Bureau's card catalogue (ADR 0050), which the player knows as the Daybook. The simulation decides which cards and lines
 //! are earned. This file only words them: a card says how to deal with a thing, never
 //! what it is. `articles` holds the pages about the city and the Bureau's work.
+use super::loadout::branded;
 use super::*;
 use sim::{
     ap::UNITS_PER_AP,
     catalogue::{Card, Entry, Fact, Learned, Line, Subject},
     city::Milestone,
+    crews::Crew,
     equipment::{Item, MainWeapon},
     ranged::ShotMode,
 };
 
 mod articles;
 mod gear;
+mod hired;
 use articles::Article;
 
-/// A page of the catalogue. Creature cards are earned, and a few articles wait for the
-/// event they describe. The rest are there from the first day.
+/// A page of the catalogue. Creature cards are earned, a hired group's page waits until
+/// the Bureau meets it, and a few articles wait for the event they describe. The rest are there from the first day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::city) enum Topic {
     Card(Card),
     Article(Article),
+    Crew(Crew),
     /// An item, from the first pouch if it goes on the belt.
     Item(Item),
 }
@@ -33,11 +37,12 @@ enum Drawer {
     Belt,
     Bureau,
     Factions,
+    Hired,
     City,
 }
 
 impl Drawer {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Creatures,
         Self::Field,
         Self::Weapons,
@@ -45,6 +50,7 @@ impl Drawer {
         Self::Belt,
         Self::Bureau,
         Self::Factions,
+        Self::Hired,
         Self::City,
     ];
 
@@ -57,6 +63,7 @@ impl Drawer {
             Self::Belt => "Belt",
             Self::Bureau => "The Bureau",
             Self::Factions => "Factions",
+            Self::Hired => "Hired hands",
             Self::City => "The city",
         }
     }
@@ -78,13 +85,12 @@ struct Page {
 
 /// The pages the campaign has, in drawer order.
 fn pages(c: &Campaign) -> Vec<Page> {
-    let articles = Article::ALL.iter().filter_map(|&article| {
-        let waits = article.waits_for();
-        waits.is_none_or(|m| c.reached(m).is_some()).then_some((
-            Topic::Article(article),
-            1,
-            waits.is_none(),
-        ))
+    let articles = Article::ALL.iter().map(|&a| Topic::Article(a));
+    let crews = Crew::ALL.into_iter().map(Topic::Crew);
+    let articles = articles.chain(crews).filter_map(|topic| {
+        let waits = topic.waits_for();
+        let open = waits.is_none_or(|m| c.reached(m).is_some());
+        open.then_some((topic, 1, waits.is_none()))
     });
     let cards = c.catalogue().into_iter().map(|entry| {
         let text = 1 + entry.lines.len();
@@ -167,6 +173,7 @@ impl Topic {
     fn drawer(self) -> Drawer {
         match self {
             Self::Article(article) => article.drawer(),
+            Self::Crew(_) => Drawer::Hired,
             Self::Card(card) => match card.subject() {
                 Subject::Creature => Drawer::Creatures,
                 Subject::Weapon => Drawer::Weapons,
@@ -179,6 +186,7 @@ impl Topic {
     fn name(self) -> &'static str {
         match self {
             Self::Article(article) => article.name(),
+            Self::Crew(crew) => hired::name(crew),
             Self::Card(card) => name(card),
             Self::Item(item) => super::loadout::name(item),
         }
@@ -190,7 +198,7 @@ impl Topic {
         match self {
             Self::Card(Card::Carbine) => Some(Item::Main(MainWeapon::Carbine)),
             Self::Item(item) => Some(item),
-            Self::Card(_) | Self::Article(_) => None,
+            Self::Card(_) | Self::Article(_) | Self::Crew(_) => None,
         }
     }
 
@@ -198,6 +206,7 @@ impl Topic {
     fn picture(self) -> Option<&'static str> {
         match self {
             Self::Article(article) => Some(article.picture()),
+            Self::Crew(crew) => Some(crew.key()),
             Self::Card(card) => Some(picture(card)),
             Self::Item(item) => gear::picture(item),
         }
@@ -208,6 +217,7 @@ impl Topic {
     fn key(self) -> String {
         match self {
             Self::Article(article) => article.picture().into(),
+            Self::Crew(crew) => crew.key().into(),
             Self::Card(card) => picture(card).into(),
             Self::Item(item) => gear_page(item),
         }
@@ -216,6 +226,7 @@ impl Topic {
     fn accounts(self) -> Option<[Account; 2]> {
         match self {
             Self::Article(article) => article.accounts(),
+            Self::Crew(crew) => Some(hired::accounts(crew)),
             Self::Card(card) => accounts(card),
             Self::Item(_) => None,
         }
@@ -224,8 +235,37 @@ impl Topic {
     fn later(self) -> Option<(Milestone, Account)> {
         match self {
             Self::Article(article) => article.later(),
+            Self::Crew(crew) => Some((Milestone::Talked(crew), hired::noticed(crew))),
             Self::Card(card) => later(card),
             Self::Item(_) => None,
+        }
+    }
+
+    /// What has to happen before the page exists. A card is earned by its own rules.
+    fn waits_for(self) -> Option<Milestone> {
+        match self {
+            Self::Article(article) => article.waits_for(),
+            Self::Crew(crew) => Some(Milestone::Met(crew)),
+            Self::Card(_) | Self::Item(_) => None,
+        }
+    }
+
+    /// The words of a page that is not a card.
+    fn text(self) -> Option<&'static str> {
+        match self {
+            Self::Article(article) => Some(article.text()),
+            Self::Crew(crew) => Some(hired::text(crew)),
+            Self::Item(item) => Some(gear::description(item)),
+            Self::Card(_) => None,
+        }
+    }
+
+    fn facts(self, c: &Campaign) -> Vec<(&'static str, String)> {
+        match self {
+            Self::Article(article) => article.facts(c),
+            Self::Crew(crew) => hired::facts(crew, c),
+            Self::Card(_) => self.item().map(|i| gear::stock(c, i)).unwrap_or_default(),
+            Self::Item(item) => gear::lines(c, item),
         }
     }
 
@@ -267,6 +307,7 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
             ),
         )),
         Card::Bulwark
+        | Card::Borer
         | Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -286,6 +327,7 @@ fn picture(card: Card) -> &'static str {
         Card::Stoker => "stoker",
         Card::Bulwark => "bulwark",
         Card::Vatborn => "vatborn",
+        Card::Borer => "borer",
         Card::Water => "water",
         Card::LiveWater => "live-water",
         Card::Fire => "fire",
@@ -339,6 +381,16 @@ fn accounts(card: Card) -> Option<[Account; 2]> {
                 "Nobody was supervising it when it took the lift.",
             ),
         ]),
+        Card::Borer => Some([
+            said(
+                "Caisson Syndicate",
+                "Subsidence. The ground settles, and so will the claim.",
+            ),
+            said(
+                "Tunnel foreman, Caisson works",
+                "Subsidence goes down. This came sideways, and it stopped when we did.",
+            ),
+        ]),
         Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -358,6 +410,7 @@ fn name(card: Card) -> &'static str {
         Card::Stoker => "Stoker",
         Card::Bulwark => "Bulwark",
         Card::Vatborn => "Vatborn",
+        Card::Borer => "Borer",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -389,6 +442,9 @@ fn description(card: Card) -> &'static str {
         }
         Card::Vatborn => {
             "Broad shoulders and heavier arms. It came straight for us and did not hesitate."
+        }
+        Card::Borer => {
+            "We heard it before we saw it, grinding behind the plaster. Then there was a hole where the wall had been."
         }
         Card::Water => "Burst mains and flooded floors. Keep it away from cut cables.",
         Card::LiveWater => "Water with a live cable in it. Do not send anyone in to check.",
@@ -464,6 +520,19 @@ fn words(fact: Fact) -> (&'static str, String) {
             "What it sees",
             "Every enemy knows at once. Break its line of sight".into(),
         ),
+        Fact::Digs { ap_units, damage } => (
+            "Digging",
+            format!(
+                "{damage} damage a bite to a wall or the floor under it, for {}. You can hear it",
+                ap(ap_units)
+            ),
+        ),
+        Fact::HideStops(n) => ("Hide", format!("Takes {n} off each hit")),
+        Fact::HideFailsOffItsFeet => (
+            "Off its feet",
+            "Every hit lands in full. Live water or a fall puts it down".into(),
+        ),
+        Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::BreaksWalls => (
             "Walls",
             "Breaks through when there is no clear way round".into(),
@@ -579,7 +648,7 @@ impl Layout {
             row_gap: px(if self.small { 2. } else { 5. }),
             ..row(6.)
         };
-        self.wide_sheet(commands, 900., |p| {
+        self.wide_sheet(commands, 1040., |p| {
             p.spawn(Node {
                 justify_content: JustifyContent::SpaceBetween,
                 ..row(6.)
@@ -633,35 +702,25 @@ impl Layout {
                             let size = if self.small { 28. } else { 40. };
                             p.spawn(self.symbols.crest(crest, size));
                         }
+                        if let Topic::Crew(crew) = topic {
+                            let size = if self.small { 28. } else { 40. };
+                            self.mark(p, Mark::Patch(crew), size, WHITE);
+                        }
                         p.spawn(self.label(topic.name(), 22., INK, true));
                     });
-                    match topic {
-                        Topic::Article(article) => {
-                            if let Some(day) = article.waits_for().and_then(|m| c.reached(m)) {
-                                let added = format!("Added day {day}");
-                                p.spawn(self.label(added, 15., GREEN, true));
-                            }
-                            p.spawn(self.label(article.text(), 17., INK, false));
-                            for (label, value) in article.facts(c) {
-                                self.fact(p, label, value);
-                            }
-                        }
-                        Topic::Card(card) => {
-                            if let Some(entry) = c.catalogue().iter().find(|e| e.card == card) {
-                                self.card(p, entry);
-                            }
-                            for (label, value) in
-                                topic.item().map(|i| gear::stock(c, i)).unwrap_or_default()
-                            {
-                                self.fact(p, label, value);
-                            }
-                        }
-                        Topic::Item(item) => {
-                            p.spawn(self.label(gear::description(item), 17., INK, false));
-                            for (label, value) in gear::lines(c, item) {
-                                self.fact(p, label, value);
-                            }
-                        }
+                    if let Some(day) = topic.waits_for().and_then(|m| c.reached(m)) {
+                        p.spawn(self.label(format!("Added day {day}"), 15., GREEN, true));
+                    }
+                    if let Some(text) = topic.text() {
+                        p.spawn(self.label(text, 17., INK, false));
+                    }
+                    if let Topic::Card(card) = topic
+                        && let Some(entry) = c.catalogue().iter().find(|e| e.card == card)
+                    {
+                        self.card(p, entry);
+                    }
+                    for (label, value) in topic.facts(c) {
+                        self.fact(p, label, value);
                     }
                     self.accounts(p, topic, c);
                 });
@@ -836,6 +895,7 @@ mod tests {
         let cards = Card::ALL.iter().map(|&c| Topic::Card(c));
         cards
             .chain(Article::ALL.iter().map(|&a| Topic::Article(a)))
+            .chain(Crew::ALL.into_iter().map(Topic::Crew))
             .chain(gear::all().map(Topic::Item))
     }
 
@@ -902,22 +962,12 @@ mod tests {
             for account in topic.accounts().into_iter().flatten().chain(later) {
                 texts.extend([account.words.into(), account.speaker.into()]);
             }
-            match topic {
-                Topic::Article(article) => texts.push(article.text().into()),
-                Topic::Item(item) => texts.push(gear::description(item).into()),
-                Topic::Card(_) => {}
-            }
+            texts.extend(topic.text().map(String::from));
             for text in &texts {
                 assert!(!text.contains(|c: char| c.is_ascii_digit()), "{text}");
             }
-            if let Topic::Article(article) = topic {
-                texts.extend(
-                    article
-                        .facts(&c)
-                        .into_iter()
-                        .map(|(l, v)| format!("{l} {v}")),
-                );
-            }
+            let facts = topic.facts(&c).into_iter();
+            texts.extend(facts.map(|(l, v)| format!("{l} {v}")));
             for text in texts {
                 let lower = text.to_lowercase();
                 for secret in SECRET {
@@ -969,6 +1019,73 @@ mod tests {
             c.catalogue().len() + issued + gear::listed(&c).count()
         );
         assert!(seen.iter().all(|t| t.drawer() != Drawer::Creatures));
+    }
+
+    /// A win whose team saw `crew`, in whichever case is open.
+    fn meet(c: &mut Campaign, crew: Crew) {
+        use sim::{
+            battle::{Battle, Outcome, Side, Unit},
+            grid::GridPos,
+            replay::SimState,
+            results::mission_report,
+            turn::UnitId,
+        };
+        let at = |x| GridPos { x, y: 13, z: 0 };
+        let units = vec![
+            Unit::new(UnitId(1), Side::Squad, at(9), 8, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(11), 8, 1),
+        ];
+        let map = sim::prototype_map::prototype_map();
+        let state = SimState::mission(map, 1, Battle::new(units).with_crew(crew), 0);
+        let mut wards = c.districts().iter();
+        let open = wards.find(|d| c.incident(d.id).is_some()).unwrap().id;
+        let plan = c.launch(open).unwrap();
+        let mut report = mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(Outcome::SquadWon);
+        report.field = None;
+        report.encounters = mission_report(&state, plan.context).encounters;
+        let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+        report.soldiers = squad
+            .map(|s| sim::soldiers::Service::returned(s, 0, false))
+            .collect();
+        c.debrief(&report).unwrap();
+    }
+
+    #[test]
+    fn a_hired_group_has_a_page_once_a_team_has_met_it() {
+        let (mut c, _) = Campaign::prototype();
+        let hired = |c: &Campaign| Drawer::Hired.topics(&pages(c)).collect::<Vec<_>>();
+        assert!(hired(&c).is_empty(), "nothing hints that they exist");
+        meet(&mut c, Crew::Sumpers);
+        assert_eq!(hired(&c), [Topic::Crew(Crew::Sumpers)]);
+        let news = Bookmarks::default().news(&c);
+        assert!(news.contains(&Topic::Crew(Crew::Sumpers)));
+        assert!(Topic::Crew(Crew::Sumpers).heard(&c).is_none(), "not yet");
+    }
+
+    #[test]
+    fn a_hired_groups_page_never_says_who_pays_and_evenhands_keeps_its_secret() {
+        let (c, _) = Campaign::prototype();
+        let words = |topic: Topic| {
+            let mut all: Vec<String> = topic.text().map(String::from).into_iter().collect();
+            all.extend(topic.facts(&c).into_iter().map(|(_, value)| value));
+            for a in topic.accounts().into_iter().flatten() {
+                all.push(a.words.into());
+            }
+            all.join(" ").to_lowercase()
+        };
+        let clients = ["reserve", "wellspring", "skyward", "amarant"];
+        for crew in Crew::ALL {
+            let page = words(Topic::Crew(crew));
+            for client in clients.into_iter().chain(["evenhand"]) {
+                assert!(!page.contains(client), "{client} on {crew:?}");
+            }
+        }
+        let lender = Topic::Article(Article::Evenhand);
+        assert!(!words(lender).contains("tally"));
+        assert_ne!(lender.drawer(), Drawer::Hired);
+        let (needs, _) = lender.later().unwrap();
+        assert_eq!(needs, Milestone::LenderProven);
     }
 
     #[test]

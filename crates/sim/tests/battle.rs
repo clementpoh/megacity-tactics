@@ -1,20 +1,11 @@
 //! Battle scenarios (AGENTS.md, "Testing": scenario tests over unit tests). Each test
 //! sets up a small map and units, runs commands, and asserts the outcome.
 
+mod support;
 use sim::battle::{Battle, BattleError, Command, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, MapPart, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
+use support::{at, floor, unit};
 
 /// A 5 x 5 single-level arena with floor everywhere.
 fn arena() -> TileGrid {
@@ -25,14 +16,6 @@ fn arena() -> TileGrid {
         }
     }
     g.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
-    Unit::new(UnitId(id), side, pos, 10, initiative)
 }
 
 /// A unit one hit from death, built that way rather than by editing hp after the fact.

@@ -1,25 +1,16 @@
 //! Boundary tests (ADR 0006). Each one states a rule the public API must uphold.
 //! They are compile-time or behavioural; a failure means a boundary has leaked.
 
+mod support;
 use proptest::prelude::*;
-use sim::battle::{ATTACK_DAMAGE, Battle, BattleError, Command, Side, Unit};
+use sim::battle::{ATTACK_DAMAGE, Battle, BattleError, Command, Side};
 use sim::grid::{
     Cloud, Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, Surface,
     TileGrid, TileGridBuilder,
 };
 use sim::replay::{Command as SimCommand, SimState, replay};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
+use support::{at, floor, unit};
 
 fn arena() -> TileGrid {
     let mut g = TileGridBuilder::new(5, 5, 1);
@@ -29,14 +20,6 @@ fn arena() -> TileGrid {
         }
     }
     g.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
-    Unit::new(UnitId(id), side, pos, 10, initiative)
 }
 
 #[test]

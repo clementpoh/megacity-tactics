@@ -3,34 +3,14 @@
 //! and a hit deals the weapon's damage. These tests force the roll with the decided path,
 //! so each outcome is exact.
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder};
 use sim::ranged::CARBINE;
 use sim::replay::{Command as ReplayCommand, SimState, StepError, apply_with_roll, state_hash};
 use sim::turn::UnitId;
+use support::{at, open};
 
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-fn open(w: u16, h: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(
-                at(x, y),
-                MapPart {
-                    kind: PartKind::Floor,
-                    material: Material::Concrete,
-                    owner: None,
-                    value: 0,
-                    hp: 1,
-                    embedded: None,
-                },
-            );
-        }
-    }
-    b.build()
-}
 /// A squad shooter at `from` and an enemy at `to`, on an open map.
 fn duel(from: GridPos, to: GridPos) -> SimState {
     let grid = open(20, 20);
