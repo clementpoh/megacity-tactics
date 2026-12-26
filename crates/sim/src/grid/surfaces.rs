@@ -156,10 +156,20 @@ impl TileGrid {
             .collect()
     }
 
+    pub(crate) fn shut_mains(&mut self) {
+        self.terrain.mains_off = true;
+    }
+
+    /// Whether a broken water main runs dry here.
+    pub fn mains_off(&self) -> bool {
+        self.terrain.mains_off
+    }
+
     /// What a released city system does to the area around `p`. A gas tank's blast is
     /// reported in `out`, with everything it breaks.
     pub(crate) fn release(&mut self, p: GridPos, system: EmbeddedSystem, out: &mut Damage) {
         match system {
+            EmbeddedSystem::WaterMain if self.mains_off() => {}
             EmbeddedSystem::WaterMain => self.flood(p, FLOOD_RADIUS),
             EmbeddedSystem::WaterTank => self.flood(p, TANK_FLOOD_RADIUS),
             EmbeddedSystem::GasTank => self.explode_into(p, GAS_TANK_BLAST, out),

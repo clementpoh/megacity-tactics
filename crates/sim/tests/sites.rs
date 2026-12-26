@@ -748,6 +748,7 @@ fn independent_teams_share_initiative_but_keep_their_own_assignments() {
                     assert_eq!(t.faction, BIOTECH_HOUSE);
                     assert!(b.crowd().get(STAFF).is_some());
                 }
+                Assignment::HoldExit => panic!("nobody asked an ally for officers"),
             }
         }
         let mut log = Vec::new();

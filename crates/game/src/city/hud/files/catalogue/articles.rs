@@ -741,6 +741,14 @@ impl Article {
                     ),
                 ),
                 (
+                    "Allies",
+                    format!(
+                        "From {}, when they ask for something: {ALLY_DISCOUNT}% off, one favour at a time, and their rivals stay at {} or below",
+                        signed(ALLIED),
+                        signed(RIVAL_LIMIT)
+                    ),
+                ),
+                (
                     "Limit",
                     format!(
                         "Never above {} or below {}",

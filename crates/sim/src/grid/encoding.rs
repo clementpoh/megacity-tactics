@@ -51,6 +51,9 @@ impl TileGrid {
         if t.spills {
             h.write_u64(0x5350494c4c);
         }
+        if t.mains_off {
+            h.write_u64(0x445259);
+        }
         for (&p, &rounds) in &t.leaks {
             h.write_u64(7);
             h.write_u64(position_code(p));
