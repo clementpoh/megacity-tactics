@@ -88,6 +88,10 @@ impl Unit {
                 h.write_u64(0x50524143);
                 encode_proficiency(h, self.practice);
             }
+            if self.reflexes > 0 {
+                h.write_u64(0x52464c58);
+                h.write_u64(self.reflexes.into());
+            }
             h.write_u64(u64::from(self.wounded));
             h.write_u64(match self.down {
                 None => 0,
@@ -273,7 +277,9 @@ impl Battle {
                     h.write_u64(mask.into());
                 }
             }
-            h.write_u64(if lineup.tracks_talents() {
+            h.write_u64(if lineup.tracks_reflexes() {
+                0x524f5339
+            } else if lineup.tracks_talents() {
                 0x524f5338
             } else if lineup.tracks_streetcraft() {
                 0x524f5337
@@ -296,7 +302,11 @@ impl Battle {
                 h.write_u64(u64::from(s.aim));
                 h.write_u64(u64::from(s.toughness));
                 // Old lineups encode zero Reflex exactly as before. Credit is 0 or 1.
-                h.write_u64(u64::from(s.credit) | (u64::from(s.reflex) << 8));
+                h.write_u64(
+                    u64::from(s.credit)
+                        | (u64::from(s.reflex) << 8)
+                        | (u64::from(s.reflex_credit) << 16),
+                );
                 if lineup.tracks_proficiency() {
                     encode_proficiency(h, s.proficiency);
                 }

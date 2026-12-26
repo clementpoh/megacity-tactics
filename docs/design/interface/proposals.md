@@ -79,7 +79,7 @@ Choosing gear before a mission has [its own agreed screen](../equipment.md#the-e
 
 ## Mission results
 
-**Proposed additions.** Extend harm reporting to further categories, account for recovered gear by provenance and display Reflex if adopted.
+**Proposed additions.** Extend harm reporting to further categories, and account for recovered gear by provenance.
 
 ### The captive choice
 
