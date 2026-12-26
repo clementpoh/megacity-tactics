@@ -45,6 +45,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/city/lender.rs` | Evenhand, the Tallymen's front (ADR 0053): the loan, the evidence that ties it to the gang, and what to do with it. |
 | `crates/sim/src/city/foray.rs` | Raids the Bureau starts (ADR 0056): which buildings, for gear or evidence, what justifies one, and how long the owner stays on alert. |
 | `crates/sim/src/city/friends.rs` | What a friendly faction gives (ADR 0057): discounts, licences and the other offers, and the limit on standing. Every price the campaign charges goes through it. |
+| `crates/sim/src/city/allies.rs`, `battle/aid.rs` | Alliances (ADR 0057): requests, rivals, and the favour each ally can do. `battle/aid.rs` is what allies change in a mission. `city/hud/files/allies.rs` in the game is the Factions page. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
 | `crates/sim/src/factions.rs` | Outside factions bidding for unanswered cases and sending visiting crews (ADR 0034). |
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |

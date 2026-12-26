@@ -2565,6 +2565,7 @@ fn reloading_spends_the_visible_cell_without_replacing_the_skeleton() {
             armour: Armour::SealedSuit,
             belt: [Belt::SpareCell, Belt::None],
             backpack: Backpack::SpotterDrone,
+            ..default()
         }),
         Unit::new(target, Side::Enemy, at(4, 1), 10, 5),
     ]));

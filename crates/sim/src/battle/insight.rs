@@ -19,9 +19,10 @@ impl Battle {
         self.units().any(|u| u.briefing.has(project))
     }
 
-    /// Windows that have not turned, among the people an agent can see (research U1).
+    /// Windows that have not turned, among the people an agent can see (research U1). Once
+    /// Skyward has named them, everywhere.
     pub fn window_tells(&self, grid: &TileGrid) -> Vec<CivilianId> {
-        if !self.taught(Project::WindowAutopsy) {
+        if !self.marked && !self.taught(Project::WindowAutopsy) {
             return Vec::new();
         }
         self.crowd
@@ -29,9 +30,10 @@ impl Battle {
             .iter()
             .filter(|c| c.nature() == crate::civilians::Nature::Window)
             .filter(|c| {
-                self.units().any(|u| {
-                    u.side == Side::Squad && u.down.is_none() && u.sees_cell(grid, c.pos())
-                })
+                self.marked
+                    || self.units().any(|u| {
+                        u.side == Side::Squad && u.down.is_none() && u.sees_cell(grid, c.pos())
+                    })
             })
             .map(Civilian::id)
             .collect()

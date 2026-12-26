@@ -41,9 +41,9 @@ impl Default for Friends {
     }
 }
 
-/// `full` less a friend's discount, rounded up.
-fn discounted(full: i32) -> i32 {
-    (full * (100 - FRIEND_DISCOUNT) + 99) / 100
+/// `full` less `percent`, rounded up.
+fn discounted(full: i32, percent: i32) -> i32 {
+    (full * (100 - percent) + 99) / 100
 }
 
 impl Campaign {
@@ -52,9 +52,12 @@ impl Campaign {
         self.friends.active = false;
     }
 
-    /// Keep standing within `STANDING_LIMIT`, except in days from before the limit.
-    pub(super) fn limited(&self, standing: i32) -> i32 {
-        if self.friends.active {
+    /// Keep standing within `STANDING_LIMIT`, except in days from before the limit, and a
+    /// rival of an ally at `RIVAL_LIMIT`.
+    pub(super) fn limited(&self, faction: FactionId, standing: i32) -> i32 {
+        if self.held_back_by(faction).is_some() {
+            standing.clamp(-STANDING_LIMIT, RIVAL_LIMIT)
+        } else if self.friends.active {
             standing.clamp(-STANDING_LIMIT, STANDING_LIMIT)
         } else {
             standing
@@ -75,8 +78,10 @@ impl Campaign {
 
     /// What `faction` charges today for something that costs `full`.
     fn charged(&self, faction: FactionId, full: i32) -> i32 {
-        if self.is_friend(faction) {
-            discounted(full)
+        if self.is_ally(faction) {
+            discounted(full, ALLY_DISCOUNT)
+        } else if self.is_friend(faction) {
+            discounted(full, FRIEND_DISCOUNT)
         } else {
             full
         }
@@ -129,9 +134,28 @@ impl Campaign {
             .flatten()
     }
 
-    /// What a licence costs a friend: half of what working the pattern out would.
-    pub fn licence_fee(pattern: Project) -> i32 {
-        pattern.cost() / 2
+    /// What a licence costs a friend: half of what working the pattern out would. An ally
+    /// gives it away.
+    pub fn licence_fee(&self, pattern: Project) -> i32 {
+        if Self::licensor(pattern).is_some_and(|maker| self.is_ally(maker)) {
+            0
+        } else {
+            pattern.cost() / 2
+        }
+    }
+
+    /// What `maker` has licensed is the Bureau's for good.
+    pub(super) fn keep_licences_of(&mut self, maker: FactionId) {
+        let given: Vec<_> = self
+            .friends
+            .licences
+            .iter()
+            .copied()
+            .filter(|&p| Self::licensor(p) == Some(maker))
+            .collect();
+        for pattern in given {
+            self.keep_licence(pattern);
+        }
     }
 
     /// Whether the Bureau can license `pattern` today, and for how much. The error is the
@@ -145,7 +169,7 @@ impl Campaign {
         if !self.is_friend(maker) {
             return Err(CityError::SupplierRefuses);
         }
-        let fee = Self::licence_fee(pattern);
+        let fee = self.licence_fee(pattern);
         if self.funding < fee {
             return Err(CityError::InsufficientFunds);
         }
@@ -153,11 +177,14 @@ impl Campaign {
     }
 
     /// Pay for the use of a maker's pattern. It starts at once and lasts until standing
-    /// falls below `LICENCE_STANDING`.
+    /// falls below `LICENCE_STANDING`, or for good if an ally gives it.
     pub fn license_pattern(&mut self, pattern: Project) -> Result<(), CityError> {
         let fee = self.can_license(pattern)?;
         self.funding -= fee;
         self.friends.licences.insert(pattern);
+        if Self::licensor(pattern).is_some_and(|maker| self.is_ally(maker)) {
+            self.keep_licence(pattern);
+        }
         // The engineers have now had one in their hands.
         if let Some(item) = pattern.opened_by() {
             self.web.receive(item, 0);
@@ -224,7 +251,9 @@ impl Campaign {
             .licences
             .iter()
             .filter_map(|&p| Some((p, Self::licensor(p)?)))
-            .filter(|&(_, maker)| self.standing(maker) < LICENCE_STANDING)
+            .filter(|&(p, maker)| {
+                self.standing(maker) < LICENCE_STANDING && !self.licence_is_kept(p)
+            })
             .collect();
         for (pattern, maker) in lapsed {
             self.friends.licences.remove(&pattern);

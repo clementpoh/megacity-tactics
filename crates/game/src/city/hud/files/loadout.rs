@@ -593,8 +593,11 @@ fn patron(maker: Maker) -> &'static str {
 }
 
 fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
-    let friend = maker.faction().is_some_and(|f| c.is_friend(f));
-    let rate = if friend { " · Friend’s price" } else { "" };
+    let rate = match maker.faction() {
+        Some(f) if c.is_ally(f) => " · Ally’s price",
+        Some(f) if c.is_friend(f) => " · Friend’s price",
+        _ => "",
+    };
     let line = format!("Buy from {} · {price} funds{rate}", maker.label());
     match (refused, maker.faction()) {
         (None, _) => line,
