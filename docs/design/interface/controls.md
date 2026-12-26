@@ -1,5 +1,7 @@
 # Controls and keycaps
 
+**[Continuity Charter · Start and dispatch](../continuity-charter.md#start-and-dispatch)** — On the city map choose Charter to open the long campaign, then Operations to set the clock speed.
+
 [Design guide](../README.md) · [Key map](#key-map) · [City and debrief](#city-and-debrief) · [Keyboard navigation](#keyboard-navigation) · [Keycaps](#keycaps)
 
 These are the default bindings. Press **H** in a mission to check the active shortcuts. See [tactical UX](tactical-ux.md) for previews and feedback. [Proposed shortcuts](proposals.md#proposed-shortcuts) are listed separately.

@@ -1650,6 +1650,12 @@ impl Layout<'_> {
                                 let brief = sim.raid().map_or(obj.task().brief(), |r| r.goal.brief());
                                 p.spawn(f.label(brief, 14., WHITE, true));
                             }
+                            if let Some(note)=b.trace_hint(sim.state().grid()) {
+                                p.spawn(f.label(note,13.,GOLD,true));
+                            }
+                            if let Some(person)=b.survivor() && b.unit(sim::battle::withdrawal::SURVIVOR).is_some_and(|u|u.side()==Side::Enemy){
+                                p.spawn(f.label(format!("{} · subdue and recover",person.given_name()),13.,GOLD,true));
+                            }
                             let status = if obj.task() == sim::objectives::Task::Rescue
                                 && let Some(person) = b.crowd().get(sim::objectives::STAFF)
                             {
@@ -1859,6 +1865,14 @@ impl Layout<'_> {
                             let cell = unit.weapon().is_some_and(|w| w.electric);
                             let name = if cell { "Cell" } else { "Shots" };
                             p.spawn(f.label(format!("{name} {shots}"), 13., tint, true));
+                        }
+                        if let Some(n) = unit.sidearm_shots() {
+                            p.spawn(f.label(
+                                format!("Side {n}"),
+                                13.,
+                                if n == 0 { GOLD } else { WHITE },
+                                true,
+                            ));
                         }
                         if let Some((state, tint)) = helmet_state(battle, unit) {
                             p.spawn(f.label(state, 13., tint, true));

@@ -774,7 +774,9 @@ pub fn run_enemy_turns(
                 }
                 _ => 0.,
             };
-            if speed == EnemySpeed::Instant || pace.held >= SKIP_HOLD {
+            if in_swarm(&sim) {
+                run_swarm(&mut sim, pace);
+            } else if speed == EnemySpeed::Instant || pace.held >= SKIP_HOLD {
                 hurry_enemies(&mut sim, pace, animated);
             } else if speed == EnemySpeed::Fast {
                 run_enemy_paced(&mut sim, pace, time.delta() * 3);
@@ -815,6 +817,28 @@ fn hurry_enemies(sim: &mut BattleSim, pace: &mut EnemyPace, animated: bool) {
 fn enemy_active(sim: &BattleSim) -> Option<UnitId> {
     let b = sim.battle().filter(|b| b.outcome().is_none())?;
     b.active().filter(|&id| b.plays_itself(id))
+}
+
+// Present consecutive Silt in one beat. Keep the individual replay commands and
+// stop at the next actor, round boundary or a pending impact.
+fn in_swarm(sim: &BattleSim) -> bool {
+    sim.state().charter_rules() != 0
+        && enemy_active(sim)
+            .and_then(|id| sim.battle()?.unit(id))
+            .is_some_and(|u| u.kind() == UnitKind::Silt)
+}
+fn run_swarm(sim: &mut BattleSim, pace: &mut EnemyPace) {
+    let round = sim.battle().map(Battle::round_number);
+    let step = pace.timer.duration();
+    for _ in 0..64 {
+        if !in_swarm(sim)
+            || sim.battle().map(Battle::round_number) != round
+            || sim.shot_in_progress(None)
+        {
+            break;
+        }
+        run_enemy_paced(sim, pace, step);
+    }
 }
 
 fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
@@ -3583,6 +3607,7 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
 fn unit_role(unit: &sim::battle::Unit) -> &'static str {
     match unit.side() {
         Side::Faction(_) if unit.kind() == UnitKind::Vatborn => "Vatborn on loan",
+        Side::Squad if unit.auxiliary() => "Civic rescuer",
         Side::Squad => "Agent",
         Side::Enemy => "Enemy",
         Side::Faction(sim::sites::PAX) => "Pax officer",
@@ -4280,6 +4305,24 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn charter_swarm_stops_at_the_next_agent_and_keeps_both_turns() {
+        let grid = sim::office::house(&[]);
+        let at = |x| GridPos { x, y: 0, z: 2 };
+        let b = Battle::new(vec![
+            sim::silt::silt(UnitId(20), at(1), 8),
+            sim::silt::silt(UnitId(21), at(3), 7),
+            Unit::new(UnitId(1), Side::Squad, at(21), 10, 5),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(grid, 3, b, 0).with_charter(1, &[]));
+        let mut pace = EnemyPace::new(Duration::from_millis(100));
+        assert!(in_swarm(&sim));
+        run_swarm(&mut sim, &mut pace);
+        assert_eq!(sim.battle().unwrap().active(), Some(UnitId(1)));
+        assert_eq!(sim.battle().unwrap().round_number(), 1);
+        assert!(sim.log().len() >= 2);
+    }
 
     #[test]
     fn a_shot_at_a_gas_tank_waits_for_a_second_click_only_when_civilians_are_seen() {

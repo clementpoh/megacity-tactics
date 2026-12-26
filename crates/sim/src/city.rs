@@ -29,6 +29,7 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+pub mod charter;
 mod senate;
 pub use senate::{
     CASES_PER_WIN, FORECAST_LEAD, QUARTER_DAYS, Quarter, SenateReview, SenateVote, Verdict,
@@ -814,6 +815,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    charter: charter::Charter,
     senate: senate::Senate,
     next_ward: u64,
     next_shift: u64,
@@ -898,6 +900,7 @@ impl Campaign {
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
             next_ward: 0,
+            charter: Default::default(),
             senate: senate::Senate::default(),
             next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
@@ -1023,6 +1026,9 @@ impl Campaign {
     /// All ordinary HQ orders pause at the door. Dispatch and standing aside
     /// have their own checks so the player can always resolve the raid.
     fn office_available(&self) -> Result<(), CityError> {
+        if self.ending().is_some() {
+            return Err(CityError::NoUse);
+        }
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
@@ -1074,9 +1080,9 @@ impl Campaign {
     pub fn start_operation(&self, plan: MissionPlan) -> crate::replay::SimState {
         if plan.raid.is_some() {
             // There is nowhere to withdraw to.
-            return plan.start();
+            return plan.start().with_charter(self.house_rules(), &[]);
         }
-        plan.start()
+        self.prepare_charter(plan, plan.start())
             .with_extraction(self.roster.recovery_target(plan.district))
     }
     pub fn roster(&self) -> &Roster {
@@ -1138,7 +1144,8 @@ impl Campaign {
         {
             return Some(raid);
         }
-        self.incidents.get(&district).copied()
+        self.charter_incident(district)
+            .or_else(|| self.incidents.get(&district).copied())
     }
 
     /// Days left on a district's inquiry, if it has one.
@@ -1231,6 +1238,9 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        if self.ending().is_some() {
+            return Err(CityError::NoUse);
+        }
         let raid = self.raid_today();
         if raid.is_none() {
             self.cells_ready()?;
@@ -1253,7 +1263,8 @@ impl Campaign {
             .ok_or(CityError::WrongSquad)?
             .briefed(self.briefing());
         // The case that was waiting in the office's own district is still there afterwards.
-        if raid.is_none() {
+        let expedition = raid.is_none() && self.charter_incident(district).is_some();
+        if raid.is_none() && !expedition {
             self.incidents.remove(&district);
         }
         let seed = self.rng.next_u64();
@@ -1262,11 +1273,15 @@ impl Campaign {
             .ok_or(CityError::UnknownDistrict)?;
         if let Some(raid) = raid {
             // Whatever is loose in the district is not in the house.
+            self.charter.patients = self.infirmary_roll();
             plan.raid = Some(self.defence(raid));
             plan.conditions = modern.then(Conditions::default);
             plan.heat = 0;
         } else {
-            plan.aid = self.take_aid(district);
+            if !expedition {
+                plan.aid = self.take_aid(district);
+            }
+            self.brief_charter(&mut plan, expedition);
             self.dispatched_to(plan.location);
         }
         self.mission = Some(plan);
@@ -1521,6 +1536,7 @@ impl Campaign {
                 self.roster.recognise_veteran(soldier.id);
             }
         }
+        self.file_charter(plan, report, disclosure);
         self.creatures.report(self.day(), &report.encounters);
         if let Some(crew) = report.encounters.crew() {
             self.mark(Milestone::Met(crew));
@@ -1896,6 +1912,7 @@ impl Campaign {
         self.review_day(case, &mut events);
         self.advance_allies(&mut events);
         self.advance_tips(&mut events);
+        self.advance_charter();
         events
     }
 

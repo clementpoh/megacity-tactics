@@ -195,7 +195,7 @@ pub const HOUSE_STAFF: usize = 6;
 /// Raiders in a raid, as many as an ordinary patrol.
 const RAIDERS: u16 = 4;
 /// One staff member's civilian id is this plus their place in `Defence::staff`.
-const FIRST_STAFF: u16 = 20;
+pub(crate) const FIRST_STAFF: u16 = 20;
 /// A room is wrecked once this fraction of its furniture and partitions is gone.
 const WRECKED_SHARE: usize = 3;
 
@@ -260,7 +260,7 @@ impl Defence {
 }
 
 /// Where the squad waits: two at the street, two on the stairs and two by the cells and papers.
-const POSTS: [GridPos; 6] = [
+pub(crate) const POSTS: [GridPos; 6] = [
     at(4, 6, 2),
     at(13, 6, 2),
     at(12, 6, 1),

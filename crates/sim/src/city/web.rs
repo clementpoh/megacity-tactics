@@ -28,6 +28,10 @@ pub(super) struct Web {
 }
 
 impl Web {
+    pub(super) fn sell_one(&mut self, item: Item) {
+        let n = self.moved.entry(item.stored()).or_default();
+        *n = n.saturating_sub(1);
+    }
     /// Gear that came in without being bought.
     pub(super) fn receive(&mut self, item: Item, count: u32) {
         let moved = self.moved.entry(item.stored()).or_default();
@@ -592,6 +596,10 @@ mod tests {
     fn settle(c: &mut Campaign, changes: &[(Item, i32)], parted: &[(u64, Item)]) -> Vec<CityEvent> {
         let mut events = Vec::new();
         let gear = GearReport {
+            regarded: vec![],
+            breaches: vec![],
+            repairs: 0,
+            replacements: 0,
             changes: changes.iter().copied().collect(),
             parted: parted.iter().map(|&(id, i)| (SoldierId(id), i)).collect(),
         };

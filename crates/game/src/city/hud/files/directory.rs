@@ -59,7 +59,11 @@ impl Layout {
                 p,
                 "Operations",
                 priority,
-                &[(Action::Office, "City map"), (Action::Mail, "Mail")],
+                &[
+                    (Action::Office, "City map"),
+                    (Action::Charter(0, 0), "Charter"),
+                    (Action::Mail, "Mail"),
+                ],
             );
             let mut personnel = vec![(Action::Roster, "Roster")];
             if let Some(candidate) = c.roster().candidate(c.day()) {

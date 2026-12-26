@@ -116,6 +116,12 @@ impl Slot {
         self.record(Decision::Graft(id.0));
     }
 
+    pub fn charter_order(&mut self, key: &str, subject: u64) {
+        self.record(Decision::Charter {
+            key: key.into(),
+            subject,
+        });
+    }
     pub fn test_link(&mut self, link: Link) {
         self.record(Decision::Link {
             clue: link.clue.code(),

@@ -186,6 +186,10 @@ impl Deal {
 
 #[derive(Serialize, Deserialize)]
 pub(super) enum Decision {
+    Charter {
+        key: String,
+        subject: u64,
+    },
     SuppressLink,
     ScreenPatients,
     AssessExposure,
@@ -476,6 +480,10 @@ impl Decision {
                 }
                 (c.graft(SoldierId(*id)).is_ok(), "invalid operation")
             }
+            Self::Charter { key, subject } => (
+                version >= CHARTER && c.charter_order(key, *subject).is_ok(),
+                "invalid charter order",
+            ),
             Self::Link { clue, thread } => {
                 let link = Clue::from_code(clue)
                     .zip(Thread::from_code(thread))

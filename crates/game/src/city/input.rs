@@ -23,6 +23,8 @@ use sim::soldiers::SoldierId;
 #[derive(SystemParam)]
 pub(super) struct Input<'w, 's> {
     commands: Commands<'w, 's>,
+    elapsed: Local<'s, std::time::Duration>,
+    time: Option<Res<'w, Time<Real>>>,
     keys: ResMut<'w, ButtonInput<KeyCode>>,
     mouse: Option<ResMut<'w, ButtonInput<MouseButton>>>,
     bindings: Res<'w, Bindings>,
@@ -49,10 +51,70 @@ fn step(index: usize, count: usize, next: bool) -> usize {
 }
 
 impl Input<'_, '_> {
+    // Wall time only schedules existing journalled day orders. A suspended window cannot
+    // silently spend several days. Fractional hours are presentation state.
+    fn run_clock(&mut self, click: Option<Action>) -> bool {
+        if let Some(Action::Speed(speed)) = click
+            && self.city.campaign.signed()
+        {
+            if matches!(speed, 0 | 1 | 4 | 12) {
+                self.selection.speed = speed;
+                self.selection.screen = Screen::Map;
+            }
+            return true;
+        }
+        if self.selection.speed == 0 {
+            return false;
+        }
+        if click.is_some()
+            || self.keys.get_just_pressed().next().is_some()
+            || self.selection.screen != Screen::Map
+        {
+            self.selection.speed = 0;
+            return false;
+        }
+        let Some(time) = self.time.as_ref() else {
+            return false;
+        };
+        if time.delta() > std::time::Duration::from_secs(1) {
+            self.selection.speed = 0;
+            return true;
+        }
+        *self.elapsed += time.delta() * u32::from(self.selection.speed);
+        let ticks = self.elapsed.as_secs();
+        if ticks == 0 {
+            return true;
+        }
+        *self.elapsed -= std::time::Duration::from_secs(ticks);
+        self.selection.hour += ticks as u8;
+        if self.selection.hour >= 24 {
+            self.selection.hour = 0;
+            let before = self.city.campaign.charter_notice().to_owned();
+            self.wait();
+            use sim::city::CityEvent::*;
+            if self.city.refusal.is_some()
+                || before != self.city.campaign.charter_notice()
+                || self
+                    .city
+                    .news
+                    .iter()
+                    .any(|e| !matches!(e, GrantPaid { .. } | LicencePaid { .. }))
+            {
+                self.selection.speed = 0;
+            }
+        }
+        true
+    }
     /// Hand the key or click to whatever is on top.
     fn act(&mut self, click: Option<Action>) {
+        if self.city.campaign.ending().is_some() {
+            return;
+        }
         if let Some(plan) = self.city.campaign.mission() {
             return self.debrief(click, plan);
+        }
+        if self.run_clock(click) {
+            return;
         }
         if matches!(self.selection.screen, Screen::Playtests { .. }) {
             return self.playtests(click);
@@ -180,7 +242,10 @@ impl Input<'_, '_> {
                 self.selection.office,
                 OfficePage::Roster | OfficePage::Knacks
             );
-        if screen == Screen::Map && (self.confirm() || click == Some(Action::Playtests)) {
+        if let Some(Action::Charter(tab, page)) = click {
+            self.selection.office = OfficePage::Charter(tab, page);
+            self.show(Screen::Office);
+        } else if screen == Screen::Map && (self.confirm() || click == Some(Action::Playtests)) {
             self.selection.screen = Screen::Playtests { failed: false };
         } else if let Some(Action::File(site)) = click {
             self.show(Screen::File(site));
@@ -406,6 +471,8 @@ impl Input<'_, '_> {
 
     /// Let a day go by. The night to show on the map comes back, unless the order was refused.
     fn wait(&mut self) -> Option<day::Passing> {
+        self.selection.hour = 0;
+        *self.elapsed = Default::default();
         let outcome = self.city.campaign.wait();
         let passing = outcome.as_deref().ok().map(day::Passing::new);
         if passing.is_some()
@@ -469,6 +536,8 @@ impl Input<'_, '_> {
         if let Some(&key) = DISTRICTS.get(index) {
             self.keys.clear_just_pressed(self.bindings.key(key));
         }
+        self.selection.hour = 0;
+        *self.elapsed = Default::default();
         sim.launch_campaign(plan, &self.city.campaign);
         if let Some(fog) = &mut self.fog {
             **fog = FogMemory::default();

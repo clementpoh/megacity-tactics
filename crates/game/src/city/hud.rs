@@ -126,6 +126,7 @@ impl OfficePage {
 
 #[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
 pub(super) enum OfficePage {
+    Charter(u8, usize),
     #[default]
     Roster,
     Directory,
@@ -191,6 +192,8 @@ pub(super) enum KnackView {
 
 #[derive(Resource, Default)]
 pub(super) struct Selection {
+    pub speed: u8,
+    pub hour: u8,
     pub knack_view: KnackView,
     pub specimen: Option<sim::city::SpecimenChoice>,
     pub recipients: bool,
@@ -226,6 +229,9 @@ impl Selection {
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
+    Speed(u8),
+    Charter(u8, usize),
+    CharterOrder(&'static str, u64),
     Select(usize),
     Playtests,
     Play(usize),
@@ -563,7 +569,7 @@ impl Layout {
             });
     }
 
-    fn header(&self, commands: &mut Commands, c: &Campaign) {
+    fn header(&self, commands: &mut Commands, c: &Campaign, selection: &Selection) {
         let m = self.margin;
         let count = c
             .districts()
@@ -579,7 +585,7 @@ impl Layout {
                 ..row(m)
             }))
             .with_children(|p| {
-                if self.size.x > 550. {
+                if self.size.x > 850. {
                     // The three landmarks of the Hub.
                     p.spawn(row(3.)).with_children(|p| {
                         for (w, h) in [(6., 12.), (4., 27.), (7., 15.)] {
@@ -596,11 +602,13 @@ impl Layout {
                         }
                     });
                 }
-                p.spawn(self.label("DAYMARK", 25., WHITE, true));
+                if self.size.x > 760. {
+                    p.spawn(self.label("DAYMARK", 25., WHITE, true));
+                }
                 p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
                 let funds = format!("Funding  {}", c.funding());
                 self.tally(p, Symbol::Funds, funds, 16., MINT, true);
-                if self.size.x > 900. {
+                if self.size.x > 1100. {
                     self.tally(
                         p,
                         Symbol::Secrecy,
@@ -632,13 +640,30 @@ impl Layout {
                     ));
                 }
                 for (action, label) in [
+                    (
+                        Action::Charter(0, 0),
+                        if c.expedition().is_some() || (c.signed() && (29..=30).contains(&c.day()))
+                        {
+                            "Charter !"
+                        } else {
+                            "Charter"
+                        },
+                    ),
                     (Action::Playtests, "Playtests"),
                     (Action::Office, if c.on_probation() { "HQ !" } else { "HQ" }),
                     (Action::Mail, "Mail"),
                     (Action::Landmarks, "Landmarks"),
                     (Action::Wait, "Wait a day"),
                 ] {
-                    self.button(p, action, label);
+                    if action == Action::Wait && selection.speed > 0 {
+                        self.button(
+                            p,
+                            Action::Speed(0),
+                            format!("Pause · {:02}h ×{}", selection.hour, selection.speed),
+                        );
+                    } else {
+                        self.button(p, action, label);
+                    }
                 }
             });
     }
@@ -1403,6 +1428,10 @@ pub(super) fn show_city(
         regular: font("fonts/FiraSans-Regular.ttf"),
         bold: font("fonts/FiraSans-Bold.ttf"),
     };
+    if city.campaign.ending().is_some() {
+        ui.charter(&mut commands, &city, 0, 0);
+        return;
+    }
     if let Some(caption) = caption {
         ui.passing(&mut commands, &city.campaign, caption, &names);
         return;
@@ -1684,6 +1713,10 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if let OfficePage::Charter(tab, page) = selection.office {
+            ui.charter(&mut commands, &city, tab, page);
+            return;
+        }
         if selection.office == OfficePage::Directory {
             ui.directory(&mut commands, &city);
             return;
@@ -1788,7 +1821,7 @@ pub(super) fn show_city(
         return;
     }
     let c = &city.campaign;
-    ui.header(&mut commands, c);
+    ui.header(&mut commands, c, &selection);
     for (i, d) in c.districts().iter().enumerate() {
         ui.marker(&mut commands, c, d, i, i == selection.selected(c));
     }

@@ -58,6 +58,26 @@ impl Input<'_, '_> {
             _ if front && (self.confirm() || click == Some(Action::Rooms)) => {
                 self.selection.office = OfficePage::Rooms(0);
             }
+            OfficePage::Charter(tab, page) => {
+                if let Some(Action::CharterOrder(key, id)) = click {
+                    let newly_booked = self.city.campaign.expedition().is_none();
+                    let accepted = self.order(
+                        |c| c.charter_order(key, id),
+                        |slot, _| slot.charter_order(key, id),
+                    );
+                    let c = &self.city.campaign;
+                    if accepted
+                        && newly_booked
+                        && let Some((d, _)) = c.expedition()
+                        && let Some(index) = c.districts().iter().position(|v| v.id == d)
+                    {
+                        self.answer(index, true);
+                    }
+                } else if let Some(next) = turn {
+                    let pages = self.city.campaign.charter_offers(tab).len().div_ceil(4);
+                    self.selection.office = OfficePage::Charter(tab, step(page, pages, next));
+                }
+            }
             OfficePage::Rooms(room) => self.rooms(click, room),
             OfficePage::Board {
                 board,

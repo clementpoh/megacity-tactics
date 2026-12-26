@@ -1,5 +1,7 @@
 # People of the Bureau
 
+**[Continuity Charter · Careers and care](continuity-charter.md#careers-and-care)** — The experiment tracks field certification, mentor history, tuition, stress and exposure by badge.
+
 [Design guide](README.md) · [Founders](#the-founding-six) · [Recruitment](recruitment.md) · [Shared memories](relationships.md)
 
 *Start here for personnel design under [ADR 0048](../decisions/0048-bureau-personnel.md). The [rules ledger](implemented.md) tracks implementation and tests.*
