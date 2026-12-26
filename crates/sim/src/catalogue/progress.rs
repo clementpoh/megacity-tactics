@@ -181,6 +181,9 @@ mod tests {
             UnitKind::Vatborn,
             UnitKind::Silt,
             UnitKind::Window,
+            UnitKind::Borer,
+            UnitKind::Husk(crate::battle::HuskState::Living),
+            UnitKind::Murmuration,
         ] {
             let findings = |lines: &[Line]| {
                 let studied = lines

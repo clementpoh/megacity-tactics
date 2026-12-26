@@ -217,6 +217,18 @@ fn words(fact: Fact) -> (&'static str, String) {
             "In the water",
             "Once studied, flooded cells where Silt wait show on the map".into(),
         ),
+        Fact::MarkedThroughWalls => (
+            "Behind walls",
+            "Once studied, it is marked wherever it is on the map".into(),
+        ),
+        Fact::ShellStepsMarked => (
+            "The shell's path",
+            "Once studied, the tiles that a shell in sight will walk next are marked".into(),
+        ),
+        Fact::AimedShotFindsLead => (
+            "The lead bird",
+            "Once studied, an Aimed shot that hits scatters the whole flock".into(),
+        ),
         Fact::PunchTiles(n) => ("Punch", format!("Throws {}", count(n, "tile"))),
         Fact::HaymakerTiles(n) => (
             "Haymaker",

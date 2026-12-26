@@ -212,7 +212,14 @@ impl Campaign {
         events: &mut Vec<CityEvent>,
     ) -> Vec<Project> {
         let mut opened = Vec::new();
-        for kind in [UnitKind::Window, UnitKind::Silt, UnitKind::Bulwark] {
+        for kind in [
+            UnitKind::Window,
+            UnitKind::Silt,
+            UnitKind::Bulwark,
+            UnitKind::Borer,
+            UnitKind::Husk(crate::battle::HuskState::Living),
+            UnitKind::Murmuration,
+        ] {
             if let Some(study) = Project::study_of(kind)
                 && bodies(report, kind) > 0
                 && !self.web.samples.contains_key(&study)

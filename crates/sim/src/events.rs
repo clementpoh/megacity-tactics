@@ -8,6 +8,14 @@ use crate::grid::GridPos;
 use crate::replay::{Command, SimState, StepError, apply_recording_effects};
 use crate::turn::UnitId;
 
+/// Why a whole flock broke up at once (ADR 0061, research U11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scatter {
+    Fire,
+    /// The bird that steered it was shot.
+    Lead,
+}
+
 /// One thing a command caused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -100,14 +108,29 @@ pub enum Event {
         unit: UnitId,
         to: GridPos,
     },
+    /// An agent flew to `to` with a flight harness.
+    Leapt {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// An agent cut through the part at `at` with a cutting rig.
+    Cut {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// An agent with no hit points left is still on their feet.
+    Stands {
+        unit: UnitId,
+    },
     /// A Murmuration flew to `to` (ADR 0061).
     Swooped {
         unit: UnitId,
         to: GridPos,
     },
-    /// Fire broke up a Murmuration.
+    /// A Murmuration broke up all at once.
     Scattered {
         unit: UnitId,
+        cause: Scatter,
     },
     /// The civilian at `at` was told to take shelter (Discretion).
     Sheltering {

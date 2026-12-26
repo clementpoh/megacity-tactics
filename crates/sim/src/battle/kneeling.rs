@@ -52,6 +52,7 @@ impl Battle {
         | Command::Judo { unit, .. }
         | Command::Swap { unit, .. }
         | Command::Climb { unit, .. }
+        | Command::Leap { unit, .. }
         | Command::Drop { unit, .. }
         | Command::PullCivilian { unit, .. }
         | Command::CarryCivilian { unit, .. }

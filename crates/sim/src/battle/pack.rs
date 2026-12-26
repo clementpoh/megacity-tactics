@@ -94,6 +94,8 @@ impl Battle {
         self.treated(id, from, at, left);
         if let Some((patient, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             patient.hp += hp;
+            // Treated in time.
+            patient.last_stand = None;
         }
         e.events.push(Event::Healed {
             unit: id,

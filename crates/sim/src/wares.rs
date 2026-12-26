@@ -94,6 +94,14 @@ const fn invented(stock: usize, project: Project) -> Ware {
     }
 }
 
+/// The Bureau's own, and simple enough to make as many as it needs once `project` is done.
+const fn homemade(project: Project) -> Ware {
+    Ware {
+        research: Some(Research::Invention(project)),
+        ..issue(Maker::Bureau)
+    }
+}
+
 impl Ware {
     const fn with_pattern(self, project: Project) -> Self {
         Self {
@@ -132,7 +140,9 @@ impl Item {
                 Secondary::Hammer => open(Caisson),
                 Secondary::Loudhailer => open(Senate),
                 Secondary::RiotShield => for_friends(Pax),
-                Secondary::SedativePistol => for_friends(Amarant),
+                Secondary::SedativePistol => {
+                    for_friends(Amarant).with_pattern(Project::SedativeDarts)
+                }
             },
             Self::Armour(armour) => match armour {
                 Armour::None => NOTHING,
@@ -168,12 +178,16 @@ impl Item {
                 Belt::DaylightLamp => lent(Wellspring),
                 Belt::StandInProjector => lent(Panorama),
                 Belt::Litany => lent(Skyward),
+                Belt::HomeCharge => homemade(Project::HomeCharges),
+                Belt::LastStand => invented(2, Project::LastStand),
             },
             Self::Backpack(backpack) => match backpack {
                 Backpack::None => NOTHING,
                 Backpack::MedicalPack => sold(Amarant, 2, PACK_PRICE),
                 Backpack::Jammer => sold(Panorama, 2, PACK_PRICE),
-                Backpack::SpotterDrone => for_friends(Panorama),
+                Backpack::SpotterDrone => for_friends(Panorama).with_pattern(Project::SpotterDrone),
+                Backpack::CuttingRig => invented(2, Project::CuttingRig),
+                Backpack::FlightHarness => invented(2, Project::FlightHarness),
             },
             Self::Helmet(helmet) => match helmet {
                 Helmet::Standard => issue(Greaves),

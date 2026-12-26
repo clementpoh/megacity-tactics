@@ -128,6 +128,13 @@ pub const CHARGE_BLAST: BlastProfile = BlastProfile {
     fire: false,
 };
 
+/// The Bureau's own charge (research S5): as strong, but it shakes whatever is around it.
+pub const HOME_CHARGE_BLAST: BlastProfile = BlastProfile {
+    radius: 2,
+    area_damage: 6,
+    ..CHARGE_BLAST
+};
+
 /// One explosion that happened: where, with which profile, and the open cells it filled.
 /// Units and civilians standing in `area` are caught in it.
 #[derive(Clone, Debug, PartialEq, Eq)]

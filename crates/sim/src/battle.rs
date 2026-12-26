@@ -48,6 +48,7 @@ mod gadgets;
 mod gear;
 pub mod helmet;
 mod insight;
+mod inventions;
 pub mod rescue;
 pub mod withdrawal;
 pub use footprint::Footprint;
@@ -60,6 +61,7 @@ pub mod raid;
 mod salvage;
 mod sapper;
 mod secrets;
+pub use inventions::{CUT_AP, LEAP_AP, LEAP_RANGE, STAND_TURNS};
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 pub use lasting::{
     LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LITANY_AP, LITANY_RADIUS, LITANY_SPREAD, PROJECT_AP,
@@ -448,6 +450,8 @@ pub struct Unit {
     wounded: bool,
     carrier: Option<UnitId>,
     down: Option<crate::soldiers::Down>,
+    /// Turns left on their feet with no hit points (`inventions`).
+    last_stand: Option<u8>,
 }
 
 impl Unit {
@@ -495,6 +499,7 @@ impl Unit {
             wounded: false,
             carrier: None,
             down: None,
+            last_stand: None,
         }
     }
 
@@ -896,6 +901,21 @@ pub enum Command {
     /// Play the litany, so horrors near the agent leave the squad alone (ADR 0057).
     PlayLitany {
         unit: UnitId,
+    },
+    /// Fix a home-made charge from the belt to an adjacent wall or prop (research S5).
+    PlaceHomeCharge {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Cut through an adjacent wall, door, prop or raised floor (research H5).
+    Cut {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Fly to `to` with a flight harness (research H10).
+    Leap {
+        unit: UnitId,
+        to: GridPos,
     },
 }
 
@@ -1791,6 +1811,7 @@ impl Battle {
             | Command::PullCivilian { unit, .. }
             | Command::Interact { unit, .. }
             | Command::Climb { unit, .. }
+            | Command::Leap { unit, .. }
             | Command::Talent {
                 unit,
                 knack:
@@ -1979,6 +2000,11 @@ impl Battle {
             Command::Seal { unit, at } => self.seal(grid, effects, unit, at),
             Command::Project { unit, at } => self.project(grid, effects, unit, at),
             Command::PlayLitany { unit } => self.play_litany(effects, unit),
+            Command::PlaceHomeCharge { unit, at } => {
+                self.place(grid, effects, unit, at, Belt::HomeCharge)
+            }
+            Command::Cut { unit, at } => self.cut(grid, effects, unit, at),
+            Command::Leap { unit, to } => self.leap(grid, effects, unit, to),
             Command::TurnKey { unit, at, flow } => self.turn_key(grid, effects, unit, at, flow),
             Command::PlaceKeystone { unit, at, storey } => {
                 self.place_keystone(grid, effects, unit, at, storey)
@@ -2448,7 +2474,10 @@ impl Battle {
             .map(Unit::id)
             .collect();
         for id in scattered {
-            effects.events.push(Event::Scattered { unit: id });
+            effects.events.push(Event::Scattered {
+                unit: id,
+                cause: crate::events::Scatter::Fire,
+            });
             self.remove(id, effects);
         }
     }
@@ -2964,6 +2993,15 @@ impl Battle {
             }
         });
         if victim.hp == damage {
+            let lead = self.unit(attacker).is_some_and(|actor| {
+                matches!(contact, Contact::Direct(Some(mode)) if victim.leads_flock(actor, mode))
+            });
+            if lead {
+                effects.events.push(Event::Scattered {
+                    unit: target,
+                    cause: crate::events::Scatter::Lead,
+                });
+            }
             self.lethal(target, effects);
         } else if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             unit.hp -= damage;
@@ -2999,6 +3037,7 @@ impl Battle {
             return;
         };
         self.wear_off(id, effects);
+        self.end_stand(id, effects);
         self.finish_uncanny_turn(grid, id);
         self.finish_field_steps(id);
         if self.amphibious_silt

@@ -24,6 +24,8 @@ pub const COAT_HIDES: u16 = 2;
 pub const BULK_STEP: u16 = 1;
 /// Treatments in a field medical pack, for each mission.
 pub const PACK_USES: u8 = 2;
+/// Leaps in a flight harness, for each mission.
+pub const HARNESS_USES: u8 = 3;
 /// Points of aim that shooting round a riot shield costs.
 pub const SHIELD_AIM: u8 = 20;
 
@@ -185,10 +187,12 @@ pub enum Belt {
     DaylightLamp,
     StandInProjector,
     Litany,
+    HomeCharge,
+    LastStand,
 }
 
 impl Belt {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 23] = [
         Self::None,
         Self::SteamCanister,
         Self::BreachingCharge,
@@ -210,6 +214,8 @@ impl Belt {
         Self::DaylightLamp,
         Self::StandInProjector,
         Self::Litany,
+        Self::HomeCharge,
+        Self::LastStand,
     ];
 
     /// Gone once it is used. The rest come back filled between missions.
@@ -226,14 +232,18 @@ pub enum Backpack {
     MedicalPack,
     Jammer,
     SpotterDrone,
+    CuttingRig,
+    FlightHarness,
 }
 
 impl Backpack {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::None,
         Self::MedicalPack,
         Self::Jammer,
         Self::SpotterDrone,
+        Self::CuttingRig,
+        Self::FlightHarness,
     ];
 
     /// Times it can be used in one mission. A drone flies as often as its owner likes, and has
@@ -242,7 +252,8 @@ impl Backpack {
         match self {
             Self::MedicalPack => PACK_USES,
             Self::SpotterDrone => 1,
-            Self::None | Self::Jammer => 0,
+            Self::FlightHarness => HARNESS_USES,
+            Self::None | Self::Jammer | Self::CuttingRig => 0,
         }
     }
 }
@@ -464,6 +475,8 @@ impl Item {
             Self::Belt(Pouch::First, Belt::DaylightLamp) => "belt-1-daylight-lamp",
             Self::Belt(Pouch::First, Belt::StandInProjector) => "belt-1-stand-in-projector",
             Self::Belt(Pouch::First, Belt::Litany) => "belt-1-litany",
+            Self::Belt(Pouch::First, Belt::HomeCharge) => "belt-1-home-charge",
+            Self::Belt(Pouch::First, Belt::LastStand) => "belt-1-last-stand",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
@@ -485,10 +498,14 @@ impl Item {
             Self::Belt(Pouch::Second, Belt::DaylightLamp) => "belt-2-daylight-lamp",
             Self::Belt(Pouch::Second, Belt::StandInProjector) => "belt-2-stand-in-projector",
             Self::Belt(Pouch::Second, Belt::Litany) => "belt-2-litany",
+            Self::Belt(Pouch::Second, Belt::HomeCharge) => "belt-2-home-charge",
+            Self::Belt(Pouch::Second, Belt::LastStand) => "belt-2-last-stand",
             Self::Backpack(Backpack::None) => "no-backpack",
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",
             Self::Backpack(Backpack::SpotterDrone) => "spotter-drone",
+            Self::Backpack(Backpack::CuttingRig) => "cutting-rig",
+            Self::Backpack(Backpack::FlightHarness) => "flight-harness",
             Self::Helmet(Helmet::Standard) => "standard-helmet",
             Self::Helmet(Helmet::RangeVisor) => "range-visor",
             Self::Helmet(Helmet::TunnelHelmet) => "tunnel-helmet",

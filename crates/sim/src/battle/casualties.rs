@@ -123,9 +123,14 @@ impl Battle {
     }
 
     pub(super) fn lethal(&mut self, id: UnitId, effects: &mut ActionEffects) {
-        if self.walks_on(id, effects) {
+        if self.walks_on(id, effects) || self.stands(id, effects) {
             return;
         }
+        self.fall(id, effects);
+    }
+
+    /// Put an agent on the ground, or take anyone else off the map.
+    pub(super) fn fall(&mut self, id: UnitId, effects: &mut ActionEffects) {
         self.drop_agent(id);
         let anonymous = self.extraction_enabled();
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| {

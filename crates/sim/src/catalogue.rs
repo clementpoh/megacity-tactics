@@ -117,6 +117,9 @@ pub enum Fact {
     AimedShotFindsGap,
     MarkedInACrowd,
     MarkedUnderWater,
+    MarkedThroughWalls,
+    ShellStepsMarked,
+    AimedShotFindsLead,
 
     PunchTiles(u16),
     HaymakerTiles(u16),
@@ -410,6 +413,11 @@ impl Card {
                 line(Sight, "0059.hide", HideFailsOffItsFeet),
                 line(Experience, "0059.fire", DoesNotBurn),
                 line(Experience, "0036.resistance", ResistsDisplacement),
+                line(
+                    Learned::Finding(Project::GutStone),
+                    "0016.digs",
+                    MarkedThroughWalls,
+                ),
             ],
             Self::Husk => vec![
                 line(Sight, "0060.shell", Hp(HUSK_HP)),
@@ -419,6 +427,11 @@ impl Card {
                 line(Sight, "0060.count", ShellNotCounted),
                 line(Sight, "0060.break", ShellBreaks),
                 line(Experience, "0060.path", ShellWalksIntoHazards),
+                line(
+                    Learned::Finding(Project::HuskTissue),
+                    "0016.steps",
+                    ShellStepsMarked,
+                ),
             ],
             Self::Murmuration => vec![
                 line(Sight, "0061.birds", Hp(FLOCK_BIRDS)),
@@ -437,6 +450,11 @@ impl Card {
                 line(Sight, "0061.fire", ScatteredByFire),
                 line(Experience, "0061.fire", KeepsFromFire(FIRE_FEAR)),
                 line(Experience, "0061.ground", OffTheGround),
+                line(
+                    Learned::Finding(Project::FlockDissection),
+                    "0016.lead",
+                    AimedShotFindsLead,
+                ),
             ],
             Self::Water => vec![
                 line(Issued, "0010.water", CarriesCurrent),

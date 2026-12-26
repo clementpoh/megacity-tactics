@@ -2,7 +2,7 @@
 //! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
-use crate::grid::{CHARGE_BLAST, Storey};
+use crate::grid::{BlastProfile, CHARGE_BLAST, HOME_CHARGE_BLAST, Storey};
 use crate::soldiers::Down;
 
 pub const THROW_AP: u16 = 2;
@@ -26,12 +26,23 @@ pub struct Charge {
     pub shaped: bool,
     /// Set by a gunman, so the Bureau does not pay for what it breaks (ADR 0053).
     pub theirs: bool,
+    /// The Bureau's own, with a blast that is bigger and harder to control (research S5).
+    pub rough: bool,
     /// Caisson's keystone charge, and the floor it drops (ADR 0057).
     pub keystone: Option<Storey>,
     initiative: u8,
 }
 
 impl Charge {
+    /// What it does if nothing shapes it.
+    pub fn blast(&self) -> BlastProfile {
+        if self.rough {
+            HOME_CHARGE_BLAST
+        } else {
+            CHARGE_BLAST
+        }
+    }
+
     /// Its place in the order. Sorts as `Round::new` sorts units.
     fn turn(&self) -> (std::cmp::Reverse<u8>, UnitId) {
         (std::cmp::Reverse(self.initiative), self.placer)
@@ -143,7 +154,24 @@ impl Battle {
         }
     }
 
-    /// Fix a breaching or shaped charge to an adjacent wall or prop, or to a raised floor beside or
+    /// Whether an agent at `from` can fix a charge to `at`, or cut through it: an adjacent wall,
+    /// door or prop, or a raised floor beside or under them.
+    pub(super) fn fixes_to(
+        &self,
+        grid: &TileGrid,
+        from: GridPos,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        if at != from && !in_melee_reach(grid, from, at) {
+            return Err(BattleError::OutOfRange);
+        }
+        if !grid.breaks_through(at) && grid.get(at).is_none_or(|part| !part.blocks()) {
+            return Err(BattleError::NotTargetable);
+        }
+        Ok(())
+    }
+
+    /// Fix a breaching, shaped or home-made charge to an adjacent wall or prop, or to a raised floor beside or
     /// under the agent.
     pub(super) fn place(
         &mut self,
@@ -156,16 +184,12 @@ impl Battle {
         let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
         let (from, initiative) = (unit.pos, unit.initiative);
         let shaped = item == Belt::ShapedCharge || unit.has_knack(Knack::Breacher);
+        let rough = item == Belt::HomeCharge;
         let theirs = unit.side == Side::Enemy;
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
-        if at != from && !in_melee_reach(grid, from, at) {
-            return Err(BattleError::OutOfRange);
-        }
-        if !grid.breaks_through(at) && grid.get(at).is_none_or(|part| !part.blocks()) {
-            return Err(BattleError::NotTargetable);
-        }
+        self.fixes_to(grid, from, at)?;
         self.use_up(id, item, left);
         face_target(&mut self.units, id, from, at);
         self.charges.push(Charge {
@@ -174,6 +198,7 @@ impl Battle {
             round: self.round_number,
             shaped,
             theirs,
+            rough,
             keystone: None,
             initiative,
         });
@@ -213,6 +238,7 @@ impl Battle {
             round: self.round_number,
             shaped: true,
             theirs: false,
+            rough: false,
             keystone: Some(storey),
             initiative,
         });
@@ -309,7 +335,7 @@ impl Battle {
                     seen: Vec::new(),
                 });
             } else {
-                let damage = grid.explode(charge.at, CHARGE_BLAST);
+                let damage = grid.explode(charge.at, charge.blast());
                 e.record(self.round_number, None, damage);
             }
             if !charge.theirs {
@@ -342,6 +368,9 @@ impl Battle {
             // The same for one a gunman set.
             if c.theirs {
                 h.write_u64(0x5448_4549);
+            }
+            if c.rough {
+                h.write_u64(0x524F_5547);
             }
             if let Some(storey) = c.keystone {
                 h.write_u64(0x4B45_5953);

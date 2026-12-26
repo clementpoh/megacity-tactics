@@ -15,7 +15,7 @@ suppressed-pistol         Pax          stock 2  price 15  range -        pattern
 hammer                    Caisson      stock 0  price 15  range open     pattern -            invention -
 loudhailer                Senate       stock 0  price 15  range open     pattern -            invention -
 riot-shield               Pax          stock 0  price 30  range friends  pattern -            invention -
-sedative-pistol           Amarant      stock 0  price 30  range friends  pattern -            invention -
+sedative-pistol           Amarant      stock 0  price 30  range friends  pattern SedativeDarts invention -
 no-armour                 -            stock -  price -   range -        pattern -            invention -
 vest                      Greaves      stock -  price -   range -        pattern -            invention -
 plate                     Caisson      stock 1  price 15  range -        pattern PlatePattern invention -
@@ -44,10 +44,14 @@ belt-1-master-seal        Senate       stock 0  price 60  range secret   pattern
 belt-1-daylight-lamp      Wellspring   stock 0  price 60  range secret   pattern -            invention -
 belt-1-stand-in-projector Panorama     stock 0  price 60  range secret   pattern -            invention -
 belt-1-litany             Skyward      stock 0  price 60  range secret   pattern -            invention -
+belt-1-home-charge        Bureau       stock -  price -   range -        pattern -            invention HomeCharges
+belt-1-last-stand         Bureau       stock 2  price -   range -        pattern -            invention LastStand
 no-backpack               -            stock -  price -   range -        pattern -            invention -
 medical-pack              Amarant      stock 2  price 30  range -        pattern -            invention -
 jammer                    Panorama     stock 2  price 30  range -        pattern -            invention -
-spotter-drone             Panorama     stock 0  price 30  range friends  pattern -            invention -
+spotter-drone             Panorama     stock 0  price 30  range friends  pattern SpotterDrone invention -
+cutting-rig               Bureau       stock 2  price -   range -        pattern -            invention CuttingRig
+flight-harness            Bureau       stock 2  price -   range -        pattern -            invention FlightHarness
 standard-helmet           Greaves      stock -  price -   range -        pattern -            invention -
 range-visor               Greaves      stock 0  price 15  range open     pattern -            invention -
 tunnel-helmet             Caisson      stock 0  price 15  range open     pattern -            invention -

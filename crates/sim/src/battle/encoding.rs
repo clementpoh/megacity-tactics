@@ -19,6 +19,8 @@ const PACK_TAG: u64 = 0x5041_434B;
 /// Marks the shots left in a cell carbine, and an agent with muscle grafts (ADR 0016).
 const CHARGE_TAG: u64 = 0x4345_4C4C;
 const GRAFT_TAG: u64 = 0x4752_4654;
+/// Marks an agent on their last stand (ADR 0016).
+const STAND_TAG: u64 = 0x5354_4E44;
 /// Marks finished research taken into the mission (ADR 0016).
 const BRIEFING_TAG: u64 = 0x4252_4945;
 /// Marks an enemy knocked out or restrained (ADR 0027).
@@ -160,6 +162,10 @@ impl Unit {
         }
         if self.grafted() {
             h.write_u64(GRAFT_TAG);
+        }
+        if let Some(turns) = self.last_stand {
+            h.write_u64(STAND_TAG);
+            h.write_u64(turns.into());
         }
         if self.drilled {
             h.write_u64(DRILL_TAG);
