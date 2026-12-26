@@ -269,6 +269,7 @@ fn without_collapse_restores_the_old_maps_exactly() {
             &state
                 .without_exit_queues()
                 .without_even_rescue()
+                .without_deliberate_area()
                 .without_collapse(),
         ))
     };

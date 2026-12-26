@@ -211,6 +211,16 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before confirmed area harm counted as deliberate (ADR 0028).
+    /// Only a starting state can select old rules.
+    pub fn without_deliberate_area(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.deliberate_area = false;
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {
@@ -384,8 +394,21 @@ impl SimState {
             return bursts;
         };
         let mut crowd = battle.crowd().clone();
-        for blast in &damage.blasts {
+        let seen = crate::fog::squad_view(self.grid(), battle);
+        for (index, blast) in damage.blasts.iter().enumerate() {
             crowd.injure(&blast.area, blast.source, blast.profile.unit_damage);
+            if index == 0 && battle.deliberate_area() {
+                let ids: Vec<_> = battle
+                    .crowd()
+                    .present()
+                    .iter()
+                    .filter(|c| blast.area.contains(&c.pos()) && seen.contains(&c.pos()))
+                    .map(|c| c.id())
+                    .collect();
+                for id in ids {
+                    crowd.mark_deliberate(id);
+                }
+            }
         }
         let injuries = crowd
             .harm_scrutiny()
