@@ -208,7 +208,7 @@ impl Topic {
             Self::Article(article) => Some(article.picture()),
             Self::Crew(crew) => Some(crew.key()),
             Self::Card(card) => Some(picture(card)),
-            Self::Item(_) => None,
+            Self::Item(item) => gear::picture(item),
         }
     }
 
