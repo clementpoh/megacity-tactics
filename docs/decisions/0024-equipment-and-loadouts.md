@@ -247,7 +247,7 @@ Clement asked on 2026-12-25 whether the game should have helmets. Section 2 rule
 
 ### Consequences
 
-- `Loadout` has a seventh slot. Campaign journals from version 67 and recordings from version 54 hold it, and older ones keep their state hashes.
+- `Loadout` has a seventh slot. Campaign journals from version 68 and recordings from version 54 hold it, and older ones keep their state hashes.
 - Whoever asks what an agent sees asks the `Unit`, in `battle/helmet.rs`, because distance and arc now differ between agents. Guard asks `ranged::guards`, because it keeps the front arc under every helmet.
 - `squad_view` leaves out a Silt that only thermal wearers look at. `fog::overlooked` lists those tiles, so the map can draw them as ordinary floor.
 - Civilians and enemies keep the sight they had.

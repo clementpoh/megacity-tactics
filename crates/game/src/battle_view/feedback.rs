@@ -175,6 +175,7 @@ impl Before {
                 })?,
             ),
             LowerGoods { unit } => (unit, Task::Lower(Load::Goods), self.actor(unit)?.pos()),
+            Reload { unit } => (unit, Task::Reload, self.actor(unit)?.pos()),
             Take { unit, at, .. } => (unit, Task::Lift, at),
             Interact { unit, at } | PlaceCharge { unit, at } => (unit, Task::Switch, at),
             Throw { unit, at } | Toss { unit, at, .. } => (unit, Task::Throw, at),
@@ -425,6 +426,7 @@ impl Pending {
                     }
                     let (to, end) = destination.unwrap_or((position, ShotEnd::Miss(victim.kind())));
                     shot = Some(ShotCue {
+                        sidearm: matches!(action, Command::SidearmShot { .. }),
                         wait_for: reaction.map(|(_, target, _)| target),
                         from: actor.pos(),
                         to,
@@ -439,6 +441,7 @@ impl Pending {
             | Command::ShootPart { unit, .. } => {
                 if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {
                     shot = Some(ShotCue {
+                        sidearm: matches!(action, Command::SidearmShot { .. }),
                         wait_for: reaction.map(|(_, target, _)| target),
                         from: actor.pos(),
                         to,

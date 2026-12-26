@@ -43,6 +43,7 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         (Amarant, _) => (Porcelain, 0xedffcb),
         (Pax, _) => (Concrete, 0xaac4d4),
         (Panorama, _) => (Steel, 0xd7f7ff),
+        (Caisson, false) if site.area() == Area::Halls => (Steel, WHITE),
         (Caisson, false) => (Concrete, 0xffe2bc),
         (Caisson, true) => (Steel, WHITE),
         _ => match site.area().architecture() {

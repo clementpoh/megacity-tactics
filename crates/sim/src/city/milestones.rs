@@ -43,6 +43,7 @@ impl Milestone {
             CityEvent::VatbornCatalogued => Self::VatbornStudied,
             CityEvent::MissionDebriefed { .. }
             | CityEvent::ScreeningFiled
+            | CityEvent::PatientStabilised(_)
             | CityEvent::PatrolsEquipped(_)
             | CityEvent::RaidWarning(_)
             | CityEvent::RaidCalledOff

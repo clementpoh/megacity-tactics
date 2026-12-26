@@ -995,7 +995,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     let mut pack = only(r#""item":"medical-pack""#);
     pack["version"] = 49.into();
     let mut visor = only(r#""Purchase":"range-visor""#);
-    visor["version"] = 66.into();
+    visor["version"] = 67.into();
     // Version 36 wrote belt purchases under another name, and they still load.
     let mut v36 = buy.clone();
     v36["version"] = 36.into();

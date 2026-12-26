@@ -30,6 +30,7 @@
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
 //! Use `reserve-live` for all six Reserve entrances, `banking`, `offices` or `vault` for details.
+//! Use `depths-live` for the Caisson halls and dig entrances, `halls` or `excavation` for details.
 //! Use `wellspring-live` for both wings of the control hall and substation, `control` or `substation` for details.
 //! Use `waterworks-live` for all four wings, `reservoir` or `treatment` for details.
 //! Append `-line` to either detail mode for a short film.
@@ -247,6 +248,7 @@ fn main() {
             "pax"
                 | "factory-live"
                 | "waterworks-live"
+                | "depths-live"
                 | "wellspring-live"
                 | "reserve-live"
                 | "caisson-live"
@@ -273,7 +275,13 @@ fn main() {
         let finishes = mode.as_deref() == Some("finishes");
         let works = matches!(
             mode.as_deref(),
-            Some("factory-live" | "waterworks-live" | "wellspring-live" | "reserve-live")
+            Some(
+                "factory-live"
+                    | "waterworks-live"
+                    | "depths-live"
+                    | "wellspring-live"
+                    | "reserve-live"
+            )
         );
         let plans = if finishes {
             use sim::sites::Area::*;
@@ -316,6 +324,10 @@ fn main() {
                     }
                     Some("factory-live") => p.location.area() == sim::sites::Area::Factory,
                     Some("reserve-live") => p.location.building() == sim::sites::Building::Reserve,
+                    Some("depths-live") => matches!(
+                        p.location.area(),
+                        sim::sites::Area::Halls | sim::sites::Area::Excavation
+                    ),
                     Some("wellspring-live") => matches!(
                         p.location.area(),
                         sim::sites::Area::Control | sim::sites::Area::Substation

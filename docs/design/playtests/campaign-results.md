@@ -4,7 +4,7 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-25** · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
@@ -161,6 +161,20 @@ Each campaign ran for 25 days with the current pacing, for the four policies tha
 **Raids are not a free shop.** Two successful weekly raids bring home about 2 × 30 = 60 funds' worth of gear, and cost 100 funds and 58 standing over the campaign. Raiding every day turns nearly every faction hostile.
 
 **What the script cannot show.** It never wears or uses what it takes, so the gear's value in a fight is missing. It never spends the statements it finds either, although each could be sold or shown. A person who raids once for something they need may well come out ahead.
+
+## Early Ward on 2026-12-25
+
+Each [connected city trial](first-act.md#connected-city-trial) used seeds 1–8 with Pax, Senate and Allies on `cb42a105`. Each group has 8 × 3 = 24 campaigns and 24 × 61 = 1,464 daily records including the opening. All three runs counted the separate Ferrymen crate payment when checking the books. Without it the comparison stopped at seed 1, Allies, day 5. The payment in the game was already correct.
+
+| Script | Door checked | Ward wins | Forced closures in ward | Patients rescued | Screened by day 30 / 60 | Stable by day 30 / 60 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original route | 0 | 0 | 24 | 0 | 0 / 0 | unavailable |
+| Door and evacuation | 24 | 24 | 0 | 72 | 9 / 12 | unavailable |
+| Same route with therapy | 24 | 24 | 0 | 72 | 9 / 12 | 9 / 12 |
+
+The old team visited the transfer desk in all 24 cases and waited for a door log it could never read there. With the corrected route all 24 teams kept Bureau custody and rescued all three patients. Separate scenarios exercise Amarant custody and partial rescues. This scripted team knows the map, so these results cannot establish player difficulty.
+
+In the therapy run all 12 campaigns with a baseline completed screening and stabilised one patient each by day 60. The other 12 never had more than one room open on any recorded day. The script restores Quarters first and needs the Laboratory for assessment. Check access to the Laboratory before adjusting therapy costs. By day 60, 19 of 24 campaigns were in debt in both corrected runs.
 
 ## Connected city on 2026-12-25
 
