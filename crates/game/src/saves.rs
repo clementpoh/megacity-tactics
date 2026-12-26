@@ -23,7 +23,10 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 81;
+pub const VERSION: u8 = 82;
+/// First version with the projects behind the Borer, the Husk and the Murmuration, and what
+/// they lead to (ADR 0016).
+const INVENTIONS: u8 = 82;
 /// First version in which a Murmuration can come with a patrol (ADR 0061).
 const MURMURATION: u8 = 79;
 /// First version with additional ways to earn uncanny Knacks.
@@ -130,8 +133,10 @@ pub(crate) fn is_first_secret(item: sim::equipment::Item) -> bool {
 
 /// The first version whose journals can name `item`. Add a line here with each new range.
 fn introduced(item: sim::equipment::Item) -> u8 {
-    use sim::equipment::Item;
+    use sim::equipment::{Backpack, Belt, Item};
     match item {
+        Item::Belt(_, Belt::HomeCharge | Belt::LastStand)
+        | Item::Backpack(Backpack::CuttingRig | Backpack::FlightHarness) => INVENTIONS,
         Item::Helmet(_) => HELMETS,
         Item::Main(_) if item.is_secret() => LAST_SECRETS,
         _ if is_first_secret(item) => SECRETS,
@@ -141,6 +146,16 @@ fn introduced(item: sim::equipment::Item) -> u8 {
         Item::Backpack(_) => BACKPACKS,
         Item::Belt(..) => BELTS,
         Item::Main(_) | Item::Secondary(_) | Item::Armour(_) => LOADOUTS,
+    }
+}
+
+/// The first version whose journals can start `project`.
+fn proposed(project: sim::projects::Project) -> u8 {
+    use sim::projects::Project::*;
+    match project {
+        HomeCharges | SedativeDarts | SpotterDrone | GutStone | HuskTissue | FlockDissection
+        | CuttingRig | LastStand | FlightHarness => INVENTIONS,
+        _ => RESEARCH,
     }
 }
 
@@ -1231,7 +1246,7 @@ impl Journal {
                 }
                 Decision::Research(code) => {
                     let project = sim::projects::Project::from_code(code)
-                        .filter(|_| self.version >= RESEARCH)
+                        .filter(|&p| self.version >= proposed(p))
                         .ok_or_else(|| invalid("unknown research project"))?;
                     city.campaign
                         .research(project)
@@ -1240,7 +1255,7 @@ impl Journal {
                 }
                 Decision::License(code) => {
                     let pattern = sim::projects::Project::from_code(code)
-                        .filter(|_| self.version >= FRIENDS)
+                        .filter(|&p| self.version >= proposed(p).max(FRIENDS))
                         .ok_or_else(|| invalid("unknown pattern"))?;
                     city.campaign
                         .license_pattern(pattern)

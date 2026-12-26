@@ -146,7 +146,9 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::KnockedOut { unit } => (Over::Unit(unit), "Knocked out", Tone::Harm, Out),
         Event::Bleeding { unit } => (Over::Unit(unit), "Bleeding out", Tone::Harm, Out),
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
-        Event::Scattered { unit } => (Over::Unit(unit), "Scattered", Tone::Hazard, Gone),
+        Event::Scattered { unit, .. } => (Over::Unit(unit), "Scattered", Tone::Hazard, Gone),
+        Event::Cut { at, .. } => (Over::Cell(at), "Cut through", Tone::Plain, Note),
+        Event::Stands { unit } => (Over::Unit(unit), "Last stand", Tone::Harm, Note),
         Event::WalksOn { unit } => (Over::Unit(unit), "Still walking", Tone::Hazard, Gone),
         Event::WalkedOut { unit } => (Over::Unit(unit), "Walked out", Tone::Plain, Gone),
         Event::Sabotage {
@@ -190,6 +192,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         | Event::Swapped { .. }
         | Event::Climbed { .. }
         | Event::Swooped { .. }
+        | Event::Leapt { .. }
         | Event::Stood { .. }
         | Event::Knelt { .. }
         | Event::Rose { .. }
@@ -685,7 +688,14 @@ mod tests {
         let forecast = |sim: &BattleSim, memory: &crate::fog::FogMemory| {
             let mut text = String::new();
             let mut overlay = targeting::Overlay::default();
-            targeting::charge(&mut overlay, sim, memory, wall, false, &mut text);
+            targeting::charge(
+                &mut overlay,
+                sim,
+                memory,
+                wall,
+                Some(sim::grid::CHARGE_BLAST),
+                &mut text,
+            );
             text
         };
         // Nothing is said about floors nobody has looked at.

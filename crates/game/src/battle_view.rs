@@ -2136,11 +2136,13 @@ struct ReachCache {
     supports: streetcraft::SupportCache,
 }
 
-/// Where the charges will reach, worked out once for each change to the battle.
+/// Where the charges will reach and the shells will walk, worked out once for each change to
+/// the battle.
 #[derive(Default)]
 struct ChargeCache {
     revision: Option<(u64, u64)>,
     area: BTreeSet<GridPos>,
+    steps: Vec<GridPos>,
 }
 
 const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
@@ -2269,8 +2271,12 @@ fn draw_highlights(
         charged.area = battle
             .charges()
             .iter()
-            .flat_map(|c| targeting::charge_area(grid, &memory, c.at, c.shaped))
+            .flat_map(|c| {
+                let blast = (!c.shaped).then(|| c.blast());
+                targeting::charge_area(grid, &memory, c.at, blast)
+            })
             .collect();
+        charged.steps = battle.shell_steps(grid);
     }
     let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
     for &p in &charged.area {
@@ -2283,6 +2289,13 @@ fn draw_highlights(
         let wash = CHARGE.with_alpha(0.22);
         paint.tiles.region(&area, y, 0.5, wash, wash);
         paint.marks.dashes(&area, y, 2, 0.06, CHARGE);
+    }
+    // Where a studied shell will walk (research U10).
+    for &p in &charged.steps {
+        if view.as_ref().is_none_or(|v| v.0.shows(p.z)) && !cut.hides(p) {
+            draw_cell(storey, paint, p, hud::CORAL);
+            targeting::brackets(&mut paint.marks, storey, p, hud::CORAL);
+        }
     }
     // A committed swing marks a cell throughout the responding turn.
     for u in battle.units() {

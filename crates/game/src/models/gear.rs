@@ -33,7 +33,10 @@ pub(crate) fn pack(armour: Armour, backpack: Backpack) -> &'static [&'static str
     match (backpack, armour) {
         (Backpack::MedicalPack, _) => &["pack-clinic"],
         (Backpack::Jammer, _) => &["pack-relay"],
-        (Backpack::SpotterDrone, _) | (_, Armour::WatchersCoat) => &["pack-recon"],
+        (Backpack::CuttingRig, _) => &["pack-ember"],
+        (Backpack::SpotterDrone | Backpack::FlightHarness, _) | (_, Armour::WatchersCoat) => {
+            &["pack-recon"]
+        }
         (_, Armour::None) => &["pack-iris"],
         (_, Armour::Vest | Armour::Plate | Armour::Composite) => &["pack-patrol"],
         (_, Armour::SealedSuit | Armour::BulwarkPlate) => &["pack-ember"],

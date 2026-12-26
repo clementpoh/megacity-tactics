@@ -445,6 +445,8 @@ fn pouch(item: Belt) -> Option<(Finish, Vec3)> {
         DaylightLamp => (Midnight, tube),
         StandInProjector => (Glass, vial),
         Litany => (Plum, vial),
+        HomeCharge => (Plum, V::new(0.06, 0.071, 0.045)),
+        LastStand => (Porcelain, V::new(0.026, 0.084, 0.05)),
     })
 }
 

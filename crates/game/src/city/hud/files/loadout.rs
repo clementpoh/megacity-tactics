@@ -5,21 +5,22 @@ pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
     battle::{
-        ATTACK_AP, ATTACK_DAMAGE, CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD, DECOY_RADIUS, DOSE_AP,
-        DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP, HEAL_HP,
-        JAM_RADIUS, KEY_AP, LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LITANY_AP, LITANY_RADIUS,
-        LITANY_SPREAD, PLACE_AP, PROJECT_AP, PROJECT_RANGE, RELOAD_AP, SEAL_AP, STIM_AP, STIM_HP,
-        STUN_AP, STUN_RADIUS, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
+        ATTACK_AP, ATTACK_DAMAGE, CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD, CUT_AP, DECOY_RADIUS,
+        DOSE_AP, DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP,
+        HEAL_HP, JAM_RADIUS, KEY_AP, LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LEAP_AP, LEAP_RANGE,
+        LITANY_AP, LITANY_RADIUS, LITANY_SPREAD, PLACE_AP, PROJECT_AP, PROJECT_RANGE, RELOAD_AP,
+        SEAL_AP, STAND_TURNS, STIM_AP, STIM_HP, STUN_AP, STUN_RADIUS, SUBDUE_AP, SUBDUE_DAMAGE,
+        THROW_AP, THROW_RANGE,
         helmet::{FOOTSTEP_RADIUS, HEAT_RADIUS, RINGING_AP},
     },
     city::{CityError, FRIENDLY, Supply},
     civilians::MUFFLED_RADIUS,
     equipment::{
-        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Helmet, Item, Loadout,
-        MainWeapon, PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
+        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, HARNESS_USES, Helmet, Item,
+        Loadout, MainWeapon, PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
     },
     fog::Arc,
-    grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, KEYSTONE_RADIUS, STEAM_ROUNDS},
+    grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, HOME_CHARGE_BLAST, KEYSTONE_RADIUS, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
     ranged::{CELL_SHOTS, CLOSE_RANGE, GARRISON_SHOTS, Weapon},
@@ -199,6 +200,16 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
             "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
             CHARGE_BLAST.source_damage, CHARGE_BLAST.unit_damage
         ),
+        Item::Belt(_, Belt::HomeCharge) => format!(
+            "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to walls and {} to anyone within {} tiles",
+            HOME_CHARGE_BLAST.source_damage,
+            HOME_CHARGE_BLAST.area_damage,
+            HOME_CHARGE_BLAST.unit_damage,
+            HOME_CHARGE_BLAST.radius
+        ),
+        Item::Belt(_, Belt::LastStand) => format!(
+            "Works by itself at 0 HP · {STAND_TURNS} more turns on your feet, then down and bleeding · Treatment in time saves you"
+        ),
         Item::Belt(_, Belt::FieldStim) => format!(
             "Use on a downed agent beside you · {STIM_AP} AP · Back up at once at {STIM_HP} HP"
         ),
@@ -208,6 +219,12 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
         ),
         Item::Backpack(Backpack::SpotterDrone) => format!(
             "Fly it up to {DRONE_RANGE} tiles · {FLY_AP} AP · Shows what it sees until your next turn"
+        ),
+        Item::Backpack(Backpack::CuttingRig) => format!(
+            "Cuts straight through a wall, door or raised floor beside you · {CUT_AP} AP · Heard within {MUFFLED_RADIUS} tiles, no blast"
+        ),
+        Item::Backpack(Backpack::FlightHarness) => format!(
+            "Leap up to {LEAP_RANGE} tiles, over gaps or up a floor through open air · {LEAP_AP} AP · {HARNESS_USES} leaps a mission · Loud"
         ),
         Item::Backpack(Backpack::Jammer) => {
             format!("Press cameras within {JAM_RADIUS} tiles film nothing · Always on")
@@ -390,6 +407,8 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 Belt::DaylightLamp => "whoever is near it",
                 Belt::StandInProjector => "people, not horrors",
                 Belt::Litany => "horrors",
+                Belt::HomeCharge => "a wall or prop, and whoever is near",
+                Belt::LastStand => "yourself",
             };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
@@ -402,7 +421,8 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 | Belt::DaylightLamp => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
                 Belt::SpareCell => (RELOAD_AP.to_string(), "your own".into()),
                 Belt::Tonic => ("0".into(), "yourself".into()),
-                Belt::BreachingCharge | Belt::ShapedCharge => {
+                Belt::LastStand => ("works by itself".into(), "yourself".into()),
+                Belt::BreachingCharge | Belt::ShapedCharge | Belt::HomeCharge => {
                     (PLACE_AP.to_string(), "adjacent".into())
                 }
                 Belt::GagOrder => (GAG_AP.to_string(), "adjacent".into()),
@@ -427,6 +447,16 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                     FLY_AP.to_string(),
                     format!("{DRONE_RANGE} tiles"),
                     "a place to look from",
+                ),
+                Backpack::CuttingRig => (
+                    CUT_AP.to_string(),
+                    "adjacent".into(),
+                    "a wall, door or raised floor",
+                ),
+                Backpack::FlightHarness => (
+                    LEAP_AP.to_string(),
+                    format!("{LEAP_RANGE} tiles"),
+                    "a place to land",
                 ),
                 Backpack::Jammer => (
                     "always on".into(),

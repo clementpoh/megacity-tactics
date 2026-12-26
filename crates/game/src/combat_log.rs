@@ -3,7 +3,7 @@
 //! only: wording and the number of lines shown are the game's choice.
 
 use sim::battle::{Side, Unit};
-use sim::events::Event;
+use sim::events::{Event, Scatter};
 use sim::grid::{EmbeddedSystem, PartKind};
 use sim::turn::UnitId;
 
@@ -340,7 +340,17 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit)
         ),
         Event::Swooped { unit, .. } => format!("{} flies over", tag(units, *unit)),
-        Event::Scattered { unit } => format!("Fire scatters {}", tag(units, *unit)),
+        Event::Scattered { unit, cause } => match cause {
+            Scatter::Fire => format!("Fire scatters {}", tag(units, *unit)),
+            Scatter::Lead => format!("{} loses its lead bird and scatters", tag(units, *unit)),
+        },
+        Event::Leapt { unit, .. } => format!("{} leaps", tag(units, *unit)),
+        Event::Cut { unit, .. } => format!("{} cuts through", tag(units, *unit)),
+        Event::Stands { unit } => format!(
+            "{} · last stand · on their feet for {} more turns",
+            tag(units, *unit),
+            sim::battle::STAND_TURNS
+        ),
         Event::WalksOn { unit } => format!(
             "{} keeps walking · only fire or live water stops it",
             tag(units, *unit)
@@ -470,10 +480,14 @@ impl CombatLog {
                         unit: gone,
                         remaining: 0,
                     }
-                    | Event::Scattered { unit: gone }),
+                    | Event::Scattered { unit: gone, .. }),
                 ) = events[..i].last()
                 && gone == unit
             {
+                continue;
+            }
+            // The line before it says that they leapt.
+            if let (Event::Moved { .. }, Some(Event::Leapt { .. })) = (event, events[..i].last()) {
                 continue;
             }
             if let Event::Displaced { from, to, .. } = event

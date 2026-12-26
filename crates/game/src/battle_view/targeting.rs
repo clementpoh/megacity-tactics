@@ -5,6 +5,7 @@ use sim::ap::UNITS_PER_AP;
 use sim::battle::Unit;
 use sim::civilians::{Noise, noise_distance};
 use sim::events::Event;
+use sim::grid::{BlastProfile, CHARGE_BLAST, HOME_CHARGE_BLAST};
 use sim::los::Obstruction;
 use sim::ranged::{self, AimError, Cover, ShotMode};
 use sim::soldiers::Knack;
@@ -467,6 +468,9 @@ pub(super) fn target(
     if parts.spotting > 0 {
         practice.push_str(&format!("   Spotter +{}", parts.spotting));
     }
+    if victim.leads_flock(agent, hover.mode) {
+        practice.push_str("   Lead bird · scatters the flock");
+    }
     if parts.kneeling > 0 {
         practice.push_str(&format!("   Kneeling +{}", parts.kneeling));
     }
@@ -745,30 +749,33 @@ pub(super) fn steam(
     in_area(overlay, sim, text);
 }
 
-/// What a charge would do if everyone stood where they stand now. A `shaped` one is made that
-/// way, or was set by a Breacher.
+/// What a charge would do if everyone stood where they stand now. One that is shaped, or was set
+/// by a Breacher, has no `blast`.
 pub(super) fn charge(
     overlay: &mut Overlay,
     sim: &BattleSim,
     memory: &FogMemory,
     at: GridPos,
-    shaped: bool,
+    blast: Option<BlastProfile>,
     text: &mut String,
 ) {
-    use sim::grid::CHARGE_BLAST as BLAST;
+    let source = blast.unwrap_or(CHARGE_BLAST).source_damage;
     let grid = sim.state().grid();
     let Some(part) = grid.get(at) else { return };
     let (kind, hp) = (part.kind, part.hp);
-    let left = hp.saturating_sub(BLAST.source_damage);
+    let left = hp.saturating_sub(source);
     text.push_str(&format!(
         "\nGoes off at the start of your next turn\n{} · {hp} HP → {left} HP",
         part_name(kind)
     ));
-    overlay.risks.extend(charge_area(grid, memory, at, shaped));
-    let harm = if shaped {
-        "Spares anyone beside it".to_owned()
-    } else {
-        format!("{} damage to anyone beside it", BLAST.unit_damage)
+    overlay.risks.extend(charge_area(grid, memory, at, blast));
+    let harm = match blast {
+        None => "Spares anyone beside it".to_owned(),
+        Some(b) if b.radius > 1 => format!(
+            "{} damage to walls and {} to anyone within {} tiles",
+            b.area_damage, b.unit_damage, b.radius
+        ),
+        Some(b) => format!("{} damage to anyone beside it", b.unit_damage),
     };
     text.push_str(&format!(
         "\n{harm} · +{} scrutiny",
@@ -776,24 +783,36 @@ pub(super) fn charge(
     ));
     overlay.sound(at, Noise::Explosion);
     let before = text.len();
-    let blow = match (grid.breaks_through(at), shaped) {
-        (_, true) => Blow::Shaped,
-        (true, false) => Blow::Charge,
-        (false, false) => Blow::Hit(BLAST.source_damage),
+    let blow = match blast {
+        None => Blow::Shaped,
+        Some(blast) if grid.breaks_through(at) => Blow::Charge(blast),
+        Some(_) => Blow::Hit(source),
     };
-    aftermath(
-        overlay,
-        sim,
-        memory,
-        at,
-        (blow, BLAST.source_damage),
-        0,
-        text,
-    );
+    aftermath(overlay, sim, memory, at, (blow, source), 0, text);
     // `aftermath` counts people itself when the part breaks.
     if text.len() == before {
         in_area(overlay, sim, text);
     }
+}
+
+/// What a cutting rig would open, and what comes with it.
+pub(super) fn cut(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    text: &mut String,
+) {
+    let Some(part) = sim.state().grid().get(at) else {
+        return;
+    };
+    text.push_str(&format!(
+        "\nStraight through the {} · no blast · heard within {} tiles",
+        part_name(part.kind).to_lowercase(),
+        sim::civilians::MUFFLED_RADIUS
+    ));
+    overlay.risks.insert(at);
+    aftermath(overlay, sim, memory, at, (Blow::Cut, u16::MAX), 0, text);
 }
 
 /// What a keystone charge would bring down, and who is on it or under it.
@@ -933,13 +952,13 @@ pub(super) fn charge_area(
     grid: &TileGrid,
     memory: &FogMemory,
     at: GridPos,
-    shaped: bool,
+    blast: Option<BlastProfile>,
 ) -> Vec<GridPos> {
-    if shaped {
+    let Some(blast) = blast else {
         return Vec::new();
-    }
+    };
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
-    let blasts = scratch.explode(at, sim::grid::CHARGE_BLAST).blasts;
+    let blasts = scratch.explode(at, blast).blasts;
     blasts
         .into_iter()
         .flat_map(|blast| blast.area)
@@ -971,10 +990,22 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
         }
         Command::PlaceShaped { at, .. } => (at, Blow::Shaped),
         Command::PlaceKeystone { at, storey, .. } => (at, Blow::Keystone(storey)),
-        Command::PlaceCharge { unit, at } => {
+        Command::PlaceCharge { unit, at } | Command::PlaceHomeCharge { unit, at } => {
+            let blast = match command {
+                Command::PlaceCharge { .. } => CHARGE_BLAST,
+                _ => HOME_CHARGE_BLAST,
+            };
             let shaped = actor(unit).is_some_and(|u| u.has_knack(Knack::Breacher));
-            (at, if shaped { Blow::Shaped } else { Blow::Charge })
+            (
+                at,
+                if shaped {
+                    Blow::Shaped
+                } else {
+                    Blow::Charge(blast)
+                },
+            )
         }
+        Command::Cut { at, .. } => (at, Blow::Cut),
         Command::TerrainShot { unit, at } => {
             let Some((from, weapon)) = actor(unit).and_then(|u| Some((u.pos(), u.weapon()?)))
             else {
@@ -1003,19 +1034,22 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
 #[derive(Clone, Copy)]
 enum Blow {
     Hit(u16),
-    Charge,
+    Charge(BlastProfile),
     /// A Breacher's charge, which only touches the part it is on.
     Shaped,
     Keystone(sim::grid::Storey),
+    /// A cutting rig, which goes through whatever is there.
+    Cut,
 }
 
 impl Blow {
     fn land(self, grid: &mut TileGrid, at: GridPos) -> sim::grid::Damage {
         match self {
             Self::Hit(damage) => grid.damage_chain(at, damage),
-            Self::Charge => grid.explode(at, sim::grid::CHARGE_BLAST),
-            Self::Shaped => grid.breach(at, sim::grid::CHARGE_BLAST),
-            Self::Keystone(storey) => grid.drop_keystone(at, storey, sim::grid::CHARGE_BLAST),
+            Self::Charge(blast) => grid.explode(at, blast),
+            Self::Shaped => grid.breach(at, CHARGE_BLAST),
+            Self::Keystone(storey) => grid.drop_keystone(at, storey, CHARGE_BLAST),
+            Self::Cut => grid.cut(at),
         }
     }
 }
@@ -1099,7 +1133,7 @@ pub(super) fn consequences(
 ) {
     let floor = sim.state().grid().breaks_through(at);
     let blow = if floor {
-        Blow::Charge
+        Blow::Charge(CHARGE_BLAST)
     } else {
         Blow::Hit(damage)
     };
@@ -1147,7 +1181,11 @@ fn aftermath(
         if !memory.visible.contains(&cell) {
             continue;
         }
-        overlay.sound(cell, sim::battle::noise_of(&outcome));
+        let noise = match (blow, sim::battle::noise_of(&outcome)) {
+            (Blow::Cut, Noise::Crash) => Noise::Muffled,
+            (_, noise) => noise,
+        };
+        overlay.sound(cell, noise);
         if cell != at {
             overlay.risks.insert(cell);
         }

@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|lasting|last-secrets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|lasting|last-secrets|inventions|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -309,6 +309,42 @@ fn lasting() -> SimState {
     SimState::mission(rooms(), 3, Battle::new(units), 0)
 }
 
+/// The Bureau's own inventions, a Borer in the next room and a shell on its way.
+fn inventions() -> SimState {
+    use sim::battle::{HuskState, UnitKind};
+    use sim::projects::Project;
+    let briefing = sim::projects::Briefing::of([Project::GutStone, Project::HuskTissue]);
+    let agent = |id: u16, (x, y), belt, backpack| {
+        let initiative = 40 - id as u8;
+        Unit::with_facing(
+            UnitId(id),
+            Side::Squad,
+            at(x, y),
+            10,
+            initiative,
+            Facing::East,
+        )
+        .with_loadout(Loadout {
+            belt: [belt, Belt::None],
+            backpack,
+            ..Loadout::default()
+        })
+        .with_briefing(briefing)
+    };
+    let horror = |id, (x, y), hp, kind| {
+        Unit::with_facing(UnitId(id), Side::Enemy, at(x, y), hp, 1, Facing::All).with_kind(kind)
+    };
+    let units = vec![
+        agent(1, (8, 9), Belt::None, Backpack::CuttingRig),
+        agent(2, (4, 8), Belt::None, Backpack::FlightHarness),
+        agent(3, (8, 2), Belt::HomeCharge, Backpack::None),
+        agent(4, (3, 11), Belt::LastStand, Backpack::None),
+        horror(11, (14, 9), sim::battle::BORER_HP, UnitKind::Borer),
+        horror(12, (7, 12), 1, UnitKind::Husk(HuskState::Shell)),
+    ];
+    SimState::mission(rooms(), 3, Battle::new(units), 0)
+}
+
 /// A Garrison rifle on the near side of a wall from its target, and a Vatborn on loan.
 fn last_secrets() -> SimState {
     let agent = |id: u16, (x, y), main| {
@@ -380,12 +416,12 @@ fn main() {
         }),
     )
     .add_plugins(MapViewPlugin {
-        grid: if matches!(mode.as_str(), "lasting" | "last-secrets") {
+        grid: if matches!(mode.as_str(), "lasting" | "last-secrets" | "inventions") {
             rooms()
         } else {
             prototype_map()
         },
-        focus: if matches!(mode.as_str(), "lasting" | "last-secrets") {
+        focus: if matches!(mode.as_str(), "lasting" | "last-secrets" | "inventions") {
             (7.0, 7.0)
         } else {
             (10.0, 13.0)
@@ -401,6 +437,7 @@ fn main() {
             "helmets-battle" => helmets(),
             "secrets" => secrets(),
             "lasting" => lasting(),
+            "inventions" => inventions(),
             "last-secrets" => last_secrets(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
@@ -514,10 +551,15 @@ fn main() {
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
-    } else if mode == "lasting" {
+    } else if mode == "lasting" || mode == "inventions" {
+        app.insert_resource(if mode == "lasting" {
+            Script::lasting()
+        } else {
+            Script::inventions()
+        });
         app.add_systems(
             PreUpdate,
-            drive_lasting
+            drive_script
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -848,63 +890,109 @@ fn drive_restricted(
     }
 }
 
-/// Open a menu for each of the secrets that last, use it, and see what the enemies make of it.
+/// Which key goes down at each step and what to call the picture after it, then when to open a
+/// menu and where. F24 does nothing. It waits, or keeps the pointer still for a picture.
+#[derive(Resource)]
+struct Script {
+    steps: Vec<(KeyCode, Option<&'static str>)>,
+    menus: Vec<(u32, GridPos)>,
+}
+
+impl Script {
+    fn lasting() -> Self {
+        use KeyCode::*;
+        let steps = vec![
+            (KeyY, None),
+            (F24, None),
+            (F24, None),
+            (F24, None),
+            (F24, None),
+            (ArrowDown, Some("1-seal")),
+            (Enter, None),
+            (F24, Some("2-sealed")),
+            (Space, None),
+            (F24, None),
+            (ArrowUp, Some("3-lamp")),
+            (Enter, None),
+            (F24, Some("4-lit")),
+            (Space, None),
+            (F24, None),
+            (ArrowUp, Some("5-project")),
+            (Enter, None),
+            (F24, Some("6-projected")),
+            (Space, None),
+            (F24, None),
+            (ArrowUp, Some("7-litany")),
+            (Enter, None),
+            (F24, Some("8-playing")),
+            (Space, None),
+            (F24, None),
+            (F24, None),
+            (F24, Some("9-afterwards")),
+            (KeyL, Some("10-log")),
+        ];
+        let menus = vec![(4, DOOR), (9, at(8, 10)), (14, at(6, 3)), (19, at(4, 8))];
+        Self { steps, menus }
+    }
+
+    fn inventions() -> Self {
+        use KeyCode::*;
+        let steps = vec![
+            (KeyY, None),
+            (F24, None),
+            (F24, Some("1-marked")),
+            (F24, None),
+            (F24, None),
+            (ArrowUp, Some("2-cut")),
+            (Enter, None),
+            (F24, Some("3-cut-through")),
+            (Space, None),
+            (F24, None),
+            (ArrowUp, Some("4-leap")),
+            (Enter, None),
+            (F24, Some("5-landed")),
+            (Space, None),
+            (F24, None),
+            (ArrowUp, Some("6-charge")),
+            (Enter, None),
+            (F24, Some("7-placed")),
+            (Space, None),
+            (F24, None),
+            (F24, None),
+            (F24, None),
+            (F24, None),
+            (F24, Some("8-afterwards")),
+            (KeyL, Some("9-log")),
+        ];
+        let menus = vec![(4, at(9, 9)), (9, at(3, 5)), (14, at(9, 2))];
+        Self { steps, menus }
+    }
+}
+
+/// Open a menu for each order in the script, choose it, and see what the enemies make of it.
 #[allow(clippy::too_many_arguments)]
-fn drive_lasting(
+fn drive_script(
     mut frame: Local<u32>,
     mut commands: Commands,
     (canvas, out): (Res<Canvas>, Res<Out>),
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
-    sim: Res<BattleSim>,
+    (sim, script): (Res<BattleSim>, Res<Script>),
     mut windows: Query<&mut Window>,
     cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
     mut exit: MessageWriter<AppExit>,
 ) {
-    use KeyCode::*;
     *frame += 1;
     let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
         return;
     };
-    // F24 does nothing. It waits, or keeps the pointer still for a picture.
-    let steps = [
-        (KeyY, None),
-        (F24, None),
-        (F24, None),
-        (F24, None),
-        (F24, None),
-        (ArrowDown, Some("1-seal")),
-        (Enter, None),
-        (F24, Some("2-sealed")),
-        (Space, None),
-        (F24, None),
-        (ArrowUp, Some("3-lamp")),
-        (Enter, None),
-        (F24, Some("4-lit")),
-        (Space, None),
-        (F24, None),
-        (ArrowUp, Some("5-project")),
-        (Enter, None),
-        (F24, Some("6-projected")),
-        (Space, None),
-        (F24, None),
-        (ArrowUp, Some("7-litany")),
-        (Enter, None),
-        (F24, Some("8-playing")),
-        (Space, None),
-        (F24, None),
-        (F24, None),
-        (F24, Some("9-afterwards")),
-        (KeyL, Some("10-log")),
-    ];
-    // When to open a menu, and where.
-    let menus = [(4, DOOR), (9, at(8, 10)), (14, at(6, 3)), (19, at(4, 8))];
+    let Script { steps, menus } = &*script;
     let step = frame.saturating_sub(60) / 16;
-    let (_, target) = menus
-        .into_iter()
+    let &(_, target) = menus
+        .iter()
         .rev()
         .find(|(from, _)| step + 1 >= *from)
-        .unwrap_or(menus[0]);
+        .unwrap_or(&menus[0]);
     // On the floor itself: a point above it would be over the tile behind.
     let point = sim.storey().centre(target).with_y(sim.storey().floor(0));
     let opened = |from| (60 + 16 * from + 5..60 + 16 * (from + 3)).contains(&*frame);
@@ -918,13 +1006,7 @@ fn drive_lasting(
     if menus.iter().any(|(from, _)| *frame == 60 + 16 * from + 4) {
         mouse.press(MouseButton::Right);
     }
-    if play(
-        *frame,
-        &steps,
-        &mut keys,
-        &mut commands,
-        (&canvas.0, &out.0),
-    ) {
+    if play(*frame, steps, &mut keys, &mut commands, (&canvas.0, &out.0)) {
         exit.write(AppExit::Success);
     }
 }

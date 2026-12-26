@@ -167,6 +167,8 @@ fn veteran() -> Campaign {
             Project::BulwarkPlate,
             Project::MuscleGrafts,
             Project::HeatCell,
+            Project::CuttingRig,
+            Project::LastStand,
         ];
         if done.into_iter().all(|p| c.researched(p)) {
             break;
@@ -187,8 +189,14 @@ fn veteran() -> Campaign {
             report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
                 .map(|agent| Service::returned(agent, 0, false))
                 .collect();
-            report.encounters =
-                Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
+            report.encounters = Encounters::from_iter([
+                (Card::Silt, 2),
+                (Card::Window, 1),
+                (Card::Bulwark, 1),
+                (Card::Borer, 1),
+                (Card::Husk, 1),
+                (Card::Murmuration, 1),
+            ]);
             let body = (plan.graft == Some(Graft::Vatborn)).then_some(SpecimenChoice::Retain);
             let filing = Filing::Account(Disclosure::Suppress);
             c.file_report(&report, filing, body)
@@ -383,6 +391,8 @@ fn drive_city(
         Shot("4-later"),
         Key(KeyCode::ArrowRight),
         Shot("4-later-creatures"),
+        Key(KeyCode::ArrowRight),
+        Shot("4-later-technology"),
         Press("Share"),
         Press("Pax Mutual"),
         Shot("9-share"),

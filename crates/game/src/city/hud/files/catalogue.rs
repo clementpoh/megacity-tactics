@@ -688,6 +688,15 @@ fn words(fact: Fact) -> (&'static str, String) {
             "Marked before it turns, once an agent can see it".into(),
         ),
         Fact::MarkedUnderWater => ("In the water", "The cell where it waits is marked".into()),
+        Fact::MarkedThroughWalls => ("Behind walls", "Marked wherever it is".into()),
+        Fact::ShellStepsMarked => (
+            "The shell",
+            "The tiles it will walk next are marked while an agent can see it".into(),
+        ),
+        Fact::AimedShotFindsLead => (
+            "Aimed shots",
+            "Pick out the lead bird. A hit scatters the whole flock".into(),
+        ),
         Fact::BlocksSight => ("Sight", "Nobody sees through it".into()),
         Fact::SmokeBlocksSight => ("While it burns", "Nobody sees through the smoke".into()),
     }

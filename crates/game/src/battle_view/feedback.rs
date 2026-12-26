@@ -186,7 +186,10 @@ impl Before {
             LowerGoods { unit } => (unit, Task::Lower(Load::Goods), self.actor(unit)?.pos()),
             Reload { unit } => (unit, Task::Reload, self.actor(unit)?.pos()),
             Take { unit, at, .. } => (unit, Task::Lift, at),
-            Interact { unit, at } | PlaceCharge { unit, at } => (unit, Task::Switch, at),
+            Interact { unit, at }
+            | PlaceCharge { unit, at }
+            | PlaceHomeCharge { unit, at }
+            | Cut { unit, at } => (unit, Task::Switch, at),
             Throw { unit, at } | Toss { unit, at, .. } => (unit, Task::Throw, at),
             _ => return None,
         };
@@ -298,6 +301,9 @@ impl Pending {
                 | Event::Vented { .. }
                 | Event::WalksOn { .. }
                 | Event::Swooped { .. }
+                | Event::Leapt { .. }
+                | Event::Cut { .. }
+                | Event::Stands { .. }
                 | Event::Scattered { .. }
                 | Event::GasLeak { .. }
                 | Event::Sprinkler { .. }
@@ -590,7 +596,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::KnockedOut { unit }
         | Event::Killed { unit }
         | Event::WalksOn { unit }
-        | Event::Scattered { unit }
+        | Event::Scattered { unit, .. }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
         | Event::Knelt { unit }

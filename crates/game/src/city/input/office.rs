@@ -311,7 +311,7 @@ impl Input<'_, '_> {
                 let pages = c.staff().len().div_ceil(hud::bureau::STAFF_PAGE);
                 OfficePage::Staff(step(page, pages, next))
             }
-            OfficePage::Research(shelf) => OfficePage::Research(shelf.other(c).unwrap_or(shelf)),
+            OfficePage::Research(shelf) => OfficePage::Research(shelf.next(c).unwrap_or(shelf)),
             OfficePage::OneAway(page) => {
                 let pages = hud::discovery::pages(roster);
                 OfficePage::OneAway(step(page, pages, next))
