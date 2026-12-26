@@ -58,6 +58,7 @@ use crate::grid::{GridPos, TileGrid};
 use crate::path::find_path_weighted;
 pub use guards::{REACH, ROOM};
 pub use gunner::MIN_SHOT;
+pub(crate) use gunner::heading;
 
 /// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
 /// any short detour, so enemies go round; finite, so they still cross when they must.

@@ -52,7 +52,7 @@ The first playable part of [0017](0017-headquarters-and-outposts.md) gives the o
 | Laboratory | 60 | 2 | Quarters |
 | Containment | 110 | 2 | Laboratory |
 
-The [Laboratory trials](../design/playtests/campaign-results.md#laboratory-access-on-2026-12-26) led to a price of 60 on 2026-12-26. This also sets the price of another lab in a bay and makes repairs cost 30. Journal 67 preserves the price of orders already placed in older campaigns.
+The [Laboratory trials](../design/playtests/campaign-results.md#laboratory-access-on-2026-12-26) led to a price of 60 on 2026-12-26. This also sets the price of another lab in a bay and makes repairs cost 30. Journal 69 preserves the price of orders already placed in older campaigns.
 
 ## Amendment 2026-12-23: digging down (proposed)
 

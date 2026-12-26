@@ -35,6 +35,8 @@ pub use senate::{
 };
 mod bureau;
 pub use bureau::Bench;
+mod allies;
+pub use allies::*;
 mod captives;
 mod foray;
 mod friends;
@@ -273,6 +275,8 @@ pub struct MissionPlan {
     /// Whether the Ferrymen come for a crate (ADR 0053). False for every other group, or a
     /// dispatch from before this rule.
     pub goods: bool,
+    /// What allies arranged for it (ADR 0057).
+    pub aid: Aid,
     /// Whether one of the Old Garrison has a breaching charge (ADR 0053). False for every
     /// other group, or a dispatch from before this rule.
     pub breach: bool,
@@ -450,6 +454,27 @@ pub enum CityEvent {
         pattern: Project,
         maker: FactionId,
     },
+    /// A faction wants something, to become an ally or for a favour it did (ADR 0057).
+    RequestMade(Request),
+    /// The Bureau did what an ally wanted.
+    RequestDone(FactionId),
+    RequestBroken {
+        faction: FactionId,
+        how: Broken,
+        standing: i32,
+    },
+    /// A faction no longer wants what it asked for.
+    RequestWithdrawn(FactionId),
+    AllianceMade(FactionId),
+    AllianceEnded {
+        ally: FactionId,
+        how: Parting,
+    },
+    /// A favour that was waiting helped with a report, and saved this much.
+    FavourUsed {
+        favour: Favour,
+        saved: i32,
+    },
     /// A new incident needs the agency.
     IncidentOpened {
         location: Location,
@@ -511,6 +536,14 @@ pub enum CityError {
     NoCell,
     /// No such captive, or that choice is not open for it.
     NoCaptive,
+    /// Only an ally does favours.
+    NotAllied,
+    /// The ally has yet to be paid back for the last favour.
+    FavourOwed,
+    /// There is nothing for the favour to help with.
+    NoUse,
+    /// The faction has asked for nothing, or it can't be handed over now.
+    NoRequest,
     /// Evenhand has nothing to offer, or the Bureau owes it nothing.
     NoLoan,
     /// The lender's link to the Tallymen is not proven, or has been dealt with.
@@ -650,6 +683,7 @@ impl MissionPlan {
             // Earlier dispatches met unarmed patrols.
             state.arm_patrol(self.issue, self.seed);
         }
+        state.reinforce(self.aid);
         state
     }
     /// Replay an opening recorded before the lift shutters were solid.
@@ -700,6 +734,7 @@ impl MissionPlan {
         if self.salvage {
             state.count_gear();
         }
+        state.arrange(self.aid);
         if let Some(graft) = self.graft {
             state.field_graft(graft);
         }
@@ -747,6 +782,7 @@ pub struct Campaign {
     web: web::Web,
     bureau: bureau::Bureau,
     friends: friends::Friends,
+    allies: allies::Allies,
     audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
@@ -827,6 +863,7 @@ impl Campaign {
             web: web::Web::default(),
             bureau: bureau::Bureau::default(),
             friends: friends::Friends::default(),
+            allies: allies::Allies::default(),
             audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
@@ -1246,6 +1283,9 @@ impl Campaign {
             plan.raid = Some(self.defence(raid));
             plan.conditions = modern.then(Conditions::default);
             plan.heat = 0;
+        } else {
+            plan.aid = self.take_aid(district);
+            self.dispatched_to(plan.location);
         }
         self.mission = Some(plan);
         Ok(plan)
@@ -1291,6 +1331,10 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid {
+                dry: self.dry_for(district).is_some(),
+                ..Aid::default()
+            },
             breach: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
@@ -1575,6 +1619,8 @@ impl Campaign {
         let previous = self.support.take();
         let mut bill = report.settlement(disclosure);
         let mut cut = EXPOSE_FUNDING_CUT;
+        // An ally pays before yesterday's contact does.
+        let buried = self.call_in(report, disclosure, &mut bill, &mut events);
         let saved = previous.map(|support| support.settle(report, disclosure, &mut bill, &mut cut));
         let crate::results::Settlement {
             cover_up_paid,
@@ -1598,7 +1644,7 @@ impl Campaign {
         }
         let modern = plan.conditions.is_some();
         let raid = plan.context.stance.raid();
-        let account = report.has_testimony().then_some(disclosure);
+        let account = (report.has_testimony() && !buried).then_some(disclosure);
         let payment = if raid.is_some() {
             // Nobody hired us, and nothing was contained.
             self.pressure.testify(account);
@@ -1664,6 +1710,10 @@ impl Campaign {
             }
         }
         self.add_standing(change.faction, standing);
+        self.case_closed(plan.location, true);
+        if let Some(route) = route {
+            self.testimony_filed(route);
+        }
         for team in &report.teams {
             if team.lost > 0 {
                 self.add_standing(team.faction, team.standing());
@@ -1818,6 +1868,7 @@ impl Campaign {
                 self.next_lead = self.day().saturating_add(2);
             }
             self.incidents.remove(&district);
+            self.case_closed(location, false);
             if let Some(contact) = incident.contact {
                 self.casebook.contact_event(
                     self.day().saturating_sub(1),
@@ -1888,6 +1939,7 @@ impl Campaign {
             self.open_incident(&mut events);
         }
         self.review_day(case, &mut events);
+        self.advance_allies(&mut events);
         events
     }
 
@@ -1991,7 +2043,7 @@ impl Campaign {
     }
 
     fn add_standing(&mut self, faction: FactionId, change: i32) {
-        let standing = self.limited(self.standing(faction).saturating_add(change));
+        let standing = self.limited(faction, self.standing(faction).saturating_add(change));
         self.standing.insert(faction, standing);
     }
 }
@@ -2039,6 +2091,7 @@ impl crate::battle::trial::TrialKind {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid::default(),
             breach: false,
             conditions: Some(Default::default()),
             lineup: None,

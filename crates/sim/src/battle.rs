@@ -15,6 +15,7 @@ pub use gadgets::{
 };
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
+mod aid;
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
@@ -36,6 +37,7 @@ mod footprint;
 mod formation;
 mod gadgets;
 mod gear;
+pub mod helmet;
 mod insight;
 pub mod rescue;
 pub mod withdrawal;
@@ -151,10 +153,15 @@ pub const BASE_HIT_CHANCE: u8 = 80;
 pub const FLANK_HIT_BONUS: u8 = 20;
 
 /// The chance, out of 100, that a melee attack from `attacker` lands on a target at
-/// `target` facing `facing`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
+/// `target` facing `facing` and seeing `arc`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
 /// A target with no facing (`All`) has no front, so it cannot be flanked.
-pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing) -> u8 {
-    if crate::fog::in_front_arc(target, attacker, facing) {
+pub fn hit_chance(
+    attacker: GridPos,
+    target: GridPos,
+    facing: crate::fog::Facing,
+    arc: crate::fog::Arc,
+) -> u8 {
+    if crate::fog::in_arc(target, attacker, facing, arc) {
         BASE_HIT_CHANCE
     } else {
         BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100)
@@ -278,6 +285,8 @@ pub(crate) struct ActionEffects {
     pub(crate) explosion_rounds: Vec<u32>,
     /// Violence and noise not yet shown to the crowd (ADR 0025).
     pub(crate) acts: Vec<Act>,
+    /// How many of them have reached a listening headset.
+    acts_rung: usize,
     /// Every explosion during the command (ADR 0026), and how many have hurt the units and
     /// civilians in them so far.
     pub(crate) blasts: Vec<Blast>,
@@ -953,6 +962,8 @@ pub struct Battle {
     pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
     responders: Vec<ResponseTeam>,
+    /// Every hidden Window is named (ADR 0057).
+    marked: bool,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
     pub(crate) evacuation_exits: Vec<GridPos>,
@@ -967,6 +978,8 @@ pub struct Battle {
     chalk: chalk::Chalk,
     /// Where each agent's spotter drone hovers.
     drones: std::collections::BTreeMap<UnitId, GridPos>,
+    /// What everyone in a listening headset has heard.
+    ears: std::collections::BTreeMap<UnitId, helmet::Ears>,
     salvage: Option<salvage::Salvage>,
     /// The dead, where they fell. Not hashed: they no longer take part.
     fallen: Vec<Unit>,
@@ -1046,6 +1059,7 @@ impl Battle {
             protection: None,
             team: None,
             responders: Vec::new(),
+            marked: false,
             objective: Default::default(),
             evacuation_exits: Vec::new(),
             units,
@@ -1056,6 +1070,7 @@ impl Battle {
             charges: Vec::new(),
             chalk: Default::default(),
             drones: Default::default(),
+            ears: Default::default(),
             salvage: None,
             fallen: Vec::new(),
         };
@@ -1515,7 +1530,10 @@ impl Battle {
             Command::Shove { unit, at } | Command::Judo { unit, at, .. } => {
                 let actor = self.unit(unit)?;
                 if let Some(u) = self.occupant(at) {
-                    Some((hit_chance(actor.pos(), at, u.facing()), None))
+                    Some((
+                        hit_chance(actor.pos(), at, u.facing(), u.helmet().arc()),
+                        None,
+                    ))
                 } else {
                     self.crowd.occupies(at).then_some((BASE_HIT_CHANCE, None))
                 }
@@ -2052,6 +2070,8 @@ impl Battle {
 
     /// Show the crowd the violence and noise recorded so far (ADR 0025), once.
     fn alarm(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
+        self.ring(effects);
+        effects.acts_rung = 0;
         let acts = std::mem::take(&mut effects.acts);
         self.hear(&acts);
         self.crowd.alarm(grid, &acts);
@@ -2436,7 +2456,7 @@ impl Battle {
         if attacker.side == Side::Squad
             && victim.side == Side::Enemy
             && victim.down.is_none()
-            && !crate::fog::in_front_arc(at, from, victim.facing)
+            && !victim.faces(at, from)
         {
             self.practise(id, Knack::Opportunist);
         }
@@ -2897,11 +2917,12 @@ impl Battle {
             if !resume {
                 let fresh = self.ap_of(id).begin_turn();
                 let ap = self.dazzled(id, fresh);
+                let ap = self.listen_in(grid, effects, id, ap);
                 self.set_ap(id, ap);
             }
             self.stand_if_ready(id, effects);
-            if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
-                self.respond(grid, id, faction, effects);
+            if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side) {
+                self.respond(grid, id, effects);
                 if self.active() == Some(id) {
                     self.round.finish_turn();
                 }

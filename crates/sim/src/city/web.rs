@@ -24,6 +24,7 @@ pub(super) struct Web {
     moved: BTreeMap<Item, i32>,
     /// The last week in which the Ferrymen's restricted item was bought.
     smuggled: Option<u64>,
+    no_smuggled_helmets: bool,
 }
 
 impl Web {
@@ -417,11 +418,20 @@ impl Campaign {
         Some(days / WEEK)
     }
 
+    /// Replay a campaign from before helmets.
+    pub fn preserve_pre_helmets(&mut self) {
+        self.web.no_smuggled_helmets = true;
+    }
+
     /// The one restricted item that the Ferrymen have this week, as the stores count it.
     /// `None` once it is sold. Each campaign starts at its own place in the list.
     pub fn restricted_goods(&self) -> Option<Item> {
         let week = self.smuggling_week()?;
-        let count = makers::RESTRICTED.len() as u64;
+        let count = if self.web.no_smuggled_helmets {
+            makers::RESTRICTED_BEFORE_HELMETS
+        } else {
+            makers::RESTRICTED.len()
+        } as u64;
         let place = (self.city_seed % count + week) % count;
         makers::RESTRICTED
             .get(usize::try_from(place).ok()?)

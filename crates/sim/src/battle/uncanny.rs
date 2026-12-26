@@ -135,10 +135,7 @@ impl Battle {
         let saw: Vec<_> = self
             .observers()
             .filter(|a| {
-                self.first_this_case(a.id, k)
-                    && fresh
-                        .iter()
-                        .any(|&p| crate::fog::sees_from_facing(grid, a.pos, p, a.facing))
+                self.first_this_case(a.id, k) && fresh.iter().any(|&p| a.sees_person(grid, p))
             })
             .map(Unit::id)
             .collect();
@@ -210,10 +207,8 @@ impl Battle {
             && self.units().any(|u| {
                 u.kind.is_horror()
                     && u.down.is_none()
-                    && u.cells().any(|p| {
-                        in_melee_reach(grid, a.pos, p)
-                            && crate::fog::sees_from_facing(grid, a.pos, p, a.facing)
-                    })
+                    && u.cells()
+                        .any(|p| in_melee_reach(grid, a.pos, p) && a.sees_part(grid, u, p))
             })
         {
             self.practise(id, Knack::BadFeeling);
@@ -287,7 +282,7 @@ impl Battle {
         let Some(agent) = self.observers().find(|u| u.id == id) else {
             return vec![];
         };
-        let sees = |p| crate::fog::sees_from_facing(grid, agent.pos, p, agent.facing);
+        let sees = |p| agent.sees_cell(grid, p);
         let unseen = |u: &Unit| !self.observers().any(|a| a.sees_unit(grid, u));
         let mut marks = Vec::new();
         if agent.has_knack(Knack::ColdReader) && agent.briefing.has(Project::WindowAutopsy) {
@@ -318,8 +313,8 @@ impl Battle {
                 };
                 for p in u.cells() {
                     let distance = agent.pos.x.abs_diff(p.x).max(agent.pos.y.abs_diff(p.y));
-                    if distance <= crate::fog::SIGHT_RADIUS
-                        && crate::fog::in_front_arc(agent.pos, p, agent.facing)
+                    if distance <= agent.helmet().sight()
+                        && agent.faces(agent.pos, p)
                         && crate::los::trace_through(grid, agent.pos, p, vent).is_ok()
                     {
                         marks.push((Knack::HeatSense, p));

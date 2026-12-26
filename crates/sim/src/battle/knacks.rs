@@ -120,7 +120,7 @@ impl Battle {
                     && c.movement() != Movement::Evacuating
                     && from.z == to.z
                     && from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)) <= USHER_RADIUS
-                    && crate::fog::sees_from_facing(grid, from, to, agent.facing)
+                    && agent.sees_person(grid, to)
             })
             .map(Civilian::id)
             .collect()

@@ -29,7 +29,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 52;
+const VERSION: u8 = 54;
+/// The first version with helmets (ADR 0024).
+const HELMETS: u8 = 54;
+/// The first version with help from allies (ADR 0057).
+const ALLIANCES: u8 = 53;
 /// The first version whose Old Garrison brings a breaching charge.
 const BREACH: u8 = 50;
 const TALENTS: u8 = 51;
@@ -523,6 +527,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         spread: false,
         goods: false,
         breach: false,
+        aid: Default::default(),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -647,6 +652,39 @@ impl From<RecordedIssue> for sim::issue::Issue {
     }
 }
 
+/// One thing that an ally arranged for a mission.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Arranged {
+    Officers,
+    Emptied,
+    Marked,
+    Dry,
+}
+
+impl Arranged {
+    fn list(aid: sim::city::Aid) -> Vec<Self> {
+        [
+            (aid.officers, Self::Officers),
+            (aid.emptied, Self::Emptied),
+            (aid.marked, Self::Marked),
+            (aid.dry, Self::Dry),
+        ]
+        .into_iter()
+        .filter_map(|(given, what)| given.then_some(what))
+        .collect()
+    }
+
+    fn aid(list: &[Self]) -> sim::city::Aid {
+        sim::city::Aid {
+            officers: list.contains(&Self::Officers),
+            emptied: list.contains(&Self::Emptied),
+            marked: list.contains(&Self::Marked),
+            dry: list.contains(&Self::Dry),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Header {
     /// Who equipped the patrol (ADR 0022). Since v32.
@@ -670,6 +708,9 @@ struct Header {
     /// Whether the Old Garrison brings a breaching charge (ADR 0053). Since v50.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// What allies arranged (ADR 0057), by name. Since v53.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    aid: Vec<Arranged>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1207,6 +1248,7 @@ impl Recorder {
             spread: false,
             goods: false,
             breach: false,
+            aid: Vec::new(),
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -1250,6 +1292,7 @@ impl Recorder {
             spread: mission.spread,
             goods: mission.goods,
             breach: mission.breach,
+            aid: Arranged::list(mission.aid),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -1485,6 +1528,7 @@ fn read_recording(
         spread,
         goods,
         breach,
+        aid,
         east_ward,
         trial,
         reserved,
@@ -1657,6 +1701,7 @@ fn read_recording(
         || (spread && (version < SPREAD || squad.is_none()))
         || (goods && (version < GOODS || crew != Some(sim::crews::Crew::Ferrymen)))
         || (breach && (version < BREACH || crew != Some(sim::crews::Crew::OldGarrison)))
+        || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1694,6 +1739,7 @@ fn read_recording(
             || spread
             || goods
             || breach
+            || !aid.is_empty()
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1803,6 +1849,7 @@ fn read_recording(
                         let slots = match version {
                             ..BELTS => 3,
                             BELTS..BACKPACKS => 5,
+                            BACKPACKS..HELMETS => 6,
                             _ => Slot::ALL.len(),
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
@@ -1927,6 +1974,7 @@ fn read_recording(
             spread,
             goods,
             breach,
+            aid: Arranged::aid(&aid),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -2110,10 +2158,12 @@ mod targeting_recordings {
         assert_eq!(header["salvage"], true);
         assert_eq!(header["spread"], true);
         header["version"] = 34.into();
-        // Nor could it name a backpack.
+        // Nor could it name a backpack or a helmet.
         for agent in header["squad"].as_array_mut().unwrap() {
             let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
-            assert_eq!(kit.as_array_mut().unwrap().pop().unwrap(), "no-backpack");
+            let kit = kit.as_array_mut().unwrap();
+            assert_eq!(kit.pop().unwrap(), "standard-helmet");
+            assert_eq!(kit.pop().unwrap(), "no-backpack");
         }
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
@@ -2181,6 +2231,38 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err(), "older games had no grafts");
     }
 
+    #[test]
+    fn a_recording_keeps_what_allies_arranged() {
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(district).unwrap();
+        let plain = state_hash(&city.start_operation(plan));
+        plan.aid = sim::city::Aid {
+            officers: true,
+            emptied: true,
+            marked: true,
+            dry: true,
+        };
+        let start = city.start_operation(plan);
+        assert_ne!(state_hash(&start), plain);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let mut files = fs::read_dir(dir.path()).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&start));
+
+        let text = fs::read_to_string(&path).unwrap();
+        let mut header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        header["version"] = 52.into();
+        fs::write(&path, format!("{header}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "older games had no allies");
+    }
+
     /// Version 44 counted deeds towards the first seven knacks only, and 45 and 46 towards fourteen.
     #[test]
     fn a_recording_keeps_the_later_sets_of_knacks() {
@@ -2237,7 +2319,14 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
-        let mut legacy = header.clone();
+        // Helmets came later than each of these older versions.
+        let mut bare = header.clone();
+        for agent in bare["squad"].as_array_mut().unwrap() {
+            let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
+            let helmet = kit.as_array_mut().unwrap().pop();
+            assert_eq!(helmet.unwrap(), "standard-helmet");
+        }
+        let mut legacy = bare.clone();
         legacy["version"] = 50.into();
         fs::write(&path, format!("{legacy}\n")).unwrap();
         assert!(replay_file(&path).is_err());
@@ -2257,9 +2346,9 @@ mod targeting_recordings {
         assert!(legacy_knacks.has(Knack::BorrowedEyes));
         assert!(!legacy_knacks.has(Knack::Plumber));
 
-        let mut old = header.clone();
+        let mut old = bare.clone();
         old["version"] = 44.into();
-        let mut prior = header.clone();
+        let mut prior = bare;
         prior["version"] = 46.into();
         let mut third = header.clone();
         third.as_object_mut().unwrap().remove("talents");
