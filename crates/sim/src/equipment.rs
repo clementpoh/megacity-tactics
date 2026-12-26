@@ -178,10 +178,14 @@ pub enum Belt {
     CrowdStunner,
     MainsKey,
     KeystoneCharge,
+    MasterSeal,
+    DaylightLamp,
+    StandInProjector,
+    Litany,
 }
 
 impl Belt {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 21] = [
         Self::None,
         Self::SteamCanister,
         Self::BreachingCharge,
@@ -199,6 +203,10 @@ impl Belt {
         Self::CrowdStunner,
         Self::MainsKey,
         Self::KeystoneCharge,
+        Self::MasterSeal,
+        Self::DaylightLamp,
+        Self::StandInProjector,
+        Self::Litany,
     ];
 
     /// Gone once it is used. The rest come back filled between missions.
@@ -448,6 +456,10 @@ impl Item {
             Self::Belt(Pouch::First, Belt::CrowdStunner) => "belt-1-crowd-stunner",
             Self::Belt(Pouch::First, Belt::MainsKey) => "belt-1-mains-key",
             Self::Belt(Pouch::First, Belt::KeystoneCharge) => "belt-1-keystone-charge",
+            Self::Belt(Pouch::First, Belt::MasterSeal) => "belt-1-master-seal",
+            Self::Belt(Pouch::First, Belt::DaylightLamp) => "belt-1-daylight-lamp",
+            Self::Belt(Pouch::First, Belt::StandInProjector) => "belt-1-stand-in-projector",
+            Self::Belt(Pouch::First, Belt::Litany) => "belt-1-litany",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
@@ -465,6 +477,10 @@ impl Item {
             Self::Belt(Pouch::Second, Belt::CrowdStunner) => "belt-2-crowd-stunner",
             Self::Belt(Pouch::Second, Belt::MainsKey) => "belt-2-mains-key",
             Self::Belt(Pouch::Second, Belt::KeystoneCharge) => "belt-2-keystone-charge",
+            Self::Belt(Pouch::Second, Belt::MasterSeal) => "belt-2-master-seal",
+            Self::Belt(Pouch::Second, Belt::DaylightLamp) => "belt-2-daylight-lamp",
+            Self::Belt(Pouch::Second, Belt::StandInProjector) => "belt-2-stand-in-projector",
+            Self::Belt(Pouch::Second, Belt::Litany) => "belt-2-litany",
             Self::Backpack(Backpack::None) => "no-backpack",
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",

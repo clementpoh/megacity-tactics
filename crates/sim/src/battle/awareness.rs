@@ -71,6 +71,7 @@ impl Battle {
         self.leads
             .get(&id)
             .filter(|l| self.round_number.saturating_sub(l.round) < MEMORY_ROUNDS)
+            .filter(|_| !self.unit(id).is_some_and(|u| self.is_lulled(u)))
             .map(|l| l.at)
     }
 
@@ -133,7 +134,9 @@ impl Battle {
             .units()
             .filter(|u| u.side == Side::Enemy && u.down.is_none())
             .filter_map(|u| {
-                crate::enemy_ai::nearest_enemy(grid, self, u.id, u.side).map(|at| (u, at))
+                let belief = self.as_believed_by(u.id);
+                let battle = belief.as_ref().unwrap_or(self);
+                crate::enemy_ai::nearest_enemy(grid, battle, u.id, u.side).map(|at| (u, at))
             })
             .collect();
         let mut updates = Vec::new();

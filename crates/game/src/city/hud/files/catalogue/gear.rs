@@ -171,6 +171,18 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Belt(_, Belt::KeystoneCharge) => {
             "Caisson knows where every building wants to break. Be on another floor when this one does."
         }
+        Item::Belt(_, Belt::MasterSeal) => {
+            "A founding-era pass. Every lock in the city still knows it, though the Senate says there is only one."
+        }
+        Item::Belt(_, Belt::DaylightLamp) => {
+            "Wellspring's own daylight in a jar. Walls do not stop it, and Wellspring will not say why."
+        }
+        Item::Belt(_, Belt::StandInProjector) => {
+            "Panorama built it for actors who were late. It waves, if you ask it to."
+        }
+        Item::Belt(_, Belt::Litany) => {
+            "A recording from Skyward's oldest chapel. Nobody on it is singing in a language we know."
+        }
         Item::Backpack(Backpack::MedicalPack) => {
             "For anyone hurt and still standing. The injury stays in the report."
         }
@@ -280,7 +292,7 @@ mod tests {
         // Nor does anything say what an ally would lend us.
         let (secret, waiting): (Vec<Item>, Vec<_>) =
             waiting.into_iter().partition(|item| item.is_secret());
-        assert_eq!(secret.len(), 3);
+        assert_eq!(secret.len(), 7);
         assert_eq!(waiting, invented.map(Item::Armour));
         // One mark for both places: looking at the card reads the page.
         let mut looked = Bookmarks::default();

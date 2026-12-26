@@ -29,6 +29,12 @@ pub enum Device {
     /// Sets off the sprinkler in the linked wall.
     Sprinkler(GridPos),
 }
+/// What the master seal does to a door (ADR 0057).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Latch {
+    Lock,
+    Unlock,
+}
 impl Device {
     pub fn link(self) -> Option<GridPos> {
         use Device::*;
@@ -82,6 +88,8 @@ pub(super) struct Terrain {
     pub spills: bool,
     /// The Conservancy has shut the mains, so a broken one runs dry (ADR 0057).
     pub mains_off: bool,
+    /// Ordinary doors that the Senate's master seal has locked (ADR 0057).
+    pub sealed: BTreeSet<GridPos>,
     /// Leaking gas lines and containers, with the rounds of gas they have left.
     pub leaks: BTreeMap<GridPos, u8>,
     /// Lit gas that has yet to go off. Always empty between commands.
@@ -146,6 +154,67 @@ impl TileGrid {
     pub fn walk_door(&self, p: GridPos) -> bool {
         self.get(p).is_some_and(|v| v.kind == PartKind::Wall)
             && self.device(p) == Some(Device::Door)
+            && !self.sealed(p)
+    }
+    /// Whether the master seal has locked the ordinary door at `p`.
+    pub fn sealed(&self, p: GridPos) -> bool {
+        self.terrain.sealed.contains(&p) && self.get(p).is_some_and(MapPart::blocks)
+    }
+    pub fn sealed_doors(&self) -> impl Iterator<Item = GridPos> + '_ {
+        self.terrain
+            .sealed
+            .iter()
+            .copied()
+            .filter(|&p| self.sealed(p))
+    }
+    /// What the master seal would do to the door or shutter at `p`, or `None` if there is none
+    /// or it is sealed already.
+    pub fn latch(&self, p: GridPos) -> Option<Latch> {
+        let door = self.fixtures.iter().find(|(at, _)| *at == p)?.1;
+        let shut = match self.get(p)?.kind {
+            PartKind::Wall => true,
+            PartKind::Floor => false,
+            _ => return None,
+        };
+        match door {
+            Fixture::Device(Device::Door) => (!self.sealed(p)).then_some(Latch::Lock),
+            Fixture::Door | Fixture::Device(Device::Locked) if shut => Some(Latch::Unlock),
+            Fixture::Door | Fixture::Device(Device::Locked) => Some(Latch::Lock),
+            _ => None,
+        }
+    }
+    /// Do what `latch` says.
+    pub(crate) fn turn_latch(&mut self, p: GridPos) -> bool {
+        let Some(latch) = self.latch(p) else {
+            return false;
+        };
+        let shut = self.get(p).is_some_and(MapPart::blocks);
+        if shut != (latch == Latch::Lock) && !self.swing(p) {
+            return false;
+        }
+        if self.device(p) == Some(Device::Door) {
+            self.terrain.sealed.insert(p);
+        }
+        true
+    }
+    /// Every cell from which somebody on foot can get to an exit.
+    pub(crate) fn ways_out(&self) -> BTreeSet<GridPos> {
+        let mut seen: BTreeSet<GridPos> = self
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|&p| {
+                self.is_exit(p) && (crate::path::is_standable(self, p) || self.walk_door(p))
+            })
+            .collect();
+        let mut open: Vec<GridPos> = seen.iter().copied().collect();
+        while let Some(p) = open.pop() {
+            for q in crate::path::neighbours(self, p) {
+                if !crate::path::corner_blocked(self, p, q) && seen.insert(q) {
+                    open.push(q);
+                }
+            }
+        }
+        seen
     }
     /// Whether `p` is a way through a wall: a door, open or shut, or an open cell with a wall
     /// on two opposite sides.
@@ -167,9 +236,12 @@ impl TileGrid {
         self.switched(p) && self.device(p) == Some(Device::Curtain)
     }
     pub(crate) fn change_door(&mut self, p: GridPos) -> bool {
-        if !matches!(self.device(p), Some(Device::Door | Device::Locked)) {
-            return false;
-        }
+        matches!(self.device(p), Some(Device::Door | Device::Locked))
+            && !self.sealed(p)
+            && self.swing(p)
+    }
+    /// Shut an open door, or open a shut one.
+    fn swing(&mut self, p: GridPos) -> bool {
         let Some(i) = self.index(p) else { return false };
         let Some(part) = self.cells[i].as_mut() else {
             return false;

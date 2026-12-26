@@ -163,6 +163,10 @@ impl Item {
                 Belt::CrowdStunner => lent(Pax),
                 Belt::MainsKey => lent(Conservancy),
                 Belt::KeystoneCharge => lent(Caisson),
+                Belt::MasterSeal => lent(Senate),
+                Belt::DaylightLamp => lent(Wellspring),
+                Belt::StandInProjector => lent(Panorama),
+                Belt::Litany => lent(Skyward),
             },
             Self::Backpack(backpack) => match backpack {
                 Backpack::None => NOTHING,

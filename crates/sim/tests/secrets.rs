@@ -4,17 +4,20 @@
 use sim::{
     ap::UNITS_PER_AP,
     battle::{
-        Battle, BattleError, Command, KEY_AP, PLACE_AP, STUN_AP, STUN_RADIUS, Side, Status, Unit,
-        UnitKind,
+        Battle, BattleError, Command, KEY_AP, LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LITANY_AP,
+        LITANY_RADIUS, LITANY_SPREAD, PLACE_AP, PROJECT_AP, PROJECT_RANGE, SEAL_AP, STUN_AP,
+        STUN_RADIUS, Side, Status, THROW_AP, Unit, UnitKind,
     },
     civilians::{Affiliation, Civilian, CivilianId, Movement},
+    enemy_ai::plan_turn,
     equipment::{Armour, Belt, Item, Loadout, Pouch},
     events::{Event, apply_with_events},
-    fog::Facing,
+    fog::{Facing, squad_view},
     grid::{
-        Embedded, EmbeddedSystem, FactionId, Flow, GridPos, KEYSTONE_RADIUS, MapPart, Material,
-        PartKind, Storey, Surface, TileGrid, TileGridBuilder,
+        Device, Embedded, EmbeddedSystem, FactionId, Flow, GridPos, KEYSTONE_RADIUS, Latch,
+        MapPart, Material, PartKind, Storey, Surface, TileGrid, TileGridBuilder,
     },
+    ranged::CARBINE,
     replay::{Command::Battle as Order, SimState, state_hash},
     results::{MissionContext, Stance, mission_report},
     turn::UnitId,
@@ -368,4 +371,273 @@ fn the_building_is_paid_for_when_a_keystone_brings_it_down() {
     let billed: u32 = report.collateral.values().sum();
     // The pillar and twelve cells of floor, and whatever they broke below.
     assert!(billed >= 13 * VALUE, "{billed}");
+}
+
+const DOOR: GridPos = GridPos { x: 6, y: 3, z: 0 };
+const SEAL: Command = Command::Seal {
+    unit: AGENT,
+    at: DOOR,
+};
+
+/// A wall across column 6 with a door in it. The exit is east of it.
+fn doored(door: Device, open: bool) -> TileGrid {
+    let walls: Vec<_> = (0..7).map(|y| at(6, y, 0)).collect();
+    let mut b = map(1, &walls);
+    if open {
+        b.place(DOOR, part(PartKind::Floor, 20));
+    }
+    b.device(DOOR, door);
+    b.build()
+}
+
+#[test]
+fn a_master_seal_locks_an_ordinary_door_until_somebody_breaks_it() {
+    let foe = || Unit::with_facing(FOE, Side::Enemy, at(7, 3, 0), 10, 5, Facing::West);
+    for open in [false, true] {
+        let mut s = mission(
+            doored(Device::Door, open),
+            vec![agent(Belt::MasterSeal, at(1, 3, 0)), foe()],
+            vec![],
+        );
+        assert_eq!(s.grid().latch(DOOR), Some(Latch::Lock));
+        let before = state_hash(&s);
+        let (cost, events) = spent(&mut s, SEAL);
+        assert_eq!(cost, SEAL_AP * UNITS_PER_AP);
+        assert!(events.contains(&Event::Sealed {
+            unit: AGENT,
+            at: DOOR,
+            latch: Latch::Lock,
+        }));
+        assert_ne!(state_hash(&s), before);
+        assert!(s.grid().sealed(DOOR));
+        assert_eq!(s.grid().get(DOOR).unwrap().kind, PartKind::Wall);
+        assert_eq!(s.grid().latch(DOOR), None, "it can't be undone");
+        give(&mut s, Command::EndTurn);
+        let through = Command::Move {
+            unit: FOE,
+            to: DOOR,
+        };
+        assert_eq!(refused(&s, through), BattleError::Blocked);
+        // A blow still breaks it.
+        let mut grid = s.grid().clone();
+        grid.damage(DOOR, 99);
+        assert_eq!(battle(&s).check(&grid, through), Ok(()));
+    }
+}
+
+#[test]
+fn a_master_seal_opens_a_locked_door_across_the_room() {
+    let mut s = mission(
+        doored(Device::Locked, false),
+        vec![
+            agent(Belt::MasterSeal, at(1, 3, 0)),
+            Unit::new(FOE, Side::Enemy, at(11, 0, 0), 10, 5),
+        ],
+        vec![],
+    );
+    assert_eq!(s.grid().latch(DOOR), Some(Latch::Unlock));
+    let wall = Command::Seal {
+        unit: AGENT,
+        at: at(6, 2, 0),
+    };
+    assert_eq!(refused(&s, wall), BattleError::NotTargetable);
+    give(&mut s, SEAL);
+    assert_eq!(s.grid().get(DOOR).unwrap().kind, PartKind::Floor);
+    assert_eq!(
+        refused(&s, SEAL),
+        BattleError::Unavailable,
+        "once a mission"
+    );
+}
+
+#[test]
+fn a_master_seal_never_locks_a_civilian_in() {
+    let start = |x| {
+        mission(
+            doored(Device::Door, false),
+            vec![
+                agent(Belt::MasterSeal, at(1, 3, 0)),
+                Unit::new(FOE, Side::Enemy, at(11, 0, 0), 10, 5),
+            ],
+            vec![Civilian::new(
+                CivilianId(1),
+                at(x, 5, 0),
+                Affiliation::Public,
+            )],
+        )
+    };
+    assert_eq!(refused(&start(2), SEAL), BattleError::LocksIn);
+    // On the exit's side of the door they can still leave.
+    give(&mut start(8), SEAL);
+}
+
+/// What the finished mission adds to the ward's spread.
+fn spread(s: &SimState) -> u8 {
+    let context = MissionContext {
+        district_owner: OWNER,
+        stance: Stance::Requested,
+    };
+    mission_report(s, context).secret_spread
+}
+
+#[test]
+fn a_daylight_lamp_shows_everything_near_it_through_walls_for_three_rounds() {
+    let lamp = at(5, 3, 0);
+    let mut s = mission(
+        // A room beside the lamp that nobody can see into.
+        map(1, &(0..7).map(|y| at(6, y, 0)).collect::<Vec<_>>()).build(),
+        vec![
+            agent(Belt::DaylightLamp, at(1, 3, 0)),
+            Unit::new(FOE, Side::Enemy, at(5 + LAMP_RADIUS, 0, 0), 10, 5),
+        ],
+        vec![],
+    );
+    let shown = |s: &SimState, x| squad_view(s.grid(), battle(s)).contains(&at(x, 0, 0));
+    assert!(!shown(&s, 8));
+    let before = state_hash(&s);
+    let (cost, _) = spent(
+        &mut s,
+        Command::Toss {
+            unit: AGENT,
+            at: lamp,
+            item: Belt::DaylightLamp,
+        },
+    );
+    assert_eq!(cost, THROW_AP * UNITS_PER_AP);
+    assert_ne!(state_hash(&s), before);
+    let shot = Command::Shoot {
+        unit: AGENT,
+        target: FOE,
+    };
+    assert!(battle(&s).check(s.grid(), shot).is_err(), "no line of fire");
+    for _ in 0..LAMP_ROUNDS {
+        assert!(shown(&s, 8) && !shown(&s, 9));
+        next_turn(&mut s);
+    }
+    assert!(!shown(&s, 8));
+    assert_eq!(spread(&s), LAMP_SPREAD, "it still counts once it is out");
+}
+
+fn project(x: u16, y: u16) -> Command {
+    Command::Project {
+        unit: AGENT,
+        at: at(x, y, 0),
+    }
+}
+
+/// An agent behind a wall, and `foe` at the far end of an open lane.
+fn hideout(foe: Unit) -> SimState {
+    mission(
+        map(1, &[at(3, 1, 0), at(4, 1, 0), at(3, 2, 0)]).build(),
+        vec![agent(Belt::StandInProjector, at(2, 0, 0)), foe],
+        vec![],
+    )
+}
+
+#[test]
+fn people_shoot_at_a_stand_in_and_waste_the_round() {
+    let foe =
+        Unit::with_facing(FOE, Side::Enemy, at(10, 5, 0), 10, 5, Facing::West).with_weapon(CARBINE);
+    let mut s = hideout(foe);
+    assert_eq!(
+        refused(&s, project(3, 1)),
+        BattleError::NotTargetable,
+        "a wall"
+    );
+    assert_eq!(
+        refused(&s, project(3 + PROJECT_RANGE, 0)),
+        BattleError::OutOfRange
+    );
+    let before = state_hash(&s);
+    let (cost, _) = spent(&mut s, project(5, 0));
+    assert_eq!(cost, PROJECT_AP * UNITS_PER_AP);
+    assert_ne!(state_hash(&s), before);
+    give(&mut s, Command::EndTurn);
+    let plan = plan_turn(s.grid(), battle(&s));
+    let mut struck = 0;
+    for order in plan {
+        let events = give(&mut s, order);
+        struck += events
+            .iter()
+            .filter(|e| matches!(e, Event::StruckStandIn { owner: AGENT, .. }))
+            .count();
+    }
+    assert!(struck > 0, "it takes the copy for an agent");
+    assert_eq!(unit(&s, AGENT).hp(), 10);
+    assert_eq!(battle(&s).active(), Some(AGENT));
+    assert_eq!(battle(&s).stand_ins().count(), 0, "one round");
+}
+
+#[test]
+fn people_walk_up_and_swing_at_a_stand_in_and_horrors_ignore_it() {
+    let foe = Unit::with_facing(FOE, Side::Enemy, at(8, 0, 0), 10, 5, Facing::West);
+    for (foe, fooled) in [
+        (foe.clone(), true),
+        (foe.with_kind(UnitKind::Vatborn), false),
+    ] {
+        let mut s = hideout(foe);
+        give(&mut s, project(5, 0));
+        give(&mut s, Command::EndTurn);
+        let mut struck = false;
+        for order in plan_turn(s.grid(), battle(&s)) {
+            struck |= give(&mut s, order)
+                .iter()
+                .any(|e| matches!(e, Event::StruckStandIn { .. }));
+        }
+        assert_eq!(struck, fooled);
+        assert_eq!(unit(&s, AGENT).hp(), 10);
+    }
+}
+
+const LITANY: Command = Command::PlayLitany { unit: AGENT };
+
+#[test]
+fn horrors_near_the_litany_leave_the_squad_alone_for_one_round_unless_attacked() {
+    let start = |x, kind| {
+        mission(
+            map(1, &[]).build(),
+            vec![
+                agent(Belt::Litany, at(1, 3, 0)),
+                Unit::with_facing(FOE, Side::Enemy, at(x, 3, 0), 30, 5, Facing::West)
+                    .with_kind(kind),
+            ],
+            vec![],
+        )
+    };
+    let hunts = |s: &mut SimState| {
+        give(s, Command::EndTurn);
+        assert_eq!(battle(s).active(), Some(FOE));
+        plan_turn(s.grid(), battle(s)) != [Command::EndTurn]
+    };
+    let far = 1 + LITANY_RADIUS;
+    for (x, kind, hunting) in [
+        (far, UnitKind::Vatborn, false),
+        (far + 1, UnitKind::Vatborn, true),
+        (far, UnitKind::Standard, true),
+    ] {
+        let mut s = start(x, kind);
+        let before = state_hash(&s);
+        let (cost, _) = spent(&mut s, LITANY);
+        assert_eq!(cost, LITANY_AP * UNITS_PER_AP);
+        assert_ne!(state_hash(&s), before);
+        assert_eq!(hunts(&mut s), hunting, "{x} {kind:?}");
+        assert_eq!(spread(&s), LITANY_SPREAD);
+        // It ends as the agent's next turn begins.
+        next_turn(&mut s);
+        assert_eq!(battle(&s).litany(), None);
+        assert!(hunts(&mut s));
+    }
+    // Beside the agent, it does not strike. An attack that misses is still an attack.
+    let mut s = start(2, UnitKind::Vatborn);
+    give(&mut s, LITANY);
+    assert!(!hunts(&mut s));
+    let mut s = start(2, UnitKind::Vatborn);
+    give(&mut s, LITANY);
+    let swing = Command::Attack {
+        unit: AGENT,
+        target: FOE,
+    };
+    sim::replay::apply_with_roll(&mut s, &Order(swing), Some(false)).unwrap();
+    assert_eq!(unit(&s, FOE).hp(), 30);
+    assert!(hunts(&mut s));
 }

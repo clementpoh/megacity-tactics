@@ -161,6 +161,29 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             sim::battle::CHALK_ROUNDS
         ),
+        Event::Sealed { unit, latch, .. } => format!(
+            "{} {} a door from a distance",
+            tag(units, *unit),
+            match latch {
+                sim::grid::Latch::Lock => "locked",
+                sim::grid::Latch::Unlock => "unlocked",
+            }
+        ),
+        Event::Projected { unit, .. } => format!(
+            "{} projected a stand-in · until their next turn",
+            tag(units, *unit)
+        ),
+        Event::StruckStandIn {
+            attacker, owner, ..
+        } => format!(
+            "{} attacked {}’s stand-in · nothing there",
+            tag(units, *attacker),
+            tag(units, *owner)
+        ),
+        Event::PlayedLitany { unit } => format!(
+            "{} played the litany · until their next turn",
+            tag(units, *unit)
+        ),
         Event::PlacedCharge { unit, .. } => {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }

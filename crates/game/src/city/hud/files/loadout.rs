@@ -7,8 +7,9 @@ use sim::{
     battle::{
         ATTACK_AP, ATTACK_DAMAGE, CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD, DECOY_RADIUS, DOSE_AP,
         DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP, HEAL_HP,
-        JAM_RADIUS, KEY_AP, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, STUN_AP, STUN_RADIUS, SUBDUE_AP,
-        SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
+        JAM_RADIUS, KEY_AP, LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LITANY_AP, LITANY_RADIUS,
+        LITANY_SPREAD, PLACE_AP, PROJECT_AP, PROJECT_RANGE, RELOAD_AP, SEAL_AP, STIM_AP, STIM_HP,
+        STUN_AP, STUN_RADIUS, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
         helmet::{FOOTSTEP_RADIUS, HEAT_RADIUS, RINGING_AP},
     },
     city::{CityError, FRIENDLY, Supply},
@@ -174,6 +175,18 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
         ),
         Item::Belt(_, Belt::KeystoneCharge) => format!(
             "Place on a wall · {PLACE_AP} AP · Next turn drops the floor above or below it, {KEYSTONE_RADIUS} tiles around · No blast"
+        ),
+        Item::Belt(_, Belt::MasterSeal) => format!(
+            "Lock or unlock any door or shutter you can see · {SEAL_AP} AP · Never locks a civilian in"
+        ),
+        Item::Belt(_, Belt::DaylightLamp) => format!(
+            "Throw up to {THROW_RANGE} tiles · {THROW_AP} AP · Shows everyone within {LAMP_RADIUS} tiles for {LAMP_ROUNDS} rounds, through walls · +{LAMP_SPREAD} spread"
+        ),
+        Item::Belt(_, Belt::StandInProjector) => format!(
+            "Put a copy of yourself up to {PROJECT_RANGE} tiles away · {PROJECT_AP} AP · People attack it for one round · Horrors do not"
+        ),
+        Item::Belt(_, Belt::Litany) => format!(
+            "Horrors within {LITANY_RADIUS} tiles ignore the squad for one round, unless attacked · {LITANY_AP} AP · +{LITANY_SPREAD} spread"
         ),
         Item::Belt(_, Belt::BreachingCharge) => format!(
             "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
@@ -363,6 +376,10 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 Belt::CrowdStunner => "everyone but horrors",
                 Belt::MainsKey => "a water main",
                 Belt::KeystoneCharge => "a wall with a floor to drop",
+                Belt::MasterSeal => "a door or shutter",
+                Belt::DaylightLamp => "whoever is near it",
+                Belt::StandInProjector => "people, not horrors",
+                Belt::Litany => "horrors",
             };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
@@ -371,7 +388,8 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 | Belt::FlashCanister
                 | Belt::DecoySpeaker
                 | Belt::GasCanister
-                | Belt::WaterCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
+                | Belt::WaterCanister
+                | Belt::DaylightLamp => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
                 Belt::SpareCell => (RELOAD_AP.to_string(), "your own".into()),
                 Belt::Tonic => ("0".into(), "yourself".into()),
                 Belt::BreachingCharge | Belt::ShapedCharge => {
@@ -382,6 +400,11 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 Belt::CrowdStunner => (STUN_AP.to_string(), format!("{STUN_RADIUS} tiles")),
                 Belt::MainsKey => (KEY_AP.to_string(), "adjacent".into()),
                 Belt::KeystoneCharge => (PLACE_AP.to_string(), "adjacent".into()),
+                Belt::MasterSeal => (SEAL_AP.to_string(), "in sight".into()),
+                Belt::StandInProjector => {
+                    (PROJECT_AP.to_string(), format!("{PROJECT_RANGE} tiles"))
+                }
+                Belt::Litany => (LITANY_AP.to_string(), format!("{LITANY_RADIUS} tiles")),
                 Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
             };
             vec![("AP", ap), ("Range", reach), ("Used on", target.into())]

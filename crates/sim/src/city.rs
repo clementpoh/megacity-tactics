@@ -449,6 +449,11 @@ pub enum CityEvent {
     HeatOrganRecovered(DistrictId),
     /// The Bureau sold the crate that the Ferrymen came for.
     GoodsSold(i32),
+    /// What an ally lent made a district worse (ADR 0057).
+    SecretSpread {
+        district: DistrictId,
+        amount: u8,
+    },
     /// Warding chalk made its district worse (ADR 0058).
     ChalkSpread {
         district: DistrictId,
@@ -1777,6 +1782,14 @@ impl Campaign {
             let amount = report.chalk.saturating_mul(crate::battle::CHALK_SPREAD);
             self.pressure.add_spread(plan.district, amount);
             events.push(CityEvent::ChalkSpread {
+                district: plan.district,
+                amount,
+            });
+        }
+        if report.secret_spread > 0 {
+            let amount = report.secret_spread;
+            self.pressure.add_spread(plan.district, amount);
+            events.push(CityEvent::SecretSpread {
                 district: plan.district,
                 amount,
             });

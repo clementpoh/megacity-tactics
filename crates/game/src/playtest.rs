@@ -29,11 +29,13 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 60;
+const VERSION: u8 = 61;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 60;
 /// The first version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 59;
+/// First version with the seal, the lamp, the stand-in projector and the litany.
+const MORE_SECRETS: u8 = 61;
 /// The first version that can field a Husk (ADR 0060).
 const HUSK: u8 = 58;
 /// Personal press contact, Veteran slots and AP training.
@@ -1239,6 +1241,22 @@ enum CommandDef {
         #[serde(with = "StoreyDef")]
         storey: sim::grid::Storey,
     },
+    Seal {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    Project {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    PlayLitany {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -2002,6 +2020,10 @@ fn read_recording(
                         if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range())
                             || version < FRIENDS_RANGE && items.iter().any(|i| i.is_for_friends())
                             || version < SECRETS && items.iter().any(|i| i.is_secret())
+                            || version < MORE_SECRETS
+                                && items
+                                    .iter()
+                                    .any(|&i| i.is_secret() && !crate::saves::is_first_secret(i))
                         {
                             return Err(invalid());
                         }
@@ -3151,6 +3173,15 @@ mod targeting_recordings {
                 at: sim::prototype_map::WATER_MAIN_AT,
                 storey: sim::grid::Storey::Below,
             },
+            Command::Seal {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Project {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::PlayLitany { unit },
             Command::SubdueCivilian {
                 unit,
                 civilian: CivilianId(1),

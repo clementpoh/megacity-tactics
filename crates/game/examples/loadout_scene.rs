@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|lasting|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -17,7 +17,7 @@ use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{Civilian, CivilianId};
 use sim::equipment::{Armour, Backpack, Belt, Helmet, Item, Loadout, MainWeapon, Secondary};
 use sim::fog::Facing;
-use sim::grid::GridPos;
+use sim::grid::{GridPos, PartKind, TileGrid, TileGridBuilder};
 use sim::prototype_map::{prototype_map, prototype_state};
 use sim::replay::SimState;
 use sim::turn::UnitId;
@@ -241,6 +241,74 @@ fn secrets() -> SimState {
     SimState::mission(prototype_map(), 3, battle, 0)
 }
 
+/// Two rooms with a door between them, for the secrets that last.
+fn rooms() -> TileGrid {
+    let part = |kind| sim::grid::MapPart {
+        kind,
+        material: sim::grid::Material::Concrete,
+        owner: Some(sim::sites::RESERVE),
+        value: 5,
+        hp: 20,
+        embedded: None,
+    };
+    let mut map = TileGridBuilder::new(20, 14, 1);
+    for x in 0..20 {
+        for y in 0..14 {
+            map.place(at(x, y), part(PartKind::Floor));
+        }
+    }
+    for y in 0..14 {
+        map.place(at(9, y), part(PartKind::Wall));
+    }
+    for x in 10..20 {
+        map.place(at(x, 4), part(PartKind::Wall));
+    }
+    map.device(DOOR, sim::grid::Device::Door);
+    map.exit(at(0, 0));
+    map.build()
+}
+
+const DOOR: GridPos = GridPos { x: 9, y: 7, z: 0 };
+
+/// An agent each for the seal, the lamp, the stand-in and the litany.
+fn lasting() -> SimState {
+    let agent = |id: u16, (x, y), item| {
+        let initiative = 40 - id as u8;
+        Unit::with_facing(
+            UnitId(id),
+            Side::Squad,
+            at(x, y),
+            10,
+            initiative,
+            Facing::East,
+        )
+        .with_loadout(Loadout {
+            belt: [item, Belt::None],
+            ..Loadout::default()
+        })
+    };
+    let units = vec![
+        agent(1, (5, 7), Belt::MasterSeal),
+        agent(2, (4, 10), Belt::DaylightLamp),
+        agent(3, (2, 3), Belt::StandInProjector),
+        agent(4, (4, 8), Belt::Litany),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(10, 11), 12, 1, Facing::West)
+            .with_weapon(sim::ranged::PISTOL),
+        Unit::with_facing(UnitId(12), Side::Enemy, at(8, 1), 12, 2, Facing::West)
+            .with_weapon(sim::ranged::PISTOL),
+        Unit::with_facing(
+            UnitId(13),
+            Side::Enemy,
+            at(7, 5),
+            sim::battle::HUSK_HP,
+            3,
+            Facing::West,
+        )
+        .with_kind(sim::battle::UnitKind::Husk(sim::battle::HuskState::Living)),
+    ];
+    SimState::mission(rooms(), 3, Battle::new(units), 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -271,8 +339,16 @@ fn main() {
         }),
     )
     .add_plugins(MapViewPlugin {
-        grid: prototype_map(),
-        focus: (10.0, 13.0),
+        grid: if mode == "lasting" {
+            rooms()
+        } else {
+            prototype_map()
+        },
+        focus: if mode == "lasting" {
+            (7.0, 7.0)
+        } else {
+            (10.0, 13.0)
+        },
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
@@ -283,6 +359,7 @@ fn main() {
             "heal" => hurt(),
             "helmets-battle" => helmets(),
             "secrets" => secrets(),
+            "lasting" => lasting(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
             _ => scene((8, 13)),
@@ -392,6 +469,13 @@ fn main() {
         app.add_systems(
             PreUpdate,
             drive_gadgets
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode == "lasting" {
+        app.add_systems(
+            PreUpdate,
+            drive_lasting
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -704,6 +788,87 @@ fn drive_restricted(
         (ArrowRight, Some("restricted-3-offer")),
         (KeyP, Some("restricted-4-bought")),
     ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Open a menu for each of the secrets that last, use it, and see what the enemies make of it.
+#[allow(clippy::too_many_arguments)]
+fn drive_lasting(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    sim: Res<BattleSim>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    // F24 does nothing. It waits, or keeps the pointer still for a picture.
+    let steps = [
+        (KeyY, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (ArrowDown, Some("1-seal")),
+        (Enter, None),
+        (F24, Some("2-sealed")),
+        (Space, None),
+        (F24, None),
+        (ArrowUp, Some("3-lamp")),
+        (Enter, None),
+        (F24, Some("4-lit")),
+        (Space, None),
+        (F24, None),
+        (ArrowUp, Some("5-project")),
+        (Enter, None),
+        (F24, Some("6-projected")),
+        (Space, None),
+        (F24, None),
+        (ArrowUp, Some("7-litany")),
+        (Enter, None),
+        (F24, Some("8-playing")),
+        (Space, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("9-afterwards")),
+        (KeyL, Some("10-log")),
+    ];
+    // When to open a menu, and where.
+    let menus = [(4, DOOR), (9, at(8, 10)), (14, at(6, 3)), (19, at(4, 8))];
+    let step = frame.saturating_sub(60) / 16;
+    let (_, target) = menus
+        .into_iter()
+        .rev()
+        .find(|(from, _)| step + 1 >= *from)
+        .unwrap_or(menus[0]);
+    // On the floor itself: a point above it would be over the tile behind.
+    let point = sim.storey().centre(target).with_y(sim.storey().floor(0));
+    let opened = |from| (60 + 16 * from + 5..60 + 16 * (from + 3)).contains(&*frame);
+    // Leave an open menu alone, or the pointer would choose for the keys.
+    window.set_cursor_position(if menus.iter().any(|&(from, _)| opened(from)) {
+        Some(Vec2::new(20., 400.))
+    } else {
+        camera.world_to_viewport(eye, point).ok()
+    });
+    mouse.reset_all();
+    if menus.iter().any(|(from, _)| *frame == 60 + 16 * from + 4) {
+        mouse.press(MouseButton::Right);
+    }
     if play(
         *frame,
         &steps,
