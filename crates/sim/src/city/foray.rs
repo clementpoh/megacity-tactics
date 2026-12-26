@@ -221,6 +221,8 @@ impl Campaign {
         }
         self.alerts
             .insert(owner, self.day().saturating_add(ALERT_DAYS));
+        self.betray(owner);
+        self.dispatched_to(location);
         self.mission = Some(plan);
         Ok(plan)
     }

@@ -56,7 +56,7 @@ The map only repeats what the ward panel says in numbers. It gives away nothing 
 | Measure | Scope | Why it matters |
 | --- | --- | --- |
 | Funding | Bureau | Starts at 200. A daily grant of 10, victory fees, hires, office work and report costs share the balance. |
-| Standing | Bureau with each faction | At +6 or higher a host requests help. It also [sells and leases for less](alliances.md). Standing stops at +20 and −20. At −6 or below entry is uninvited. Between them the seed decides. The invitation locks when the case opens. |
+| Standing | Bureau with each faction | At +6 or higher a host requests help. It also [sells and leases for less](alliances.md), and from +12 it may ask to become an ally. Standing stops at +20 and −20. At −6 or below entry is uninvited. Between them the seed decides. The invitation locks when the case opens. |
 | Scrutiny | Current mission | Starts with district heat. Public disruption can call the press and raises the price of suppression. [Civilian and press rules](tactical.md#witnesses-collateral-and-civilians) |
 | Heat | District | New mission scrutiny and disclosure add heat. Crossing 12 costs 60 funding. Crossing 18 closes the district for three days including the mission day. Heat falls by 1 each day after crossings. |
 | Secrecy | Whole city | Starts at 100. Disclosing witness accounts makes the press arrive sooner and can reduce future fees. At zero the campaign continues in public. |
