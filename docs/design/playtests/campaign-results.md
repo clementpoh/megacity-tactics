@@ -4,13 +4,25 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-26** · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-26** · [People who keep striking](#people-who-keep-striking) · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
 - **2026-12-25** · [Knack progression](knacks.md) · [A Husk in one case out of four](#a-husk-in-one-case-out-of-four) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## People who keep striking
+
+**Two light blows a turn are nearly as easy to live with as one heavy one.** People on a patrol used to strike once and stop, with the AP for another blow left. The scripted squad played campaigns of 25 days under the four active policies on `86ef6e1d`.
+
+| Rule | Campaigns | Won | Lost | Lost, of those finished | Agents killed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One blow of 4, as before | 128 | 2,940 | 193 | 6.2% | 196 |
+| Blows of 3 while the AP lasts | 64 | 1,406 | 166 | 10.6% | 113 |
+| Blows of 2 while the AP lasts (chosen) | 128 | 2,890 | 237 | 7.6% | 196 |
+
+The chosen rule is slightly harder (about 2 standard errors) and kills as many agents. The same change at the full 4 damage lost 14.7% on an earlier build. The scripted squad never steps away from someone beside it, so a player should lose fewer.
 
 ## Recurring debt on 2026-12-26
 

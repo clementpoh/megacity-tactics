@@ -213,7 +213,8 @@ fn delaying_a_turn_does_not_set_off_its_own_charge() {
 #[test]
 fn a_charge_still_goes_off_when_its_placer_is_down_or_dead() {
     for extraction in [false, true] {
-        let mut s = scene(CHARGE, at(2, 1));
+        // Two blows and the blast are only enough with the heavier blows of older dispatches.
+        let mut s = scene(CHARGE, at(2, 1)).without_lighter_blows();
         if extraction {
             // Agents bleed out in place here. Otherwise they leave the battle at once.
             s = s.with_extraction(None);

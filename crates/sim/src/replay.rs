@@ -201,6 +201,16 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before people on a patrol struck more than once a turn, and
+    /// more lightly (ADR 0003). Only a starting state can select old rules.
+    pub fn without_lighter_blows(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.lighter_blows = false;
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {

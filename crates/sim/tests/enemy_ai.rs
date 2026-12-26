@@ -2,9 +2,12 @@
 //! from battle state and grid to the commands the active unit takes this turn.
 
 mod support;
-use sim::battle::{Battle, Command, Side, Unit};
+use sim::ap::TURN_AP;
+use sim::battle::{ATTACK_AP, ATTACK_DAMAGE, Battle, Command, PERSON_DAMAGE, Side, Unit, UnitKind};
 use sim::enemy_ai::plan_turn;
+use sim::events::apply_with_events_decided;
 use sim::grid::{GridPos, MapPart, PartKind, TileGrid, TileGridBuilder};
+use sim::replay::{self, SimState};
 use sim::turn::UnitId;
 use support::{at, floor, open as arena, unit};
 
@@ -37,6 +40,71 @@ fn an_adjacent_enemy_is_attacked_first() {
     );
     run_active_turn(&mut grid, &mut b).unwrap();
     assert!(b.unit(UnitId(2)).is_none_or(|u| u.hp() < 10));
+}
+
+/// Someone of this kind beside an agent, at the start of their turn.
+fn beside_an_agent(kind: UnitKind) -> Battle {
+    Battle::new(vec![
+        unit(1, Side::Enemy, at(2, 2), 9).with_kind(kind),
+        unit(2, Side::Squad, at(2, 3), 5),
+    ])
+}
+
+fn blows(plan: &[Command]) -> usize {
+    plan.iter()
+        .filter(|c| matches!(c, Command::Attack { .. }))
+        .count()
+}
+
+#[test]
+fn a_person_beside_an_agent_strikes_while_the_ap_lasts() {
+    let mut grid = arena(5, 5);
+    let mut b = beside_an_agent(UnitKind::Standard);
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
+    assert_eq!(blows(&plan), usize::from(TURN_AP / ATTACK_AP));
+    assert_eq!(b.ap(UnitId(1)), 0);
+    assert_eq!(b.unit(UnitId(2)).unwrap().hp(), 10 - 2 * PERSON_DAMAGE);
+}
+
+#[test]
+fn a_creature_beside_an_agent_strikes_once_a_turn() {
+    let grid = arena(5, 5);
+    for kind in [UnitKind::Window, UnitKind::Borer, UnitKind::Bulwark] {
+        assert_eq!(
+            blows(&plan_turn(&grid, &beside_an_agent(kind))),
+            1,
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn a_person_on_a_patrol_strikes_more_lightly_than_an_agent_or_a_creature() {
+    let left = |state: SimState, attacker, target| {
+        let blow = Command::Attack {
+            unit: UnitId(attacker),
+            target: UnitId(target),
+        };
+        let mut state = state;
+        apply_with_events_decided(&mut state, &replay::Command::Battle(blow), true).unwrap();
+        let b = state.battle().unwrap();
+        b.unit(UnitId(target)).unwrap().hp()
+    };
+    let start = |b| SimState::mission(arena(5, 5), 1, b, 0);
+    let person = start(beside_an_agent(UnitKind::Standard));
+    assert_eq!(left(person.clone(), 1, 2), 10 - PERSON_DAMAGE);
+    // A dispatch from before this rule keeps the old damage.
+    let old = person.without_lighter_blows();
+    let plan = plan_turn(old.grid(), old.battle().unwrap());
+    assert_eq!(blows(&plan), 1, "and strikes once a turn");
+    assert_eq!(left(old, 1, 2), 10 - ATTACK_DAMAGE);
+    let creature = start(beside_an_agent(UnitKind::Window));
+    assert_eq!(left(creature, 1, 2), 10 - ATTACK_DAMAGE);
+    let agent = start(Battle::new(vec![
+        unit(1, Side::Enemy, at(2, 2), 5),
+        unit(2, Side::Squad, at(2, 3), 9),
+    ]));
+    assert_eq!(left(agent, 2, 1), 10 - ATTACK_DAMAGE);
 }
 
 #[test]
