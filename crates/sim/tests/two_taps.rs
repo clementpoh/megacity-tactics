@@ -1,5 +1,6 @@
 //! The manifest lead works with a new hire even if no founder returns.
 #![cfg(test)]
+mod support;
 use sim::{
     battle::{
         Command,
@@ -12,18 +13,14 @@ use sim::{
     },
     grid::{GridPos, PartKind},
     path::find_path,
-    replay::{self, SimState},
+    replay::SimState,
     results::mission_report,
     sites::Building,
     turn::UnitId,
 };
+use support::send;
 
 const UNIT: UnitId = UnitId(1);
-
-fn send(s: &mut SimState, c: Command) {
-    let result = replay::apply(s, &replay::Command::Battle(c));
-    assert!(result.is_ok(), "{c:?} failed with {result:?}");
-}
 
 fn await_manifest(c: &mut Campaign) {
     for _ in 0..10 {

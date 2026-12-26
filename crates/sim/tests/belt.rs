@@ -1,32 +1,30 @@
 //! Belt items (ADR 0024): the steam canister, the breaching charge, and stocking them.
 #![allow(clippy::unwrap_used)]
 
+mod support;
 use sim::{
     battle::{Battle, BattleError, Command, PLACE_AP, Side, THROW_AP, THROW_RANGE, Unit},
     city::{Campaign, CityError, START_FUNDING, Supply},
     equipment::{Armour, Belt, Item, Loadout, Pouch, VEST_POINTS},
-    events::{Event, apply_with_events_decided},
+    events::Event,
     fog::Facing,
     grid::{
         CHARGE_BLAST, Cloud, GridPos, MapPart, Material, PartKind, STEAM_ROUNDS, TileGridBuilder,
     },
     los::has_line_of_sight,
     makers::CHARGE_PRICE,
-    replay::{Command::Battle as Order, SimState, StepError, state_hash},
+    replay::{SimState, state_hash},
     scrutiny::{EXPLOSION_ROUND, total},
     soldiers::SoldierId,
     turn::UnitId,
 };
+use support::{at, give};
 
 const AGENT: UnitId = UnitId(1);
 const ENEMY: UnitId = UnitId(2);
 const FRIEND: UnitId = UnitId(3);
 /// A wall below the agent, with floor on both sides.
 const WALL: GridPos = GridPos { x: 2, y: 3, z: 0 };
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// A 16 x 5 floor with one wall. The agent stands beside it with `belt`, and acts first.
 fn scene(belt: [Belt; 2], enemy: GridPos) -> SimState {
@@ -58,10 +56,6 @@ fn scene(belt: [Belt; 2], enemy: GridPos) -> SimState {
         unit(FRIEND, Side::Squad, at(15, 4), 2, Facing::West).with_loadout(kit),
     ]);
     SimState::mission(b.build(), 1, battle, 0)
-}
-
-fn give(s: &mut SimState, command: Command) -> Result<Vec<Event>, StepError> {
-    apply_with_events_decided(s, &Order(command), true)
 }
 
 fn hp(s: &SimState, id: UnitId) -> u16 {

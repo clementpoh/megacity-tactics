@@ -238,20 +238,8 @@ fn roof(m: &mut Batch, offset: Option<f32>) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::check;
     use super::*;
-
-    fn check(mesh: Mesh, within: impl Fn(Vec3) -> bool) {
-        let vertices = mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap();
-        assert!(!vertices.is_empty());
-        for &xyz in vertices {
-            let p = Vec3::from_array(xyz);
-            assert!(p.is_finite() && within(p), "{p:?}");
-        }
-    }
 
     #[test]
     fn caisson_panels_and_desk_fit_the_cutaway_and_their_cells() {
@@ -262,7 +250,7 @@ mod tests {
             booth(Some(0.)),
             booth(Some(1.)),
         ] {
-            check(mesh, |p| {
+            check(&mesh, |p| {
                 p.x.abs() <= 0.5 && p.z.abs() <= 0.5 && (-0.114..=1.46).contains(&p.y)
             });
         }
@@ -273,8 +261,8 @@ mod tests {
             let mut base = Batch::enamel();
             let mut wall = Batch::enamel();
             shaft::build(&mut base, &mut wall, gate, lift);
-            check(base.mesh(), |p| p.z <= -12.);
-            check(wall.mesh(), |p| p.z <= -12. || p.y >= 14.);
+            check(&base.mesh(), |p| p.z <= -12.);
+            check(&wall.mesh(), |p| p.z <= -12. || p.y >= 14.);
         }
     }
 }

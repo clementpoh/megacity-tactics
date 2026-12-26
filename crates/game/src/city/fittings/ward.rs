@@ -324,34 +324,23 @@ pub(super) fn bay(low: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::check;
     use super::*;
-
-    fn within(mesh: &Mesh, check: impl Fn(Vec3) -> bool) {
-        for point in mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-        {
-            let p = Vec3::from_array(*point);
-            assert!(p.is_finite() && check(p), "{p:?}");
-        }
-    }
 
     #[test]
     fn ward_fittings_fit_the_grid_and_only_low_beds_survive_the_gallery_cut() {
         for piece in [WardGlass, PrescriptionDesk, Ward] {
-            within(&mesh(piece).0, |p| {
+            check(&mesh(piece).0, |p| {
                 p.x.abs() <= 0.5 && p.z.abs() <= 0.5 && (0.0..=1.46).contains(&p.y)
             });
         }
         for j in [-3, -2, -1, 1, 2, 3] {
             let (mut low, mut high) = (Batch::enamel(), Batch::enamel());
             bay(&mut low, &mut high, v(0., 0., -12.), j);
-            within(&low.mesh(), |p| {
+            check(&low.mesh(), |p| {
                 p.z < -12. && p.y < 1.1 && p.x.abs() <= 1.725
             });
-            within(&high.mesh(), |p| p.z < -12. && p.x.abs() <= 1.725);
+            check(&high.mesh(), |p| p.z < -12. && p.x.abs() <= 1.725);
         }
     }
 }

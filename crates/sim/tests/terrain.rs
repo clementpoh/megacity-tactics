@@ -1,4 +1,5 @@
 //! Scenarios run through the actual command journal, including refused orders.
+mod support;
 use proptest::prelude::*;
 use sim::{
     battle::{Battle, Command, Side, Status, Unit, fall_damage},
@@ -13,6 +14,7 @@ use sim::{
     replay::{Command as Order, SimState, apply, replay, state_hash},
     turn::UnitId,
 };
+use support::unit_in as unit;
 const A: UnitId = UnitId(1);
 const B: UnitId = UnitId(2);
 fn p(x: u16, z: u8) -> GridPos {
@@ -55,10 +57,6 @@ fn enemy(at: GridPos) -> Unit {
 }
 fn scene(b: TileGridBuilder, a: GridPos, target: GridPos) -> SimState {
     SimState::mission(b.build(), 4, Battle::new(vec![actor(a), enemy(target)]), 0)
-}
-#[expect(clippy::unwrap_used, reason = "A missing actor fails the scenario")]
-fn unit(s: &SimState, id: UnitId) -> &Unit {
-    s.battle().unwrap().unit(id).unwrap()
 }
 fn use_at(at: GridPos) -> Command {
     Command::Interact { unit: A, at }
