@@ -293,6 +293,59 @@ fn the_campaign_remembers_the_day_each_kind_of_event_first_happened() {
     assert_eq!(c.reached(MissedCall), Some(missed));
 }
 
+/// What a mission reports when an agent on one side of a wall, or none, faces a gunman.
+fn sighting(crew: Option<sim::crews::Crew>, wall: bool) -> sim::catalogue::Encounters {
+    use sim::battle::{Battle, Side, Unit};
+    use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
+    use sim::turn::UnitId;
+    let at = |x| GridPos { x, y: 0, z: 0 };
+    let part = |kind| MapPart {
+        kind,
+        material: Material::Concrete,
+        owner: None,
+        value: 0,
+        hp: 20,
+        embedded: None,
+    };
+    let mut map = TileGridBuilder::new(3, 1, 1);
+    for x in 0..3 {
+        map.place(at(x), part(PartKind::Floor));
+    }
+    if wall {
+        map.place(at(1), part(PartKind::Wall));
+    }
+    let mut battle = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(0), 8, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(2), 8, 1),
+    ]);
+    if let Some(crew) = crew {
+        battle = battle.with_crew(crew);
+    }
+    let state = sim::replay::SimState::mission(map.build(), 1, battle, 0);
+    state.battle().expect("a battle").encounters().clone()
+}
+
+#[test]
+fn meeting_a_hired_group_is_remembered_and_a_glimpse_is_needed() {
+    use sim::city::Milestone::{Met, Talked};
+    use sim::crews::Crew;
+    assert_eq!(sighting(Some(Crew::Sumpers), true).crew(), None);
+    assert_eq!(sighting(None, false).crew(), None, "nobody with a name");
+    let seen = sighting(Some(Crew::Sumpers), false);
+    assert_eq!(seen.crew(), Some(Crew::Sumpers));
+
+    let (mut c, _) = Campaign::prototype();
+    let plan = c.launch(open(&c)).expect("incident");
+    let mut filed = report(&plan, 0, 0);
+    filed.encounters = seen;
+    c.debrief(&filed).expect("mission");
+    assert!(c.reached(Met(Crew::Sumpers)).is_some());
+    assert_eq!(c.reached(Talked(Crew::Sumpers)), None);
+    for crew in Crew::ALL.into_iter().filter(|&crew| crew != Crew::Sumpers) {
+        assert_eq!(c.reached(Met(crew)), None, "{crew:?}");
+    }
+}
+
 #[test]
 fn an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing() {
     let (mut c, _) = Campaign::prototype();

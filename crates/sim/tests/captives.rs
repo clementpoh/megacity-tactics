@@ -258,6 +258,8 @@ fn a_group_pays_for_its_own_and_its_client_owes_nothing() {
     c.wait().unwrap();
     let statement = c.statements()[0];
     assert_eq!(statement.crew, crew);
+    let talked = crew.map(Milestone::Talked).unwrap();
+    assert_eq!(c.reached(talked), Some(c.day()), "the Daybook hears of it");
     c.use_statement(statement.id, StatementUse::Share).unwrap();
     for held in [talker, other] {
         assert!(c.client_known(held));
