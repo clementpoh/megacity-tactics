@@ -1379,6 +1379,8 @@ pub(super) fn choices(
                 "{} {}  ·  {} HP",
                 if u.kind() == sim::battle::UnitKind::Vatborn {
                     "Vatborn   ·   E"
+                } else if u.kind() == sim::battle::UnitKind::Borer {
+                    "Borer   ·   E"
                 } else if u.kind() == sim::battle::UnitKind::Bulwark {
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {

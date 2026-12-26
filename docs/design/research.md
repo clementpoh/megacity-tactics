@@ -236,7 +236,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
 | U5 | Silt sample | The first Silt killed | Flooded cells where Silt are waiting show on the map |
 | U6 | Seep sample | A contained Seep sample | Seep shows on the map along mains and conduits |
-| U7 | Gut stone | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
+| U7 | Gut stone (not built, though the Borer is) | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
 | U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
 | U10 | Husk tissue | Husk tissue | What the founders saw outside: a clue to the third revelation |
@@ -316,7 +316,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 | Vatborn (built) | It throws whoever stands next to it | Who made it: proof against House Amarant, to trade, file or hold |
 | Bulwark | The plates stop hits from the front | The command tone: once a mission, a Bulwark loses its turn |
 | Silt (built) | One lethal hit kills it, and it dies if left to dry out | How many Silt are at each open case |
-| Borer | It digs away; live water knocks it down first | Its tunnels: one hidden way into an undercity site |
+| Borer (built, without the finding) | Its hide holds until live water or a fall puts it down | Its tunnels: one hidden way into an undercity site |
 | Stoker (built) | It heals until water or a hit to its organ stops it | Its heat follows the city's power draw: a clue to the tap |
 | Keelworm | It has to be cut short first | Which shafts it uses, marked on undercity maps |
 | Husk | A lethal last hit leaves the walking shell; a non-lethal one leaves it whole | What it keeps walking toward: a clue to what happened outside |

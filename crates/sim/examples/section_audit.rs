@@ -43,6 +43,7 @@ fn main() -> Result<(), String> {
                 spread: false,
                 goods: false,
                 breach: false,
+                borer: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

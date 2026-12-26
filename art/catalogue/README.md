@@ -4,7 +4,7 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-No page uses a still of the game.
+`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
 
 If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
 
@@ -43,5 +43,5 @@ See the [enemy roster](../../docs/design/enemies.md#shape-of-the-roster) for spo
 | Act | Creatures without a picked painting |
 | --- | --- |
 | 1 | Afterimages, Murmurations |
-| 2 | Seep, Borers, Keelworm |
+| 2 | Seep, Keelworm |
 | 3 | Folds, the Regard, Husks, Shepherd |

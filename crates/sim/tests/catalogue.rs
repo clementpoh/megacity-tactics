@@ -54,6 +54,7 @@ fn every_creature_surface_and_cloud_has_a_card() {
         UnitKind::Stoker(HeatOrgan::Unknown),
         UnitKind::Bulwark,
         UnitKind::Vatborn,
+        UnitKind::Borer,
     ]
     .into_iter()
     .filter_map(Card::of_unit)

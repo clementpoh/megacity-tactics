@@ -590,7 +590,7 @@ fn reputation_changes_future_invitations_at_the_property_owner() {
 }
 
 #[test]
-fn restoring_the_office_on_grants_alone_takes_thirteen_days() {
+fn restoring_the_office_on_grants_alone_takes_ten_days() {
     use sim::headquarters::{Room::*, RoomStatus};
     let (mut c, _) = Campaign::prototype();
     let day = c.day();
@@ -598,15 +598,15 @@ fn restoring_the_office_on_grants_alone_takes_thirteen_days() {
         c.restore(room).expect("funded work");
         c.wait().expect("construction day");
     }
-    for _ in 0..8 {
+    for _ in 0..5 {
         c.wait().expect("saving up");
     }
     assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
-    c.wait().expect("twelfth grant");
+    c.wait().expect("ninth grant");
     c.restore(Containment).expect("last room");
     assert_eq!(c.funding(), 0);
     c.wait().expect("completion day");
-    assert_eq!(c.day() - day, 13);
+    assert_eq!(c.day() - day, 10);
     assert_eq!(
         c.headquarters().status(Containment, c.day()),
         RoomStatus::Open
