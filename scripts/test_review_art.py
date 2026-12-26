@@ -28,6 +28,24 @@ class CastTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cast.summarize([run, dict(run, pixels=[2560, 1440])])
 
+    def test_ensemble_requires_every_view_and_a_matching_baseline(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = dict(version=cast.VERSION, pixels=[1280, 720], ensemble=True)
+            for key in cast.ENSEMBLE:
+                (folder / f"{key}.mp4").write_bytes(b"test")
+                for frame in cast.stills(key):
+                    path = folder / f"{key}-{frame:03}.png"
+                    path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(8) + struct.pack(">II",1280,720)
+                                     + bytes(4) + b"IEND" + bytes(4))
+            cast.validate(folder, data)
+            (folder / "cast.json").write_text(json.dumps(dict(data, ensemble=False)))
+            with self.assertRaisesRegex(ValueError, "Different casts"):
+                cast.publish(folder,[dict(pixels=data["pixels"], ms=[10], rss=1)], folder, True)
+            (folder / "shell-075.png").unlink()
+            with self.assertRaises(FileNotFoundError):
+                cast.validate(folder, data)
+
     def test_review_needs_every_still_and_both_camera_scales(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

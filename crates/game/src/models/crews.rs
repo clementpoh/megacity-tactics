@@ -64,8 +64,8 @@ struct Outfit {
     /// Parts of the gunman this group does without.
     without: &'static [&'static str],
     pieces: &'static [Piece],
-    /// How far behind the chest joint the back patch sits.
-    back: f32,
+    /// Exposed face of the carrier in chest space, including its lateral offset.
+    back: [f32; 3],
 }
 
 use Shape::{Ball, Box as Block, Disc, Ring};
@@ -90,14 +90,14 @@ const TALLYMEN: Outfit = Outfit {
             Ball,
             0x1c1719,
             [0., 0.140, 0.],
-            [0.104, 0.009, 0.090],
+            [0.110, 0.009, 0.098],
         ),
         piece(
             "head",
             Ball,
             0x1c1719,
             [0., 0.150, 0.],
-            [0.069, 0.064, 0.069],
+            [0.073, 0.078, 0.069],
         ),
         piece(
             "head",
@@ -109,19 +109,26 @@ const TALLYMEN: Outfit = Outfit {
         piece(
             "chest",
             Block,
+            0x4a3226,
+            [-0.041, -0.083, 0.],
+            [0.033, 0.084, 0.055],
+        ),
+        piece(
+            "chest",
+            Block,
             0x7a3f2a,
-            [-0.100, -0.140, 0.],
+            [-0.063, -0.124, 0.],
             [0.030, 0.080, 0.110],
         ),
         piece(
             "chest",
             Block,
             0xe9dcbc,
-            [-0.100, -0.143, 0.],
+            [-0.063, -0.127, 0.],
             [0.020, 0.080, 0.104],
         ),
     ],
-    back: -0.093,
+    back: [-0.060, -0.025, 0.],
 };
 
 /// Yellow oilskins, rubber waders and a coil of stolen hose.
@@ -139,8 +146,8 @@ const SUMPERS: Outfit = Outfit {
                 "head",
                 Ball,
                 0xe8bd45,
-                [-0.018, 0.128, 0.],
-                [0.104, 0.010, 0.088],
+                [-0.029, 0.128, 0.],
+                [0.126, 0.012, 0.099],
             ),
             [0., 0., 0.28],
         ),
@@ -151,12 +158,20 @@ const SUMPERS: Outfit = Outfit {
             [0., 0.140, 0.],
             [0.070, 0.052, 0.072],
         ),
+        // The coil has an open centre. Catch both loops on a canvas crosspiece.
+        piece(
+            "chest",
+            Block,
+            0x33464a,
+            [-0.049, -0.037, 0.],
+            [0.044, 0.023, 0.15],
+        ),
         turned(
             piece(
                 "chest",
                 Ring,
                 0xa8472c,
-                [-0.090, -0.045, 0.],
+                [-0.060, -0.037, 0.],
                 [0.082, 0.120, 0.082],
             ),
             [0., 0., FRAC_PI_2],
@@ -166,13 +181,13 @@ const SUMPERS: Outfit = Outfit {
                 "chest",
                 Ring,
                 0xbd5535,
-                [-0.104, -0.045, 0.],
+                [-0.074, -0.037, 0.],
                 [0.078, 0.120, 0.078],
             ),
             [0., 0., FRAC_PI_2],
         ),
     ],
-    back: -0.098,
+    back: [-0.075, -0.037, 0.],
 };
 
 /// A wide straw hat, an orange float vest and somebody else's crate.
@@ -184,7 +199,7 @@ const FERRYMEN: Outfit = Outfit {
     webbing: 0xd9682f,
     without: &["right_plate", "pack"],
     pieces: &[
-        piece("head", Ball, STRAW, [0., 0.140, 0.], [0.122, 0.008, 0.116]),
+        piece("head", Ball, STRAW, [0., 0.140, 0.], [0.137, 0.012, 0.129]),
         piece(
             "head",
             Disc,
@@ -203,25 +218,25 @@ const FERRYMEN: Outfit = Outfit {
             "chest",
             Block,
             0xa9794a,
-            [-0.122, -0.030, 0.],
+            [-0.091, -0.030, 0.],
             [0.080, 0.150, 0.165],
         ),
         piece(
             "chest",
             Block,
             0x6b4526,
-            [-0.122, 0.020, 0.],
+            [-0.091, 0.020, 0.],
             [0.086, 0.016, 0.171],
         ),
         piece(
             "chest",
             Block,
             0x6b4526,
-            [-0.122, -0.080, 0.],
+            [-0.091, -0.080, 0.],
             [0.086, 0.016, 0.171],
         ),
     ],
-    back: -0.168,
+    back: [-0.132, -0.030, 0.],
 };
 
 /// A smooth helmet, silver shoulders and nothing that rattles. The silver is large enough to
@@ -260,7 +275,7 @@ const QUIET_HOURS: Outfit = Outfit {
                 Ball,
                 SILVER,
                 [-0.004, 0.064, 0.092],
-                [0.048, 0.015, 0.050],
+                [0.055, 0.022, 0.059],
             ),
             [0.5, 0., 0.],
         ),
@@ -270,12 +285,12 @@ const QUIET_HOURS: Outfit = Outfit {
                 Ball,
                 SILVER,
                 [-0.004, 0.064, -0.092],
-                [0.048, 0.015, 0.050],
+                [0.055, 0.022, 0.059],
             ),
             [-0.5, 0., 0.],
         ),
     ],
-    back: -0.093,
+    back: [-0.060, -0.025, 0.],
 };
 
 /// A founders' era kettle helmet with a red crest, cross-belts and a blanket roll.
@@ -311,13 +326,13 @@ const OLD_GARRISON: Outfit = Outfit {
                 "chest",
                 Disc,
                 0xa99b78,
-                [-0.082, 0.060, 0.],
-                [0.030, 0.092, 0.030],
+                [-0.063, 0.047, 0.],
+                [0.039, 0.128, 0.039],
             ),
             [FRAC_PI_2, 0., 0.],
         ),
     ],
-    back: -0.108,
+    back: [-0.089, -0.041, 0.031],
 };
 
 fn outfit(crew: Crew) -> &'static Outfit {
@@ -330,7 +345,42 @@ fn outfit(crew: Crew) -> &'static Outfit {
     }
 }
 
+// The coat sits about 0.052 behind the chest at the shoulder blades.
+// Sink the inner edge into the fabric, including when the spine bends.
+const SEAT: f32 = -0.031;
+const BREAST: Vec3 = Vec3::new(0.076, 0.004, -0.036);
+const PATCH_LIFT: f32 = 0.001;
+
 impl Outfit {
+    fn mounts(&self) -> [Piece; 2] {
+        let [face, y, z] = self.back;
+        let depth = SEAT - face;
+        // A cloth badge base bridges the curved coat and the flat patch.
+        // The larger carriers also seat the ledger, coil, crate and blanket.
+        [
+            turned(
+                piece(
+                    "chest",
+                    Disc,
+                    self.webbing,
+                    [face + depth * 0.5, y, z],
+                    [0.047, depth * 0.5, 0.047],
+                ),
+                [0., 0., FRAC_PI_2],
+            ),
+            turned(
+                piece(
+                    "chest",
+                    Disc,
+                    self.coat,
+                    [BREAST.x - 0.016, BREAST.y, BREAST.z],
+                    [0.024, 0.016, 0.024],
+                ),
+                [0., 0., FRAC_PI_2],
+            ),
+        ]
+    }
+
     /// The dye for a part, or `None` where the group keeps the gunman's own.
     fn dye(&self, part: &str, material: &str) -> Option<u32> {
         Some(match (part, material) {
@@ -405,7 +455,7 @@ pub(crate) fn bind(
             .iter_descendants(actor)
             .find(|&e| named(e) == label)
     };
-    for piece in outfit.pieces {
+    for piece in outfit.pieces.iter().chain(&outfit.mounts()) {
         let Some(joint) = joint(piece.joint) else {
             continue;
         };
@@ -452,8 +502,12 @@ pub(crate) fn bind(
     });
     // One on the back, where the player sees it from the usual camera, and one on the breast.
     for (at, size, heading) in [
-        (Vec3::new(outfit.back, -0.040, 0.), 0.100, -FRAC_PI_2),
-        (Vec3::new(0.086, 0.004, -0.045), 0.050, FRAC_PI_2),
+        (
+            Vec3::from(outfit.back) - Vec3::X * PATCH_LIFT,
+            0.100,
+            -FRAC_PI_2,
+        ),
+        (BREAST + Vec3::X * PATCH_LIFT, 0.050, FRAC_PI_2),
     ] {
         commands.spawn((
             ChildOf(chest),
@@ -470,6 +524,22 @@ pub(crate) fn bind(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn patch_bases_reach_the_coat_and_end_at_the_badge() {
+        for crew in Crew::ALL {
+            let outfit = outfit(crew);
+            let [back, front] = outfit.mounts();
+            for (mount, face, direction) in
+                [(back, outfit.back, -1.), (front, BREAST.to_array(), 1.)]
+            {
+                let [x, y, z] = mount.at;
+                assert_eq!([y, z], [face[1], face[2]]);
+                assert!((x + direction * mount.size[1] - face[0]).abs() < 1e-6);
+                assert!((x - direction * mount.size[1]).abs() < 0.05, "{crew:?}");
+            }
+        }
+    }
 
     #[test]
     fn every_outfit_fits_the_gunman_and_shows_its_own_patch() {

@@ -17,7 +17,7 @@ BIRDS = 5
 # Linear colour, metallic, roughness.
 MATERIALS = {
     "cream plumage": ((0.66, 0.61, 0.49), 0.0, 0.78),
-    "teal plumage": ((0.045, 0.27, 0.27), 0.0, 0.55),
+    "teal plumage": ((0.013, 0.123, 0.144), 0.0, 0.55),
     "ochre plumage": ((0.50, 0.23, 0.06), 0.0, 0.70),
     "horn": ((0.035, 0.026, 0.022), 0.0, 0.40),
 }
@@ -55,19 +55,21 @@ def bird():
     for i in range(4):
         add("bird1", f"crest{i + 1}", "cream plumage", limb([
             (0, 0.058, 0.150 - 0.008*i, 0.004, 0.005), (0.004*(i - 1.5), 0.082 + 0.004*i, 0.136 - 0.014*i, 0.003, 0.005),
-            (0.008*(i - 1.5), 0.098 + 0.002*i, 0.112 - 0.022*i, 0.001, 0.001)], 6, 2))
+            (0.008*(i - 1.5), 0.109 + 0.004*i, 0.102 - 0.026*i, 0.001, 0.001)], 6, 2))
     # A long fan of a tail.
     for i in range(5):
-        spread = (i - 2)*0.030
+        # Two long outer streamers leave daylight between the tips.
+        spread = (i - 2)*0.036
+        length = (0.323, 0.237, 0.200, 0.237, 0.323)[i]
         add("bird1", f"tail{i + 1}", ("teal plumage", "ochre plumage")[i % 2], limb([
-            (0.10*spread, 0.006, -0.095, 0.007, 0.003), (0.6*spread, 0.002, -0.165, 0.011, 0.003),
-            (1.25*spread, -0.006 - 0.05*abs(spread), -0.255 + 0.6*abs(spread), 0.002, 0.001)], 8, 3))
+            (0.10*spread, 0.006, -0.095, 0.007, 0.003), (0.58*spread, 0.002, -0.165, 0.019, 0.003),
+            (1.34*spread, 0.014 - 0.46*abs(spread), -length, 0.004, 0.001)], 8, 3))
     pair("bird1", "leg", "horn", limb([
         (0.018, -0.040, -0.030, 0.004, 0.004), (0.020, -0.052, -0.070, 0.003, 0.003),
         (0.021, -0.050, -0.105, 0.001, 0.001)], 6, 2))
 
     # Wings are out flat in the bind pose. The shoulder is at x = 0.03.
-    pair("bird1_wing_?", "coverts", "cream plumage", limb([
+    pair("bird1_wing_?", "coverts", "teal plumage", limb([
         (0.022, 0.014, 0.030, 0.007, 0.030), (0.070, 0.018, 0.040, 0.007, 0.034),
         (0.115, 0.016, 0.032, 0.005, 0.024), (0.150, 0.012, 0.018, 0.002, 0.008)], 10, 3))
     for i in range(5):
