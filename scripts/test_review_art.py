@@ -8,6 +8,42 @@ from tempfile import TemporaryDirectory
 
 import review_art as review
 import review_atlas as atlas
+import review_cast as cast
+
+
+class CastTests(unittest.TestCase):
+    def test_trace_requires_two_complete_ordered_views(self):
+        log = "1048576 maximum resident set size"
+        rows = ["pixels,1280,720"] + [
+            f"sample,{view},12" for view in cast.VIEWS for _ in range(120)
+        ]
+        rows[-1] = "sample,orbit,51"
+        run = cast.read_trace("\n".join(rows), log)
+        summary = cast.summarize([run])
+        self.assertEqual((summary["p95"], summary["worst"], summary["missed"]), (12, 51, 1))
+        for bad in (rows[:-1], rows + rows[-1:], rows[:-1]+["sample,deployment,1"],
+                    rows[:-1]+["sample,orbit,nan"]):
+            with self.assertRaises(ValueError):
+                cast.read_trace("\n".join(bad), log)
+        with self.assertRaises(ValueError):
+            cast.summarize([run, dict(run, pixels=[2560, 1440])])
+
+    def test_review_needs_every_still_and_both_camera_scales(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = dict(version=cast.VERSION, pixels=[1280, 720])
+            for key in cast.SCENES:
+                (folder / f"{key}.mp4").write_bytes(b"test")
+                for frame in cast.stills(key):
+                    path = folder / f"{key}-{frame:03}.png"
+                    path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(8) + struct.pack(">II", 1280,720)
+                                     + bytes(4) + b"IEND" + bytes(4))
+            cast.validate(folder, data)
+            with self.assertRaises(ValueError):
+                cast.validate(folder, dict(data, pixels=[2560, 1440]))
+            (folder / "hollow-190.png").unlink()
+            with self.assertRaises(FileNotFoundError):
+                cast.validate(folder, data)
 
 
 class AtlasTests(unittest.TestCase):

@@ -99,6 +99,31 @@ The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in 
 
 The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
+## Reviewing people and creatures
+
+Start with what the player needs to recognise from above. Give each figure a readable outline, a characteristic movement and one detail that rewards a closer look. Keep role, condition and equipment legible when an individual changes pose or moves to a different squad seat. The [coverage table](art-coverage.md) lists the existing studies, tests and gaps.
+
+1. **Save the current view.** Start at deployment with the HUD, fog and neighbouring figures. Pick a pose and a movement that could disprove the design. For a commuter, check whether a player can spot a hidden Window before it turns. For a founder, follow the same person after a change of equipment or seat.
+2. **Study the shape.** Compare the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), [single eye study](../../art/concepts/window-single-eye-lineup-v1-local.png) or [creature studies](../../art/concepts/creatures/README.md) with front, side and overhead views. Sketch the head, ribcage, pelvis and supporting limbs. Check the line of weight through the planted foot or hand. Use broad value changes that survive a small greyscale crop. Keep fine identifiers on the portrait or equipment screen too.
+3. **Fit the rig.** Sculpt in Sculta or Blender. Keep the stance inside the tile and clear of nearby figures. Share geometry and clips where possible. Bake colour and roughness into the figure atlas. Test the worn finish and the status bands separately. Measure geometry, texture count and process memory before paying for new parts.
+4. **Watch the transition.** Check one beat before, at and after contact. Follow both soles, the free hand and the load through a turn, a fall and a recovery. Use the [field studies](art-coverage.md#repeat-the-review) for actions. In a reveal, track the same face, clothes and belongings across the change. Only the simulation can trigger a reveal. Keep a concealed figure indistinguishable from its public counterpart.
+5. **Compare in Bevy.** Review deployment first, then the two movies together at normal and half speed. Record the improvement, a remaining weakness and any change in frame times. Repeat on a busy map and a modest integrated GPU before claiming low-end support. The [performance guidance](#performance-on-ordinary-computers) applies to characters too.
+
+### Matched cast review
+
+Run from the repository root with Cargo, Python 3.11+, FFmpeg with libx264 and /usr/bin/time (GNU time on Linux). Keep each run in a fresh directory. Stop other builds and leave the window visible on the same display.
+
+```sh
+scripts/review-art.sh cast --out playtests/art/cast-before
+# Edit the sources. Rebuild only when the meshes or textures change.
+scripts/build-models.sh --cast
+scripts/review-art.sh cast --baseline playtests/art/cast-before --out playtests/art/cast-after
+```
+
+The rebuild uses Sculta 0.5.1 and BoneDry 0.2.0. It rigs the squad, refits the commuter to the shipped rig and exports the matching Window. Use `--civilian-rigs` first for changes to the commuter skeleton or clips. The [review example](../../crates/game/examples/field_art/cast.rs) runs Orchard Row and three seeds of the same Pump Street scene. Open `index.html` in the latest directory. Keep the earlier directory alongside it. The close camera follows Sera on her actual storey. For the three reveals it keeps the turned subject visible for inspection while the scout faces away. Deployment uses normal fog.
+
+Each two-second film samples every other 60 Hz game tick. For timing, the game runs separately with 90 warm-up frames, 120 deployment intervals and 120 orbit intervals per launch. The report pools all intervals across three launches by default (`--runs`), uses the nearest rank for p95 and reports the median peak resident memory across launches. Compare the same physical resolution and number of runs. Retain the raw traces and increment the recipe version in [review_cast.py](../../scripts/review_cast.py) when the shots or timing change.
+
 ## Tactical interiors and streets
 
 A section should identify itself from the squad entrance. Repeat its materials upstairs and in the adjoining rooms beyond the playable edge. Give each location something a resident would recognise on an ordinary day.

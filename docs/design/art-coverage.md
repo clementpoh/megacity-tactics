@@ -22,6 +22,18 @@
 | art.places | A case file shows a painting of its place, in the corner opposite the text. Thirteen of thirty kinds of place have one. Small windows leave it out. | Partly | [Places](../../art/catalogue/README.md#places-on-case-files) | `every_place_painting_is_wide_and_used_and_the_bureau_borrows_none` | 2026-12-26 |
 | art.items | Every item has a painted icon, except the master seal, daylight lamp, stand-in projector and litany, which use vector stand-ins. The full-length preview has a painted figure for every armour with every main weapon. | Partly | [Equipment art and prompts](../../art/equipment/README.md) | `the_equipment_sheets_have_a_picture_in_every_cell`, `every_item_has_its_own_picture` | 2026-12-26 |
 
+## Orchard Row and the Window · 26 December 2026
+
+![Sera, the commuter and the Witness in a study of weight and silhouette](../../art/concepts/field-cast.svg)
+
+The [cast review](art-direction.md#matched-cast-review) pairs Sera with a commuter and the three Window forms. The founders wear individual enamel patterns when their armour permits. Sera has a blue shoulder and forearm and checks over one shoulder. The commuter’s striped shawl stays in place through the turn. The Witness has a raised hood, the Aperture a diagonal lip and the Hollow a pale rim around a recessed eye. The shoulder recoils after the head snaps. The change still ends at 0.60 seconds.
+
+Look first for the large shapes. The raised shoulders and shawl are easier to follow than the narrow enamel lines or the iris. The turn still switches from the civilian’s bent arm to the Window’s rigid arm. The inspection camera can put a distant health bar across the subject. A player recognition trial and lower-end GPU measurements remain open.
+
+On an M5 Pro with 48 GiB, the optimized development build with debug information rendered a 1280 × 720 logical window at 2560 × 1440 physical pixels. Four alternating pairs of launches gave 4 × (120 + 120) = 960 intervals per build. The median was 8.34 ms for both. The 95th percentile rose from 8.79 to 9.37 ms and the worst interval rose from 15.35 to 20.14 ms. Neither build exceeded 1000 ÷ 30 ms. Median peak process memory was 638.6 MiB before and 634.3 MiB after. These short runs cover the opening crowd and an orbit, independently of the recorded reveals.
+
+The tests are `orchard_founders_wear_their_own_enamel_in_the_study_and_campaign`, `the_idle_gives_no_warning_of_a_window`, `shoulders_follow_the_snap_then_settle_before_play_resumes` and `a_window_changes_from_the_same_commuter_to_one_moving_eye`.
+
 ## Repeat the review
 
 Run from the repository root. Use an empty output directory. The figure runs share the same camera and use accepted orders at a fixed 60 frames per second. Append `--frames` to a figure run for a sequence sampled every third frame. The entrance run writes three views per wing. The first view has normal fog.

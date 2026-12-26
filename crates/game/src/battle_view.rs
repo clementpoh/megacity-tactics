@@ -880,7 +880,7 @@ pub fn publish_grid(
 /// retains all its loaded attachments.
 #[derive(Component, PartialEq, Eq)]
 pub struct FieldDress {
-    identity: sim::soldiers::SoldierId,
+    pub(crate) identity: sim::soldiers::SoldierId,
     main: sim::equipment::MainWeapon,
     secondary: sim::equipment::Secondary,
     armour: sim::equipment::Armour,
@@ -888,13 +888,20 @@ pub struct FieldDress {
     helmet: sim::equipment::Helmet,
 }
 impl FieldDress {
-    fn for_unit(battle: &Battle, unit: &sim::battle::Unit) -> Option<Self> {
+    fn for_unit(sim: &BattleSim, unit: &sim::battle::Unit) -> Option<Self> {
         if unit.side() != Side::Squad {
             return None;
         }
         let id = unit.id();
+        // Use the same founder as the HUD in standalone Orchard Row.
+        // A campaign lineup always takes precedence over the seat.
+        let battle = sim.battle()?;
         let identity = field_identity(battle, id)
-            .or_else(|| battle.objective().search().and_then(|_| founder(id)))
+            .or_else(|| {
+                (sim.is_orchard() || battle.objective().search().is_some())
+                    .then(|| founder(id))
+                    .flatten()
+            })
             .unwrap_or(sim::soldiers::SoldierId(u64::from(id.0)));
         let kit = unit.loadout().unwrap_or_default();
         Some(Self {
@@ -975,7 +982,7 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
-        if dress != battle.and_then(|b| FieldDress::for_unit(b, unit)).as_ref() {
+        if dress != FieldDress::for_unit(&sim, unit).as_ref() {
             commands.entity(entity).despawn();
             continue;
         }
@@ -1072,7 +1079,7 @@ pub fn sync_units(
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
-                if let Some(dress) = FieldDress::for_unit(battle, unit) {
+                if let Some(dress) = FieldDress::for_unit(&sim, unit) {
                     entity.insert(dress);
                 }
                 if unit.side() == Side::Squad && unit.weapon().is_some() {

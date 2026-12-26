@@ -22,6 +22,24 @@ def enamel(u, v, g):
     return value, value, value + 0.025*v, 0.78 + 0.15*g
 
 
+def mantle(u, v, g):
+    # Broad crown and stepped return. Carry a dark arc around both sides.
+    seam = v + 0.25 * (2*u-1)**2
+    light = 0.99 - 0.14*v + 0.022*g
+    light -= 0.64*line(seam, 0.65, 0.072) + 0.29*line(seam, 0.78, 0.029)
+    light += 0.12*line(seam, 0.55, 0.04)
+    return light, light, light+0.036*v, 0.72+0.17*g
+
+
+def shawl(u, v, g):
+    # A pair of woven petrol bands with a saffron selvedge, visible on the back too.
+    hem = v - 0.10*(u-0.5) + 0.018*sin(10*u)
+    ink = min(1., 3*line(hem, 0.295, 0.068)) + line(hem, 0.408, 0.022)
+    gold = min(1., 2*line(hem, 0.187, 0.045)) + line(v, 0.91, 0.035)
+    weave = 0.99 - 0.08*v + 0.043*g + 0.018*cos(45*tau*u)
+    return weave-0.85*ink, weave-0.54*ink-0.33*gold, weave-0.36*ink-0.75*gold, 0.96
+
+
 def breastplate(u, v, g):
     # Follow the ceramic's lower bevel and the underarm cutaways.
     x = abs(2*u-1)
@@ -226,12 +244,12 @@ def watching_eye(u, v, g):
     r, a = hypot(x, y), atan2(y, x)
     if hypot(x+0.17, y+0.23) < 0.089 or hypot(x+0.043, y+0.31) < 0.026:
         return 1., 1., 0.98, 0.32
-    if r < 0.28:
+    if r < 0.32:
         return 0.058, 0.045, 0.067, 0.57
-    if r < 0.57:
+    if r < 0.62:
         fibre = 0.13*sin(48*a + 2*sin(16*a) + 8*r) + 0.12*g
-        value = 0.78 + fibre + 0.18*y - 0.53*line(r, 0.56, 0.072)
-        return value, value*0.75, value*0.39, 0.74
+        value = 0.98 + fibre + 0.13*y - 0.68*line(r, 0.60, 0.085)
+        return value, value*0.68, value*0.22, 0.54
     value = 0.96 - 0.33*r**5 + 0.09*noise(12*u, 9*v) + 0.024*g
     return value, value-0.04, value-0.13, 0.85
 
@@ -327,7 +345,11 @@ def bake(path, wear_only=False):
         for part in mesh["primitives"]:
             index = part["material"]
             pbr = doc["materials"][index]["pbrMetallicRoughness"]
-            if mesh["name"] == "chest":
+            if mesh["name"] in ("left_plate", "right_plate") and path.stem == "squad":
+                recipes[index] = mantle
+            elif mesh["name"] == "scarf":
+                recipes[index] = shawl
+            elif mesh["name"] == "chest":
                 recipes[index] = breastplate
             elif mesh["name"] in ("left_shin", "right_shin", "left_bracer", "right_bracer"):
                 recipes[index] = leg_shell

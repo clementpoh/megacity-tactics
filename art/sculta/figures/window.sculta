@@ -9,9 +9,9 @@ neck = skin(loft([
  (0.300,oval(0,0.008,0.020,0.019)),(0.309,oval(0,0.008,0.010,0.010)),
  (0.311,oval(0,0.008,0.004,0.004))
 ],segs=20) | subsurf(levels=1) | smooth(67))
-def lid(m) = m | mat("chitin",color=(0.47,0.327,0.398),roughness=0.58)
+def lid(m) = m | mat("chitin",color=(0.35,0.235,0.34),roughness=0.58)
 def recess(m) = m | mat("eye socket",color=(0.085,0.048,0.083),roughness=0.93)
-def chalk(m) = m | mat("chalk rim",color=(0.84,0.749,0.64),roughness=0.56)
+def chalk(m) = m | mat("chalk rim",color=(0.97,0.874,0.71),roughness=0.56)
 def fold_path(points,r) = sweep(ring_profile(0,0,r,r,12),bezier(points,segs=26),scale_end=0.45) | smooth(64)
 
 globe = sphere(0.05,segs=40) | smooth(72) | mat("watching eye",color=(1,1,1),roughness=0.39)
@@ -20,13 +20,13 @@ globe = sphere(0.05,segs=40) | smooth(72) | mat("watching eye",color=(1,1,1),rou
 hood = lid(loft([
  (0.282,oval(0,0.004,0.023,0.024)),(0.291,oval(0,0.001,0.043,0.04)),
  (0.314,oval(0,-0.003,0.062,0.056)),(0.33,oval(0,-0.005,0.068,0.062)),
- (0.354,oval(0,-0.005,0.073,0.065)),(0.382,oval(0,-0.009,0.065,0.062)),
- (0.405,oval(0,-0.008,0.048,0.045)),(0.417,oval(0,-0.01,0.019,0.021))
+ (0.354,oval(0,-0.005,0.073,0.065)),(0.382,oval(-0.004,-0.009,0.076,0.069)),
+ (0.412,oval(-0.013,-0.002,0.059,0.053)),(0.438,oval(-0.022,0.019,0.014,0.018))
 ],segs=24) | subsurf(levels=1) | smooth(65))
 socket = recess(ell(0,-0.036,0.35,0.066,0.047,0.062))
 hood_top = lid(fold_path([(-0.067,-0.034,0.333),(-0.067,-0.057,0.442),(0.052,-0.055,0.436),(0.065,-0.041,0.361)],0.009))
 hood_base = lid(fold_path([(0.066,-0.038,0.362),(0.061,-0.058,0.272),(-0.043,-0.047,0.263),(-0.065,-0.039,0.338)],0.008))
-hood_fold = lid(fold_path([(-0.069,-0.027,0.352),(-0.076,-0.013,0.426),(0.049,-0.026,0.449),(0.069,-0.027,0.36)],0.006))
+hood_fold = chalk(fold_path([(-0.069,-0.027,0.352),(-0.076,-0.013,0.453),(0.049,-0.026,0.466),(0.069,-0.027,0.36)],0.009))
 
 # Aperture. The hair and ears stay in place. The new lids span the
 # face diagonally, meeting at the temple and the opposite jaw.
@@ -36,8 +36,8 @@ cheeks = skin(loft([
  (0.374,oval(0,0.003,0.043,0.043)),(0.387,oval(0,0.006,0.028,0.026))
 ],segs=24) | subsurf(levels=1) | smooth(68))
 split = recess(ell(0,0,0,0.052,0.024,0.036) | rot(0,-41,0) | move(0,-0.039,0.346))
-lip_top = skin(fold_path([(-0.036,-0.027,0.31),(-0.045,-0.061,0.358),(-0.017,-0.061,0.389),(0.036,-0.027,0.381)],0.007))
-lip_base = skin(fold_path([(0.036,-0.027,0.381),(0.046,-0.059,0.333),(0.017,-0.061,0.301),(-0.036,-0.027,0.31)],0.008))
+lip_top = chalk(fold_path([(-0.036,-0.027,0.31),(-0.045,-0.061,0.358),(-0.017,-0.061,0.389),(0.036,-0.027,0.381)],0.010))
+lip_base = lid(fold_path([(0.036,-0.027,0.381),(0.046,-0.059,0.333),(0.017,-0.061,0.301),(-0.036,-0.027,0.31)],0.010))
 
 # Hollow. Cut the rim back into the skull. The dark recess remains visible
 # around the smaller suspended eye even from above.
@@ -45,8 +45,8 @@ _bowl = sphere(1,segs=28) | scale(0.046,0.055,0.061) | move(0,-0.055,0.352)
 shell_face = chalk(loft([
  (0.282,oval(0,-0.005,0.014,0.021)),(0.292,oval(0,0.002,0.031,0.037)),
  (0.327,oval(0,0.006,0.055,0.058)),(0.365,oval(0,0.003,0.063,0.065)),
- (0.397,oval(0,0,0.055,0.054)),(0.425,oval(0,0.003,0.032,0.032)),
- (0.43,oval(0,0.004,0.012,0.014))
+ (0.397,oval(0,0,0.055,0.054)),(0.425,oval(0,0.013,0.044,0.040)),
+ (0.448,oval(0,0.033,0.011,0.014))
 ],segs=28) | subsurf(levels=1) | cut(_bowl) | smooth(58))
 void_lining = recess(ell(0,-0.019,0.352,0.046,0.025,0.055))
 
