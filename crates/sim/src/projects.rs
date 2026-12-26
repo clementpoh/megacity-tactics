@@ -172,7 +172,11 @@ impl Project {
             UnitKind::Window => Some(Self::WindowAutopsy),
             UnitKind::Silt => Some(Self::SiltSample),
             UnitKind::Bulwark => Some(Self::PlateGraft),
-            UnitKind::Standard | UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer => None,
+            UnitKind::Standard
+            | UnitKind::Stoker(_)
+            | UnitKind::Vatborn
+            | UnitKind::Borer
+            | UnitKind::Husk(_) => None,
         }
     }
 

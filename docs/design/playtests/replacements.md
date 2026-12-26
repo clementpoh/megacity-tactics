@@ -32,9 +32,36 @@ For each case take four consecutive applicant files starting on the dispatch day
 - **New** uses the original applicants. They share no previous service.
 - **No training** repeats New with the S6 briefing removed to measure its effect on the first debrief.
 
-These are controlled experience profiles. No team gets extra Knacks, personal history, specialist proficiency or hand-picked equipment. The simulation has no requirement for a particular pair of colleagues. The trial measures whether the script can complete these cases. It cannot prove that every possible layout is solvable.
+These profiles isolate stat growth. From the December 26 rules onward the same four applicants bring their [occupational knacks](../knacks.md#how-many-each-agent-keeps) to each team. Simulated prior returns here have no filed history, so they grant no Veteran ribbon or second uncanny slot. No team gets extra personal history, specialist proficiency or hand-picked equipment. The simulation has no requirement for a particular pair of colleagues. The trial measures whether the script can complete these cases. It cannot prove that every possible layout is solvable.
 
 Record the primary objective separately from a win. A completed objective still needs somebody home or the field secured. Report the terminal round for all attempts, deaths and missing people separately, and total Aim and Toughness gained by returnees. An early defeat can shorten a mission.
+
+## Veteran AP training
+
+Run `cargo run --release --locked -p sim --example replacements -- endurance 48 1` to compare the four stages. Use the same cases and scripts as the field trial. Each agent gets the same ten returns of ordinary stat growth, job Knack and equipment in every arm. Assign Veteran eligibility and 0, 3, 6 or 11 qualifying returns to isolate the AP change.
+
+On 2026-12-26, 48 seeds × 2 cases × 2 policies gave 192 deployments per stage, 768 in total.
+
+| Stage | Wins | Median rounds | Dead | Missing |
+| --- | ---: | ---: | ---: | ---: |
+| Newly recognised | 188 | 14 | 45 | 33 |
+| Endurance I | 188 | 14 | 45 | 32 |
+| Endurance II | 188 | 14 | 43 | 30 |
+| Conditioning | 187 | 12 | 20 | 16 |
+
+Conditioned squads finished sooner on 136 matched cases, tied on 24 and took longer on 32. They lost 20 + 16 = 36 agents to death or disappearance compared with 45 + 33 = 78 for newly recognised Veterans. The change in recovery deserves testing with human players. Rounds alone cannot measure how long players spend choosing actions.
+
+A separate 30-day observation followed each returning agent in the [connected campaign](first-act.md), using the Knack study’s two strategies and seeds 1–20. Across 20 × 2 = 40 runs there were 3,432 individual returns. The counts below include anyone who reached a stage, even if lost later.
+
+| By day 30 | Discreet | Loud | Combined |
+| --- | ---: | ---: | ---: |
+| Veteran | 76 | 91 | 167 |
+| Endurance I | 61 | 71 | 132 |
+| Endurance II | 8 | 39 | 47 |
+| Conditioning | 0 | 8 | 8 |
+| At least 21 returns | 6 | 42 | 48 |
+
+Only six agents using discreet orders reached the minimum 21 returns for Conditioning, compared with 42 using loud orders. The difference in completed training reflects opportunities as well as spending. Among the eight who completed it, the earliest completion was return 23 and the median was return 27.5.
 
 ## Paying for the next team
 

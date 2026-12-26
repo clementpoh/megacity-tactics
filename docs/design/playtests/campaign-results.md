@@ -4,8 +4,8 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-26** · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
-- **2026-12-25** · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-26** · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-25** · [Knack progression](knacks.md) · [A Husk in one case out of four](#a-husk-in-one-case-out-of-four) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
@@ -70,6 +70,24 @@ Each row uses the [connected city trial](first-act.md#connected-city-trial) on `
 **Where teams still struggle.** At 60, Pax opened 15 labs but staffed only two and stabilised five patients. Senate stabilised 13 and Allies 15. Across all policies 47 labs led to 42 assessments, 39 screenings and 33 stabilisations. All six teams that screened patients but missed therapy ended every day from screening through day 60 in debt. Even the best of those daily balances was −3. Check spending before the ward next. These balances omit transactions during morning orders, so they cannot tell us whether the team could have paid for therapy by changing its priorities.
 
 The trial cannot tell us how human players would budget or how often they would reach the ward. Different spending decisions can change later missions.
+## A Husk in one case out of four
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../../decisions/0060-husk.md)
+
+**25 December 2026.** Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way, with the daily grant at 10 and Borers in both. Husks appear from day 12.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls | Mean funds at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Without Husks (`pre-husk`) | 2,172 | 176 | 176 / 2,348 = 7.5% | 166 | 38 | -184 |
+| With Husks (`team`) | 2,150 | 193 | 193 / 2,343 = 8.2% | 170 | 40 | -218 |
+
+**A little harder, and within chance.** The gap is 0.7 point, with a standard error of about 0.8 if every mission is independent.
+
+**The missions with one are dangerous.** There were 211, about 2 in each campaign. The squad lost 30 of them (14.2%) and 56 agents. They all fall on day 12 or later, when patrols are better armed too.
+
+**Shooting at shells is what loses.** In a first run the script kept firing at shells. It lost 65 of 205 Husk missions (31.7%), and 284 / 2,326 = 12.2% of all missions. The numbers above come from a script that ignores shells. A player who misses that rule will have the first experience, so the forecast on a shell matters.
+
+**What the script cannot show.** It never leads a shell into a hazard, never sets one alight on purpose and never knocks a Husk out first.
 
 ## A Borer in one case out of four
 

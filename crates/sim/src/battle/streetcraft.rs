@@ -136,11 +136,35 @@ impl Battle {
         }
     }
 
-    /// Deeds that only count once the mission is won, for everyone who comes home.
-    pub(crate) fn closing_deeds(&self) -> Vec<Knack> {
-        let counted =
-            self.lineup.is_some_and(|l| l.tracks_streetcraft()) && self.outcome().is_some();
-        if !counted || self.outcome() != Some(Outcome::SquadWon) {
+    // End Turn and Guard finish an activation voluntarily. Delay, forced
+    // skips and a crew walking past during its own phase do not count.
+    pub(super) fn note_press_contact(&mut self, grid: &TileGrid) {
+        if !self.lineup.is_some_and(|l| l.tracks_veterans()) {
+            return;
+        }
+        let Some(id) = self.active() else { return };
+        let Some(agent) = self.unit(id) else { return };
+        if agent.side != Side::Squad
+            || agent.contacted_press
+            || agent.down.is_some()
+            || self.require_up(id).is_err()
+        {
+            return;
+        }
+        if self.crowd.present().iter().any(|c| {
+            c.role() == Role::Press && !c.is_hurt() && self.in_order_reach(grid, agent.pos, c.pos())
+        }) && let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        {
+            agent.contacted_press = true;
+        }
+    }
+
+    /// Deeds that only count once the mission is won and this agent returns.
+    pub(crate) fn closing_deeds(&self, agent: &Unit) -> Vec<Knack> {
+        let Some(lineup) = self.lineup.filter(|l| l.tracks_streetcraft()) else {
+            return Vec::new();
+        };
+        if self.outcome() != Some(Outcome::SquadWon) {
             return Vec::new();
         }
         let unseen = self.crowd.onlookers().next().is_none()
@@ -154,10 +178,11 @@ impl Battle {
             .chain(crowd.dead())
             .filter(|c| c.role() == Role::Press)
             .peekable();
+        let contact = agent.contacted_press || !lineup.tracks_veterans();
         let unharmed = press.peek().is_some() && press.all(|c| !c.is_hurt());
         [
             (Knack::Discretion, discreet),
-            (Knack::PressLiaison, unharmed),
+            (Knack::PressLiaison, contact && unharmed),
         ]
         .into_iter()
         .filter_map(|(k, done)| done.then_some(k))
@@ -409,5 +434,64 @@ impl Battle {
         let id = self.crowd.led_by()?;
         self.crowd.follow_agent(None);
         self.unit(id).filter(|u| u.down.is_none()).map(|u| u.pos)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        grid::TileGridBuilder,
+        soldiers::{Lineup, Soldier, report},
+    };
+
+    #[test]
+    fn press_contact_is_personal_and_conditional_on_the_whole_crew() {
+        let run = |legacy: bool, injured: bool| {
+            let at = |x| GridPos { x, y: 1, z: 0 };
+            let mut grid = TileGridBuilder::new(9, 3, 1).build();
+            let lineup =
+                Lineup::checked([Some(Soldier::green(1)), Some(Soldier::green(2))]).unwrap();
+            let mut b = Battle::with_civilians(
+                vec![
+                    Unit::new(UnitId(1), Side::Squad, at(1), 10, 9),
+                    Unit::new(UnitId(2), Side::Squad, at(4), 10, 8),
+                    Unit::new(UnitId(10), Side::Enemy, at(5), 1, 2),
+                ],
+                vec![
+                    Civilian::press(CivilianId(1000), at(0)),
+                    Civilian::press(CivilianId(1001), at(2)),
+                ],
+            )
+            .with_lineup(if legacy {
+                lineup.pre_veterans().unwrap()
+            } else {
+                lineup
+            });
+            b.apply(&mut grid, Command::EndTurn).unwrap();
+            assert!(report(&b).is_empty());
+            assert_eq!(b.unit(UnitId(1)).unwrap().contacted_press, !legacy);
+            if injured {
+                b.crowd.injure(&[at(2)], at(5), 1);
+            }
+            b.apply(
+                &mut grid,
+                Command::Attack {
+                    unit: UnitId(2),
+                    target: UnitId(10),
+                },
+            )
+            .unwrap();
+            assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+            report(&b)
+                .iter()
+                .map(|s| s.after().unwrap().knacks.count(Knack::PressLiaison))
+                .collect::<Vec<_>>()
+        };
+        // Two reporters still give one deed and only to the agent who met them.
+        assert_eq!(run(false, false), [1, 0]);
+        assert_eq!(run(false, true), [0, 0]);
+        assert_eq!(run(true, false), [1, 1]);
+        assert_eq!(run(true, true), [0, 0]);
     }
 }

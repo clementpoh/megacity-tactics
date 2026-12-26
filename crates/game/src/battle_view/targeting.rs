@@ -246,6 +246,7 @@ pub(super) fn landing_note(events: &[sim::events::Event], id: UnitId) -> String 
             Event::Killed { unit } | Event::Bleeding { unit } if unit == id => {
                 return " · lethal".into();
             }
+            Event::WalksOn { unit } if unit == id => return " · leaves a shell".into(),
             Event::KnockedDown { unit } if unit == id => {
                 return " · knocked down · lose turn".into();
             }
@@ -416,7 +417,9 @@ pub(super) fn target(
     };
     let title = title.replacen(
         "Shoot",
-        if preview.damage == 0 && dart.is_none() {
+        if victim.is_shell() {
+            super::SHELL_NOTE
+        } else if preview.damage == 0 && dart.is_none() {
             "Front plate"
         } else {
             label
@@ -1340,7 +1343,8 @@ impl WalkCache {
                 if dart {
                     "no effect".to_owned()
                 } else {
-                    "plate · 0 damage".to_owned()
+                    let why = if enemy.is_shell() { "shell" } else { "plate" };
+                    format!("{why} · 0 damage")
                 }
             } else if legal {
                 let mut result = format!("{}%", preview.chance);

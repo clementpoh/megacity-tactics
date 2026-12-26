@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the Catalogue's pictures from the reviewed concept paintings (Pillow).
+"""Rebuild the Catalogue's and the case files' pictures from the reviewed concept paintings (Pillow).
 
 The VIGIL mark in art/catalogue comes from art/ui/crests.svg.
 """
@@ -20,6 +20,7 @@ CROPS = [
     ("bulwark", "concepts/creatures/bulwark-gold-v1-local.png", 0.07, 0.015, 0.545),
     ("vatborn", "concepts/creatures/vatborn-v1-agy.jpg", 0.635, 0.095, 0.415),
     ("borer", "catalogue/borer.jpg", 0.0, 0.0, 1.0),
+    ("husk", "catalogue/husk.jpg", 0.0, 0.0, 1.0),
     ("carbine", "equipment/daybook-guns-v1-agy.jpg", 0.0050, 0.0050, 0.49),
     ("marksman-rifle", "equipment/daybook-guns-v1-agy.jpg", 0.5050, 0.0050, 0.49),
     ("pistol", "equipment/daybook-guns-v1-agy.jpg", 0.0050, 0.5050, 0.49),
@@ -65,11 +66,11 @@ CROPS = [
     ("street", "concepts/daybook/hazards-v1-agy.jpg", 0.6883, 0.6883, 0.29),
     ("vigil", "catalogue/vigil.png", 0.0, 0.0, 1.0),
     ("evenhand", "catalogue/evenhand.png", 0.0, 0.0, 1.0),
-    ("tallymen", "catalogue/tallymen.jpg", 0.0, 0.0, 1.0),
-    ("sumpers", "catalogue/sumpers.jpg", 0.0, 0.0, 1.0),
-    ("ferrymen", "catalogue/ferrymen.jpg", 0.0, 0.0, 1.0),
-    ("quiet-hours", "catalogue/quiet-hours.jpg", 0.0, 0.0, 1.0),
-    ("old-garrison", "catalogue/old-garrison.jpg", 0.0, 0.0, 1.0),
+    ("tallymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.0000, 0.1230, 0.22),
+    ("sumpers", "concepts/armed-groups/lineup-v1-agy.jpg", 0.1935, 0.1230, 0.22),
+    ("ferrymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.3772, 0.1230, 0.22),
+    ("quiet-hours", "concepts/armed-groups/lineup-v1-agy.jpg", 0.5915, 0.1230, 0.22),
+    ("old-garrison", "concepts/armed-groups/lineup-v1-agy.jpg", 0.7917, 0.1230, 0.22),
     ("expose", "concepts/daybook/city-life-v1-agy.jpg", 0.0117, 0.3450, 0.31),
     ("inquiry", "concepts/daybook/city-life-v1-agy.jpg", 0.3450, 0.3450, 0.31),
     ("laboratory", "concepts/vigil/restored-v1-agy.jpg", 0.17, 0.362, 0.19),
@@ -80,6 +81,37 @@ CROPS = [
     ("ground", "concepts/daybook/city-life-v1-agy.jpg", 0.3450, 0.0117, 0.31),
     ("reports", "concepts/daybook/hazards-v1-agy.jpg", 0.3550, 0.6883, 0.29),
 ]
+
+# Paintings of places for the case files, and how much of the width to trim as a paper border.
+PLACES_OUT = ROOT / "crates/game/assets/places"
+PLACES = [
+    ("banking", "reserve/banking-v1-agy.jpg", 0),
+    ("offices", "reserve/offices-v1-agy.jpg", 0),
+    ("vault", "reserve/vault-v1-agy.jpg", 0),
+    ("control", "wellspring/control-v1-agy.jpg", 0),
+    ("substation", "wellspring/substation-v1-agy.jpg", 0),
+    ("reservoir", "waterworks/reservoir-v1-agy.jpg", 0),
+    ("treatment", "waterworks/treatment-v1-agy.jpg", 0),
+    ("halls", "caisson-depths/halls-v1-agy.jpg", 0.03),
+    ("tunnels", "caisson/descent-v1-agy.jpg", 0),
+    ("factory", "factory/line-v1-agy.jpg", 0),
+    ("hospital", "east-ward/gallery-v1-agy.jpg", 0),
+    ("residence", "east-apartments/landing-v1-agy.jpg", 0),
+    ("market", "pump-street/morning-v1-agy.jpg", 0.04),
+]
+
+
+def place(name, source, trim):
+    with Image.open(ART / "concepts" / source) as image:
+        w, h = image.size
+        image = image.convert("RGB").crop(
+            tuple(round(v) for v in (w * trim, h * trim, w * (1 - trim), h * (1 - trim)))
+        )
+    image = image.resize((640, 360), Image.Resampling.LANCZOS)
+    image.quantize(256, method=Image.Quantize.MAXCOVERAGE).save(
+        PLACES_OUT / f"{name}.png", optimize=True
+    )
+
 
 def crop(name, source, left, top, side):
     with Image.open(ART / source) as image:
@@ -94,10 +126,16 @@ def crop(name, source, left, top, side):
             tile.paste(edge.resize((spare, n)), (n - spare, 0))
     tile = tile.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     # A palette keeps the whole set to a few megabytes.
-    tile.quantize(256, method=Image.Quantize.MAXCOVERAGE).save(OUT / f"{name}.png", optimize=True)
+    # The palette speckles the line-up's flat grey backdrop and dulls its patches of colour.
+    if "armed-groups" not in source:
+        tile = tile.quantize(256, method=Image.Quantize.MAXCOVERAGE)
+    tile.save(OUT / f"{name}.png", optimize=True)
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for entry in CROPS:
         crop(*entry)
+    PLACES_OUT.mkdir(exist_ok=True)
+    for entry in PLACES:
+        place(*entry)

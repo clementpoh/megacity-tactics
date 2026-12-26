@@ -76,6 +76,12 @@ impl Input<'_, '_> {
                 self.selection.office = OfficePage::Returnees;
                 self.city.refusal = None;
             }
+            OfficePage::Roster
+                if self.pressed(Bind::Three)
+                    && hud::discovery::available(self.city.campaign.roster()) =>
+            {
+                self.selection.office = OfficePage::OneAway(0);
+            }
             _ => {
                 if let Some(next) = turn {
                     self.turn_office(next);
@@ -109,6 +115,7 @@ impl Input<'_, '_> {
                 Some(OfficePage::Sharing(finding, Some(faction)))
             }
             Action::Captives => Some(OfficePage::Captives(0)),
+            Action::OneAway => Some(OfficePage::OneAway(0)),
             Action::Memorial => Some(OfficePage::Memorial(0)),
             Action::Inspectors => Some(OfficePage::Inspectors),
             Action::History(id, page) => Some(OfficePage::History(id, page)),
@@ -281,6 +288,10 @@ impl Input<'_, '_> {
                 OfficePage::Staff(step(page, pages, next))
             }
             OfficePage::Research(shelf) => OfficePage::Research(shelf.other(c).unwrap_or(shelf)),
+            OfficePage::OneAway(page) => {
+                let pages = hud::discovery::pages(roster);
+                OfficePage::OneAway(step(page, pages, next))
+            }
             OfficePage::Memorial(page) => {
                 let pages = c.memorial().count().div_ceil(hud::MEMORIAL_PAGE);
                 OfficePage::Memorial(step(page, pages, next))

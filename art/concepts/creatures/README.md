@@ -34,6 +34,8 @@ Run `scripts/build-models.sh --creatures` to export the Window, Vatborn, Bulwark
 
 The [Borer](../../../docs/decisions/0059-borer.md) has no Sculta scene, and only a [brief](borer.txt) for a painting. [scripts/model_borer.py](../../../scripts/model_borer.py) builds it with the same part names, and `cargo run -- --section borer` shows it. Its lapping crust is pressed full of masonry, two shovels do the digging, and a ring of alloy plates takes the place of a face.
 
+The [Husk](../../../docs/decisions/0060-husk.md) is made the same way, by [scripts/model_husk.py](../../../scripts/model_husk.py), with a [brief](husk.txt) for a painting. The script builds the living animal and its shell, which has the flank open and the ribs empty. Both share one set of joints, so the game can swap them when it gets up. `cargo run -- --section husk` shows both.
+
 Use `cargo run -- --section bulwark`, `cargo run -- --section stoker-large` or `cargo run -- --section stoker` to inspect them. For repeatable captures run `cargo run -p megacity-tactics --example shot_check -- <output-dir> <section>` with the same section names. Append `walk` after `bulwark` or `stoker-large` to capture movement at 30 frames per second. The Stoker capture disables its organ before the breach.
 
 ### Combat animation

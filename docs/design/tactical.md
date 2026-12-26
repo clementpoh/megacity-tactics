@@ -8,7 +8,7 @@ The squad fights in civilian spaces. A shortcut through a wall can expose a byst
 
 ### Actions
 
-- **Action points.** A fresh turn adds 4 AP up to a cap of 6. Unspent AP carries over. For example, 1 left plus 4 fresh gives 5 AP. [Turn rules](../decisions/0003-ap-carryover-and-initiative.md)
+- **Action points.** A fresh turn normally adds 4 AP up to a cap of 6. [Veteran training](soldiers.md#veteran-ap-training) raises the cap to 7 then 8 and eventually grants 5 AP per fresh turn. Unspent AP carries over. For example, 1 left plus 4 fresh gives 5 AP. [Turn rules](../decisions/0003-ap-carryover-and-initiative.md)
 - Movement costs AP by distance. Interactions, attacks and Guard have their own costs. Agents carry a [main weapon, a secondary and armour](equipment.md#what-you-can-play). Belt items are [thrown or placed](equipment.md#what-you-can-play) from the tile menu.
 - Click a visible enemy or press Tab to compare Quick, Standard and Aimed. At close range the same panel also offers melee and shove. Choose an action and confirm it with Enter or the pointer. The [keyboard cursor](interface/controls.md#keyboard-navigation) opens tile actions without the mouse. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Initiative.** Agents and enemies act individually in initiative order. Visiting crews act during the shared round-end phase, apart from the [Pax and Amarant pairs](../decisions/0049-independent-field-teams.md), who take their own turns in initiative order.

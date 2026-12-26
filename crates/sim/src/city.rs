@@ -194,6 +194,9 @@ pub const BREACH_DAY: u64 = 10;
 /// has it (ADR 0059).
 pub const BORER_DAY: u64 = 8;
 pub const BORER_ODDS: u64 = 4;
+/// The same for a Husk (ADR 0060). A case never has both.
+pub const HUSK_DAY: u64 = 12;
+pub const HUSK_ODDS: u64 = 4;
 
 /// The two Amarant incidents share a district and a single progression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -287,6 +290,8 @@ pub struct MissionPlan {
     /// Whether a Borer takes one of the patrol's places (ADR 0059). False for a scripted
     /// case, or a dispatch from before this rule.
     pub borer: bool,
+    /// The same for a Husk (ADR 0060).
+    pub husk: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -756,6 +761,9 @@ impl MissionPlan {
         if self.borer {
             state.field_borer();
         }
+        if self.husk {
+            state.field_husk();
+        }
         state.prepare(
             self.conditions,
             self.stoker.map(|intel| (intel, self.large_stoker)),
@@ -1041,6 +1049,11 @@ impl Campaign {
     }
     pub fn recruit(&mut self) -> Result<Soldier, CityError> {
         self.hire(self.roster.candidate(self.day()), true)
+    }
+
+    /// Replay an appointment with a biography but no occupational knack.
+    pub fn recruit_before_career_knacks(&mut self) -> Result<Soldier, CityError> {
+        self.hire(self.roster.applicant(self.day(), false), true)
     }
 
     /// Reconstruct hires recorded before the introduction of starting bonuses.
@@ -1355,6 +1368,7 @@ impl Campaign {
             },
             breach: false,
             borer: false,
+            husk: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1389,19 +1403,31 @@ impl Campaign {
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
         plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
         plan.borer = self.meets_borer(plan);
+        plan.husk = self.meets_husk(plan);
         self.mission = Some(plan);
         Ok(plan)
     }
 
-    /// An ordinary case, late enough, with no other creature in the patrol's place.
-    fn meets_borer(&self, plan: MissionPlan) -> bool {
+    /// An ordinary case with no other creature in the patrol's place.
+    fn has_room_for_a_creature(plan: MissionPlan) -> bool {
         !plan.is_scripted()
             && plan.stoker.is_none()
             && plan.raid.is_none()
             && plan.context.stance.raid().is_none()
             && plan.conditions.is_some()
+    }
+
+    fn meets_borer(&self, plan: MissionPlan) -> bool {
+        Self::has_room_for_a_creature(plan)
             && self.day() >= BORER_DAY
             && (plan.seed >> 8).is_multiple_of(BORER_ODDS)
+    }
+
+    fn meets_husk(&self, plan: MissionPlan) -> bool {
+        Self::has_room_for_a_creature(plan)
+            && !plan.borer
+            && self.day() >= HUSK_DAY
+            && (plan.seed >> 16).is_multiple_of(HUSK_ODDS)
     }
 
     /// Scripted cases and the earliest rules keep their own enemies.
@@ -1476,12 +1502,28 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// The same for journals through v72, which never met a Husk.
+    pub fn recall_husk(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.husk = false;
+        Ok(*plan)
+    }
+
     /// Return the current mission to the seven knacks that journals through v51 counted.
     /// Call it before the mission starts.
     pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         if let Some(lineup) = plan.lineup {
             plan.lineup = Some(lineup.pre_fieldcraft().ok_or(CityError::WrongSquad)?);
+        }
+        Ok(*plan)
+    }
+
+    /// Retain fixed action points for attempts recorded through journal v71.
+    pub fn recall_veterans(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_veterans().ok_or(CityError::WrongSquad)?);
         }
         Ok(*plan)
     }
@@ -1627,6 +1669,15 @@ impl Campaign {
         }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
+        // The casebook is the source of the Veteran milestone. Apply capacity
+        // only after filing so the tenth deployment still uses the old limit.
+        for soldier in report.soldiers.iter().filter_map(|s| s.after()) {
+            if !soldier.knacks.veteran && self.history(soldier.id).rev()
+                .filter(|e| matches!(e.event, ServiceEvent::Mission { service, .. } if service.after().is_some()))
+                .nth(VETERAN_RETURNS - 1).is_some() {
+                self.roster.recognise_veteran(soldier.id);
+            }
+        }
         self.creatures.report(self.day(), &report.encounters);
         if let Some(crew) = report.encounters.crew() {
             self.mark(Milestone::Met(crew));
@@ -2142,6 +2193,7 @@ impl crate::battle::trial::TrialKind {
             aid: Aid::default(),
             breach: false,
             borer: false,
+            husk: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

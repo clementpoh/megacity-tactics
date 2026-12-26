@@ -67,6 +67,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     old.goods = false;
     old.breach = false;
     old.borer = false;
+    old.husk = false;
     assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()
@@ -676,6 +677,93 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
         );
         assert_eq!(c.aid_due(), due);
     }
+}
+
+#[test]
+fn endurance_uses_one_turn_and_one_credit_per_return() {
+    use crate::{ap::Endurance, fog::Facing};
+    let mut veteran = Soldier::green(1);
+    veteran.knacks.veteran = true;
+    let mut grid = TileGridBuilder::new(4, 4, 1).build();
+    let turn = Command::Turn {
+        unit: LEAD,
+        facing: Facing::East,
+    };
+    let start = |agent: Soldier, legacy: bool| {
+        let lineup = Lineup::checked([Some(agent)]).unwrap();
+        let mut b = Battle::new(vec![
+            Unit::new(LEAD, Side::Squad, at(1, 1), 10, 9),
+            Unit::new(ENEMY, Side::Enemy, at(2, 1), 1, 2),
+        ]);
+        b.deploy(if legacy {
+            lineup.pre_veterans().unwrap()
+        } else {
+            lineup
+        });
+        b
+    };
+    let done = |b: &Battle| b.unit(LEAD).unwrap().trained_endurance();
+    for (agent, legacy) in [(Soldier::green(1), false), (veteran, true)] {
+        let mut b = start(agent, legacy);
+        for _ in 0..2 {
+            b.apply(&mut grid, Command::EndTurn).unwrap();
+        }
+        for _ in 0..12 {
+            b.apply(&mut grid, turn).unwrap();
+        }
+        assert!(!done(&b));
+    }
+    for n in 0..=Endurance::COMPLETE {
+        let mut b = start(veteran, false);
+        assert_eq!(b.ap(LEAD), if n == 11 { 5 } else { 4 });
+        // Exactly four is insufficient. Spending on a later turn starts at zero.
+        for _ in 0..8 {
+            b.apply(&mut grid, turn).unwrap();
+        }
+        assert!(!done(&b));
+        if n < 11 {
+            assert!(b.apply(&mut grid, turn).is_err());
+        }
+        for _ in 0..4 {
+            b.apply(&mut grid, Command::EndTurn).unwrap();
+        }
+        assert_eq!(b.ap(LEAD), veteran.endurance.cap());
+        for attempt in 0..2 {
+            for _ in 0..8 {
+                b.apply(&mut grid, turn).unwrap();
+            }
+            assert_eq!(done(&b), attempt == 1 && n < 11);
+            b.apply(&mut grid, Command::Delay { unit: LEAD }).unwrap();
+            b.apply(&mut grid, Command::EndTurn).unwrap();
+            b.apply(&mut grid, turn).unwrap();
+            assert_eq!(done(&b), n < 3 || (attempt == 1 && n < 11));
+            for _ in 0..2 {
+                b.apply(&mut grid, turn).unwrap();
+            }
+            assert_eq!(done(&b), n < 3 || (attempt == 1 && n < 11));
+            b.apply(&mut grid, turn).unwrap();
+            assert_eq!(done(&b), n < 11);
+            assert_eq!(b.unit(LEAD).unwrap().endurance(), veteran.endurance);
+            // The delayed agent is last, then acts first on each fresh round.
+            for _ in 0..3 {
+                b.apply(&mut grid, Command::EndTurn).unwrap();
+            }
+        }
+        assert!(report(&b).is_empty());
+        b.apply(
+            &mut grid,
+            Command::Attack {
+                unit: LEAD,
+                target: ENEMY,
+            },
+        )
+        .unwrap();
+        veteran = report(&b)[0].after().unwrap();
+        assert_eq!(veteran.endurance.returns(), (n + 1).min(11));
+    }
+    let mut rookie = Soldier::green(1);
+    rookie.endurance = veteran.endurance;
+    assert!(Lineup::checked([Some(rookie)]).is_none());
 }
 
 mod fieldcraft;

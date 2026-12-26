@@ -29,7 +29,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 56;
+const VERSION: u8 = 58;
+/// The first version that can field a Husk (ADR 0060).
+const HUSK: u8 = 58;
+/// Personal press contact, Veteran slots and AP training.
+const VETERANS: u8 = 57;
 /// The first version whose Reflex grows in the field.
 const REFLEXES: u8 = 56;
 /// The first version that can field a Borer (ADR 0059).
@@ -104,6 +108,7 @@ pub enum Study {
     Bulwark,
     Vatborn,
     Borer,
+    Husk,
     Orchard,
     OrchardSearch,
     Founders,
@@ -112,12 +117,13 @@ pub enum Study {
 
 impl Study {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
         Self::Vatborn,
         Self::Borer,
+        Self::Husk,
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
@@ -132,6 +138,7 @@ impl Study {
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Borer => sim::battle::borer_study(),
+            Self::Husk => sim::battle::husk_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
@@ -163,6 +170,7 @@ impl Study {
             (Self::Office, _) => "office",
             (Self::Vatborn, _) => "vatborn",
             (Self::Borer, _) => "borer",
+            (Self::Husk, _) => "husk",
             (Self::Stoker | Self::LargeStoker, _) => "stoker",
         }
     }
@@ -178,6 +186,7 @@ impl Study {
             "office" => (Self::Office, Party::Four),
             "vatborn" => (Self::Vatborn, Party::Four),
             "borer" => (Self::Borer, Party::Four),
+            "husk" => (Self::Husk, Party::Four),
             "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
             "stoker" => (Self::Stoker, Party::Four),
             _ => return None,
@@ -190,6 +199,7 @@ impl Study {
             Self::Bulwark => sim::battle::BULWARK_SEED,
             Self::Vatborn => sim::battle::VATBORN_SEED,
             Self::Borer => sim::battle::BORER_SEED,
+            Self::Husk => sim::battle::HUSK_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -538,6 +548,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         goods: false,
         breach: false,
         borer: false,
+        husk: false,
         aid: Default::default(),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -722,6 +733,9 @@ struct Header {
     /// Whether a Borer takes the place of one of the patrol (ADR 0059). Since v55.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     borer: bool,
+    /// The same for a Husk (ADR 0060). Since v57.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    husk: bool,
     /// What allies arranged (ADR 0057), by name. Since v53.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     aid: Vec<Arranged>,
@@ -749,6 +763,12 @@ struct Header {
     /// Agents with muscle grafts, by number. Since v38.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     grafted: Vec<u64>,
+    /// Fielded agents with a second uncanny slot, since v57.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    veterans: Vec<u64>,
+    /// Qualifying missions by Veteran ID, omitting zero counts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    endurance: Vec<(u64, u8)>,
     /// Counts towards the second set of knacks, in squad order. Since v45.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fieldcraft: Option<Vec<[u8; 7]>>,
@@ -761,6 +781,9 @@ struct Header {
     /// Credit towards the next point of Reflex, in squad order. Since v56.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reflexes: Option<Vec<u8>>,
+    /// Keep fixed AP and team-wide press credit on resumed Reflex-era attempts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    legacy_growth: bool,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1266,6 +1289,7 @@ impl Recorder {
             goods: false,
             breach: false,
             borer: false,
+            husk: false,
             aid: Vec::new(),
             east_ward: false,
             trial: None,
@@ -1277,9 +1301,12 @@ impl Recorder {
             squad: None,
             research: Vec::new(),
             grafted: Vec::new(),
+            veterans: Vec::new(),
+            endurance: Vec::new(),
             fieldcraft: None,
             streetcraft: None,
             talents: None,
+            legacy_growth: false,
             reflexes: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
@@ -1312,6 +1339,7 @@ impl Recorder {
             goods: mission.goods,
             breach: mission.breach,
             borer: mission.borer,
+            husk: mission.husk,
             aid: Arranged::list(mission.aid),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
@@ -1355,6 +1383,21 @@ impl Recorder {
                 let taught = l.briefing().projects();
                 taught.map(|p| p.code().into()).collect()
             }),
+            endurance: mission
+                .lineup
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .filter(|s| s.endurance.returns() != 0)
+                .map(|s| (s.id.0, s.endurance.returns()))
+                .collect(),
+            veterans: mission
+                .lineup
+                .filter(|l| l.tracks_veterans())
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .filter(|s| s.knacks.uncanny_cap() > sim::soldiers::UNCANNY_CAP)
+                .map(|s| s.id.0)
+                .collect(),
             grafted: (mission.lineup.into_iter())
                 .flat_map(sim::soldiers::Lineup::members)
                 .filter(|s| s.grafted)
@@ -1366,6 +1409,9 @@ impl Recorder {
                 };
                 l.members().map(counts).collect()
             }),
+            legacy_growth: mission
+                .lineup
+                .is_some_and(|l| l.tracks_reflexes() && !l.tracks_veterans()),
             talents: mission.lineup.filter(|l| l.tracks_talents()).map(|l| {
                 let counts = l
                     .members()
@@ -1552,6 +1598,7 @@ fn read_recording(
         goods,
         breach,
         borer,
+        husk,
         aid,
         east_ward,
         trial,
@@ -1564,9 +1611,12 @@ fn read_recording(
         squad,
         research,
         grafted,
+        veterans,
+        endurance,
         fieldcraft,
         streetcraft,
         talents,
+        legacy_growth,
         reflexes,
         layout,
         version,
@@ -1593,6 +1643,21 @@ fn read_recording(
     if fieldcraft
         .as_ref()
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
+        || (!endurance.is_empty()
+            && endurance.iter().enumerate().any(|(i, &(id, n))| {
+                n == 0
+                    || !veterans.contains(&id)
+                    || endurance[..i].iter().any(|&(other, _)| other == id)
+            }))
+        || (!veterans.is_empty()
+            && (version < VETERANS
+                || legacy_growth
+                || reflexes.is_none()
+                || veterans
+                    .iter()
+                    .enumerate()
+                    .any(|(i, id)| !fielded(id) || veterans[..i].contains(id))))
+        || (legacy_growth && reflexes.is_none())
         || talents.as_ref().is_some_and(|(all, _)| {
             version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
         })
@@ -1730,6 +1795,7 @@ fn read_recording(
         || (goods && (version < GOODS || crew != Some(sim::crews::Crew::Ferrymen)))
         || (breach && (version < BREACH || crew != Some(sim::crews::Crew::OldGarrison)))
         || (borer && (version < BORER || crew.is_none()))
+        || (husk && (version < HUSK || crew.is_none() || borer))
         || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
@@ -1760,6 +1826,7 @@ fn read_recording(
             || (kind == Study::Vatborn && version < 16)
             || (kind == Study::Office && version < OFFICE_RAID)
             || (kind == Study::Borer && version < BORER)
+            || (kind == Study::Husk && version < HUSK)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
@@ -1770,6 +1837,7 @@ fn read_recording(
             || goods
             || breach
             || borer
+            || husk
             || !aid.is_empty()
             || task.is_some()
             || team.is_some()
@@ -1922,7 +1990,18 @@ fn read_recording(
                             .copied()
                             .unwrap_or_default(),
                         grafted: grafted.contains(&id),
-                        knacks: sim::soldiers::Knacks::checked(counts).ok_or_else(invalid)?,
+                        endurance: sim::ap::Endurance::checked(
+                            endurance
+                                .iter()
+                                .find(|&&(who, _)| who == id)
+                                .map_or(0, |&(_, n)| n),
+                        )
+                        .ok_or_else(invalid)?,
+                        knacks: sim::soldiers::Knacks::checked_for_service(
+                            counts,
+                            veterans.contains(&id),
+                        )
+                        .ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
                             quick,
                             aimed,
@@ -1945,10 +2024,12 @@ fn read_recording(
                         Err(invalid())
                     } else if let Some((_, flags)) = &talents {
                         let lineup = lineup.with_pairs(*flags).ok_or_else(invalid)?;
-                        if reflexes.is_some() {
-                            Ok(lineup)
-                        } else {
+                        if reflexes.is_none() {
                             lineup.pre_reflexes().ok_or_else(invalid)
+                        } else if version < VETERANS || legacy_growth {
+                            lineup.pre_veterans().ok_or_else(invalid)
+                        } else {
+                            Ok(lineup)
                         }
                     } else if streetcraft.is_some() {
                         lineup.pre_talents().ok_or_else(invalid)
@@ -2015,6 +2096,7 @@ fn read_recording(
             goods,
             breach,
             borer,
+            husk,
             aid: Arranged::aid(&aid),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
@@ -2216,12 +2298,14 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("breach");
         header.as_object_mut().unwrap().remove("borer");
+        header.as_object_mut().unwrap().remove("husk");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
             goods: false,
             breach: false,
             borer: false,
+            husk: false,
             lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
@@ -2405,6 +2489,77 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut veteran_slots = slots;
+        let mut two = counts;
+        two[Knack::HeatSense as usize] = Knack::HeatSense.threshold();
+        veteran_slots[1].as_mut().unwrap().knacks = Knacks::checked_for_service(two, true).unwrap();
+        veteran_slots[1].as_mut().unwrap().endurance = sim::ap::Endurance::checked(11).unwrap();
+        let mut veteran_plan = plan;
+        veteran_plan.lineup = Lineup::checked(veteran_slots)
+            .unwrap()
+            .with_loadouts(kits)
+            .with_pairs(pairs);
+        let veteran_start = city.start_operation(veteran_plan);
+        let veteran_dir = tempfile::tempdir().unwrap();
+        let mut capture = Recorder::new(veteran_dir.path().to_path_buf());
+        capture.set_mission(veteran_plan, &veteran_start);
+        capture.restart();
+        drop(capture);
+        let file = fs::read_dir(veteran_dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let restored = replay_file(&file).unwrap();
+        assert_eq!(state_hash(&restored), state_hash(&veteran_start));
+        assert_eq!(
+            restored
+                .battle()
+                .unwrap()
+                .unit(UnitId(2))
+                .unwrap()
+                .soldier()
+                .unwrap()
+                .knacks
+                .uncanny(),
+            2
+        );
+        let mut bad: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        assert_eq!(
+            restored
+                .battle()
+                .unwrap()
+                .unit(UnitId(2))
+                .unwrap()
+                .endurance()
+                .recovery(),
+            5
+        );
+        for entries in [vec![(2, 12)], vec![(1, 3)], vec![(2, 11), (2, 11)]] {
+            let mut invalid = bad.clone();
+            invalid["endurance"] = serde_json::json!(entries);
+            fs::write(&file, format!("{invalid}\n")).unwrap();
+            assert!(replay_file(&file).is_err());
+        }
+        for ids in [vec![], vec![2, 2], vec![2, 99]] {
+            bad["veterans"] = serde_json::json!(ids);
+            fs::write(&file, format!("{bad}\n")).unwrap();
+            assert!(replay_file(&file).is_err());
+        }
+
+        let mut fixed = header.clone();
+        fixed["version"] = 56.into();
+        let mut previous_plan = plan;
+        previous_plan.lineup = plan.lineup.and_then(Lineup::pre_veterans);
+        let original = city.start_operation(previous_plan);
+        fixed["start_hash"] = state_hash(&original).into();
+        fs::write(&path, format!("{fixed}\n")).unwrap();
+        assert_eq!(
+            state_hash(&replay_file(&path).unwrap()),
+            state_hash(&original)
+        );
+
         // Helmets came later than each of these older versions.
         let mut bare = header.clone();
         for agent in bare["squad"].as_array_mut().unwrap() {
@@ -2444,6 +2599,7 @@ mod targeting_recordings {
         third.as_object_mut().unwrap().remove("goods");
         third.as_object_mut().unwrap().remove("breach");
         third.as_object_mut().unwrap().remove("borer");
+        third.as_object_mut().unwrap().remove("husk");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
@@ -2453,6 +2609,7 @@ mod targeting_recordings {
         lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("breach");
         lost.as_object_mut().unwrap().remove("borer");
+        lost.as_object_mut().unwrap().remove("husk");
         lost.as_object_mut().unwrap().remove("fieldcraft");
         for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();

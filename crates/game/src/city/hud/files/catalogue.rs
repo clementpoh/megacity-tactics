@@ -308,6 +308,7 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
         )),
         Card::Bulwark
         | Card::Borer
+        | Card::Husk
         | Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -328,6 +329,7 @@ fn picture(card: Card) -> &'static str {
         Card::Bulwark => "bulwark",
         Card::Vatborn => "vatborn",
         Card::Borer => "borer",
+        Card::Husk => "husk",
         Card::Water => "water",
         Card::LiveWater => "live-water",
         Card::Fire => "fire",
@@ -381,6 +383,16 @@ fn accounts(card: Card) -> Option<[Account; 2]> {
                 "Nobody was supervising it when it took the lift.",
             ),
         ]),
+        Card::Husk => Some([
+            said(
+                "Skyward Combine",
+                "Livestock, imported under licence. The licence is being located.",
+            ),
+            said(
+                "Night porter, ship gates",
+                "I signed for a crate with nothing alive in it. It let itself out.",
+            ),
+        ]),
         Card::Borer => Some([
             said(
                 "Caisson Syndicate",
@@ -411,6 +423,7 @@ fn name(card: Card) -> &'static str {
         Card::Bulwark => "Bulwark",
         Card::Vatborn => "Vatborn",
         Card::Borer => "Borer",
+        Card::Husk => "Husk",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -443,6 +456,9 @@ fn description(card: Card) -> &'static str {
         Card::Vatborn => {
             "Broad shoulders and heavier arms. It came straight for us and did not hesitate."
         }
+        Card::Husk => {
+            "Some kind of grazing animal, long starved. We shot it, and it fell, and then it got up lighter than before."
+        }
         Card::Borer => {
             "We heard it before we saw it, grinding behind the plaster. Then there was a hole where the wall had been."
         }
@@ -458,7 +474,7 @@ fn description(card: Card) -> &'static str {
     }
 }
 
-fn ap(units: u16) -> String {
+pub(super) fn ap(units: u16) -> String {
     let whole = units / UNITS_PER_AP;
     match (units % UNITS_PER_AP) * 100 / UNITS_PER_AP {
         0 => format!("{whole} AP"),
@@ -531,6 +547,23 @@ fn words(fact: Fact) -> (&'static str, String) {
         Fact::HideFailsOffItsFeet => (
             "Off its feet",
             "Every hit lands in full. Live water or a fall puts it down".into(),
+        ),
+        Fact::WalksOn => (
+            "Killed",
+            "Gets up as a shell. No hit hurts it after that".into(),
+        ),
+        Fact::ShellPace(times) => (
+            "Its shell",
+            format!("Pays {times} times the AP for each step, and strikes as before"),
+        ),
+        Fact::ShellNotCounted => (
+            "The mission",
+            "Does not wait for a shell. Kill the Husk last".into(),
+        ),
+        Fact::ShellBreaks => ("What stops a shell", "Fire or live water".into()),
+        Fact::ShellWalksIntoHazards => (
+            "Its way",
+            "The shortest. A shell walks into fire and live water".into(),
         ),
         Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::BreaksWalls => (

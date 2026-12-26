@@ -195,6 +195,7 @@ pub fn kind_name(kind: sim::battle::UnitKind) -> &'static str {
         UnitKind::Bulwark => "Bulwark",
         UnitKind::Vatborn => "Vatborn",
         UnitKind::Borer => "Borer",
+        UnitKind::Husk(_) => "Husk",
     }
 }
 
@@ -874,11 +875,37 @@ mod tests {
         assert_eq!(
             team::knack_gains(before, after),
             [
-                (Knack::Quickdraw, "Quickdraw earned".into(), true),
-                (Knack::Usher, "Usher 2/6".into(), false),
+                (
+                    Knack::Quickdraw,
+                    "Quickdraw earned".into(),
+                    team::Progress::Earned
+                ),
+                (Knack::Usher, "Usher 2/6".into(), team::Progress::Partial),
             ]
         );
         assert!(team::knack_gains(after, after).is_empty());
+    }
+
+    #[test]
+    fn debrief_only_highlights_attainable_last_deeds() {
+        use sim::soldiers::{Knack, Knacks};
+        let before = Knacks::checked([6, 4, 2, 4]).unwrap();
+        let near = Knacks::checked([6, 4, 2, 5]).unwrap();
+        let closed = Knacks::checked([6, 4, 3, 5]).unwrap();
+        assert_eq!(
+            team::knack_gains(before, near),
+            [(
+                Knack::Usher,
+                "Usher 5/6 · One away".into(),
+                team::Progress::OneAway
+            )]
+        );
+        assert!(
+            team::knack_gains(before, closed)
+                .iter()
+                .all(|g| g.2 != team::Progress::OneAway)
+        );
+        assert!(team::knack_gains(near, near).is_empty());
     }
 
     #[test]

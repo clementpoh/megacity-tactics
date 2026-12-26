@@ -5,6 +5,15 @@ use super::*;
 use crate::soldiers::{BLEED_OUT_TURNS, Down, Lineup, STABILISE_AP, Soldier, WAKE_HP, WAKE_TURNS};
 
 impl Unit {
+    pub fn endurance(&self) -> Endurance {
+        self.soldier
+            .map_or_else(Endurance::default, |s| s.endurance)
+    }
+
+    pub fn trained_endurance(&self) -> bool {
+        self.trained_endurance
+    }
+
     pub fn soldier(&self) -> Option<Soldier> {
         self.soldier
     }
@@ -65,9 +74,13 @@ impl Battle {
             if unit.side != Side::Squad {
                 return true;
             }
-            let Some(soldier) = lineup.at(unit.id) else {
+            let Some(mut soldier) = lineup.at(unit.id) else {
                 return false;
             };
+            if !lineup.tracks_veterans() {
+                // Earlier attempts capped every agent at one uncanny knack.
+                soldier.knacks.veteran = false;
+            }
             unit.hp += u16::from(soldier.toughness);
             unit.full_hp = unit.hp;
             unit.initiative = unit.initiative.saturating_add(soldier.reflex);
@@ -88,13 +101,13 @@ impl Battle {
             unit: u.id,
             initiative: u.initiative,
         }));
-        if opening != self.active() {
-            if let Some(old) = opening {
-                self.set_ap(old, Ap::empty());
-            }
-            if let Some(first) = self.active() {
-                self.set_ap(first, Ap::empty().begin_turn());
-            }
+        if opening != self.active()
+            && let Some(old) = opening
+        {
+            self.start_pool(old, Ap::empty());
+        }
+        if let Some(first) = self.active() {
+            self.start_pool(first, Ap::empty().begin_turn_for(self.endurance(first)));
         }
     }
 
@@ -110,6 +123,9 @@ impl Battle {
     }
 
     pub(super) fn lethal(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        if self.walks_on(id, effects) {
+            return;
+        }
         self.drop_agent(id);
         let anonymous = self.extraction_enabled();
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| {

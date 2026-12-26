@@ -1,6 +1,6 @@
 //! ADR 0048. The v1 tables and draw order are part of the campaign journal.
 //! A service number identifies a person within a campaign, even off the roster.
-use super::{Soldier, SoldierId};
+use super::{Knack, Soldier, SoldierId};
 use crate::{
     replay::Rng,
     sites::{Area, Building},
@@ -393,10 +393,26 @@ fn background(seed: u64, id: SoldierId) -> Biography {
     }
 }
 
-pub(super) fn applicant(seed: u64, id: SoldierId) -> Soldier {
+pub(super) fn applicant(seed: u64, id: SoldierId, experienced: bool) -> Soldier {
     let mut soldier = Soldier::green(id.0);
     // One field bonus. Prior work favours one of the three, without fixing it.
-    let experience = match biography(seed, id).career.employer {
+    let employer = biography(seed, id).career.employer;
+    if experienced {
+        // Each field career has its own employer in CAREERS. No extra draw.
+        let knack = match employer {
+            Building::Caisson => Knack::Locksmith,
+            Building::Amarant => Knack::SecondPairOfHands,
+            Building::Pax => Knack::SteadyVoice,
+            Building::Panorama => Knack::Spotter,
+            Building::Palace => Knack::Plumber,
+            Building::Wellspring => Knack::LiveWire,
+            _ => unreachable!("field applicant outside CAREERS"),
+        };
+        for _ in 0..knack.threshold() {
+            soldier.knacks.record(knack);
+        }
+    }
+    let experience = match employer {
         Building::Caisson | Building::Amarant => 1,
         Building::Pax | Building::Wellspring => 2,
         _ => 0,
@@ -434,6 +450,47 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn late_applicants_bring_one_knack_from_each_of_the_six_careers() {
+        use crate::soldiers::{EXPERIENCED_RECRUIT_DAY, Knacks};
+        let roster = Roster::default();
+        let day = EXPERIENCED_RECRUIT_DAY;
+        assert_eq!(roster.candidate(day - 1).unwrap().knacks, Knacks::default());
+        assert_eq!(
+            Roster::founders(1, crate::orchard::Party::Four)
+                .candidate(day)
+                .unwrap()
+                .knacks,
+            Knacks::default()
+        );
+        let mut seen = std::collections::BTreeSet::new();
+        for d in day..day + 12 {
+            let s = roster.candidate(d).unwrap();
+            let occupation = roster.biography(s.id).career.occupation;
+            let k = match occupation {
+                "Lift technician" => Knack::Locksmith,
+                "Ward orderly" => Knack::SecondPairOfHands,
+                "Emergency dispatcher" => Knack::SteadyVoice,
+                "Sound archivist" => Knack::Spotter,
+                "Water inspector" => Knack::Plumber,
+                "Substation operator" => Knack::LiveWire,
+                _ => panic!("unmapped job"),
+            };
+            seen.insert(occupation);
+            assert!(s.knacks.has(k));
+            assert_eq!((s.knacks.earned(), s.knacks.uncanny()), (1, 0));
+            let old = roster.applicant(d, false).unwrap();
+            assert_eq!(
+                old,
+                Soldier {
+                    knacks: Knacks::default(),
+                    ..s
+                }
+            );
+        }
+        assert_eq!(seen.len(), CAREERS.len());
     }
 
     #[test]

@@ -71,9 +71,13 @@ impl Layout {
         &self,
         p: &mut ChildSpawnerCommands,
         c: &Campaign,
-        id: SoldierId,
+        applicant: sim::soldiers::Soldier,
         preview: bool,
     ) {
+        let id = applicant.id;
+        let skill = sim::soldiers::Knack::ALL
+            .into_iter()
+            .find(|&k| applicant.knacks.has(k));
         let hire = if c.aid_available() {
             p.spawn(self.label(
                 format!(
@@ -96,7 +100,14 @@ impl Layout {
             if preview {
                 self.button(p, Action::Personnel(id), "File");
             }
+            if let Some(k) = skill {
+                p.spawn(self.icons.icon(k, 20., GREEN));
+                p.spawn(self.label(k.name(), 14., GREEN, true));
+            }
         });
+        if !preview && let Some(k) = skill {
+            p.spawn(self.label(discovery::description(k).1, 14., INK, false));
+        }
     }
 
     /// Muscle grafts (research H6): what they do, and the operation if this agent can have it.
@@ -295,12 +306,28 @@ impl Layout {
                     p.spawn(self.label("No field effect yet", 15., INK, false));
                 });
                 if member.is_some() {
+                    if s.knacks.uncanny_cap() > sim::soldiers::UNCANNY_CAP {
+                        let e = s.endurance;
+                        let next = match e.training() {
+                            Some((name, earned, goal)) => {
+                                let cost = catalogue::ap(e.required_units());
+                                format!("{name} {earned}/{goal} · Spend at least {cost} in one turn and return")
+                            }
+                            None => "Conditioning complete".to_owned(),
+                        };
+                        p.spawn(self.label(
+                            format!("{} AP max · +{}/turn · {next}", e.cap(), e.recovery()),
+                            14.,
+                            GREEN,
+                            true,
+                        ));
+                    }
                     self.grafts(p, city, id, s.grafted);
                 }
                 if member.is_none() {
                     let funding = format!("Funding {}    ·    Available immediately", c.funding());
                     self.tally(p, Symbol::Funds, funding, 15., SEAL, true);
-                    self.offer(p, c, id, false);
+                    self.offer(p, c, s, false);
                     if let Some(error) = city.refusal {
                         p.spawn(self.label(explain(error), 14., SEAL, true));
                     }

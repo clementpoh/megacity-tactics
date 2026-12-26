@@ -20,9 +20,11 @@ mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod borer;
 mod bulwark;
+mod husk;
 mod vatborn;
 pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
+pub use husk::{HUSK_HP, HUSK_SEED, HuskState, SHELL_FACTOR, husk_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
 mod chalk;
@@ -80,7 +82,7 @@ pub use terrain::{
     SLAM_DAMAGE, STAND_AP, beyond, fall_damage,
 };
 
-use crate::ap::{Ap, UNITS_PER_AP};
+use crate::ap::{Ap, Endurance, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
 use crate::equipment::Belt;
 use crate::events::Event;
@@ -139,6 +141,8 @@ pub enum UnitKind {
     Vatborn,
     /// Bites through walls and floors to reach the squad (ADR 0059).
     Borer,
+    /// Gets up again as a shell when it is killed (ADR 0060).
+    Husk(HuskState),
 }
 
 impl UnitKind {
@@ -151,6 +155,7 @@ impl UnitKind {
                 | Self::Bulwark
                 | Self::Vatborn
                 | Self::Borer
+                | Self::Husk(_)
         )
     }
 }
@@ -412,6 +417,10 @@ pub struct Unit {
     sighting: Option<spotting::Sighting>,
     reactions: u8,
     quickdraw_used: bool,
+    /// This agent finished a turn beside a reporter during this attempt.
+    contacted_press: bool,
+    turn_spending: u16,
+    trained_endurance: bool,
     deeds: Option<crate::soldiers::Knacks>,
     evacuation_orders: Vec<CivilianId>,
     soldier: Option<crate::soldiers::Soldier>,
@@ -457,6 +466,9 @@ impl Unit {
             sighting: None,
             reactions: 0,
             quickdraw_used: false,
+            contacted_press: false,
+            turn_spending: 0,
+            trained_endurance: false,
             deeds: None,
             evacuation_orders: Vec::new(),
             soldier: None,
@@ -1000,7 +1012,6 @@ pub struct Battle {
 impl Battle {
     #[cfg(debug_assertions)]
     pub(crate) fn assert_invariants(&self) {
-        use crate::ap::AP_CAP;
         for u in self.units() {
             if let Some(id) = u.carrier {
                 debug_assert!(u.down.is_some());
@@ -1020,7 +1031,7 @@ impl Battle {
         debug_assert!(
             self.units
                 .iter()
-                .all(|(_, ap)| ap.units() <= u16::from(AP_CAP) * UNITS_PER_AP),
+                .all(|(u, ap)| ap.units() <= u16::from(u.endurance().cap()) * UNITS_PER_AP),
             "a unit's action points exceeded the battle cap"
         );
     }
@@ -1291,7 +1302,7 @@ impl Battle {
     pub fn living(&self, side: Side) -> usize {
         self.units
             .iter()
-            .filter(|(u, _)| u.side == side && u.down.is_none())
+            .filter(|(u, _)| u.side == side && u.down.is_none() && !u.is_shell())
             .count()
     }
 
@@ -2337,6 +2348,14 @@ impl Battle {
         for id in dead {
             self.lethal(id, effects);
         }
+        let broken: Vec<_> = self
+            .units()
+            .filter(|u| u.shell_breaks(grid))
+            .map(Unit::id)
+            .collect();
+        for id in broken {
+            self.remove(id, effects);
+        }
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -2862,6 +2881,7 @@ impl Battle {
     }
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.note_press_contact(grid);
         self.prepare_haymaker(grid, effects);
         self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
@@ -2944,10 +2964,10 @@ impl Battle {
                 continue;
             }
             if !resume {
-                let fresh = self.ap_of(id).begin_turn();
+                let fresh = self.ap_of(id).begin_turn_for(self.endurance(id));
                 let ap = self.dazzled(id, fresh);
                 let ap = self.listen_in(grid, effects, id, ap);
-                self.set_ap(id, ap);
+                self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
             if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side) {
@@ -3160,6 +3180,8 @@ impl Battle {
             return;
         };
         let remaining = hp.saturating_sub(BURN_DAMAGE);
+        // Fire is what a Husk does not get up from (ADR 0060).
+        let husk = matches!(self.unit(id).map(Unit::kind), Some(UnitKind::Husk(_)));
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.hp = remaining;
             u.conditions.retain(|c| c.status != Status::Burning);
@@ -3170,7 +3192,9 @@ impl Battle {
                 });
             }
         }
-        if remaining == 0 && !self.burn_down_agent(id, effects) {
+        if remaining == 0 && husk {
+            self.remove(id, effects);
+        } else if remaining == 0 && !self.burn_down_agent(id, effects) {
             self.lethal(id, effects);
         }
     }
@@ -3198,8 +3222,36 @@ impl Battle {
             .map_or(Ap::empty(), |(_, ap)| *ap)
     }
 
+    fn endurance(&self, id: UnitId) -> Endurance {
+        self.unit(id)
+            .map_or_else(Endurance::default, Unit::endurance)
+    }
+
+    // A fresh grant (including any flash penalty) starts a new tally. A
+    // delayed turn resumes without another grant or resetting the tally.
+    fn start_pool(&mut self, id: UnitId, ap: Ap) {
+        if let Some((unit, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            unit.turn_spending = 0;
+            *slot = ap;
+        }
+    }
+
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
-        if let Some((_, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        let own_turn = self.active() == Some(id);
+        let training = self.lineup.is_some_and(|l| l.tracks_veterans());
+        if let Some((unit, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            // Only accepted payments count. AP grants, partner reactions and
+            // clearing a casualty's pool do not train the agent.
+            if own_turn
+                && training
+                && !unit.trained_endurance
+                && let Some(s) = unit.soldier
+                && s.knacks.veteran
+                && s.endurance.training().is_some()
+            {
+                unit.turn_spending += slot.units().saturating_sub(ap.units());
+                unit.trained_endurance = unit.turn_spending >= s.endurance.required_units();
+            }
             *slot = ap;
         }
     }
@@ -3220,7 +3272,8 @@ impl Battle {
         self.drop_agent(id);
         self.drop_register(id);
         let kind = self.unit(id).map(Unit::kind);
-        if let Some(kind) = kind {
+        // A shell was counted when the Husk died.
+        if let Some(kind) = kind.filter(|&k| k != UnitKind::Husk(HuskState::Shell)) {
             self.encounters.defeat(kind);
         }
         let loss = match kind {

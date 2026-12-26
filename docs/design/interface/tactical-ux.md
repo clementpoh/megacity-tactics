@@ -169,7 +169,7 @@ Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civili
 
 ## Mission results
 
-**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
+**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
 
 ## Tooltips
 
@@ -179,7 +179,7 @@ Doors, curtains, sliding shelves, hatches, bridges and draining spills animate w
 
 ## Campaign and objective feedback
 
-The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
+The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. When the place has been painted, its picture lies beside the dossier. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
 
 ## Earned abilities
 

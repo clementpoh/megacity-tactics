@@ -3,6 +3,7 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Use `raid` for a building file that offers raids, the squad review and the first turn.
+//! Use `cases` for the first case of four campaigns, each with the painting of its place.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `vigil` to inspect headquarters before, during and after restoration.
 //! Use `vigil-dig` for excavation, the underground tour, raid damage and a repair.
@@ -238,6 +239,13 @@ fn main() {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
             raid.after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("cases") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            cases
+                .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
     } else if mode.as_deref() == Some("profile") {
@@ -1054,6 +1062,51 @@ fn morning_shift(
 }
 
 // The file after the open case has no case of its own.
+/// Four campaigns whose first case is in a painted place. Each opens its file.
+fn cases(
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<CityLayer>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    let Some(at) = frame.checked_sub(45) else {
+        return;
+    };
+    use sim::sites::Area;
+    const PLACES: [Area; 4] = [
+        Area::Banking,
+        Area::Control,
+        Area::Reservoir,
+        Area::Hospital,
+    ];
+    let Some(&place) = PLACES.get(at / 60) else {
+        exit.write(AppExit::Success);
+        return;
+    };
+    match at % 60 {
+        0 => {
+            let first = |seed| {
+                let (c, _) = sim::city::Campaign::new(sim::city::prototype_districts(), seed);
+                let found = c.districts().iter().any(|d| {
+                    c.incident(d.id)
+                        .is_some_and(|case| case.location.area() == place)
+                });
+                found.then_some(c)
+            };
+            city.campaign = (0..5000).find_map(first).expect("a case there");
+        }
+        3 => keys.press(KeyCode::KeyI),
+        45 => capture(&mut commands, &camera, &out, *frame),
+        50 => keys.press(KeyCode::Escape),
+        _ => {}
+    }
+}
+
 fn raid(
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,

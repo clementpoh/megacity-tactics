@@ -333,7 +333,9 @@ impl Item {
                     if let Some(t) = b.unit(target) {
                         let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
                         let chance = t.melee_chance(from, at);
-                        let mut text = if t.plated_from(from) {
+                        let mut text = if t.is_shell() {
+                            format!("{} · {}", self.title(), super::SHELL_NOTE)
+                        } else if t.plated_from(from) {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
                             let gaps = actor.finds_gaps() && t.armour() > 0;
@@ -1381,6 +1383,10 @@ pub(super) fn choices(
                     "Vatborn   ·   E"
                 } else if u.kind() == sim::battle::UnitKind::Borer {
                     "Borer   ·   E"
+                } else if u.is_shell() {
+                    "Shell   ·   E"
+                } else if matches!(u.kind(), sim::battle::UnitKind::Husk(_)) {
+                    "Husk   ·   E"
                 } else if u.kind() == sim::battle::UnitKind::Bulwark {
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {

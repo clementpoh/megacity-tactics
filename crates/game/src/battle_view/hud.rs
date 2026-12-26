@@ -15,7 +15,7 @@ use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
 use crate::symbols::Symbols;
 use bevy::prelude::*;
-use sim::ap::{AP_CAP, UNITS_PER_AP};
+use sim::ap::UNITS_PER_AP;
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
 use sim::equipment::{Backpack, Helmet};
@@ -866,7 +866,11 @@ impl Layout<'_> {
                     let active = battle.active() == Some(unit.id());
                     let tint = if squad { MINT } else { CORAL };
                     let tag = if squad { "S" } else { "E" };
-                    let hp = format!("{} HP", unit.hp());
+                    let hp = if unit.is_shell() {
+                        "Shell".to_owned()
+                    } else {
+                        format!("{} HP", unit.hp())
+                    };
                     let status = unit_status(battle, unit);
                     p.spawn((
                         Node {
@@ -1318,7 +1322,7 @@ impl Layout<'_> {
                     use sim::battle::{HeatOrgan, UnitKind};
                     // How to fight a creature stops mattering once it is down.
                     for u in battle.units().filter(|u| u.down().is_none()) {
-                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn | UnitKind::Borer)
+                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_))
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
                                     && a.down().is_none()
@@ -1336,6 +1340,18 @@ impl Layout<'_> {
                                 };
                                 p.spawn(f.label(state, 14., colour, true));
                                 p.spawn(f.label("Live water or a fall puts it down. Fire does nothing.", 14., WHITE, false));
+                                continue;
+                            }
+                            if matches!(u.kind(), UnitKind::Husk(_)) {
+                                let title = if sim.location().is_none() { "HUSK   /   Field study" } else { "HUSK   /   Contact" };
+                                p.spawn(f.label(title, 16., GOLD, true));
+                                let (state, advice) = if u.is_shell() {
+                                    ("Shell · no hit hurts it", "Lead it into fire or live water, or keep away. It is slow, and it does not count as an enemy left.")
+                                } else {
+                                    ("Killed, it gets up as a shell", "Kill it last, or while it burns. Only fire or live water stops the shell.")
+                                };
+                                p.spawn(f.label(state, 14., CORAL, true));
+                                p.spawn(f.label(advice, 14., WHITE, false));
                                 continue;
                             }
                             if u.kind() == UnitKind::Vatborn {
@@ -1806,7 +1822,11 @@ impl Layout<'_> {
                     })
                     .with_children(|p| {
                         p.spawn(f.label(
-                            format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
+                            format!(
+                                "{} / {} AP",
+                                f32::from(ap) / f32::from(UNITS_PER_AP),
+                                unit.endurance().cap()
+                            ),
                             if t { 15. } else { 18. },
                             WHITE,
                             true,
@@ -1822,13 +1842,14 @@ impl Layout<'_> {
                         }
                     });
                     p.spawn(row(3.)).with_children(|p| {
-                        for i in 0..AP_CAP {
+                        let cap = unit.endurance().cap();
+                        for i in 0..cap {
                             let unspent = ap
                                 .saturating_sub(u16::from(i) * UNITS_PER_AP)
                                 .min(UNITS_PER_AP);
                             p.spawn((
                                 Node {
-                                    width: px(if t { 13 } else { 19 }),
+                                    width: px((if t { 96. } else { 132. }) / f32::from(cap) - 3.),
                                     height: px(8),
                                     border_radius: BorderRadius::all(px(2)),
                                     ..default()

@@ -95,8 +95,15 @@ pub(super) fn bind(
     materials: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
 ) {
     let root = event.entity;
-    let Ok(ActorLook(Actor::Stoker | Actor::Bulwark | Actor::Vatborn | Actor::Borer, _)) =
-        actors.get(root)
+    let Ok(ActorLook(
+        Actor::Stoker
+        | Actor::Bulwark
+        | Actor::Vatborn
+        | Actor::Borer
+        | Actor::Husk
+        | Actor::HuskShell,
+        _,
+    )) = actors.get(root)
     else {
         return;
     };
