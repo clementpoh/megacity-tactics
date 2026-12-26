@@ -64,7 +64,7 @@ CROPS = [
     ("squad-ready", "concepts/daybook/city-life-v1-agy.jpg", 0.6783, 0.0117, 0.31),
     ("street", "concepts/daybook/hazards-v1-agy.jpg", 0.6883, 0.6883, 0.29),
     ("vigil", "catalogue/vigil.png", 0.0, 0.0, 1.0),
-    ("evenhand", "catalogue/evenhand.png", 0.0, 0.0, 1.0),
+    ("evenhand", "concepts/armed-groups/evenhand-branch-v1-agy.jpg", 0.2530, 0.0335, 0.4762),
     ("tallymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.0000, 0.1230, 0.22),
     ("sumpers", "concepts/armed-groups/lineup-v1-agy.jpg", 0.1935, 0.1230, 0.22),
     ("ferrymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.3772, 0.1230, 0.22),
@@ -126,7 +126,7 @@ def crop(name, source, left, top, side):
     tile = tile.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     # A palette keeps the whole set to a few megabytes.
     # The palette speckles the line-up's flat grey backdrop and dulls its patches of colour.
-    if "armed-groups" not in source:
+    if "lineup" not in source:
         tile = tile.quantize(256, method=Image.Quantize.MAXCOVERAGE)
     tile.save(OUT / f"{name}.png", optimize=True)
 
