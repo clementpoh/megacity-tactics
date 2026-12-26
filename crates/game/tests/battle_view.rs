@@ -17,6 +17,10 @@ use megacity_tactics::battle_view::{
     BattlePlugin, BattleSim, CivilianMarker, Hud, UnitMarker, cell_centre, click_cell,
     end_turn_and_delay_keys, hud_text, run_enemy_turns, sync_units,
 };
+#[path = "support/arena.rs"]
+mod floors;
+
+use floors::at;
 use sim::battle::{Battle, Command, Side, Unit, UnitKind};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::fog::Facing;
@@ -24,29 +28,12 @@ use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder}
 use sim::replay::SimState;
 use sim::turn::UnitId;
 
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
+fn floor() -> sim::grid::MapPart {
+    floors::concrete(0, 1)
 }
 
 fn arena() -> TileGrid {
-    let mut b = TileGridBuilder::new(6, 6, 1);
-    for y in 0..6 {
-        for x in 0..6 {
-            b.place(GridPos { x, y, z: 0 }, floor());
-        }
-    }
-    b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
+    floors::floor(6, 6, 0, 1)
 }
 
 fn state(units: Vec<Unit>) -> SimState {

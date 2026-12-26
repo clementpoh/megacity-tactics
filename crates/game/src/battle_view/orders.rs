@@ -68,6 +68,87 @@ pub(super) fn evacuate_line(sim: &BattleSim, cell: GridPos) -> Option<String> {
     ))
 }
 
+/// Commands a selected belt item can mean on `cell`. A mains key or keystone can mean two.
+pub(super) fn belt_orders(
+    battle: &Battle,
+    grid: &TileGrid,
+    unit: UnitId,
+    item: Belt,
+    cell: GridPos,
+) -> Vec<Command> {
+    let Some(actor) = battle.unit(unit) else {
+        return Vec::new();
+    };
+    if !actor.holds(item) {
+        return Vec::new();
+    }
+    match item {
+        Belt::SteamCanister => vec![Command::Throw { unit, at: cell }],
+        Belt::BreachingCharge => vec![Command::PlaceCharge { unit, at: cell }],
+        Belt::HomeCharge => vec![Command::PlaceHomeCharge { unit, at: cell }],
+        Belt::ShapedCharge => vec![Command::PlaceShaped { unit, at: cell }],
+        Belt::FoamCanister
+        | Belt::WaterCanister
+        | Belt::GasCanister
+        | Belt::FlashCanister
+        | Belt::DecoySpeaker
+        | Belt::DaylightLamp => vec![Command::Toss {
+            unit,
+            at: cell,
+            item,
+        }],
+        Belt::FieldStim => battle
+            .units()
+            .filter(|u| u.occupies(cell) && u.down().is_some())
+            .map(|target| Command::Stim {
+                unit,
+                target: target.id(),
+            })
+            .collect(),
+        Belt::SpareCell => vec![Command::Reload { unit }],
+        Belt::Tonic => vec![Command::Dose { unit }],
+        Belt::GagOrder => battle
+            .crowd()
+            .present()
+            .iter()
+            .find(|c| c.pos() == cell)
+            .map(|civilian| Command::Gag {
+                unit,
+                civilian: civilian.id(),
+            })
+            .into_iter()
+            .collect(),
+        Belt::WardingChalk => vec![Command::Chalk { unit, at: cell }],
+        Belt::CrowdStunner if cell == actor.pos() => vec![Command::Stun { unit }],
+        Belt::MainsKey if grid.has_main(cell) => [sim::grid::Flow::Flood, sim::grid::Flow::Drain]
+            .map(|flow| Command::TurnKey {
+                unit,
+                at: cell,
+                flow,
+            })
+            .into(),
+        Belt::KeystoneCharge => [sim::grid::Storey::Above, sim::grid::Storey::Below]
+            .map(|storey| Command::PlaceKeystone {
+                unit,
+                at: cell,
+                storey,
+            })
+            .into(),
+        Belt::MasterSeal => vec![Command::Seal { unit, at: cell }],
+        Belt::StandInProjector if cell != actor.pos() => {
+            vec![Command::Project { unit, at: cell }]
+        }
+        Belt::Litany if cell == actor.pos() => vec![Command::PlayLitany { unit }],
+        // Last stand works by itself.
+        Belt::CrowdStunner
+        | Belt::MainsKey
+        | Belt::StandInProjector
+        | Belt::Litany
+        | Belt::LastStand
+        | Belt::None => Vec::new(),
+    }
+}
+
 /// The order a selected belt item gives on `cell`, if the item can be used there.
 pub(super) fn belt_order(
     battle: &Battle,
@@ -76,112 +157,20 @@ pub(super) fn belt_order(
     item: Belt,
     cell: GridPos,
 ) -> Option<Command> {
-    let actor = battle.unit(unit)?;
-    if !actor.holds(item) {
-        return None;
-    }
-    let order = match item {
-        Belt::SteamCanister => Command::Throw { unit, at: cell },
-        Belt::BreachingCharge => Command::PlaceCharge { unit, at: cell },
-        Belt::HomeCharge => Command::PlaceHomeCharge { unit, at: cell },
-        Belt::ShapedCharge => Command::PlaceShaped { unit, at: cell },
-        Belt::FoamCanister
-        | Belt::WaterCanister
-        | Belt::GasCanister
-        | Belt::FlashCanister
-        | Belt::DecoySpeaker
-        | Belt::DaylightLamp => Command::Toss {
-            unit,
-            at: cell,
-            item,
+    let orders = belt_orders(battle, grid, unit, item, cell);
+    match orders.as_slice() {
+        [] => None,
+        [order] => Some(*order),
+        [first, second] => match (
+            battle.check(grid, *first).is_ok(),
+            battle.check(grid, *second).is_ok(),
+        ) {
+            (false, true) => Some(*second),
+            (true, true) => None,
+            _ => Some(*first),
         },
-        Belt::FieldStim => {
-            let target = battle
-                .units()
-                .find(|u| u.occupies(cell) && u.down().is_some())?;
-            Command::Stim {
-                unit,
-                target: target.id(),
-            }
-        }
-        Belt::SpareCell => Command::Reload { unit },
-        Belt::Tonic => Command::Dose { unit },
-        Belt::GagOrder => {
-            let civilian = battle.crowd().present().iter().find(|c| c.pos() == cell)?;
-            Command::Gag {
-                unit,
-                civilian: civilian.id(),
-            }
-        }
-        Belt::WardingChalk => Command::Chalk { unit, at: cell },
-        Belt::CrowdStunner => {
-            if cell != actor.pos() {
-                return None;
-            }
-            Command::Stun { unit }
-        }
-        Belt::MainsKey => {
-            if !grid.has_main(cell) {
-                return None;
-            }
-            let flood = Command::TurnKey {
-                unit,
-                at: cell,
-                flow: sim::grid::Flow::Flood,
-            };
-            let drain = Command::TurnKey {
-                unit,
-                at: cell,
-                flow: sim::grid::Flow::Drain,
-            };
-            match (
-                battle.check(grid, flood).is_ok(),
-                battle.check(grid, drain).is_ok(),
-            ) {
-                (true, false) => flood,
-                (false, true) => drain,
-                (true, true) => return None,
-                (false, false) => flood,
-            }
-        }
-        Belt::KeystoneCharge => {
-            let above = Command::PlaceKeystone {
-                unit,
-                at: cell,
-                storey: sim::grid::Storey::Above,
-            };
-            let below = Command::PlaceKeystone {
-                unit,
-                at: cell,
-                storey: sim::grid::Storey::Below,
-            };
-            match (
-                battle.check(grid, above).is_ok(),
-                battle.check(grid, below).is_ok(),
-            ) {
-                (true, false) => above,
-                (false, true) => below,
-                (true, true) => return None,
-                (false, false) => above,
-            }
-        }
-        Belt::MasterSeal => Command::Seal { unit, at: cell },
-        Belt::StandInProjector => {
-            if cell == actor.pos() {
-                return None;
-            }
-            Command::Project { unit, at: cell }
-        }
-        Belt::Litany => {
-            if cell != actor.pos() {
-                return None;
-            }
-            Command::PlayLitany { unit }
-        }
-        // Last stand works by itself.
-        Belt::LastStand | Belt::None => return None,
-    };
-    Some(order)
+        _ => orders.into_iter().next(),
+    }
 }
 
 /// When a mains key or keystone charge can do either of two things on this cell, or when the
@@ -199,33 +188,16 @@ pub(super) fn belt_choice(
     }
     match item {
         Belt::LastStand => Some("Last stand · works by itself at 0 HP"),
-        Belt::MainsKey => {
-            let flood = Command::TurnKey {
-                unit,
-                at: cell,
-                flow: sim::grid::Flow::Flood,
-            };
-            let drain = Command::TurnKey {
-                unit,
-                at: cell,
-                flow: sim::grid::Flow::Drain,
-            };
-            (battle.check(grid, flood).is_ok() && battle.check(grid, drain).is_ok())
-                .then_some("Mains key · right-click to flood or drain")
-        }
-        Belt::KeystoneCharge => {
-            let above = Command::PlaceKeystone {
-                unit,
-                at: cell,
-                storey: sim::grid::Storey::Above,
-            };
-            let below = Command::PlaceKeystone {
-                unit,
-                at: cell,
-                storey: sim::grid::Storey::Below,
-            };
-            (battle.check(grid, above).is_ok() && battle.check(grid, below).is_ok())
-                .then_some("Keystone charge · right-click to drop the floor above or below")
+        Belt::MainsKey | Belt::KeystoneCharge => {
+            let orders = belt_orders(battle, grid, unit, item, cell);
+            let both = orders.len() == 2
+                && orders
+                    .iter()
+                    .all(|&order| battle.check(grid, order).is_ok());
+            both.then_some(match item {
+                Belt::MainsKey => "Mains key · right-click to flood or drain",
+                _ => "Keystone charge · right-click to drop the floor above or below",
+            })
         }
         _ => None,
     }

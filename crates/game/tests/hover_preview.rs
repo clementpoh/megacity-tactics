@@ -1,33 +1,16 @@
 //! The hover preview (docs/design/interface/tactical-ux.md, "Hover preview"): what a hovered cell would do, from
 //! the same sim calls the click uses. It must agree with the click cell for cell.
 
+#[path = "support/arena.rs"]
+mod floors;
+
+use floors::at;
 use megacity_tactics::hover::{HoverPreview, preview_for_cell};
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
 use sim::turn::UnitId;
 
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
 fn floor(w: u16, h: u16) -> sim::grid::TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(
-                at(x, y),
-                MapPart {
-                    kind: PartKind::Floor,
-                    material: Material::Concrete,
-                    owner: None,
-                    value: 10,
-                    hp: 5,
-                    embedded: None,
-                },
-            );
-        }
-    }
-    b.build()
+    floors::floor(w, h, 10, 5)
 }
 
 #[test]
