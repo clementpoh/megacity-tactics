@@ -460,32 +460,44 @@ impl Stance {
         standing: f32,
     ) {
         let [body, neck, lead, rear, _] = self.pivots;
-        let Ok([mut body, mut neck, mut lead, mut rear, mut hips]) =
-            transforms.get_many_mut([body, neck, lead, rear, self.kneel[0]])
+        let Ok([mut body, mut neck, mut lead, mut rear, mut hips, mut knee]) =
+            transforms.get_many_mut([body, neck, lead, rear, self.kneel[0], self.kneel[1]])
         else {
             return;
         };
         let (pitch, turn, step) = effort(pose, t);
+        // The head catches up a few frames after the shoulders. Fade the
+        // delayed sample at the clip boundary so it cannot leak into idle.
+        let (late_pitch, late_turn, _) = effort(pose, (t - 0.042).max(0.));
+        let lag = pose.weight(t) * standing;
         let pitch = pitch * standing;
-        let step = step * standing * (1. - self.kneeling);
+        let turn = turn * standing;
         *body = *body
             * around(
                 Vec3::Y * 0.071,
-                Quat::from_euler(EulerRot::YZX, turn * standing, pitch, -0.35 * pitch),
+                Quat::from_euler(EulerRot::YZX, turn, pitch, -0.35 * pitch),
             );
         *neck = *neck
             * around(
                 Vec3::new(-0.012, 0.254, 0.),
-                Quat::from_rotation_z(-0.58 * pitch),
+                Quat::from_euler(
+                    EulerRot::YZX,
+                    -0.71 * turn + 0.25 * late_turn * lag,
+                    -0.86 * pitch + 0.42 * late_pitch * lag,
+                    0.21 * pitch,
+                ),
             );
-        // The swing is authored on the spot. Transfer weight to the lead
-        // foot while the trailing boot rolls onto its toe.
-        let stride = 0.68 * step;
-        hips.translation += Vec3::new(0.43 * step, 0.35 * (stride.cos() - 1.), 0.);
-        for (leg, angle) in [(&mut *lead, stride), (&mut *rear, -stride)] {
-            *leg = *leg * around(Vec3::new(-0.008, 0.01, 0.), Quat::from_rotation_z(angle));
+
+        // The hips move along the arc of the supporting leg. Bend the
+        // advancing knee so the shin returns close to vertical at contact.
+        let step = step * standing * (1. - self.kneeling);
+        if step > 0. {
+            let (shift, back, front, bend) = weight_transfer(step);
+            hips.translation += shift;
+            *rear = *rear * back;
+            *lead = *lead * front;
+            *knee = *knee * bend;
         }
-        lead.translation.y += 0.046 * (step * std::f32::consts::PI).sin();
     }
 
     pub(super) fn pose(
@@ -576,6 +588,40 @@ impl Stance {
     }
 }
 
+// The attack clip pins the boots in bind space. Use the toe of the
+// tread in body.sculta and the knee at the clip's contact key as pivots.
+const TOE: Vec3 = Vec3::new(0.088, -0.40, -0.052);
+
+fn weight_transfer(step: f32) -> (Vec3, Transform, Transform, Transform) {
+    let hip = Vec3::new(-0.008, 0.01, 0.);
+    let knee = Vec3::new(0.142, -0.215, 0.045);
+    let back = around(hip, Quat::from_rotation_z(-0.91 * step));
+    // Gather the rear boot early, then roll over a stationary toe.
+    let gather = (step * 1.5).min(1.);
+    let gather = gather * gather * (3. - 2. * gather);
+    let shift = TOE - back.transform_point(TOE)
+        + Vec3::new(
+            0.14 * gather,
+            0.035 * (gather * std::f32::consts::PI).sin(),
+            0.018 * gather,
+        );
+    // Solve for the leading thigh angle that gives the boot its arc.
+    // The equal counterrotation leaves the sole flat when it lands.
+    let lift = 0.074 * (step * std::f32::consts::PI).sin();
+    let leg = (knee - hip).truncate();
+    let angle = ((leg.y + lift - shift.y) / leg.length())
+        .clamp(-1., 1.)
+        .asin()
+        - leg.y.atan2(leg.x);
+    let front = Quat::from_rotation_z(angle);
+    (
+        shift,
+        back,
+        around(hip, front),
+        around(knee, front.inverse()),
+    )
+}
+
 // Pitch, shoulder turn and lead foot travel. A short attack and a longer
 // recovery keep the peak tied to contact even at different playback rates.
 fn effort(pose: super::CombatPose, t: f32) -> (f32, f32, f32) {
@@ -598,11 +644,13 @@ fn effort(pose: super::CombatPose, t: f32) -> (f32, f32, f32) {
         }
         CombatPose::Attack => {
             let load = pulse(0., 0.115, CONTACT_SECONDS);
-            let strike = pulse(0.022, CONTACT_SECONDS, ATTACK_SECONDS);
+            let strike = pulse(0.074, CONTACT_SECONDS, ATTACK_SECONDS - 0.032);
+            let travel = ramp((t - 0.018) / (CONTACT_SECONDS - 0.041))
+                * ramp((ATTACK_SECONDS - t) / (ATTACK_SECONDS - CONTACT_SECONDS - 0.025));
             (
-                0.105 * load - 0.22 * strike,
+                0.105 * load - 0.34 * strike,
                 0.14 * load - 0.22 * strike,
-                strike,
+                travel,
             )
         }
         CombatPose::Hit => {
@@ -628,6 +676,31 @@ mod effort_tests {
                     (profile.height, profile.breadth),
                     (other.height, other.breadth)
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn combat_blends_end_cleanly_and_the_support_leg_keeps_its_ground() {
+        for pose in [Shot, Attack, Hit] {
+            assert_eq!(pose.weight(0.), 0.);
+            assert_eq!(pose.weight(pose.duration()), 0.);
+            assert!(pose.weight(0.02) > pose.weight(pose.duration() - 0.02));
+            assert_eq!(pose.weight(pose.duration() * 0.5), 1.);
+        }
+        for i in 0..=40 {
+            let step = i as f32 / 40.;
+            let (shift, back, front, bend) = super::weight_transfer(step);
+            let toe = super::TOE;
+            let rear = shift + back.transform_point(toe);
+            let lead = shift + (front * bend).transform_point(toe);
+            assert!(rear.y >= toe.y - 1e-6 && lead.y >= toe.y - 1e-6);
+            if step >= 2. / 3. {
+                assert!((rear.y - toe.y).abs() < 1e-6);
+                assert!((rear.x - toe.x - 0.14).abs() < 1e-6);
+            }
+            if i == 40 || i == 0 {
+                assert!((lead.y - toe.y).abs() < 1e-6);
             }
         }
     }

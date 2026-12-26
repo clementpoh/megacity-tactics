@@ -67,11 +67,16 @@ cargo run --example field_art -- /tmp/daymark-art civilian
 cargo run --example field_art -- /tmp/daymark-art reload --frames
 cargo run --example field_art -- /tmp/daymark-art contact --frames
 cargo run --example field_art -- /tmp/daymark-art reload --profile --frames
+cargo run --example field_art -- /tmp/daymark-art equipment
+cargo run --example field_art -- /tmp/daymark-art reload --detail --frames
+cargo run --example field_art -- /tmp/daymark-art contact --detail --frames
 cargo run --example field_art -- /tmp/daymark-art staff --frames
 cargo run --example calyx_landmarks_check -- /tmp/daymark-art 1280 720 inlays
 ```
 
 Compare the helmet and bag from both sides. Check that the medic steps forward for a standing patient, kneels for first aid, puts away the held prop, and comes back to rest. The rescue sequence shows stabilisation before pickup. The walk and civilian scenes spend the available points on a lift, a turn and step, and a set-down. Check that the hips stay over the shoulder as the carrier turns and that the head, elbows and knees hang clear of the pack. Add `--frames` and compare both angles. Look for the gloves closing on the waist and thighs before the body rises, a steady supporting arm during the turn, and release only after the patient is down. Before pickup and after set-down, check that the head rests low, the shoes are apart and the two knees bend by different amounts. The headless tests check these poses for the commuter, staff member and photographer, plus glove positions during a diagonal agent rescue.
+
+The equipment run shows all six main silhouettes in the same order as the loadout list. Rebuild the shared shell with `scripts/build-models.sh --gear`. Check the enamel seam and glove contact at the side, then check the same outline at deployment. The detail camera hides the tactical overlay after deployment. During the swing, the hand tool and the main prop should never appear together. The head follows the shoulder turn and the lead knee flexes as the foot lands.
 
 In the reload capture, look for the case leaving the belt, a blue cell in the left hand, then a return to rest. In the contact capture, follow the front foot through the step and the other figure’s shoulder as it comes to rest. Repeat with `--reverse` to check the gap between figures. These examples select a seed for a hit and send ordinary orders. The staff lineup groups all nine employers in a single scene for comparison. The clothes and animations use public information only.
 

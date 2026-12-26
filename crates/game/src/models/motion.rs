@@ -154,7 +154,16 @@ impl CombatPose {
     }
 
     fn weight(self, time: f32) -> f32 {
-        (time.min(self.duration() - time) / 0.045).clamp(0., 1.)
+        // Let the reaction arrive quickly and take longer to return to breathing.
+        let (enter, leave) = match self {
+            Self::Hit => (0.036, 0.084),
+            Self::Attack => (0.055, 0.079),
+            Self::Shot => (0.080, 0.112),
+        };
+        let x = (time / enter)
+            .min((self.duration() - time) / leave)
+            .clamp(0., 1.);
+        x * x * (3. - 2. * x)
     }
 }
 
