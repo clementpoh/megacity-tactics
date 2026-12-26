@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daymark · Location review</title>
+<style>
+*{box-sizing:border-box}body{background:#0d2229;color:#ede4ca;font:15px/1.5 system-ui;margin:auto;max-width:1220px;padding:18px}header,nav,.tools,.wide{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{border-bottom:1px solid #42706d;padding-bottom:8px;justify-content:space-between}
+header b{font:italic bold 24px Georgia;color:#ffd489}
+small,th,label{font:600 12px/1.6 system-ui;letter-spacing:.07em;text-transform:uppercase;color:#98d4c6}
+h1{font:normal clamp(22px,3vw,34px) Georgia;margin:.7em 0 .18em}
+p{margin:.3em 0 1em;color:#c7d9d6}
+nav{margin:14px 0 9px}button,select{border:1px solid #446361;background:#17343a;color:inherit;border-radius:5px;padding:8px 11px;font:inherit;cursor:pointer;max-width:100%}
+button:hover,button.active{color:#0f252b;background:#ffc575}
+#stage{position:relative;aspect-ratio:16/9;background:#061316;isolation:isolate;margin-top:10px}
+img{position:absolute;inset:0;width:100%;height:100%}
+#split{position:absolute;top:0;height:100%;border-right:2px solid #ffcb7b}
+.tools{padding:10px 0}input{min-width:80px;flex:1;accent-color:#fdc16b}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #315053}
+td:first-child,th:first-child{text-align:left}td em{display:block;font:12px system-ui;color:#9cb3b0}
+.warn{color:#ffc477}.wide{justify-content:space-between}.scroll{overflow:auto}
+#summary{border-top:1px solid #60827e;margin-top:12px;padding-top:10px}
+[hidden]{display:none!important}
+@media(max-width:590px){body{padding:10px;font-size:13px}button,select{padding:7px}td,th{padding:6px}nav{gap:4px}}
+</style>
+<header><b>Daymark</b><small id="tag"></small></header>
+<nav><select id="location" aria-label="Location"></select><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><small id="count"></small></nav>
+<h1 id="title"></h1>
+<p id="address"></p>
+<div class="wide" id="tabs"></div>
+<div id="stage"><img id="after" alt="Current view"><img id="before" alt="Earlier view"><div id="split"></div></div>
+<div class="tools" id="compare"><button id="left">Before</button><input id="slider" type="range" aria-label="Before and after divider" value="45"><button id="right">After</button></div>
+<div class="wide" id="summary"></div>
+<div class="scroll"><table><thead><tr><th>View</th><th>Median · ms</th><th>95th · ms</th><th>Worst · ms</th><th>Over 33.3 ms</th></tr></thead><tbody></tbody></table></div>
+<p id="help"></p>
+<script>
+const {data,previous,relative}=__ATLAS__;
+const q=id=>document.getElementById(id), spec=data.recipe, city=spec.scope==="city";
+const names=city?spec.views:spec.rows.map(r=>r[1]+" · "+r[2]);
+const sel=q("location"), slider=q("slider");
+let view=0;
+names.forEach((name,i)=>sel.add(new Option(name,i)));
+q("tag").textContent=city?"Strategic map  /  City tour":"Field atlas  /  "+names.length+" entrances";
+q("help").textContent="Each view uses 40 frame intervals from a separate window run. Amber marks a 95th percentile or worst frame over 33.3 ms, or an increase over 10%. Peak memory covers the entire timing run."+(previous?" Smaller numbers underneath show the earlier run.":"");
+if(!previous) ["compare","before","split"].forEach(id=>q(id).hidden=true);
+function divide(n){
+ slider.value=n;
+ q("before").style.clipPath="inset(0 "+(100-n)+"% 0 0)";
+ q("split").style.left=n+"%";
+ q("split").hidden=!previous||n==0||n==100;
+}
+slider.oninput=()=>divide(+slider.value);
+q("left").onclick=()=>divide(100);
+q("right").onclick=()=>divide(0);
+function show(){
+ const i=sel.selectedIndex;
+ const n=city||view===6?i:view<4?4*i+view:2*i+view-4;
+ const path=(city?"atlas-city":view===6?"atlas-preview":view<4?"atlas":"atlas-detail")+"/"+String(n).padStart(4,"0")+".png";
+ q("after").src=path;
+ if(previous) q("before").src=encodeURI(relative)+"/"+path;
+ q("count").textContent=(i+1)+" / "+names.length;
+ q("title").textContent=names[i];
+ q("address").textContent=city?"Strategic map · "+spec.size.join(" × ") : spec.rows[i][3]+" · "+spec.rows[i][0];
+ if(!city) [...q("tabs").children].forEach((b,j)=>b.classList.toggle("active",view===j));
+ const body=document.querySelector("tbody");
+ body.replaceChildren();
+ function line(name,now,old) {
+  const row=body.insertRow();
+  row.insertCell().textContent=name;
+  for(let k=0;k<4;k++){
+    const td=row.insertCell();
+    const value=a=>k===3?a[3]+" / "+a[4]:a[k].toFixed(2);
+    td.textContent=value(now);
+    if((k===1||k===2)&&now[k]>1000/30||old&&now[k]>old[k]*1.1) td.className="warn";
+    if(old){const em=document.createElement("em");em.textContent=value(old);td.append(em)}
+  }
+ }
+ spec.phases.forEach((name,k)=>{
+  const j=(city?0:i)*spec.phases.length+k;
+  line(name,data.stats[j],previous?.stats[j]);
+ });
+ line("Entire run",data.overall,previous?.overall);
+ q("summary").textContent="Window "+spec.pixels.join(" × ")+"    ·    Peak memory "+data.rss+" MiB"+(previous?"    ·    Before "+previous.rss+" MiB":"");
+ q("summary").classList.toggle("warn",!!previous&&data.rss>previous.rss*1.1);
+}
+if(!city) spec.views.forEach((name,j)=>{
+ const b=document.createElement("button");
+ b.textContent=name;b.onclick=()=>{view=j;show()};q("tabs").append(b)
+});
+function step(d){sel.selectedIndex=(sel.selectedIndex+d+names.length)%names.length;show()}
+sel.onchange=show;
+q("next").onclick=()=>step(1);
+q("prev").onclick=()=>step(-1);
+divide(45);show();
+</script>
+</html>

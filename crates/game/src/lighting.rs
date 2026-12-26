@@ -376,14 +376,14 @@ pub(super) fn setup_camera_and_light(
         Msaa::Off,
         Fxaa::default(),
         ScreenSpaceAmbientOcclusion {
-            quality_level: ScreenSpaceAmbientOcclusionQualityLevel::Medium,
+            quality_level: ScreenSpaceAmbientOcclusionQualityLevel::Low,
             radius: 0.51,
             ..default()
         },
         ContactShadows {
             length: 0.26,
             thickness: 0.055,
-            linear_steps: 12,
+            linear_steps: 8,
         },
         daylight_haze(),
     ));

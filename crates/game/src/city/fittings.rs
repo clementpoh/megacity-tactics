@@ -4,6 +4,7 @@ use super::geometry::*;
 use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
+mod amarant;
 pub(crate) mod basins;
 mod bureau;
 pub(crate) mod caisson;
@@ -21,6 +22,7 @@ mod materials;
 mod measure;
 pub(crate) mod motion;
 pub(crate) mod orchard;
+mod panorama;
 mod plants;
 use super::texture::Finish as Skin;
 mod remains;
@@ -97,6 +99,10 @@ catalogue! {
     BondPress => (reserve::TOP, Chips),
     Typewriter => (reserve::TOP, Timber),
     CustodyBox => (reserve::TOP, Metal),
+    SlideBench => (amarant::TOP, Glass),
+    SeedTray => (amarant::RIM, Timber),
+    CropBed => (amarant::RIM, Chips),
+    Herbarium => (1.36, Glass),
     WeddingPress => (depths::BED, Metal),
     FreightCrate => (depths::LID, Timber),
     ShiftMeter => (wellspring::TOP, Chips),
@@ -106,6 +112,8 @@ catalogue! {
     Dial => (work::TOP + 0.076, Chips),
     Orrery => (work::TOP + 0.076, Chips),
     Bonds => (work::TOP, Chips),
+    MaskedCamera => (panorama::TOP, Chips),
+    SignalRack => (panorama::TOP, Metal),
     StudioCamera => (work::TOP, Chips),
     Relay => (work::TOP, Metal),
     Candles => (work::TOP, Timber),
@@ -174,6 +182,10 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         BondPress => reserve::bonds(&mut m, &mut moving),
         Typewriter => reserve::letters(&mut m, &mut moving),
         CustodyBox => reserve::packets(&mut m, &mut moving),
+        SlideBench => amarant::microscope(&mut m, &mut moving),
+        SeedTray => amarant::packets(&mut m, &mut moving),
+        CropBed => amarant::planter(&mut m),
+        Herbarium => amarant::case(&mut m),
         WeddingPress => depths::press(&mut m, &mut moving),
         FreightCrate => depths::freight(&mut m, &mut moving),
         ShiftMeter => wellspring::meter(&mut m, &mut moving),
@@ -184,6 +196,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         Orrery => work::bench(&mut m, work::Top::Orrery, OAK),
         Bonds => work::bench(&mut m, work::Top::Bonds, BRASS),
         Files => work::bench(&mut m, work::Top::Files, OAK),
+        MaskedCamera => panorama::camera(&mut m, &mut moving),
+        SignalRack => panorama::rack(&mut m, &mut moving),
         StudioCamera => work::bench(&mut m, work::Top::Camera, WATER),
         Relay => work::bench(&mut m, work::Top::Relay, WATER),
         Candles => work::bench(&mut m, work::Top::Candles, OAK),
@@ -399,8 +413,11 @@ pub(crate) struct Fittings {
     market: market::Market,
     apartment: residence::Apartment,
     junction: caisson::Junction,
+    pilot: Handle<Mesh>,
     chamber: senate::Furniture,
     nursery: glasshouse::Nursery,
+    bench_light: Handle<Mesh>,
+    case_glass: Handle<StandardMaterial>,
     hardware: hardware::Hardware,
     remains: remains::Remains,
     palette: materials::Materials,
@@ -418,6 +435,7 @@ impl Fittings {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
         mut images: Option<&mut Assets<Image>>,
+        server: Option<&AssetServer>,
     ) -> Self {
         let mut models = BTreeMap::new();
         let mut moving = BTreeMap::new();
@@ -431,9 +449,17 @@ impl Fittings {
         Self {
             market: market::Market::new(meshes),
             apartment: residence::Apartment::new(meshes, materials),
+            pilot: meshes.add(panorama::pilot()),
             junction: caisson::Junction::new(meshes, materials),
             chamber: senate::Furniture::new(meshes, materials),
-            nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut()),
+            bench_light: meshes.add(amarant::light()),
+            case_glass: materials.add(StandardMaterial {
+                base_color: Color::srgba(0.79, 0.98, 1., 0.24),
+                alpha_mode: AlphaMode::Blend,
+                perceptual_roughness: 0.13,
+                ..default()
+            }),
+            nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut(), server),
             hardware: hardware::Hardware::new(meshes),
             remains: remains::Remains::new(meshes),
             palette: materials::Materials::new(materials, images),
@@ -549,6 +575,13 @@ impl Fittings {
                     .with_scale(Vec3::new(0.22, 0.08, 0.22)),
             ));
         }
+        if fit == Fitting::Furniture(SignalRack) {
+            entity.with_child((
+                Mesh3d(self.pilot.clone()),
+                MeshMaterial3d(self.junction.lit.clone()),
+                bevy::light::NotShadowCaster,
+            ));
+        }
         let custom = match site.map(|s| s.area()) {
             Some(Area::Market) => self.market.install(entity, fit, pos, &self.finish),
             Some(Area::Residence) => self.apartment.install(entity, fit, pos),
@@ -570,6 +603,13 @@ impl Fittings {
                     self.worn.clone()
                 };
             } else if let Some(part) = self.moving.get(&piece) {
+                if piece == SlideBench {
+                    entity.with_child((
+                        Mesh3d(self.bench_light.clone()),
+                        MeshMaterial3d(self.junction.lit.clone()),
+                        bevy::light::NotShadowCaster,
+                    ));
+                }
                 entity.with_child((
                     motion::Moving::Fitting(piece),
                     Mesh3d(part.clone()),
@@ -862,9 +902,8 @@ impl Fitting {
                 Stacks
             }
             Look::Part(Shape::Block, Shade::Glass) if area == Hospital => WardGlass,
-            Look::Part(Shape::Block, Shade::Glass) if matches!(area, Glasshouse | Laboratory) => {
-                Window
-            }
+            Look::Part(Shape::Block, Shade::Glass) if area == Glasshouse => Window,
+            Look::Part(Shape::Block, Shade::Glass) if area == Laboratory => Herbarium,
             Look::Part(Shape::Block, Shade::Wood) if area == Residence => Partition,
             Look::Part(Shape::Block, Shade::Wall | Shade::Wood) => match area {
                 Assembly | Concourse | Nave | Banking | Plaza | Aqueduct | Observatory => Column,
@@ -896,7 +935,7 @@ mod tests {
     #[test]
     fn catalogue_has_unique_meshes_and_measured_wear_surfaces() {
         let mut meshes = Assets::default();
-        let fittings = Fittings::new(&mut meshes, &mut Assets::default(), None);
+        let fittings = Fittings::new(&mut meshes, &mut Assets::default(), None, None);
         let mut seen = std::collections::HashMap::new();
         for (id, mesh) in meshes.iter() {
             let data = mesh
@@ -948,7 +987,7 @@ mod tests {
         use crate::view::Storey;
         use sim::grid::GridPos;
         let mut meshes = Assets::default();
-        let assets = Fittings::new(&mut meshes, &mut Assets::default(), None);
+        let assets = Fittings::new(&mut meshes, &mut Assets::default(), None, None);
         let mut counts = BTreeMap::new();
         let mut bounds = BTreeMap::new();
         let mut extent = |mesh: &Mesh3d| {
@@ -1113,6 +1152,12 @@ mod tests {
                 );
                 if p == desk {
                     match site.area() {
+                        Area::Studio => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(MaskedCamera)))
+                        }
+                        Area::Transmission => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(SignalRack)))
+                        }
                         Area::Factory => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)))
                         }
@@ -1121,6 +1166,10 @@ mod tests {
                             assert_eq!(fitting(), Some(Fitting::Furniture(Typewriter)))
                         }
                         Area::Vault => assert_eq!(fitting(), Some(Fitting::Furniture(CustodyBox))),
+                        Area::Laboratory => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(SlideBench)))
+                        }
+                        Area::Beds => assert_eq!(fitting(), Some(Fitting::Furniture(SeedTray))),
                         Area::Halls => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(WeddingPress)))
                         }
