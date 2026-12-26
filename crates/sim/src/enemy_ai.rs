@@ -44,7 +44,10 @@
 //! 15. The shell of a Husk takes the shortest way, through fire and live water (ADR 0060).
 //! 16. A Murmuration flies over walls and floors to the nearest agent, and keeps away from
 //!     fire (`flock`, ADR 0061).
-//! 17. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 17. A person without a gun who sees the squad goes from cover to cover, and waits a turn
+//!     rather than walk into a Guard it can see. It strikes as soon as it can reach someone
+//!     (`stalker`, ADR 0003).
+//! 18. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -58,6 +61,7 @@ mod guards;
 mod gunner;
 mod large;
 mod sapper;
+mod stalker;
 mod wrecker;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
@@ -260,6 +264,21 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
                 if !take(&mut work, &mut plan, order) {
                     return plan;
                 }
+            }
+            break;
+        }
+        // Someone without a gun comes on from cover to cover, and stops there unless it has
+        // reached somebody.
+        if !hurrying && let Some(steps) = stalker::orders(grid, &work, me_id) {
+            for to in steps {
+                if !take(&mut work, &mut plan, to) {
+                    return plan;
+                }
+            }
+            if adjacent_enemy(grid, &work, me_id, me_side).is_some()
+                && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
+            {
+                continue;
             }
             break;
         }

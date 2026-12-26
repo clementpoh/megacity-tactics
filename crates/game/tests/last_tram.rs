@@ -5,10 +5,11 @@ use sim::{
     city::Campaign,
     civilians::{CivilianId, Movement},
     enemy_ai::plan_turn,
-    grid::neighbours_on_level,
+    grid::{GridPos, neighbours_on_level},
     objectives::Objective,
-    path::find_path,
+    path::find_path_weighted,
     prototype_map::{EXITS, prototype_state},
+    ranged::distance,
     replay::state_hash,
     results::Disclosure,
     sites::{CAISSON, SENATE},
@@ -56,6 +57,10 @@ fn order(sim: &BattleSim, route: Route) -> Command {
     let goals = if let Some(c) = target {
         let cmd = Command::Evacuate { unit, civilian: id };
         if b.check(g, cmd).is_ok() {
+            // Whoever leaves early sends the worker off late, and does not wait for them.
+            if route == Route::LeaveEarly && id == WORKER && safe == 0 {
+                return Command::EndTurn;
+            }
             return cmd;
         }
         neighbours_on_level(c.pos()).collect::<Vec<_>>()
@@ -76,9 +81,16 @@ fn order(sim: &BattleSim, route: Route) -> Command {
         }
         EXITS.to_vec()
     };
+    // Keep clear of a patrol waiting on the way, as a player would.
+    let near = |p: GridPos| {
+        b.units()
+            .filter(|u| u.side() == Side::Enemy && u.pos().z == p.z)
+            .any(|u| distance(u.pos(), p) <= 2)
+    };
+    let extra = |p| if near(p) { 32 } else { 0 };
     goals
         .into_iter()
-        .filter_map(|p| find_path(g, actor.pos(), p, |q| !b.grid_free(q)))
+        .filter_map(|p| find_path_weighted(g, actor.pos(), p, |q| !b.grid_free(q), extra))
         .min_by_key(|p| p.cost)
         .and_then(|p| p.steps.first().copied())
         .map(|to| Command::Move { unit, to })
