@@ -2,43 +2,27 @@
 //! wherever the walls are. It leaves the neighbourhood of a fire before anything else.
 use super::*;
 use crate::battle::{SWOOP_AP, SWOOP_LEVEL, SWOOP_RANGE, flight, near_fire};
-use crate::turn::UnitId;
 
-pub(super) fn plan(grid: &TileGrid, battle: &Battle, id: UnitId) -> Vec<Command> {
-    let mut work = battle.clone();
-    let mut board = grid.clone();
-    let mut orders = vec![];
-    let round = work.round_number();
-    while work.same_turn(round, id) && work.outcome().is_none() {
-        let Some(order) = next(&board, &work, id) else {
-            break;
-        };
-        if work.apply(&mut board, order).is_err() {
-            break;
-        }
-        orders.push(order);
-        if matches!(order, Command::Attack { .. }) {
+pub(super) fn plan(mut draft: Draft) -> Vec<Command> {
+    while let Some(order) = next(&draft.board, &draft.work, draft.id) {
+        if draft.take(order).is_none() || matches!(order, Command::Attack { .. }) {
             break;
         }
     }
-    if work.same_turn(round, id) && work.outcome().is_none() {
-        orders.push(Command::EndTurn);
-    }
-    orders
+    draft.finish()
 }
 
 fn next(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
     let flock = battle.unit(id)?;
     let here = flock.pos();
-    let side = flock.side();
     let frightened = near_fire(grid, here);
-    if !frightened && let Some(target) = adjacent_enemy(grid, battle, id, side) {
+    if !frightened && let Some(target) = adjacent_enemy(grid, battle, id) {
         return Some(Command::Attack { unit: id, target });
     }
     if battle.ap_units(id) < u16::from(SWOOP_AP) * UNITS_PER_AP {
         return None;
     }
-    let goal = nearest_enemy(grid, battle, id, side)
+    let goal = nearest_enemy(grid, battle, id)
         .or_else(|| battle.lead(id))
         .or_else(|| battle.patrol_of(id)?.target());
     // In reach of the goal first, then as near to it as the flight goes.

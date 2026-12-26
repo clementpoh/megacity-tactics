@@ -1,11 +1,10 @@
 //! Hired guards hold a place and leave when it stops paying (ADR 0053). They make the squad
 //! come to them, so they never follow anyone out of the room.
-use super::gunner::{heading, hold, walks};
+use super::gunner::{Walks, heading, hold, walks, way};
 use super::*;
 use crate::battle::TURN_UNITS;
 use crate::fog::in_front_arc;
 use crate::ranged::{Cover, cover_against};
-use crate::turn::UnitId;
 use std::cmp::Reverse;
 
 /// How far from its post a guard moves to shoot or hide.
@@ -29,50 +28,39 @@ pub(super) fn keep(grid: &TileGrid, battle: &Battle, id: UnitId, post: GridPos) 
     let Some(me) = battle.unit(id) else {
         return Vec::new();
     };
-    let seen: Vec<GridPos> = visible_enemies(grid, battle, id, me.side())
-        .map(Unit::pos)
-        .collect();
-    let goal = if !in_the_room(post, me.pos()) {
-        return to_post(grid, battle, me, post);
-    } else if !seen.is_empty() {
-        shelter(grid, battle, me, post, &seen)
-    } else if let Some(lead) = battle.lead(id) {
-        if let Some(orders) = hold(battle, id) {
-            return orders;
+    let seen: Vec<GridPos> = visible_enemies(grid, battle, id).map(Unit::pos).collect();
+    if in_the_room(post, me.pos()) {
+        if !seen.is_empty() {
+            let paths = walks(grid, battle, me, battle.ap_units(id));
+            let at = shelter(grid, me, post, &seen, &paths);
+            return way(&paths, at)
+                .into_iter()
+                .map(|to| Command::Move { unit: id, to })
+                .collect();
         }
-        return heading(me.pos(), lead)
-            .filter(|_| {
-                !in_front_arc(me.pos(), lead, me.facing()) && battle.ap_units(id) >= TURN_UNITS
-            })
-            .map(|facing| Command::Turn { unit: id, facing })
-            .into_iter()
-            .collect();
-    } else {
-        return to_post(grid, battle, me, post);
-    };
-    let paths = walks(grid, battle, me, battle.ap_units(id));
-    let mut steps = Vec::new();
-    let mut cell = goal.unwrap_or(me.pos());
-    while let Some((_, Some(previous))) = paths.get(&cell) {
-        steps.push(Command::Move { unit: id, to: cell });
-        cell = *previous;
+        if let Some(lead) = battle.lead(id) {
+            return hold(battle, id).unwrap_or_else(|| listen(battle, me, lead));
+        }
     }
-    steps.reverse();
-    steps
+    to_post(grid, battle, me, post)
+}
+
+/// Face a sound, if it came from behind and there is AP to turn.
+fn listen(battle: &Battle, me: &Unit, lead: GridPos) -> Vec<Command> {
+    let unit = me.id();
+    heading(me.pos(), lead)
+        .filter(|_| {
+            !in_front_arc(me.pos(), lead, me.facing()) && battle.ap_units(unit) >= TURN_UNITS
+        })
+        .map(|facing| Command::Turn { unit, facing })
+        .into_iter()
+        .collect()
 }
 
 /// As far towards the post as this turn's AP goes. Someone may be standing on it, and then
 /// any place beside it will do.
 fn to_post(grid: &TileGrid, battle: &Battle, me: &Unit, post: GridPos) -> Vec<Command> {
-    let hazard = |p| {
-        if is_hazard(grid, battle, me, p) {
-            HAZARD_DETOUR
-        } else {
-            0
-        }
-    };
-    let taken = |p| p != post && !battle.grid_free(p);
-    let Some(path) = find_path_weighted(grid, me.pos(), post, taken, hazard) else {
+    let Some(path) = walk_to(grid, battle, me, post) else {
         return Vec::new();
     };
     let mut left = battle.ap_units(me.id());
@@ -95,17 +83,12 @@ fn to_post(grid: &TileGrid, battle: &Battle, me: &Unit, post: GridPos) -> Vec<Co
 
 /// The best cell in the room against everyone in sight: out of their view if there is one,
 /// and otherwise behind the best cover.
-fn shelter(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: &Unit,
-    post: GridPos,
-    seen: &[GridPos],
-) -> Option<GridPos> {
-    walks(grid, battle, me, battle.ap_units(me.id()))
-        .into_iter()
-        .filter(|(at, _)| *at == me.pos() || in_the_room(post, *at))
-        .max_by_key(|&(at, (cost, _))| {
+fn shelter(grid: &TileGrid, me: &Unit, post: GridPos, seen: &[GridPos], paths: &Walks) -> GridPos {
+    paths
+        .iter()
+        .map(|(&at, &(cost, _))| (at, cost))
+        .filter(|&(at, _)| at == me.pos() || in_the_room(post, at))
+        .max_by_key(|&(at, cost)| {
             let hidden = seen
                 .iter()
                 .all(|&from| !crate::los::has_line_of_sight(grid, from, at));
@@ -116,16 +99,14 @@ fn shelter(
                 .unwrap_or(Cover::None.penalty());
             (hidden, cover, Reverse(cost), Reverse(at))
         })
-        .map(|(at, _)| at)
+        .map_or(me.pos(), |(at, _)| at)
 }
 
 /// The way to the easiest exit, keeping clear of the squad where there is room. `None` when
 /// every way is shut, and then a guard fights on.
 pub(super) fn way_out(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec<GridPos>> {
     let me = battle.unit(id)?;
-    let seen: Vec<GridPos> = visible_enemies(grid, battle, id, me.side())
-        .map(Unit::pos)
-        .collect();
+    let seen: Vec<GridPos> = visible_enemies(grid, battle, id).map(Unit::pos).collect();
     let near = |p: GridPos| {
         seen.iter()
             .any(|&at| at.z == p.z && distance(at, p) <= WIDE_BERTH)
@@ -139,10 +120,10 @@ pub(super) fn way_out(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Ve
                 exit,
                 |p| !battle.grid_free(p),
                 |p| {
-                    if near(p) || is_hazard(grid, battle, me, p) {
+                    if near(p) {
                         HAZARD_DETOUR
                     } else {
-                        0
+                        detour(grid, battle, me, p)
                     }
                 },
             )

@@ -1,11 +1,10 @@
 //! People without a gun come at the squad from cover to cover, and wait a turn rather than
 //! walk down a lane they can see is on Guard (ADR 0003, amended 2026-12-26). Creatures never
 //! come here, so they keep charging.
-use super::gunner::walks;
+use super::gunner::{walks, way};
 use super::*;
 use crate::ap::AP_CAP;
 use crate::ranged::{cover_against, guards};
-use crate::turn::UnitId;
 use std::cmp::Reverse;
 
 /// What a place out of sight of everyone it can see is worth, in quarter-points of ground
@@ -33,32 +32,22 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
             && me.kind() == UnitKind::Standard
             && me.weapon().is_none()
     })?;
-    if battle.guard_post(id).is_some() || adjacent_enemy(grid, battle, id, me.side()).is_some() {
+    if battle.guard_post(id).is_some() || adjacent_enemy(grid, battle, id).is_some() {
         return None;
     }
-    let goal = nearest_enemy(grid, battle, id, me.side())?;
-    let seen: Vec<&Unit> = visible_enemies(grid, battle, id, me.side()).collect();
+    let goal = nearest_enemy(grid, battle, id)?;
+    let seen: Vec<&Unit> = visible_enemies(grid, battle, id).collect();
     let budget = battle.ap_units(id);
     let paths = walks(grid, battle, me, budget);
-    let way = |at: GridPos| {
-        let mut steps = Vec::new();
-        let mut cell = at;
-        while let Some((_, Some(previous))) = paths.get(&cell) {
-            steps.push(cell);
-            cell = *previous;
-        }
-        steps.reverse();
-        steps
-    };
     let watched = |at: GridPos| {
         let on_guard = |p: &GridPos| {
             seen.iter()
                 .any(|agent| agent.watching() && guards(grid, agent, *p))
         };
-        way(at).iter().filter(|p| on_guard(p)).count()
+        way(&paths, at).iter().filter(|p| on_guard(p)).count()
     };
     let walk = |at: GridPos| {
-        way(at)
+        way(&paths, at)
             .into_iter()
             .map(|to| Command::Move { unit: id, to })
             .collect()

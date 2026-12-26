@@ -3,10 +3,6 @@
 use super::guards::leave;
 use super::*;
 use crate::civilians::CivilianId;
-use crate::turn::UnitId;
-
-/// The longest walk to somebody worth starting, in path cost (24 AP on open floor).
-const ERRAND: u32 = 96;
 
 /// The next order for whoever is taking a person away. `None` leaves the turn to the usual
 /// rules, because there is nobody to take or an agent is close enough to deal with first.
@@ -14,8 +10,7 @@ pub(super) fn next_order(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option
     if battle.held_by(id).is_some() {
         return Some(leave(grid, battle, id));
     }
-    let side = battle.unit(id)?.side();
-    if !battle.collecting(id) || adjacent_enemy(grid, battle, id, side).is_some() {
+    if !battle.collecting(id) || adjacent_enemy(grid, battle, id).is_some() {
         return None;
     }
     let (civilian, steps) = nearest_debtor(grid, battle, id)?;
@@ -48,19 +43,7 @@ fn nearest_debtor(
             if beside(me.pos(), c.pos()) {
                 return Some((0, c.id(), Vec::new()));
             }
-            let path = find_path_weighted(
-                grid,
-                me.pos(),
-                c.pos(),
-                |p| p != c.pos() && !battle.grid_free(p),
-                |p| {
-                    if is_hazard(grid, battle, me, p) {
-                        HAZARD_DETOUR
-                    } else {
-                        0
-                    }
-                },
-            )?;
+            let path = walk_to(grid, battle, me, c.pos())?;
             let mut steps = path.steps;
             let stop = steps.iter().position(|&p| beside(p, c.pos()))?;
             steps.truncate(stop + 1);

@@ -137,7 +137,7 @@ impl Battle {
             .filter_map(|u| {
                 let belief = self.as_believed_by(u.id);
                 let battle = belief.as_ref().unwrap_or(self);
-                crate::enemy_ai::nearest_enemy(grid, battle, u.id, u.side).map(|at| (u, at))
+                crate::enemy_ai::nearest_enemy(grid, battle, u.id).map(|at| (u, at))
             })
             .collect();
         let mut updates = Vec::new();

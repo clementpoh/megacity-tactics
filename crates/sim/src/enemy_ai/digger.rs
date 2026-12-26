@@ -43,12 +43,7 @@ fn way(
                 .filter(|&q| !corner_blocked(grid, p, q) && free(battle, actor, q))
                 .filter_map(|q| {
                     let cost = u32::from(battle.movement_cost(grid, actor.id(), p, q)?);
-                    let detour = if is_hazard(grid, battle, actor, q) {
-                        HAZARD_DETOUR
-                    } else {
-                        0
-                    };
-                    Some((q, cost + detour))
+                    Some((q, cost + detour(grid, battle, actor, q)))
                 })
                 .collect();
             if !pursue {

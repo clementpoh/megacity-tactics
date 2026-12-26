@@ -54,6 +54,7 @@
 mod breaker;
 mod collector;
 mod digger;
+mod draft;
 mod ferry;
 mod flock;
 mod friend;
@@ -65,11 +66,14 @@ mod stalker;
 mod wrecker;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
-    ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, UnitKind, in_melee_reach,
+    ATTACK_AP, Battle, Command, Footprint, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, UnitKind,
+    in_melee_reach,
 };
 use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
-use crate::path::find_path_weighted;
+use crate::path::{Path, find_path_weighted};
+use crate::turn::UnitId;
+use draft::Draft;
 pub use guards::{REACH, ROOM};
 pub use gunner::MIN_SHOT;
 pub(crate) use gunner::heading;
@@ -77,6 +81,16 @@ pub(crate) use gunner::heading;
 /// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
 /// any short detour, so enemies go round; finite, so they still cross when they must.
 pub const HAZARD_DETOUR: u32 = 40;
+
+/// The longest walk worth starting to do a job (a person to take, a main to break, a wall to
+/// blow up), in path cost (24 AP on open floor).
+const ERRAND: u32 = 96;
+
+/// What a blow costs, in quarter-points.
+const BLOW_UNITS: u16 = ATTACK_AP as u16 * UNITS_PER_AP;
+
+/// Directions tried for a step, in a fixed order. Earlier directions win ties.
+const STEPS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 /// Whether `p` holds a surface that hurts `me` (ADR 0010). A sealed suit walks through
 /// live water (ADR 0022).
@@ -94,339 +108,286 @@ fn is_hazard(grid: &TileGrid, battle: &Battle, me: &Unit, p: GridPos) -> bool {
     }
 }
 
-/// Directions tried for a step, in a fixed order. Earlier directions win ties.
-const STEPS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+/// What a route search adds for entering `p`: `HAZARD_DETOUR` when it would hurt `me`.
+fn detour(grid: &TileGrid, battle: &Battle, me: &Unit, p: GridPos) -> u32 {
+    if is_hazard(grid, battle, me, p) {
+        HAZARD_DETOUR
+    } else {
+        0
+    }
+}
+
+/// The cheapest way to `goal` past everyone else, going round hazards. Someone may be
+/// standing on the goal itself.
+fn walk_to(grid: &TileGrid, battle: &Battle, me: &Unit, goal: GridPos) -> Option<Path> {
+    find_path_weighted(
+        grid,
+        me.pos(),
+        goal,
+        |p| p != goal && !battle.grid_free(p),
+        |p| detour(grid, battle, me, p),
+    )
+}
 
 /// Plan the active unit's turn. Empty when there is no active unit or the battle is
 /// already decided.
 pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
-    let mut plan = Vec::new();
-    let Some(me_id) = battle.active() else {
-        return plan;
+    let Some(id) = battle.active() else {
+        return Vec::new();
     };
-    let belief = battle.as_believed_by(me_id);
+    let belief = battle.as_believed_by(id);
     let battle = belief.as_ref().unwrap_or(battle);
-    let me = battle.unit(me_id);
-    if me.is_some_and(|u| u.footprint() == crate::battle::Footprint::Square) {
-        return breaker::plan(grid, battle, me_id, large::route);
-    }
-    if me.is_some_and(|u| u.kind() == UnitKind::Borer) {
-        return breaker::plan(grid, battle, me_id, digger::route);
-    }
-    if me.is_some_and(Unit::flies) {
-        return flock::plan(grid, battle, me_id);
-    }
-    let mut work = battle.clone();
-    // `apply` takes the grid mutably (a part attack damages it). The plan never attacks
-    // parts, but it plays on a scratch copy so the caller's grid is never touched.
-    let mut scratch = grid.clone();
-    let Some(me_side) = work.unit(me_id).map(Unit::side) else {
-        return plan;
+    let Some(me) = battle.unit(id).filter(|_| battle.outcome().is_none()) else {
+        return Vec::new();
     };
-
-    // Play each choice on the working copy; stop as soon as the battle is decided.
-    let mut take = |work: &mut Battle, plan: &mut Vec<Command>, c: Command| -> bool {
-        if work.apply(&mut scratch, c).is_err() {
-            return false;
-        }
-        plan.push(c);
-        work.outcome().is_none() && work.same_turn(battle.round_number(), me_id)
-    };
-
-    if work.outcome().is_some() {
-        return plan;
+    let mut draft = Draft::new(grid, battle, id);
+    if me.footprint() == Footprint::Square {
+        return breaker::plan(draft, large::route);
     }
-
-    if battle.walking_out(me_id)
-        && let Some(steps) = guards::way_out(grid, battle, me_id)
+    if me.kind() == UnitKind::Borer {
+        return breaker::plan(draft, digger::route);
+    }
+    if me.flies() {
+        return flock::plan(draft);
+    }
+    if battle.walking_out(id)
+        && let Some(steps) = guards::way_out(grid, battle, id)
     {
-        for to in steps {
-            if work.check(grid, Command::Move { unit: me_id, to }).is_err() {
-                break;
-            }
-            if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
-                return plan;
-            }
+        if draft.walk(steps).is_some() {
+            draft.take(Command::Extract { unit: id });
         }
-        if !take(&mut work, &mut plan, Command::Extract { unit: me_id })
-            && work.same_turn(battle.round_number(), me_id)
-        {
-            take(&mut work, &mut plan, Command::EndTurn);
-        }
-        return plan;
+        return draft.finish();
     }
-
-    while let Some(order) = collector::next_order(grid, &work, me_id)
-        .or_else(|| wrecker::next_order(grid, &work, me_id))
-        .or_else(|| ferry::next_order(grid, &work, me_id))
-        .or_else(|| sapper::next_order(grid, &work, me_id))
-    {
-        if !take(&mut work, &mut plan, order) {
-            if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
-                take(&mut work, &mut plan, Command::EndTurn);
-            }
-            return plan;
+    while let Some(order) = job(&draft) {
+        if draft.take(order).is_none() {
+            return draft.finish();
         }
     }
-
     // A committed swing cannot track a dodge or turn into a pursuit.
-    if let Some(cell) = work.unit(me_id).and_then(Unit::haymaker_target) {
-        let victim = visible_enemies(grid, &work, me_id, me_side)
+    if let Some(cell) = draft.work.unit(id).and_then(Unit::haymaker_target) {
+        let victim = visible_enemies(grid, &draft.work, id)
             .find(|u| u.occupies(cell))
             .map(Unit::id);
         if let Some(target) = victim {
-            take(
-                &mut work,
-                &mut plan,
-                Command::Attack {
-                    unit: me_id,
-                    target,
-                },
-            );
+            draft.take(Command::Attack { unit: id, target });
         }
-        if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
-            take(&mut work, &mut plan, Command::EndTurn);
-        }
-        return plan;
+        return draft.finish();
     }
-
-    // A thirsty Silt gets one chance to rehydrate. Once back, allow an
-    // adjacent attack but don't chase back onto land in this activation.
-    let amphibious = battle.amphibious_silt
-        && battle
-            .unit(me_id)
-            .is_some_and(|u| u.kind() == UnitKind::Silt);
-    let mut returning = false;
-    if amphibious
-        && let Some(me) = battle.unit(me_id)
-        && !crate::silt::is_water(grid, me.pos())
-        && (me.dry_turns() > 0
-            || (nearest_enemy(grid, battle, me_id, me_side).is_none()
-                && battle.lead(me_id).is_none()))
-        && let Some(path) = silt_route(grid, battle, me, |p| crate::silt::is_water(grid, p))
-    {
-        returning = true;
-        for to in path.steps {
-            if work.check(grid, Command::Move { unit: me_id, to }).is_err() {
-                break;
-            }
-            if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
-                return plan;
-            }
-        }
+    match close_in(&mut draft) {
+        Some(()) => draft.finish(),
+        None => draft.orders,
     }
+}
 
-    // 1. Attack an adjacent enemy while there is AP for it.
-    if let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
-        && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
-        && !take(
-            &mut work,
-            &mut plan,
-            Command::Attack {
-                unit: me_id,
-                target,
-            },
-        )
-    {
-        return plan;
-    }
+/// The next order for someone who came to do something other than fight, and for anyone
+/// standing near their own side's charge.
+fn job(draft: &Draft) -> Option<Command> {
+    let (grid, work, id) = (draft.grid, &draft.work, draft.id);
+    collector::next_order(grid, work, id)
+        .or_else(|| wrecker::next_order(grid, work, id))
+        .or_else(|| ferry::next_order(grid, work, id))
+        .or_else(|| sapper::next_order(grid, work, id))
+}
 
-    // 2. Prefer sight over a remembered location. Patrol only when both are absent.
-    while !returning
-        && work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP)
+/// What to do once some orders are in: look at the battle again, or end the turn.
+#[derive(PartialEq, Eq)]
+enum Then {
+    GoOn,
+    Stop,
+}
+
+/// Policy 1 to 8: strike whoever is in reach, then go for the nearest target or lead. `None`
+/// once an order was the last this turn.
+fn close_in(draft: &mut Draft) -> Option<()> {
+    let bathing = back_to_water(draft)?;
+    strike(draft)?;
+    while !bathing && draft.ap_units() >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP)
     {
-        let Some(pos) = work.unit(me_id).map(Unit::pos) else {
+        if approach(draft)? == Then::Stop {
             break;
-        };
-        // Someone still beside an agent keeps striking. Creatures strike once a turn, and so
-        // does everyone in a dispatch from before blows got lighter.
-        if work.lighter_blows()
-            && work
-                .unit(me_id)
-                .is_some_and(|u| u.kind() == UnitKind::Standard)
-            && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
-            && let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
-        {
-            let blow = Command::Attack {
-                unit: me_id,
-                target,
-            };
-            if !take(&mut work, &mut plan, blow) {
-                return plan;
-            }
-            continue;
         }
-        let errand = work.errand(me_id);
-        let hurrying = errand.is_some_and(|(_, hurry)| hurry);
+    }
+    Some(())
+}
+
+/// A thirsty Silt gets one chance to rehydrate, and `true` says it took it. Once back, allow
+/// an adjacent attack but don't chase back onto land in this activation.
+fn back_to_water(draft: &mut Draft) -> Option<bool> {
+    let (grid, work, id) = (draft.grid, &draft.work, draft.id);
+    let path = work
+        .unit(id)
+        .filter(|me| work.amphibious_silt && me.kind() == UnitKind::Silt)
+        .filter(|me| !crate::silt::is_water(grid, me.pos()))
+        .filter(|me| {
+            me.dry_turns() > 0
+                || (nearest_enemy(grid, work, id).is_none() && work.lead(id).is_none())
+        })
+        .and_then(|me| silt_route(grid, work, me, |p| crate::silt::is_water(grid, p)));
+    let Some(path) = path else {
+        return Some(false);
+    };
+    draft.walk(path.steps)?;
+    Some(true)
+}
+
+/// Who the unit can strike now, if it has the AP for a blow.
+fn in_reach(draft: &Draft) -> Option<UnitId> {
+    adjacent_enemy(draft.grid, &draft.work, draft.id).filter(|_| draft.ap_units() >= BLOW_UNITS)
+}
+
+fn strike(draft: &mut Draft) -> Option<()> {
+    match in_reach(draft) {
+        Some(target) => draft.take(Command::Attack {
+            unit: draft.id,
+            target,
+        }),
+        None => Some(()),
+    }
+}
+
+/// One decision on the way to a target. Prefer sight over a remembered location. Patrol only
+/// when both are absent.
+fn approach(draft: &mut Draft) -> Option<Then> {
+    let (grid, id) = (draft.grid, draft.id);
+    let Some(me) = draft.work.unit(id) else {
+        return Some(Then::Stop);
+    };
+    let pos = me.pos();
+    // Someone still beside an agent keeps striking. Creatures strike once a turn, and so
+    // does everyone in a dispatch from before blows got lighter.
+    if draft.work.lighter_blows()
+        && me.kind() == UnitKind::Standard
+        && let Some(target) = in_reach(draft)
+    {
+        draft.take(Command::Attack { unit: id, target })?;
+        return Some(Then::GoOn);
+    }
+    let errand = draft.work.errand(id);
+    let hurrying = errand.is_some_and(|(_, hurry)| hurry);
+    if !hurrying {
         // An armed enemy that can see a target settles the rest of its turn at once.
-        if !hurrying && let Some(orders) = gunner::orders(grid, &work, me_id) {
-            for order in orders {
-                if !take(&mut work, &mut plan, order) {
-                    return plan;
-                }
-            }
-            break;
+        if let Some(orders) = gunner::orders(grid, &draft.work, id) {
+            draft.take_all(orders)?;
+            return Some(Then::Stop);
         }
         // Someone without a gun comes on from cover to cover, and stops there unless it has
         // reached somebody.
-        if !hurrying && let Some(steps) = stalker::orders(grid, &work, me_id) {
-            for to in steps {
-                if !take(&mut work, &mut plan, to) {
-                    return plan;
-                }
-            }
-            if adjacent_enemy(grid, &work, me_id, me_side).is_some()
-                && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
-            {
-                continue;
-            }
-            break;
-        }
-        let seen = nearest_enemy(grid, &work, me_id, me_side).filter(|_| !hurrying);
-        let calm = work.minds_its_business(me_id);
-        let lead = work.lead(me_id).filter(|_| errand.is_none() && !calm);
-        if seen.is_none()
-            && !calm
-            && !hurrying
-            && let Some(order) = gunner::swat(grid, &work, me_id)
-        {
-            if !take(&mut work, &mut plan, order) {
-                return plan;
-            }
-            continue;
-        }
-        if let Some(post) = work.guard_post(me_id)
-            && !seen.is_some_and(|at| guards::within_reach(post, at))
-        {
-            for order in guards::keep(grid, &work, me_id, post) {
-                if !take(&mut work, &mut plan, order) {
-                    return plan;
-                }
-            }
-            break;
-        }
-        if seen.is_none()
-            && !calm
-            && let Some(orders) = gunner::hold(&work, me_id)
-        {
-            for order in orders {
-                if !take(&mut work, &mut plan, order) {
-                    return plan;
-                }
-            }
-        }
-        if seen.is_none() && lead.is_some_and(|p| p == pos || in_melee_reach(grid, pos, p)) {
-            let facing = work.facing(me_id).turned_right().turned_right();
-            if !take(
-                &mut work,
-                &mut plan,
-                Command::Turn {
-                    unit: me_id,
-                    facing,
-                },
-            ) {
-                return plan;
-            }
-            if nearest_enemy(grid, &work, me_id, me_side).is_some() {
-                continue;
-            }
-            break;
-        }
-        let goal = seen.or(lead).or(errand.map(|(p, _)| p));
-        let Some(goal) = goal.or_else(|| friend::goal(grid, &work, me_id)) else {
-            if let Some(to) = patrol_step(grid, &work, me_id)
-                && !take(&mut work, &mut plan, Command::Move { unit: me_id, to })
-            {
-                return plan;
-            }
-            break;
-        };
-        // Already within reach but short of AP for an attack: stepping closer gains
-        // nothing, so it keeps the AP for its next turn.
-        let leaving = seen.is_none() && work.raid().is_some_and(|raid| goal == raid.way_out());
-        if pos == goal || (in_melee_reach(grid, pos, goal) && !leaving) {
-            break;
-        }
-        let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
-            break;
-        };
-        // Wait for the bang before going through.
-        if work.unit(me_id).is_some_and(|me| work.in_our_blast(me, to)) {
-            break;
-        }
-        if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
-            return plan;
-        }
-        // A step that lands next to an enemy is followed by an attack if AP allows.
-        if work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
-            && let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
-            && !take(
-                &mut work,
-                &mut plan,
-                Command::Attack {
-                    unit: me_id,
-                    target,
-                },
-            )
-        {
-            return plan;
+        if let Some(steps) = stalker::orders(grid, &draft.work, id) {
+            draft.take_all(steps)?;
+            return Some(match in_reach(draft) {
+                Some(_) => Then::GoOn,
+                None => Then::Stop,
+            });
         }
     }
+    let seen = nearest_enemy(grid, &draft.work, id).filter(|_| !hurrying);
+    let calm = draft.work.minds_its_business(id);
+    if seen.is_none()
+        && !calm
+        && !hurrying
+        && let Some(order) = gunner::swat(grid, &draft.work, id)
+    {
+        draft.take(order)?;
+        return Some(Then::GoOn);
+    }
+    if let Some(post) = draft.work.guard_post(id)
+        && !seen.is_some_and(|at| guards::within_reach(post, at))
+    {
+        draft.take_all(guards::keep(grid, &draft.work, id, post))?;
+        return Some(Then::Stop);
+    }
+    let lead = draft
+        .work
+        .lead(id)
+        .filter(|_| seen.is_none() && errand.is_none() && !calm);
+    if seen.is_none()
+        && !calm
+        && let Some(orders) = gunner::hold(&draft.work, id)
+    {
+        draft.take_all(orders)?;
+    }
+    if lead.is_some_and(|p| p == pos || in_melee_reach(grid, pos, p)) {
+        return look_behind(draft);
+    }
+    let goal = seen
+        .or(lead)
+        .or(errand.map(|(p, _)| p))
+        .or_else(|| friend::goal(grid, &draft.work, id));
+    let Some(goal) = goal else {
+        if let Some(to) = patrol_step(grid, &draft.work, id) {
+            draft.take(Command::Move { unit: id, to })?;
+        }
+        return Some(Then::Stop);
+    };
+    // Already within reach but short of AP for an attack: stepping closer gains
+    // nothing, so it keeps the AP for its next turn.
+    let leaving = seen.is_none() && draft.work.raid().is_some_and(|raid| goal == raid.way_out());
+    if pos == goal || (in_melee_reach(grid, pos, goal) && !leaving) {
+        return Some(Then::Stop);
+    }
+    // Wait for the bang before going through.
+    let Some(to) = step_toward(grid, &draft.work, id, goal).filter(|&to| {
+        !draft
+            .work
+            .unit(id)
+            .is_some_and(|me| draft.work.in_our_blast(me, to))
+    }) else {
+        return Some(Then::Stop);
+    };
+    draft.take(Command::Move { unit: id, to })?;
+    // A step that lands next to an enemy is followed by an attack if AP allows.
+    strike(draft)?;
+    Some(Then::GoOn)
+}
 
-    // 3. Nothing else to do: end the turn.
-    take(&mut work, &mut plan, Command::EndTurn);
-    plan
+/// Turn round where the lead ran out, and go on if someone is there.
+fn look_behind(draft: &mut Draft) -> Option<Then> {
+    let id = draft.id;
+    let facing = draft.work.facing(id).turned_right().turned_right();
+    draft.take(Command::Turn { unit: id, facing })?;
+    Some(match nearest_enemy(draft.grid, &draft.work, id) {
+        Some(_) => Then::GoOn,
+        None => Then::Stop,
+    })
 }
 
 /// Pursuit and close combat share one awareness rule.
 fn visible_enemies<'a>(
     grid: &'a TileGrid,
     battle: &'a Battle,
-    me: crate::turn::UnitId,
-    me_side: Side,
+    id: UnitId,
 ) -> impl Iterator<Item = &'a Unit> {
-    let observer = battle.unit(me);
-    battle.units().filter(move |u| {
-        // The adversary's objective is the Bureau, and whatever fights beside it. Independent
-        // responders can be caught in the incident without drawing a patrol off its beat.
-        u.side().hostile_to(me_side)
-            && (!matches!(u.side(), Side::Faction(_)) || battle.is_lent(u.id()))
-            && u.down().is_none()
-            && !observer
-                .is_some_and(|actor| ferry::ignores(battle, actor, u) || battle.is_lulled(actor))
-            && observer.is_some_and(|actor| {
-                actor.sees_unit(grid, u) || crate::windows::window_notices(grid, battle, u)
-            })
+    battle.unit(id).into_iter().flat_map(move |me| {
+        battle.units().filter(move |u| {
+            // The adversary's objective is the Bureau, and whatever fights beside it. Independent
+            // responders can be caught in the incident without drawing a patrol off its beat.
+            u.side().hostile_to(me.side())
+                && (!matches!(u.side(), Side::Faction(_)) || battle.is_lent(u.id()))
+                && u.down().is_none()
+                && !ferry::ignores(battle, me, u)
+                && !battle.is_lulled(me)
+                && (me.sees_unit(grid, u) || crate::windows::window_notices(grid, battle, u))
+        })
     })
 }
 
 /// The lowest-id enemy within melee reach: an orthogonal neighbour, or a diagonal one
 /// past an open corner (`battle::in_melee_reach`, ADR 0011).
-pub(crate) fn adjacent_enemy(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: crate::turn::UnitId,
-    me_side: Side,
-) -> Option<crate::turn::UnitId> {
-    let actor = battle.unit(me)?;
-    visible_enemies(grid, battle, me, me_side)
-        .filter(|u| actor.contact(grid, u).is_some())
-        .min_by_key(|u| u.id())
-        .map(|u| u.id())
+pub(crate) fn adjacent_enemy(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<UnitId> {
+    let me = battle.unit(id)?;
+    visible_enemies(grid, battle, id)
+        .filter(|u| me.contact(grid, u).is_some())
+        .map(Unit::id)
+        .min()
 }
 
 /// The nearest squad unit this enemy can see (ADR 0013), by distance, ties to the lower id.
 /// A reported location is never a visible target.
-pub(crate) fn nearest_enemy(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: crate::turn::UnitId,
-    me_side: Side,
-) -> Option<GridPos> {
-    let actor = battle.unit(me)?;
-    visible_enemies(grid, battle, me, me_side)
-        .min_by_key(|u| (actor.cells().map(|p| distance(u.pos(), p)).min(), u.id()))
-        .map(|u| u.pos())
+pub(crate) fn nearest_enemy(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<GridPos> {
+    let me = battle.unit(id)?;
+    visible_enemies(grid, battle, id)
+        .min_by_key(|u| (me.cells().map(|p| distance(u.pos(), p)).min(), u.id()))
+        .map(Unit::pos)
 }
 
 /// Route to a safe pool or a cell in reach of prey. Use actual movement
@@ -436,7 +397,7 @@ pub(crate) fn silt_route(
     battle: &Battle,
     me: &Unit,
     arrived: impl Fn(GridPos) -> bool,
-) -> Option<crate::path::Path> {
+) -> Option<Path> {
     crate::path::route(
         grid,
         me.pos(),
@@ -447,77 +408,49 @@ pub(crate) fn silt_route(
                 return None;
             }
             let cost = u32::from(battle.movement_cost(grid, me.id(), p, q)?);
-            let hazard = if is_hazard(grid, battle, me, q) {
-                HAZARD_DETOUR
-            } else {
-                0
-            };
-            Some(cost + hazard + u32::from(!crate::silt::is_water(grid, q)))
+            Some(cost + detour(grid, battle, me, q) + u32::from(!crate::silt::is_water(grid, q)))
         },
     )
+}
+
+fn can_step(grid: &TileGrid, battle: &Battle, id: UnitId, to: GridPos) -> bool {
+    battle.check(grid, Command::Move { unit: id, to }).is_ok()
 }
 
 /// The next step toward `goal`: the first step of a shortest route to it, or, with no
 /// route, the first step (in `STEPS` order) that reduces distance to it. Either way the
 /// step must be legal, and legality is whatever `Battle::check` says, so the AI never
 /// disagrees with the rules (walls, missing floor, occupied tiles, the map edge).
-fn step_toward(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: crate::turn::UnitId,
-    from: GridPos,
-    goal: GridPos,
-) -> Option<GridPos> {
-    let actor = battle.unit(me)?;
-    let silt = actor.kind() == UnitKind::Silt;
+fn step_toward(grid: &TileGrid, battle: &Battle, id: UnitId, goal: GridPos) -> Option<GridPos> {
+    let me = battle.unit(id)?;
+    let from = me.pos();
+    let legal = |to: &GridPos| can_step(grid, battle, id, *to);
+    let silt = me.kind() == UnitKind::Silt;
     if silt && battle.amphibious_silt {
-        let route = silt_route(grid, battle, actor, |p| in_melee_reach(grid, p, goal))?;
-        let to = *route.steps.first()?;
-        return battle
-            .check(grid, Command::Move { unit: me, to })
-            .ok()
-            .map(|()| to);
+        let route = silt_route(grid, battle, me, |p| in_melee_reach(grid, p, goal))?;
+        return route.steps.first().copied().filter(legal);
     }
     // Original recordings keep the water-only route and fallback.
-    let routed = find_path_weighted(
+    let route = find_path_weighted(
         grid,
         from,
         goal,
         |p| {
-            battle.bars(actor, p)
+            battle.bars(me, p)
                 || (p != goal
                     && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))))
         },
-        |p| {
-            if is_hazard(grid, battle, actor, p) {
-                HAZARD_DETOUR
-            } else {
-                0
-            }
-        },
-    )
-    .and_then(|path| path.steps.first().copied())
-    .filter(|next| *next != goal)
-    .filter(|next| {
-        battle
-            .check(
-                grid,
-                Command::Move {
-                    unit: me,
-                    to: *next,
-                },
-            )
-            .is_ok()
-    });
-    if routed.is_some() {
-        return routed;
-    }
-    let here = distance(from, goal);
-    STEPS.iter().find_map(|(dx, dy)| {
-        let to = offset(from, *dx, *dy)?;
-        let legal = battle.check(grid, Command::Move { unit: me, to }).is_ok();
-        (legal && distance(to, goal) < here).then_some(to)
-    })
+        |p| detour(grid, battle, me, p),
+    );
+    route
+        .and_then(|path| path.steps.first().copied())
+        .filter(|next| *next != goal && legal(next))
+        .or_else(|| {
+            STEPS
+                .iter()
+                .filter_map(|&(dx, dy)| offset(from, dx, dy))
+                .find(|to| legal(to) && distance(*to, goal) < distance(from, goal))
+        })
 }
 
 fn offset(p: GridPos, dx: i32, dy: i32) -> Option<GridPos> {
@@ -532,23 +465,11 @@ fn distance(a: GridPos, b: GridPos) -> u16 {
 
 /// Patrol one step per activation. An enemy returning from an investigation can route
 /// back toward its beat. When the next beat cell is adjacent and blocked it waits.
-fn patrol_step(grid: &TileGrid, battle: &Battle, me: crate::turn::UnitId) -> Option<GridPos> {
-    let target = battle.patrol_of(me)?.target()?;
-    let pos = battle.unit(me)?.pos();
+fn patrol_step(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<GridPos> {
+    let target = battle.patrol_of(id)?.target()?;
+    let pos = battle.unit(id)?.pos();
     if battle.pressure.is_some() && (pos.z != target.z || distance(pos, target) > 1) {
-        return step_toward(grid, battle, me, pos, target);
+        return step_toward(grid, battle, id, target);
     }
-    if pos == target || distance(pos, target) != 1 {
-        return None;
-    }
-    battle
-        .check(
-            grid,
-            Command::Move {
-                unit: me,
-                to: target,
-            },
-        )
-        .ok()
-        .map(|()| target)
+    (distance(pos, target) == 1 && can_step(grid, battle, id, target)).then_some(target)
 }

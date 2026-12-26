@@ -4,7 +4,6 @@ use super::*;
 use crate::battle::TURN_UNITS;
 use crate::fog::{Facing, in_front_arc};
 use crate::ranged::{Cover, ShotMode, chance_from, cover_against, sight, terrain_chance};
-use crate::turn::UnitId;
 use std::collections::{BTreeMap, BinaryHeap};
 
 /// The lowest chance worth a bullet. Below this it looks for another position.
@@ -26,10 +25,10 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     let me = battle.unit(id)?;
     let mut weapon = me.weapon()?;
     weapon.accuracy = weapon.accuracy.saturating_sub(me.aim_penalty());
-    if adjacent_enemy(grid, battle, id, me.side()).is_some() {
+    if adjacent_enemy(grid, battle, id).is_some() {
         return None;
     }
-    let targets: Vec<&Unit> = visible_enemies(grid, battle, id, me.side()).collect();
+    let targets: Vec<&Unit> = visible_enemies(grid, battle, id).collect();
     let shot = ShotMode::Standard.ap_units(weapon);
     let budget = battle.ap_units(id);
     let mut best: Option<(i32, GridPos, UnitId, GridPos)> = None;
@@ -76,16 +75,9 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     }
     let (_, at, target, to) = best?;
     let mut orders = Vec::new();
-    let mut steps = vec![];
-    let mut cell = at;
-    while let Some((_, Some(previous))) = paths.get(&cell) {
-        steps.push(cell);
-        cell = *previous;
-    }
-    steps.reverse();
     let mut facing = me.facing();
     let mut from = me.pos();
-    for &to in &steps {
+    for to in way(&paths, at) {
         orders.push(Command::Move { unit: id, to });
         facing = heading(from, to).unwrap_or(facing);
         from = to;
@@ -116,10 +108,7 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
 /// A plan takes every shot as a hit, so it holds one for each drone.
 pub(super) fn swat(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
     let me = battle.unit(id).filter(|me| !me.kind().is_horror())?;
-    if visible_enemies(grid, battle, id, me.side())
-        .next()
-        .is_some()
-    {
+    if visible_enemies(grid, battle, id).next().is_some() {
         return None;
     }
     if battle.ap_units(id) < ShotMode::Standard.ap_units(me.weapon()?) {
@@ -160,14 +149,12 @@ pub(crate) fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
     Facing::from_step(step(from.x, to.x), step(from.y, to.y))
 }
 
-/// Where each cell in reach was walked from, with the cheapest cost to it. Never steps
+/// Each cell in reach, with the cheapest cost to it and where it was walked from.
+pub(super) type Walks = BTreeMap<GridPos, (u16, Option<GridPos>)>;
+
+/// Every cell in reach of a walk that costs at most `budget`. Never steps
 /// into fire, live water or an occupied cell.
-pub(super) fn walks(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: &Unit,
-    budget: u16,
-) -> BTreeMap<GridPos, (u16, Option<GridPos>)> {
+pub(super) fn walks(grid: &TileGrid, battle: &Battle, me: &Unit, budget: u16) -> Walks {
     let mut best = BTreeMap::from([(me.pos(), (0, None))]);
     let mut open = BinaryHeap::from([std::cmp::Reverse((0u16, me.pos()))]);
     while let Some(std::cmp::Reverse((cost, from))) = open.pop() {
@@ -195,4 +182,16 @@ pub(super) fn walks(
         }
     }
     best
+}
+
+/// The steps to `at`, which is in reach. Empty for the cell the walk starts from.
+pub(super) fn way(paths: &Walks, at: GridPos) -> Vec<GridPos> {
+    let mut steps = Vec::new();
+    let mut cell = at;
+    while let Some((_, Some(previous))) = paths.get(&cell) {
+        steps.push(cell);
+        cell = *previous;
+    }
+    steps.reverse();
+    steps
 }

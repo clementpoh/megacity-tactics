@@ -76,7 +76,7 @@ impl Battle {
             effects.events.push(Event::HaymakerMiss { unit: id });
             return;
         }
-        if let Some(target) = crate::enemy_ai::adjacent_enemy(grid, self, id, actor.side)
+        if let Some(target) = crate::enemy_ai::adjacent_enemy(grid, self, id)
             && let Some((_, at)) = self
                 .unit(target)
                 .and_then(|other| actor.contact(grid, other))

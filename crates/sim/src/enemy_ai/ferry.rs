@@ -2,7 +2,6 @@
 use super::guards::leave;
 use super::*;
 use crate::battle::goods::ELBOW_ROOM;
-use crate::turn::UnitId;
 
 /// The next order for whoever moves the crate. `None` leaves the turn to the usual rules,
 /// because somebody else has the job or an agent is close enough to deal with first.
@@ -12,26 +11,13 @@ pub(super) fn next_order(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option
     }
     let me = battle.unit(id)?;
     let at = battle.fetching(id)?;
-    if adjacent_enemy(grid, battle, id, me.side()).is_some() {
+    if adjacent_enemy(grid, battle, id).is_some() {
         return None;
     }
     if battle.beside_goods(grid, id) {
         return Some(Command::LiftGoods { unit: id });
     }
-    let path = find_path_weighted(
-        grid,
-        me.pos(),
-        at,
-        |p| p != at && !battle.grid_free(p),
-        |p| {
-            if is_hazard(grid, battle, me, p) {
-                HAZARD_DETOUR
-            } else {
-                0
-            }
-        },
-    )?;
-    let &to = path.steps.first()?;
+    let &to = walk_to(grid, battle, me, at)?.steps.first()?;
     battle
         .grid_free(to)
         .then_some(Command::Move { unit: id, to })
