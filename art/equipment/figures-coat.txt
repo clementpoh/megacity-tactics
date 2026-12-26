@@ -1,0 +1,9 @@
+Use: another version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.
+
+Request: repaint Image 1 with one change, the yellow jacket. Every one of the five figures now wears the dark green greatcoat in Image 2 in its place: a wide pointed collar, two rows of small brass buttons down the chest, a dark belt with a square brass buckle and long dark green sleeves down to the gloves. The coat is buttoned over the chest, and below the belt its skirt falls open at the front to just above the knees, so the ivory knee pads still show. It is identical on all five and drawn with the same outlines and soft shading as the figures.
+
+Keep exactly as they are in Image 1: the five figures, their order, size, position and pose, the blue helmets with the visor down, the five different guns, each in the same figure's hands, the gloves, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. The guns stay in front of the coat. Leave a clear strip of magenta between neighbours.
+
+Exclude: yellow cloth, bare skin, letters, numbers, logos, muzzle flash, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.
+
+Output: one wide image, 16:9.

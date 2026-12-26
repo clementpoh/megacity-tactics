@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-26T04:18:14+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/figures-coat.txt",
+  "prompt_sha256": "61161bf2957de702df031ca9ccac152561834ac6d98ede883361d7d928fd7212",
+  "prompt": "Use: another version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.\n\nRequest: repaint Image 1 with one change, the yellow jacket. Every one of the five figures now wears the dark green greatcoat in Image 2 in its place: a wide pointed collar, two rows of small brass buttons down the chest, a dark belt with a square brass buckle and long dark green sleeves down to the gloves. The coat is buttoned over the chest, and below the belt its skirt falls open at the front to just above the knees, so the ivory knee pads still show. It is identical on all five and drawn with the same outlines and soft shading as the figures.\n\nKeep exactly as they are in Image 1: the five figures, their order, size, position and pose, the blue helmets with the visor down, the five different guns, each in the same figure's hands, the gloves, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. The guns stay in front of the coat. Leave a clear strip of magenta between neighbours.\n\nExclude: yellow cloth, bare skin, letters, numbers, logos, muzzle flash, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/figures-coat-v1-local.png",
+      "role": "sheet to edit",
+      "sha256": "08692c6d55ebed94fa4ce485852422d12bc8215150284e0152b567501263c7c9",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/coat-crop-v1-local.png",
+      "role": "coat",
+      "sha256": "d2c36f87c700834c6f045b8b79f732e6a9548c22ed2c1898a89879601de0c780",
+      "width": 384,
+      "height": 288,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "a3ca323f730824803489504348b54eed3464c571",
+    "branch": "weapon-figures",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/figures-coat-v1-agy.jpg",
+    "sha256": "27de4227066ba3065bd987874ff3444c864c41c7453dace1cff99d91cb40afc3",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "e4168721-4369-4c79-987b-812c5e9281e7",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/e4168721-4369-4c79-987b-812c5e9281e7/figures_greatcoat_v1_1798258736235.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/e4168721-4369-4c79-987b-812c5e9281e7/figures_greatcoat_v1_1798258736235.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
