@@ -65,7 +65,7 @@ The player-facing log and the event callouts need to know what each command caus
 - A miss is an event, so a missed attack can show "Miss". Its wording is fixed now, before hit chance is tuned below 100.
 - Storing events on `SimState` was rejected: it would put presentation history into the hash and the replay log, so every change to what the player sees would be a replay change.
 
-Built later. This amendment decides the shape only.
+This amendment decides the shape only. Built since, in `crates/sim/src/events.rs`.
 
 ## Not decided
 

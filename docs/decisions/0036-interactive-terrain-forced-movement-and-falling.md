@@ -268,7 +268,7 @@ Clement chose these five additions. All use the same 1 AP interaction, reach and
 
 The current maps use generic cargo hoists, trolleys and small gas barrels. A gas barrel has 4 HP and uses the radius 1, 6 part damage, 4 unit damage profile from ADR 0026. The mount and impact cell are separate. The control highlights the landing when visible. The falling load leaves rubble on an open floor. An intact obstruction takes the fall damage. The prototype stores one part per cell, so movable cover needs a free dry floor or rubble cell. A fall that would have no valid landing cannot be ordered. An opening never has a standing occupant, so the drop order targets adjacent air.
 
-Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. A fatal impact replaces the injury charge. Collapse and enemy shove decisions remain future work. Carrying, large creatures and heavy armour have been built since.
+Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. A fatal impact replaces the injury charge. Enemies choosing to shove remains future work. [Collapse](0055-collapse-and-easy-breaking.md) is built. Carrying, large creatures and heavy armour have been built since.
 
 ## Resistance to knockback
 

@@ -101,7 +101,7 @@ changed. Their personnel will be in the section if you deploy.
 
 Two calls start open. One new case can open each day, with a second on even-numbered days if a district is free. Each lasts two days. **Due today** marks the last chance to respond. With two deadlines today, taking one leaves the other to its owner.
 
-The Senate pays 5 per day. A win pays 20 when starting secrecy is above 40 and 10 otherwise. Crossing 40 at debrief affects the next win. At debrief, compare projected funds, heat, secrecy and spread. With witnesses, **Suppress** preserves secrecy, **Selective** costs 3 secrecy and **Publish** costs 9. Secrecy starts at 100. The press arrives earlier at 70, panic spreads farther at 40, and hearings reduce payments for suppression at 20. At zero the news is public and you keep playing.
+The Senate pays 10 per day. A win pays 20 when starting secrecy is above 40 and 10 otherwise. Crossing 40 at debrief affects the next win. At debrief, compare projected funds, heat, secrecy and spread. With witnesses, **Suppress** preserves secrecy, **Selective** costs 3 secrecy and **Publish** costs 9. Secrecy starts at 100. The press arrives earlier at 70, panic spreads farther at 40, and hearings reduce payments for suppression at 20. At zero the news is public and you keep playing.
 
 A missed case adds 5 spread in that district and defeat adds 10. Win an investigation to remove 5 or containment to remove 10. Look for extra Windows at 10, flooding and Silt at 20, and more containment calls at 30. Heat fades over time. Spread persists. Enemies now investigate sounds and remember places for three rounds. Breaking sight still protects you from an unseen attack unless a Window shares your position. See [the rules and tuning values](docs/decisions/0038-campaign-pressure.md).
 
@@ -123,7 +123,7 @@ In that campaign, hire Rin on day one, wait one day and open Market ward with **
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
-Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, armour, and two belt items. Right-click gear on the floor to take it. What nobody brings home is lost. See [the items](docs/design/equipment.md#what-you-can-play).
+Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, armour, a helmet, a backpack and two belt items. Right-click gear on the floor to take it. What nobody brings home is lost. See [the items](docs/design/equipment.md#what-you-can-play).
 
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
@@ -133,9 +133,11 @@ To [compare five campaign strategies](docs/design/playtests/campaign-balance.md)
 cargo run --release -p sim --example campaign_balance -- 100 25 1 current > balance.csv 2> stalls.log
 ```
 
-Open **B → Catalogue** to read the Bureau's cards. The carbine and the hazards are there from day one. A creature's card appears once an agent has seen one, and fills in with defeats and finished studies. See [the Catalogue](docs/design/interface/catalogue.md).
+Open **B → Daybook** to read the Bureau's pages on creatures, hazards, gear, factions and the city. The carbine and the hazards are there from day one. A creature's card appears once an agent has seen one, and fills in with defeats and finished studies. See [the Catalogue](docs/design/interface/catalogue.md).
 
 Open **B → Knacks** to check each agent's progress. Use **Right** and **Left** to switch between Knacks and the roster. Press **Right** again for the fieldwork page. Look for the same icons in action previews to see which abilities apply. The first three milestones each agent reaches become permanent at debrief. Their effects apply automatically from the next mission. See the [knack catalogue](docs/design/knacks.md) for the details.
+
+A few of them:
 
 | Knack | Earn it with | Effect |
 | --- | --- | --- |
@@ -226,7 +228,7 @@ After filing B42, advance two more days if you kept the roll or three otherwise.
 
 Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**. An active link opens [Suppression therapy](docs/design/research.md#suppression-therapy) in the same file. After one day in care the patient can give an account. Isolation continues.
 
-**Older saves.** Campaign journals from version 2 onward still load, and upgrade on the first autosave after validation. Version 1 slots need the build that wrote them. The current versions are the `VERSION` constants in [saves.rs](crates/game/src/saves.rs) and [playtest.rs](crates/game/src/playtest.rs). What already happened keeps the rules it was played under: past filings, earlier days and any mission in progress replay unchanged, including after a restart. New missions use the new rules. Journals before version 19 keep the original fixed seed.
+**Older saves.** Campaign journals from version 2 onward still load, and upgrade on the first autosave after validation. Version 1 slots need the build that wrote them. The current versions are the `VERSION` constants in [versions.rs](crates/game/src/saves/versions.rs) and [playtest.rs](crates/game/src/playtest.rs). What already happened keeps the rules it was played under: past filings, earlier days and any mission in progress replay unchanged, including after a restart. New missions use the new rules. Journals before version 19 keep the original fixed seed.
 
 Version 9 East Ward and version 10 trial recordings still resume. Use the same game build when resuming. A broken file, an unsupported version or a mission hash mismatch stops loading before the game writes to that slot. Use one running game per save file.
 
@@ -260,6 +262,10 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `stoker-large` | Large field study | Watch a 2×2 Stoker break through a narrow opening |
 | `bulwark` | Amarant field study | Compare the plated front and exposed flank of a 2×2 war-graft |
 | `vatborn` | Amarant field study | Face a one-tile brute with a heavy forearm |
+| `borer` | Field study | Hear a Borer dig and knock it off its feet |
+| `husk` | Field study | Bring down a Husk and deal with the shell that gets up |
+| `murmuration` | Field study | Bring down a flock that flies over walls |
+| `office` | The Bureau's own office | [Defend it against a raid](docs/design/headquarters-raid.md) |
 | `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
@@ -282,17 +288,17 @@ Run `cargo run -- --section morning-shift` for [The Morning Shift](docs/design/o
 Click a numbered marker or choose **1** or **2**. **Enter** takes the first
 option. **Esc** restarts the investigation. At the lift, **2** replays the
 recording. After the empty car arrives, choose **Take command** to lead the
-remaining five. **O** points to the stairs, then the flooded room. Use **X**
+four founders. **O** points to the stairs, then the flooded room. Use **X**
 on a stair to change floors. Move beside the duty radio for an optional lead.
 The first sighting switches **O** to the exits. **Y** returns to the active
 agent. Move alongside bystanders and click to send them to safety. Anyone
 already safe counts toward the three needed. You can stay to help others.
 Use the active agent’s menu at an exit to leave, or recover the field once clear.
 Restarting the search returns
-to the five-person checkpoint. Neither Orchard Row section changes your campaign save.
+to the checkpoint at its start. Neither Orchard Row section changes your campaign save.
 
 Run `cargo run -- --section orchard` to go straight to the [evacuation](docs/design/opening-chapter.md#playable-orchard-row-study).
-The six agents start by the tram. Move alongside a bystander and click them to
+The squad starts by the tram. Move alongside a bystander and click them to
 order an evacuation. **O** cycles through the three exits. Hover over the log
 beside the lift or the radio downstairs for clues. Use **F** over the lift
 when adjacent, or **X** while standing on the lift or a stair. **Enter** opens
@@ -394,8 +400,8 @@ fails infiltration. Losing the squad fails any objective. See
 
 Hover a visible adjacent enemy to see melee odds. A frontal attack has an 80%
 chance to hit. A flank has 100%. Both cost 2 AP. Select the enemy to compare melee, shove and ranged options.
-Human patrols can scare bystanders through violence. Only Silt and turned
-Windows create horror witnesses.
+Human patrols can scare bystanders through violence. Only creatures,
+turned Windows included, create horror witnesses.
 
 Hover a destination to see the route and remaining AP. Hold **Alt** over
 the agent or destination to preview sight and available shots. Hover an
@@ -493,8 +499,8 @@ The mission menu also sets how fast enemy turns play (**E**) and whether the
 camera follows turns (**C**). These are kept in `saves/settings.json`.
 
 During a mission, **V** toggles ambient sound and **N** toggles steady
-lighting. Both choices last until you quit. When the squad sees a Silt
-or a turned Window, the room tone changes and shadows drift. These cues
+lighting. Both choices last until you quit. When the squad sees any
+creature, the room tone changes and shadows drift. These cues
 fade after contact and have no effect on sight or movement.
 
 The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
@@ -531,7 +537,7 @@ See [fitting dimensions](docs/design/fittings.md) for the tactical catalogue.
 Keep rendered playtest previews out of Git.
 
 After rigging, `scripts/texture_figures.py` bakes color and roughness maps into
-the seven figures, four helmets and four packs. It uses the Python standard library.
+the figures, helmets and packs. It uses the Python standard library.
 Edit the surface patterns and material mapping there, and the base paint in
 Sculta. Texture coordinates follow the mesh through animation. Status colors
 multiply the surface pattern.

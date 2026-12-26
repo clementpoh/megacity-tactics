@@ -83,7 +83,7 @@ The loudest act counts once per round. Shots raise scrutiny by 1 and blasts set 
 
 ### 7. Prototype weapons
 
-Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
+Before loadouts existed ([ADR 0024](0024-equipment-and-loadouts.md)), the prototype gave everyone a placeholder:
 
 | Weapon | Who | AP | Damage | Accuracy | Optimal range | Max range |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 
 Built 2026-12-23. `ARMED_PATROL` (1) sets how many people on a generated section's patrol carry a pistol. From day 6 of a campaign it is the employer's kit instead ([ADR 0022](0022-enemy-gear-and-procurement.md)). The authored missions, the standalone studies and the Pump Street map keep unarmed enemies. Enemy fire follows the same rules as the squad's, so a miss can break property or hurt a bystander, and the noise and damage count towards the mission in the usual way.
 
-Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon has ammunition or reloading in the prototype.
+Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon had ammunition or reloading when this was written. The cell carbine and the Garrison rifle now count their shots (ADR 0058).
 
 **Unturned Windows (proposed).** A Window that has not turned is a civilian on the map. The proposal would let the squad shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror.
 
@@ -169,4 +169,4 @@ Section 6 is built. The first shot raises scrutiny at once. A later blast adds o
 
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
-ADR 0024's loudness rule is implemented for gunfire and explosions. Bulk and heavy weapons remain proposals.
+ADR 0024's loudness rule is implemented for gunfire and explosions. Bulk and the heavy gun are built too ([ADR 0058](0058-more-gear-from-every-faction.md)).

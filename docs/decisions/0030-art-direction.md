@@ -30,6 +30,6 @@ The backing shape of a symbol says what kind of thing it is, and every faction h
 
 ## Consequences
 
-- The picked Strata v3 study needs a retake for the founding band (see `docs/design/art-direction.md`).
+- The picked Strata v3 study needed a retake for the founding band. Version 4 was picked (see `docs/design/art-direction.md`).
 - Faction colours become a shared contract between the collateral preview, owner tints and the results screen, once art exists.
 - Colour choices need a colour-vision check before they are fixed.

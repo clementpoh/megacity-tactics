@@ -2,9 +2,9 @@
 
 [Design guide](README.md) · [Current combat](tactical.md#ranged-combat) · [Loadout design](#in-the-fight) · [Candidate items](#prototype-set)
 
-Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
+Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, mostly built), enemy gear and procurement (ADR 0022, with faction issue and buying built, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** All six slots are built: main weapon, secondary, armour, two belt slots and a backpack, which has three items so far. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Other backpacks, repair, provenance, magazines and the launcher below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+**Playable scope.** All seven slots are built: main weapon, secondary, armour, two belt slots, a backpack and a [helmet](helmets.md). See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Other backpacks, repair, provenance, magazines and the launcher below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
 
 ## What you can play
 
@@ -34,7 +34,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 | | Watcher's coat | Stops the first 2 damage. Horrors notice the wearer 2 tiles later | None. 15 funding each |
 | Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
-| | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
+| | Breaching charge | Placed on an adjacent wall, prop or raised floor for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
 | | Home-made charge | Placed like a breaching charge. 20 damage to the part, 6 to walls and 4 to people within 2 tiles | Unlimited, after [Home-made charges](research.md#home-made-charges) |
 | | Last stand | Works by itself at 0 HP: two more turns, then down | 2, after [Last stand](research.md#last-stand) |
 | | Field stim | Used on a downed agent beside you for 1 AP. They get up at once with 4 HP | None. 30 funding each |
@@ -65,7 +65,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
 - **Everyone starts with a carbine, knife, vest and one steam canister.** Without a knife or hammer, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **The newest 18 items** have their finer rules in [More gear to buy](gear-range.md#the-first-nine-in-play), and nine of them are [for friends only](gear-range.md#the-nine-for-friends-in-play).
-- **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall or prop beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
+- **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall, prop or raised floor beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
 - **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
 - **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
 - **A cell carbine electrifies water.** Whatever the shot strikes, hit or stray, the connected water there goes live for the usual rounds. That knocks people down and kills Silt and Bulwarks. A dry target only takes the bullet. The forecast counts the tiles, civilians and agents in the pool before you fire.
@@ -75,7 +75,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **A treated civilian still counts as injured at the debrief.** Dressing a wound keeps them alive through the next one, and does not undo the news.
 - **A jammer stops cameras, not eyes.** A news crew within 4 tiles of the wearer, on the same floor, does not become a [witness](tactical.md#scrutiny-and-the-press) while it stays there. It films as soon as the wearer walks away or goes down, if a creature is still in its sight. Bystanders, enemies and other crews see as usual. Point at a crew member to see whether their camera is jammed.
 - **Backpacks weigh nothing yet.** A dropped medical pack keeps the uses it had, and every pack is full again for the next mission.
-- **Belt items work once each mission, then come back free.** This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
+- **Belt items work once each mission, then come back free,** except a gag order, which is spent for good. This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
 - **A bought charge is spent only if it is lost.** With a charge card open, **P** buys one more from its [maker](#makers-and-sellers). Because used charges come back, 30 funding buys one more charge for every later mission.
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
@@ -177,7 +177,7 @@ There is no weight table. Bulk is a property of a few items, and it is paid in s
 
 ### Bulk
 
-Proposed 2026-12-17 (ADR 0024, amendment). Clement asked why anyone would not just carry the biggest gun. The political costs (noise, strays, standing) only bite if the player cares who sees, so a big gun also costs something in the body.
+Proposed 2026-12-17 (ADR 0024, amendment) and built since for plate and the heavy gun. Clement asked why anyone would not just carry the biggest gun. The political costs (noise, strays, standing) only bite if the player cares who sees, so a big gun also costs something in the body.
 
 **Three things are bulky:** plate armour, a heavy weapon and a heavy backpack. Each one adds `BULK_STEP` (1 unit) to every step, straight or diagonal, before rubble doubles the step. The costs add up, as a person carrying more would expect:
 
@@ -260,7 +260,7 @@ So a cover-up mission favours the suppressed pistol, the rifle and the knife, an
 - **Hover pack:** drone-style propellers that hold the wearer in the air, where the jetpack is for jumping. Clement's idea (2026-12-25), wanted eventually. Its maker, cost and rules are open. It needs the same rule for leaving the ground.
 - **Field medical pack** (Amarant, playable): heal an adjacent unit, a few uses per mission.
 - **Cell pack** (Pax energy kit): recharge one energy magazine in the field.
-- **Jammer** (Panorama, playable against cameras): hide the squad from drones and the press crew's cameras within a radius. Drones are not built, so it does nothing about them.
+- **Jammer** (Panorama, playable against cameras): hide the squad from drones and the press crew's cameras within a radius. Only the squad flies drones so far, so there are none for it to hide from.
 - **Cordon kit** (the agency's own research): place barriers that block civilians' sight lines.
 - **Ammo pack:** holds 4 spare magazines, for a soldier who has to keep shooting. This is the one storage item, and it costs the backpack slot.
 
@@ -268,7 +268,7 @@ Backpacks can be picked up from the dead like any item.
 
 **No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
 
-**Melee** keeps ADR 0019's flank bonus over the base hit of 80, so a flank always hits. A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: the stun baton (built) knocks out instead of killing, for taking captives, and a Caisson breaching tool damages walls and props in melee.
+**Melee** keeps ADR 0019's flank bonus over the base hit of 80, so a flank always hits. A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: the stun baton (built) knocks out instead of killing, for taking captives, and the Caisson breaching hammer (built) damages walls and props in melee.
 
 **Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none (a suppressed weapon is the one quiet way to shoot, see [Loudness](#loudness)). That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
 
@@ -285,7 +285,7 @@ Backpacks can be picked up from the dead like any item.
 **Belt items are used up**
 
 - **Throwing** lands exactly on a visible cell in range; no roll and no scatter. The area does the uncertain part: it reaches whatever is in it, including walls, mains, civilians and the squad.
-- **Placed charges** go on an adjacent wall or prop and go off at the start of the placer's next turn, so the squad can step clear.
+- **Placed charges** go on an adjacent wall, prop or raised floor and go off at the start of the placer's next turn, so the squad can step clear.
 - **Explosions are loud:** they add gunfire scrutiny as the Explosion row of [Loudness](#loudness) says (2 for the round, not 1). What they break counts as collateral and can burst systems as usual.
 - Explosions are not horror events, so they make no witnesses; civilians in the blast flee.
 
@@ -300,7 +300,7 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 - **Magazines can be picked up** from the dead like any item, if they fit a gun the unit carries.
 - Placeholder sizes: carbine 6 shots (3 turns of firing at 2 AP a shot), pistol 8, energy weapons 4 per cell.
 
-**Prototype: only the cell carbine counts its shots.** Every other gun never runs dry (ADR 0023). The cell is whole again for the next mission at no cost. Buying recharges from the Wellspring, reloading and spare magazines are not built.
+**Prototype: only the cell carbine (four) and the Garrison rifle (two) count their shots.** Every other gun never runs dry (ADR 0023). A spare cell refills the carbine for 1 AP, and nothing refills the rifle. Both are whole again for the next mission at no cost. Spare magazines are not built.
 
 **Picking things up**
 
@@ -318,7 +318,7 @@ Playable, except for the standing cost. See [What you can play](#what-you-can-pl
 
 **Recovery after the mission**
 
-Playable for the squad's own gear and what enemies carried. Not built: tags for how an item was obtained, factions finding what was left behind, and projects opened by a capture.
+Playable for the squad's own gear and what enemies carried. Not built: tags for how an item was obtained, and factions finding what was left behind. Getting hold of a cell carbine, field stim or spotter drone [opens its pattern](research.md#what-you-can-research). Capturing anything else opens nothing.
 
 - **If the agency holds the field** (the mission ends with no enemy left standing), everything dropped on the map comes home: enemy gear, the squad's dead soldiers' gear, and any evidence.
 - **If the squad withdraws,** only what squad units carry comes home. Gear left behind is lost, and a faction may find it (what it learns is for later).
@@ -328,7 +328,7 @@ Playable for the squad's own gear and what enemies carried. Not built: tags for 
 
 ## Prototype set
 
-A proposed test loadout for the inventory system. Names are placeholders.
+The first test loadout for the inventory system, built since. Today's issue is under [What you can play](#what-you-can-play).
 
 | Item | Slot | Owner family | What it does |
 | --- | --- | --- | --- |
@@ -340,13 +340,13 @@ A proposed test loadout for the inventory system. Names are placeholders.
 | Steam canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: releases steam in a radius of 1, which lasts as steam does (2 rounds) and blocks sight and witnessing (ADR 0010). No new cloud type: the prototype stays within its surface limit (Clement, 2026-12-17). |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 
-In this proposed test, the squad would carry a carbine, a knife, a vest, one steam canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
+In this first test, the squad would carry a carbine, a knife, a vest, one steam canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
 
 ## Open
 
 - Which gear each faction fields in each act (also open in enemies.md).
-- Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
-- Bulk, loudness and the heavy-weapon rules (proposed 2026-12-17, ADR 0024 amendment): the heavy gun is playable, so a playtest can now try the trade with one soldier.
+- Nets for taking captives. Batons, restraints and the sedative pistol are built.
+- Bulk, loudness and the heavy-weapon rules (ADR 0024 amendment) are playable. A playtest has yet to try the trade with one soldier.
 - Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2). Deferred until magazines exist (Clement, 2026-12-17).
 - Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.

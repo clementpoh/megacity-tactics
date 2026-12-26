@@ -42,9 +42,9 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 - Whether the front half-plane (five directions) is right, or a narrower front of three directions (sight behind a unit is blocked either way).
 - ADR 0038 adds a free turn toward noise. A quiet unit behind an enemy remains unseen.
 - Playtest the 80 base and 20 flank bonus.
-- Decided 2026-12-15, to build later as presentation: a missed attack shows a "Miss" callout (wording fixed now). Each unit's health is drawn as pips, one per fifth of its maximum HP rounded up, so the squad (10 HP) and enemies (8 HP) show 2 pips and Silt (4 HP) shows 1. A rule for pips is a number, not a rule, so it can change without a new record.
+- Decided 2026-12-15 and built since, though health now shows [one pip per hit point](../design/interface/tactical-ux.md): a missed attack shows a "Miss" callout (wording fixed now). Each unit's health is drawn as pips, one per fifth of its maximum HP rounded up, so the squad (10 HP) and enemies (8 HP) show 2 pips and Silt (4 HP) shows 1. A rule for pips is a number, not a rule, so it can change without a new record.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 4 (a flank ignores armour) and 6 (a blind enemy turns toward noise). Until it is accepted, the text above stands.
+ADR 0028 (proposed) amends this record: section 4 (a flank ignores armour) and 6 (a blind enemy turns toward noise). Section 6 is built. Until section 4 is accepted, the text above stands for flanks.

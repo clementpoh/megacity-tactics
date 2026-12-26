@@ -28,7 +28,7 @@ Prototype rules, in `crates/sim/src/windows.rs`, `civilians.rs` and `battle.rs`:
 ## Consequences
 
 - The prototype mission hides a Window among the public civilians south of the utility spine. It uses the public civilian model until it turns and then takes the Window silhouette.
-- Not built: shooting a Window before it turns (civilians cannot be attacked yet, ADR 0008), which the design wants to read as harming a civilian to onlookers.
+- Not built: shooting a Window before it turns (a baton can knock one out, but nobody can shoot a civilian yet, ADR 0008), which the design wants to read as harming a civilian to onlookers.
 
 ## Presentation amendment (2026-12-21) — a single eye
 
@@ -114,4 +114,4 @@ Not built: armed civilians who help or oppose the squad by standing, gear taken 
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 9 (knocked-out and restrained Windows). Until it is accepted, the text above stands.
+ADR 0028 (proposed) amends this record: section 9 (knocked-out and restrained Windows). Built 2026-12-21.

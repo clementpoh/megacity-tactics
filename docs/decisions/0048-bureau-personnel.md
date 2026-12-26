@@ -1,7 +1,7 @@
 # 0048. One personnel system for the Bureau
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The recruitment economy, training schedule and treatment variants are proposed for playtesting.
+- Status: Accepted design direction. A first payroll was built 2026-12-24. The recruitment economy, training schedule and treatment variants are proposed for playtesting.
 
 ## Why
 
@@ -11,8 +11,8 @@ A scientist can be the most exposed person in the Bureau. An engineer may be the
 
 - Give every professional employee a persistent identity. Founders use hand-selected entries in the same system as generated recruits. Both can build relationships, earn abilities, disappear, return and have individual endings. General administrative support can stay abstract. See [personnel](../design/personnel.md).
 - Separate profession, expertise, field certification and today's assignment. A certified specialist can take an ordinary squad place under direct player control. A deployment replaces headquarters work for that period. Restore normal duties automatically when eligible. Do not require a daily staffing round.
-- Use Strength, Aim, Reflex, Toughness and Resolve with visible, bounded starting variation and common ceilings. Expertise comes from practice and training in specific disciplines. There is no general Intellect multiplier. Preserve earned knacks and the common AP budget.
-- Keep six equipment slots. Strength mitigates movement costs for burdens, including a carried colleague. Anyone able to act can attempt a rescue. No item weights, extra slots or absolute Strength requirement.
+- Use Strength, Aim, Reflex, Toughness and Resolve with visible, bounded starting variation and common ceilings. Expertise comes from practice and training in specific disciplines. There is no general Intellect multiplier. Preserve earned knacks and the common AP budget, apart from [Veteran AP training](0037-campaign-soldiers.md#veteran-ap-training).
+- Keep the equipment slots fixed (seven since helmets, six when this was written). Strength mitigates movement costs for burdens, including a carried colleague. Anyone able to act can attempt a rescue. No item weights, extra slots or absolute Strength requirement.
 - Distinguish temporary stress, persistent exposure and an active connection. Resolve helps with distress. It cannot guarantee safety. Apply the same principles to field and laboratory contact. Retain [0039](0039-founding-squad-and-recovery.md)'s dependable cure and career continuity.
 
 ## What this changes
@@ -25,7 +25,7 @@ The [current campaign](0037-campaign-soldiers.md) still uses its soldier roster,
 
 Keep the four prototype starters and current offer rotation. [Personnel files](../design/personnel.md#playable-files) reconstruct pre-service facts from the campaign seed and service ID. Treat the v1 tables, draw order, residential address order and prototype seed as journal data. Preserve the old generator if a future version changes established facts. Keep personnel draws independent of city and battle rolls.
 
-Each new applicant splits two points between Strength and Resolve and receives one tactical bonus. Draw from Aim +3, Toughness +1 and Reflex +1 with one extra entry for prior experience. The lift and ward jobs favour Toughness, dispatch and power work favour Reflex, and water inspection and sound archiving favour Aim. The four hand-picked prototype starters keep their historical combat values and split three points between Strength and Resolve. This preserves opening missions and existing recordings. These are trial exchanges. Strength and Resolve have no gameplay effect yet. Reflex affects initiative from the first activation and has no training path yet.
+Each new applicant splits two points between Strength and Resolve and receives one tactical bonus. Draw from Aim +3, Toughness +1 and Reflex +1 with one extra entry for prior experience. The lift and ward jobs favour Toughness, dispatch and power work favour Reflex, and water inspection and sound archiving favour Aim. The four hand-picked prototype starters keep their historical combat values and split three points between Strength and Resolve. This preserves opening missions and existing recordings. These are trial exchanges. Strength and Resolve have no gameplay effect yet. Reflex affects initiative from the first activation and [grows in the field](0029-soldier-progression.md#reflex-2026-12-25) since 2026-12-25.
 
 ## Personal rescues and service history
 

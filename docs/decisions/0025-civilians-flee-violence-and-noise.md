@@ -102,7 +102,7 @@ The rules are agreed; the record stays proposed until it is built and playtested
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 6 (enemies hear the same noise) and 7 (civilians who flee off the map add scrutiny). Until it is accepted, the text above stands.
+ADR 0028 (proposed) amends this record: section 6 (enemies hear the same noise) and 7 (civilians who flee off the map add scrutiny). Both are built.
 
 ## Built (2026-12-17)
 
@@ -142,4 +142,4 @@ In 2,326 scripted missions played both ways, 7,118 civilians got out against 6,2
 
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
-ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Until it is accepted, the text above stands.
+ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Both are built.

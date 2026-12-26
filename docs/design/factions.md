@@ -150,7 +150,7 @@ Factions come in two tiers. The 8 to 10 major factions above have full agendas a
 | Organization | Patron | Role for the player | Horror angle |
 | --- | --- | --- | --- |
 | Greaves Ordnance (arms manufacturer) | Founders' Reserve, which underwrote the founding garrison's arms | [Sells guns and vests](equipment.md#makers-and-sellers) to everyone; buys what the agency manufactures; supplies the black market | Wants horror-derived tech to sell |
-| Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
+| Clinic | Biotech house | Has wounded agents back a day sooner (playable, leased). Later treats mental exposure | Sees strange patients early |
 | University | Senate | Research partner that speeds up projects | Shared findings can leak |
 | [Five gangs and private forces](armed-groups.md): Tallymen, Sumpers, Ferrymen, Quiet Hours, Old Garrison | A usual client each; any faction but the Senate can hire them | Human enemies on missions (built). The Ferrymen also sell scarce guns and one restricted item a week | Each has noticed something it explains badly |
 | Evenhand Household Credit (name proposed) | Founders' Reserve | Lends to the Bureau; [secretly the Tallymen's front](armed-groups.md#a-respectable-front-evenhand-household-credit) | Its missing debtors hide other disappearances |

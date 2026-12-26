@@ -32,9 +32,9 @@ Ask the player to draw a route, name who goes and choose a point at which they w
 
 ## What changes
 
-Today the [six contracts](../decisions/0034-section-operations.md#contracts) end on success or defeat. Visiting teams can do their own work. [Debrief](../decisions/0035-mission-consequences.md) settles host and faction standing, compensation, [witness testimony](campaign.md#who-gets-the-testimony) and district heat.
+Today the [six contracts](../decisions/0034-section-operations.md#contracts) settle on success or defeat. After a success the squad can stay, and agents can leave one at a time. Visiting teams can do their own work. [Debrief](../decisions/0035-mission-consequences.md) settles host and faction standing, compensation, [witness testimony](campaign.md#who-gets-the-testimony) and district heat.
 
-For these trials, separate **what was achieved**, **who got out** and **what can be said afterwards**. Completing the primary objective opens a choice to leave or continue. A private request can succeed on a failed operation. An independent source can contradict the official bulletin. Keep ordinary campaign missions on their current rules until the trial warrants a change.
+The trials separate **what was achieved**, **who got out** and **what can be said afterwards**. Completing the primary objective opens a choice to leave or continue. A private request can succeed on a failed operation. An independent source can contradict the official bulletin.
 
 ## 1. Who can ask?
 
@@ -147,13 +147,13 @@ Here Amarant's denial was public at briefing. Caisson knows the published names.
 
 Hold other effects constant to isolate the choice. Start at −5 with Amarant, invited by the seeded briefing, with 50 in damage to its property. A rescue gives −5 + 10 − ⌊50 / 50⌋ = **+4**. The sealed return adds 2, reaching **+6**, enough to guarantee an invitation the next time an Amarant case opens. The copy leaves Amarant at +4 and raises Panorama by 2. The failed rescue instead leaves Amarant at −5 − 10 − 1 = **−16**. Already open cases keep their original invitation.
 
-Separately, assume a victory, 100 secrecy, no outstanding Senate obligation, 200 funds, 8 starting heat, 2 mission heat, one ordinary witness, no injuries, no outside claims and no other expenses. Scrutiny is 8 + 2 = 10, so suppression costs 5 × 2 = 10. The win pays 20 and the day pays 5. The district has yet to cross 12. Check the threshold before daily decay.
+Separately, assume a victory, 100 secrecy, no outstanding Senate obligation, 200 funds, 8 starting heat, 2 mission heat, one ordinary witness, no injuries, no outside claims and no other expenses. Scrutiny is 8 + 2 = 10, so suppression costs 5 × 2 = 10. The win pays 20 and the day pays 10. The district has yet to cross 12. Check the threshold before daily decay.
 
 | Filing | Funds next morning | District heat next morning | Panorama's independent copy |
 | --- | --- | --- | --- |
-| Suppress | 200 + 20 + 5 − 10 = 215 | 8 + 2 − 1 = 9 | Available |
-| Selective | 200 + 20 + 5 − 5 = 220 | 8 + 2 + 1 − 1 = 10 | Available |
-| Publish | 200 + 20 + 5 − 60 = 165 | 8 + 2 + 3 = 13 triggers the funding cut, then 13 − 1 = 12 | Available |
+| Suppress | 200 + 20 + 10 − 10 = 220 | 8 + 2 − 1 = 9 | Available |
+| Selective | 200 + 20 + 10 − 5 = 225 | 8 + 2 + 1 − 1 = 10 | Available |
+| Publish | 200 + 20 + 10 − 60 = 170 | 8 + 2 + 3 = 13 triggers the funding cut, then 13 − 1 = 12 | Available |
 
 Secrecy ends at 100, 97 or 91 respectively. These are controlled examples. In play the extra trip may itself attract attention. Repeat in a cool district to see whether anyone still chooses to publish.
 

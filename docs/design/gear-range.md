@@ -88,4 +88,4 @@ A patrol could carry its employer's open item from day 14, such as a Pax flash c
 
 1. **The nine open items.** Built.
 2. **The nine for friends.** Built.
-3. **Alliances, favours and secret technology,** as [already agreed](alliances.md#order-of-building).
+3. **Alliances, favours and secret technology,** as [already agreed](alliances.md#order-of-building). Built.

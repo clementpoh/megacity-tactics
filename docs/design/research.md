@@ -15,7 +15,7 @@
 | S3 | Lean composites | Day one | | 30 | 2 | 3 composite vests: 4 armour points against the vest's 3 |
 | S4 | Signals | Day one | | 20 | 2 | New cases wait one day longer |
 | S5 | Home-made charges | Day one | | 30 | 2 | [Charges of the Bureau's own](#home-made-charges) for every belt |
-| S6 | Training doctrine | Day one | | 20 | 2 | Below half a stat's cap, Aim credit and Toughness count double |
+| S6 | Training doctrine | Day one | | 20 | 2 | Below half a stat's cap, Aim, Reflex and Toughness credit count double |
 | C1 | Carbine pattern | Day one | Workshop | 40 | 3 | Marksman rifles for everyone |
 | C2 | Quiet rounds | C1 | Workshop | 40 | 3 | Suppressed pistols for everyone |
 | C3 | Plate pattern | Day one | Workshop | 50 | 3 | Plate for everyone |
@@ -129,7 +129,7 @@ Open headquarters with **B**, select **Research**, then **Share** beside a finis
 - **One faction pays for each finding.** The Bureau keeps everything the finding gave it.
 - **A licence pays every 7 days,** starting 7 days after you sign. It overtakes the sale price in the fourth week. Only the Bureau's own inventions can be licensed, not a copied pattern or a creature study.
 - **A licence ends for good** when its holder sells the finding on or falls to −6 standing. You cannot trade that finding again, and the holder's patrols keep what they learned.
-- **Gear is what that faction makes:** marksman rifles from the Founders' Reserve through Greaves Ordnance, suppressed pistols and later cell carbines from Pax Mutual, field stims from House Amarant, plate from the Caisson Syndicate and sealed suits from the Watershed Conservancy. The others make nothing the Bureau can carry, and nobody offers what the Bureau can already make for itself. The cheapest kind comes first.
+- **Gear is what that faction makes:** marksman rifles from the Founders' Reserve through Greaves Ordnance, suppressed pistols and later cell carbines from Pax Mutual, field stims from House Amarant, plate from the Caisson Syndicate and sealed suits from the Watershed Conservancy. Panorama offers a jammer, the Senate a loudhailer, the Wellspring Authority a spare cell and Skyward a watcher's coat. Nobody offers what the Bureau can already make for itself. The cheapest kind comes first.
 - **A faction at −6 standing or below will not trade.**
 
 **What can go wrong**

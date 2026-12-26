@@ -84,7 +84,7 @@ A good number alone is not enough because standing comes fast. One clean win is 
 
 These are the rivalries already in [the faction web](factions.md#the-faction-web). They allow five allies at most: the Senate, Panorama, and one from each of the other three feuds that leave Pax out. With Pax the most is four.
 
-**Standing stops at +20 and −20.** Today it has no limit. Scripted squads pass +40 with one faction by about day 16 to 20, and then a loss of 6 means nothing.
+**Standing stops at +20 and −20.** Before this limit, scripted squads passed +40 with one faction by about day 16 to 20, and then a loss of 6 meant nothing.
 
 ## What each faction offers
 
@@ -108,7 +108,7 @@ Nobody else in Daymark knows these exist. Each does something no other gear does
 
 | Secret | What it does | The catch |
 | --- | --- | --- |
-| **Master seal** (Senate) | A founding-era pass. Locks or unlocks any door or shutter the carrier can see | Exits can't be locked while civilians are inside |
+| **Master seal** (Senate) | A founding-era pass. Locks or unlocks any door or shutter the carrier can see | It won't lock a door that would leave a civilian with no way out |
 | **Crowd stunner** (Pax) | Knocks down everyone within 2 tiles of whoever carries it, with no injuries | It takes the rest of your squad down too, and does nothing to horrors |
 | **Daylight lamp** (Wellspring) | Thrown. For 3 rounds the squad sees everyone within 3 tiles of it, walls or not | Adds 3 spread to the ward. Wellspring won't say why |
 | **Mains key** (Watershed) | From any water main, floods the room or drains it. Watershed doesn't bill you for the water | Water carries current, and Silt can cross it |

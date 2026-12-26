@@ -69,7 +69,7 @@ The ×1.5 band is computed in integers (cost × 3 / 2), as `sim` bans floating p
 - Whether press units are fun, or a chore to manage.
 - Whether per district is too fine-grained for about 7 districts, and the decay rate.
 - Later idea: chaos as a cover story. "A gas main blew" could make witnesses cheaper to dismiss while scrutiny rises and the owning faction takes the blame.
-- Whether the senate budget vote reads city-wide scrutiny.
+- Whether the senate budget vote reads city-wide scrutiny. (Answered: the [Senate review](../../crates/sim/src/city/senate.rs) reads standing, wins, secrecy, debt and district spread.)
 
 ## Implemented (2026-12-11, prototype scope)
 
@@ -102,7 +102,7 @@ Built at Clement's request ("finish scrutiny"). Every number is a placeholder in
 - ~~No city layer owns a `DistrictHeat`~~ and ~~fallout has no effect~~: now built by the minimal city layer (ADR 0015, proposed). Heat carries between missions, days pass on command, an exposé cuts funding and an inquiry closes the district. The clock is still not real time.
 - Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
 - Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
-- Media favors that lower heat and scrutiny from civilians fleeing remain open. Under [interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md), the first shut-off of each line adds 1 scrutiny. Reopening or cycling that line adds nothing.
+- Media favors that lower heat remain open. Every two civilians who flee off the map add 1 scrutiny ([ADR 0028](0028-rules-consistency-fixes.md)). Under [interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md), the first shut-off of each line adds 1 scrutiny. Reopening or cycling that line adds nothing.
 
 ## Review (2026-12-12)
 

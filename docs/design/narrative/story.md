@@ -220,14 +220,14 @@ Provisional: agreed in principle, details to refine.
 
 Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. The three revelations that move the acts are [case boards](../research.md#case-boards), so the big story moments feel like detective work while the routine lab queue stays a plain list. They are playable and stay proposed until playtested.
 
-In the full design the [six starting projects](../research.md#starting-projects-6) and [first archive stage](../research.md#the-archive-4) give the lab work before evidence arrives. These projects would cost time and money. Forensics could also flag false leads if case boards are adopted.
+In the full design the [six starting projects](../research.md#starting-projects-6) and [first archive stage](../research.md#the-archive-4) give the lab work before evidence arrives. The three that are playable cost time and money. Forensics could also flag false leads on the case boards.
 
 **Four sources of projects.**
 
 | Source | How a project appears | What it gives | Cost |
 | --- | --- | --- | --- |
 | Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
-| The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues (for the case boards, if adopted) | Researcher exposure and the sleeper's attention (spread) |
+| The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues for the case boards | Researcher exposure and the sleeper's attention (spread) |
 | Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs and clearly better gear; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
@@ -246,4 +246,4 @@ The [gear ownership table](../research.md#who-owns-which-gear) ties conventional
 
 **Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror. [Sharing a finding](../research.md#sharing-a-finding) is playable. What a faction knows does not lead to an ending yet.
 
-The [project catalogue](../research.md#count) owns the draft counts and dependencies. The three proposed boards sit outside that count. Campaign length and research pacing still need testing.
+The [project catalogue](../research.md#count) owns the draft counts and dependencies. The three boards sit outside that count. They are playable and not yet accepted. Campaign length and research pacing still need testing.

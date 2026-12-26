@@ -10,7 +10,7 @@ These ideas extend the playable interface. Built previews and feedback live on t
 
 - **Ghost (later).** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
 - **Sight from the ghost (later).** Keep the existing Alt preview visible when the ghost appears so the player can check for potential witnesses before moving.
-- **Cover from there (later).** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
+- **Cover from there (later).** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too. The Alt preview already shows cover bars from the hovered cell; the ghost is still proposed.
 
 ## Health and callouts
 
@@ -54,14 +54,13 @@ Choosing gear before a mission has [its own agreed screen](../equipment.md#the-e
 | Key | Action |
 | --- | --- |
 | Undecided | Arm belt item 1, 2. T now delays a turn. |
-| Undecided | Switch the selected weapon |
 | Undecided | Show all known enemy threat |
 | Backspace | Undo last move |
 
 ## Still waiting on rules
 
-- **Campaign withdrawal.** The [standalone trials](../campaign.md#standalone-playtests) allow individual exits. The proposed campaign interface would warn about agents and gear left behind.
-- **Backpack items** (ADR 0024): each gets its own verb and preview when built.
+- **Campaign withdrawal.** The [standalone trials](../campaign.md#standalone-playtests) allow individual exits. The campaign's leave menu now names who is leaving. When that ends the mission, it also lists each agent's fate, the gear and how many civilians are still inside.
+- **Backpack items** (ADR 0024): each future pack gets its own verb and preview when built.
 
 ## Open questions
 

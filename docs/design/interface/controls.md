@@ -23,6 +23,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Preview sight | Hold Alt |
 | Quick, Standard, Aimed / Sidearm / Guard | 1, 2, 3 / 4 / G |
 | Turn / delay / end turn | Q and E / T / Space |
+| Kneel or stand | K |
 | Skip an enemy turn | Hold Space |
 | Cycle visible enemies / focus agent / objective | Tab / Y / O |
 | Start tile cursor / open actions / confirm | Enter |

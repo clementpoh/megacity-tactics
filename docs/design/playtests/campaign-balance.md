@@ -10,7 +10,7 @@ For the proposed loss of the Bureau’s charter, see [two quarters of Senate vot
 
 ## Run the comparison
 
-The trials use the four-agent map start available through `--campaign`. They skip the title menu’s [Morning Shift opening](../campaign.md#starting-a-campaign) and its founder casualties. Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.
+The trials use the four-agent map start available through `--campaign`. They skip the title menu’s [Morning Shift opening](../campaign.md#starting-a-campaign) and any founder casualties. Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.
 
 ```sh
 mkdir -p playtests

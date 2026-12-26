@@ -16,11 +16,11 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 - Civilians are not in the initiative round. They act in one civilian phase at the end of each round (ADR 0003).
 - A civilian stands still unless the squad orders it to evacuate. (Replaced: civilians now flee hazards, see the amendment below, and shoppers wander near their stall, ADR 0014.) Evacuating costs 1 AP from an adjacent squad unit (`EVACUATE_AP`); enemies cannot order it.
 - An evacuating civilian walks up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) toward the nearest map edge, in a straight line, and leaves the map from an edge tile. A cell it cannot stand on (ADR 0007) or anyone in the way stops it for that phase. Routing around obstacles with pathfinding comes later.
-- Units cannot walk onto a civilian's tile. Civilians can suffer accidental injuries, bleed out and receive first aid under [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). They cannot be selected for direct attack.
+- Units cannot walk onto a civilian's tile. Civilians can suffer accidental injuries, bleed out and receive first aid under [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). They cannot be shot at directly. A stun baton can knock one out, which counts as deliberate harm ([ADR 0027](0027-unconscious-bleeding-out-and-captives.md)).
 
 **Witnesses**
 
-- Silt and turned Windows count as horrors (ADR 0035). Seeing a human or hearing gunfire alone never creates a witness.
+- Every creature counts as a horror, turned Windows included (ADR 0035). Seeing a human or hearing gunfire alone never creates a witness.
 - Civilians look on deployment, on press arrival and after accepted actions. A witness retains that awareness after evacuation.
 - Ordinary citizens count against citywide secrecy; faction personnel are counted per faction they report to. Witnesses do not move standing in the prototype: secrecy belongs to the city layer.
 - Line of sight is `sim::los::has_line_of_sight` (ADR 0007).

@@ -13,7 +13,7 @@ Collateral damage is central to the game's politics, so destruction matters. Opt
 - Each part has hit points, a material, an owner faction, an optional embedded city system (water, power, gas) and support information.
 - Destroyed parts become rubble that persists as rough terrain or low cover.
 - Unsupported floors collapse by rule, not physics ([ADR 0055](0055-collapse-and-easy-breaking.md)).
-- Any part can be targeted directly.
+- Any part can be targeted directly. (Amended by [ADR 0055](0055-collapse-and-easy-breaking.md): shots and melee cannot aim at a floor.)
 - The grid is the authoritative state. Pathfinding, line of sight and destruction read and write it; 3D visuals follow it.
 - The grid is 3D from day one; maps usually have 2 to 4 levels.
 

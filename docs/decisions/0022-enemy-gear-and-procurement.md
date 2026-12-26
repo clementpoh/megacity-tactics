@@ -1,6 +1,6 @@
 # 0022: Enemy gear and how the agency procures gear
 
-- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, signature items agreed 2026-12-26 and not built, the rest proposed
+- Status: faction issue accepted and built 2026-12-24, makers and buying agreed and built 2026-12-24, signature items agreed 2026-12-26 and not built, the rest proposed
 - Date: 2026-12-13
 
 ## Context
@@ -37,7 +37,7 @@ Clement asked for "faction gear that improves over time" on 2026-12-24. The reco
 - **Scripted cases keep their own enemies:** the opening, the grafts, the Early Ward, the Third Shift, Two Taps and the standalone trials. So do dispatches saved by an earlier version.
 - **Vests are a number without a verb.** They come with the last grade for the employers whose verb is a gun or a drill. This bends the rule above that better numbers never come alone.
 
-Not built: the black market, horror-derived kit, smoke, breaching charges and jammers, picking up or bringing home enemy gear, and gear that follows a faction's power.
+Not built when this was written ([ledger](../design/implemented.md#squad-and-headquarters) for today): the black market, horror-derived kit, smoke, breaching charges and jammers, picking up or bringing home enemy gear, and gear that follows a faction's power.
 
 ## Amendment (2026-12-24): makers and buying
 
@@ -56,7 +56,7 @@ The equipment screen and enemy inspection name the maker, and the screen shows a
 
 Clement chose on 2026-12-24 that a captured sealed suit is shown as the Conservancy's until the Bureau has researched its own, and as the Bureau's from then on. Considered: "Captured sealed suit", which hides the maker, and separate counts, which need provenance in the stores.
 
-Not built: licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
+Not built when this was written ([ledger](../design/implemented.md#squad-and-headquarters) for today): licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
 
 **House Amarant is a seller since 2026-12-24.** It sells the field stim, and Pax Mutual sells the cell carbine, at 30 funds each. Both refuse at the same standing as the other makers. Muscle grafts cost standing with Amarant ([ADR 0016](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology)), so a Bureau that uses them may lose its source of stims unless it can make its own.
 
