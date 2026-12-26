@@ -228,15 +228,15 @@ fn secrets() -> SimState {
             .with_weapon(sim::ranged::PISTOL)
     };
     let units = vec![
-        agent(1, (12, 13), 30, Belt::CrowdStunner),
+        agent(1, (15, 13), 30, Belt::CrowdStunner),
         agent(2, (11, 12), 20, Belt::MainsKey),
         agent(3, (16, 18), 10, Belt::KeystoneCharge),
-        enemy(11, 14, 13),
-        enemy(12, 13, 14),
+        enemy(11, 17, 13),
+        enemy(12, 16, 14),
         enemy(13, 18, 18),
     ];
     let public = sim::civilians::Affiliation::Public;
-    let people = vec![Civilian::new(CivilianId(1), at(13, 12), public)];
+    let people = vec![Civilian::new(CivilianId(1), at(16, 12), public)];
     let battle = Battle::with_civilians(units, people);
     SimState::mission(prototype_map(), 3, battle, 0)
 }
@@ -984,7 +984,7 @@ fn drive_secrets(
     ];
     // When to open a menu, and where.
     let menus = [
-        (3, at(12, 13)),
+        (3, at(15, 13)),
         (9, sim::prototype_map::WATER_MAIN_AT),
         (16, at(17, 18)),
     ];
