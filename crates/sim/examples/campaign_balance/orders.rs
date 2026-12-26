@@ -117,7 +117,7 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     memory.last.retain(|_, p| !visible(*p));
     for u in b
         .units()
-        .filter(|u| u.side() == Side::Enemy && visible(u.pos()))
+        .filter(|u| u.side() == Side::Enemy && !u.is_shell() && visible(u.pos()))
     {
         memory.last.insert(u.id(), u.pos());
     }
@@ -208,7 +208,11 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     }
     let enemies = || {
         b.units().filter(|u| {
-            u.side() == Side::Enemy && visible(u.pos()) && (!memory.capture || u.down().is_none())
+            // Nothing the squad carries hurts the shell of a Husk.
+            u.side() == Side::Enemy
+                && !u.is_shell()
+                && visible(u.pos())
+                && (!memory.capture || u.down().is_none())
         })
     };
     let shoot = || {

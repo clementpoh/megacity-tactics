@@ -300,6 +300,10 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             "{} drying out · {remaining} dry turn left",
             tag(units, *unit)
         ),
+        Event::WalksOn { unit } => format!(
+            "{} keeps walking · only fire or live water stops it",
+            tag(units, *unit)
+        ),
         Event::Killed { unit } => format!("{} is dead", tag(units, *unit)),
         Event::WalkedOut { unit } => format!("{} walked out", tag(units, *unit)),
         Event::Sabotage { unit, burst, .. } => {

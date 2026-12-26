@@ -43,15 +43,7 @@ impl Unit {
 impl Battle {
     /// Keep the section's patrol, initiative and starting place, as a Stoker does.
     pub(crate) fn field_borer(&mut self) {
-        if let Some((unit, _)) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.side == Side::Enemy && u.kind == UnitKind::Standard)
-        {
-            unit.kind = UnitKind::Borer;
-            unit.hp = BORER_HP;
-            unit.full_hp = BORER_HP;
-        }
+        self.recast(UnitKind::Borer, BORER_HP);
     }
 
     /// Two agents behind concrete, and a Borer that has heard them. The wall between them
