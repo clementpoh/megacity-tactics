@@ -308,7 +308,10 @@ fn drive(
             let id = UnitId(10);
             if matches!(
                 *study,
-                CreatureCapture::Deflect | CreatureCapture::Defeat | CreatureCapture::Vatborn
+                CreatureCapture::Deflect
+                    | CreatureCapture::Defeat
+                    | CreatureCapture::Vatborn
+                    | CreatureCapture::Murmuration
             ) {
                 assert_eq!(
                     sim.battle().unwrap().outcome(),

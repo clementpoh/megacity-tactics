@@ -32,7 +32,7 @@ impl Unit {
     }
 
     /// Whether fire has reached this flock.
-    pub(super) fn scatters(&self, grid: &TileGrid) -> bool {
+    pub fn scatters(&self, grid: &TileGrid) -> bool {
         self.flies()
             && (self.conditions.iter().any(|c| c.status == Status::Burning)
                 || burns(grid, self.pos))

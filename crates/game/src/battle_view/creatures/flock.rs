@@ -139,7 +139,7 @@ pub(in crate::battle_view) fn fly(
         };
         let end = fall.weights().into_iter().fold(0., f32::max);
         // Fire takes the flock without killing a bird, so they all leave at once.
-        let scattered = standing.is_none() && unit.hp() > 0;
+        let scattered = standing.is_none() && unit.scatters(sim.state().grid());
         // The last bird stays to be found, or to be caught.
         let left = usize::from(playback.displayed_hp(id, unit.hp())).max(1);
         let moving = walk.segment().is_some();
@@ -167,17 +167,17 @@ pub(in crate::battle_view) fn fly(
                 pose = pose.towards(dive, strike);
             }
             let mut shown = true;
-            if scattered {
-                let away = smooth(end);
-                let angle = i as f32 * TAU / BIRDS as f32;
-                pose.at += Vec3::new(angle.cos(), 1.5, angle.sin()) * 1.6 * away;
-                shown = end < 1.;
-            } else if i >= left {
+            if i >= left {
                 bird.lost += time.delta_secs();
                 let drop = (bird.lost / DROP_SECONDS).min(1.);
                 let ground = lying(&pose);
                 pose = pose.towards(ground, drop * drop);
                 shown = drop < 1.;
+            } else if scattered {
+                let away = smooth(end);
+                let angle = i as f32 * TAU / BIRDS as f32;
+                pose.at += Vec3::new(angle.cos(), 1.5, angle.sin()) * 1.6 * away;
+                shown = end < 1.;
             } else {
                 bird.lost = 0.;
                 if end > 0. {
