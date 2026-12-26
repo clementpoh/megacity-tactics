@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T00:02:48+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/amarant/slides.txt",
+  "prompt_sha256": "75a442c147332b235406e26feebd2b49b63f147f971c31407acc2397b2418977",
+  "prompt": "Use: Original architectural key painting for House Amarant in Daymark, a hopeful retrofuture city.\nScene: Use Image 1 for the architecture, brushwork and palette. A close portrait of the botanist’s unattended worktop. A handsome ivory and brass microscope with a curved arm and dark eyepiece on the left bends over a round illuminated carousel of six cyan glass slides with pale paper labels and plum ends, arranged radially like petals. Two identical slides beside the carousel bear tiny identical marks like a human iris. A warm work lamp is still on. The plum cabinetry behind fades into haze.\nFinish: Traditional luminous gouache on warm ivory paper, broad quiet shapes and finely painted details where people work. Rich shadows, subtle unease, restrained brass highlights.\nExclude: open sky, words, letters, numbers, logos, captions, neon, photorealism, collage, watermarks, borders or interface.\nOutput: A single landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/amarant/laboratory-v1-agy.jpg",
+      "role": "House Amarant appearance reference",
+      "sha256": "f088b43284fb7983960099518c58c29f197ed8ee03f792a1d573b80ed5b60ed7",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "1ec5ae69f6c9d5e6ed4af5e8d957897fd02017b4",
+    "branch": "codex/amarant-gardens",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/amarant/slides-v1-agy.jpg",
+    "sha256": "7e5860c6d73340f8db057e644ddb46fc511cafc57f611e7ef83a6af6b42f80e7",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "67dc9194-b188-4b4c-ac6d-85a2881bfb3b",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/67dc9194-b188-4b4c-ac6d-85a2881bfb3b/amarant_microscope_worktop_1798243411233.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/67dc9194-b188-4b4c-ac6d-85a2881bfb3b/amarant_microscope_worktop_1798243411233.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

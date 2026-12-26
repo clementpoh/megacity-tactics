@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T01:59:44+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/panorama/transmission.txt",
+  "prompt_sha256": "95650cd648ed6b484a9f4d86aa3aea61d0b94f07c5df76d2d87e7b2ab6bf92f8",
+  "prompt": "Use: Original architectural painting of Panorama's transmission deck high in Daymark. Use Image 1 for the shared design language of the broadcaster.\nScene: Above the opera-house studio, a cool blue high-level broadcast gallery with a row of enormous ivory concave dishes in brass cradles, their slender feed horns silhouetted against tiers of hazy civic towers. Triangular lattice piers stand between the dishes. Turquoise ceramic ribs and horizontal copper feeder pipes. Three diagonal cyan inlays repeat on a dark navy steel aisle. In the right foreground a compact rack of three analog channel meters and three sockets. The outer sockets have looping black patch cords. The middle channel shines amber though its socket is empty. One distant technician. The light is crisp and clear.\nFinish: Hand-painted mid-century gouache, deep rich shadows, restrained reflective highlights. Hopeful civic architecture with a gentle suggestion of unease.\nExclude: open sky, modern flat screens, neon, words, letters, logos, labels, numbers, captions, photorealism, watermarks, borders, interface.\nOutput: Single landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/panorama/studio-v1-agy.jpg",
+      "role": "Panorama studio design reference",
+      "sha256": "e458f0b741202b050d8f83458504a83a4cc30974eb4c824d6f2dcecc4cdb0de1",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b0a3e5d383d12ffbe96e291dd38381e2428cce5b",
+    "branch": "codex/panorama-studios",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/panorama/transmission-v1-agy.jpg",
+    "sha256": "c9b2cc643512454eb26800d9d0b77f77f6b80054dec07cffc8a10c4d5c2e725d",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "a11a899f-1880-47d1-b6be-7ddf08fe4fea",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/a11a899f-1880-47d1-b6be-7ddf08fe4fea/panorama_transmission_deck_1798250487669.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/a11a899f-1880-47d1-b6be-7ddf08fe4fea/panorama_transmission_deck_1798250487669.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -54,6 +54,7 @@ fn shot(i: usize, front: bool) -> Transform {
 
 #[allow(clippy::too_many_arguments)]
 fn frame(
+    film: Option<Res<BreakFilm>>,
     mut tick: Local<usize>,
     mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
     mut grid: ResMut<MapGrid>,
@@ -73,7 +74,7 @@ fn frame(
     let front = site.wing() == sim::sites::Wing::Front;
     let count = if front { 6 } else { 8 };
     let i = n / 20;
-    if i >= count {
+    if n >= count * 20 + if film.is_some() { 20 } else { 0 } {
         if pending.is_empty() {
             exit.write(AppExit::Success);
         }
@@ -89,7 +90,11 @@ fn frame(
         let hp = grid.0.get(p).unwrap().hp;
         grid.0.damage(p, hp);
     }
-    if n % 20 == 19 {
+    if film.is_some() {
+        if n >= 120 {
+            capture(&mut commands, camera.1, &out, n - 120);
+        }
+    } else if n % 20 == 19 {
         capture(&mut commands, camera.1, &out, i);
     }
 }

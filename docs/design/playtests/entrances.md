@@ -41,7 +41,27 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/inlays 1280 720 inlays`. 
 
 The overlay hides the middle of the lane. The waveform and orbit still read in the exposed tiles. The two Caisson approaches needed more than the central mark. The first pass paired riveted red panels in the halls with brass tracks on pale stone at the dig. The table above reflects the later Caisson study. The Access and Plaza stalls still look alike in reverse. This was a visual inspection, with no player recognition scores.
 
+**Panorama follow-up.** Compare [17 and 18](../fittings.md#panorama-visual-study) with the movement preview on. At both lifts the white waveform across the maple floor and paired cyan marks on blue steel are visible beyond the squad. Reverse the view or use Page Up to see the empty theatre boxes and the row of dishes. The camera’s paper smile and the empty middle socket need the close view.
+
 **Caisson follow-up.** Compare [21 and 23](../fittings.md#caisson-depths-visual-study) with the movement preview on. The brass discs and survey ticks run past the preview in both wings. At the lift, look for the green press or the red seal between striped posts. Page Up reveals the tall presses or the bands of rock. The wedding rings and delivery arrow need the close camera.
+
+**House Amarant follow-up.** Compare [13 and 14](../fittings.md#house-amarant-visual-study) at both entrances. The paired slides on plum and the white leaves on terracotta continue past the movement preview. Turn back towards the lift to see the solid backs of the laboratory cases. Page Up reveals the tall cabinets or the suspended baskets. The matching eyes on the slides and the roots through the packet seams need a closer look.
+
+## Front and service entrances
+
+The [matched atlas](../art-direction.md#map-atlas-and-city-tour) pairs the two wings of 30 area types. Check the lamp at the mouth of the lift, then follow the floor beyond the movement overlay. The front has a fluted post and a frosted globe. The service side has horizontal ribs and a caged amber lamp. Both sit outside the grid. Open a reverse view to check the lift, then change floors to check the gallery. The floor inlay, including the new motifs below, leaves with the tile when it breaks.
+
+| Place | Mark beyond the squad |
+| --- | --- |
+| Public concourse | Paired ivory diamonds between gold edges |
+| Archives | Uneven book spines on burgundy |
+| Aqueduct | Turquoise ripples inside two pale banks |
+| Glasshouse | Paired leaves within brass rails |
+| Detention | Three pale crossbars between brass uprights |
+| Nave | Ivory rays above a brass disc |
+| Shop | Cream and gold checks on petrol green |
+
+Compare the two wings of the [laboratory and terraces](../fittings.md#house-amarant-visual-study) with the [studio and transmission deck](../fittings.md#panorama-visual-study). The three uninterrupted walls share a set of gallery meshes. The wall with the lift keeps its own gap. Turn the camera to check that only the near wall comes down and that its lights and glazing come down with it.
 
 ## Field notes
 

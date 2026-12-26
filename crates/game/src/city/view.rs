@@ -95,6 +95,7 @@ pub(super) const ORIGIN: Vec3 = Vec3::new(2048., 0., 0.);
 pub(super) struct CityRoot;
 
 pub(super) fn build(
+    server: Res<AssetServer>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
@@ -144,6 +145,17 @@ pub(super) fn build(
         Finish::Canvas,
     ] {
         material(finish);
+    }
+    let [centre, rim] = crate::models::CITY_ORNAMENTS;
+    for (name, rotation) in [(centre, Quat::IDENTITY), (rim, landmarks::rim_rotation())] {
+        commands.spawn((
+            ChildOf(root),
+            Name::new(name),
+            Transform::from_rotation(rotation),
+            Mesh3d(crate::models::fitting(&server, name)),
+            MeshMaterial3d(material(Finish::Enamel)),
+            bevy::light::NotShadowCaster,
+        ));
     }
     landmarks::hall_lights(&mut commands, root);
     super::office::build(&mut commands, root, &mut meshes, &mut material, mist);
@@ -341,10 +353,14 @@ pub(super) fn frame(
             street.indoors = indoors;
             street.dusk = false;
             *fog = DistanceFog {
-                color: Color::srgb(0.95, 0.83, 0.69),
+                color: if indoors {
+                    Color::srgb(0.95, 0.83, 0.69)
+                } else {
+                    Color::srgb(0.79, 0.86, 0.86)
+                },
                 falloff: FogFalloff::Linear {
-                    start: if indoors { 115. } else { 36. },
-                    end: if indoors { 145. } else { 108. },
+                    start: if indoors { 115. } else { 30. },
+                    end: if indoors { 145. } else { 92. },
                 },
                 ..default()
             };

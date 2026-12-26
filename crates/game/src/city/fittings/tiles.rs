@@ -23,13 +23,18 @@ pub(super) fn trim(area: Area) -> Paint {
         Halls => depths::GREEN,
         Excavation => depths::EARTH,
         Assembly => RED.tint(0x871833),
+        Concourse => RED.tint(0xb23522),
+        Archives => RED.tint(0x652039),
+        Shop => GLASS.tint(0x155958),
         Banking | Offices | Vault => livery(sim::sites::RESERVE),
         Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
         Reservoir | Treatment | Aqueduct => livery(sim::prototype_map::WATER_MONOPOLY),
         Security | Detention => livery(sim::sites::PAX),
-        Studio | Transmission => GLASS.tint(0x228897),
+        Studio => GLASS.tint(0x087888),
+        Transmission => livery(sim::sites::PANORAMA),
         Hospital => ward::PETROL,
         Laboratory => work::PLUM,
+        Beds => amarant::POT,
         Nave | Access => GLASS.tint(0x637782),
         Factory => factory::BLUE,
         _ => accent(area.architecture()),
@@ -208,7 +213,13 @@ pub(super) struct Floors {
 // architectural styles share the same brass runner.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Runner {
-    Brass,
+    Portico,
+    Spines,
+    Channel,
+    Trellis,
+    Grille,
+    Rays,
+    Check,
     Braid,
     Industrial,
     Inlay,
@@ -229,6 +240,8 @@ enum Runner {
     Ribs,
     Blanks,
     Survey,
+    Slides,
+    Leaves,
     Rosette,
 }
 
@@ -251,14 +264,20 @@ fn runner(area: Area) -> (Runner, u32) {
         Studio => Runner::Sound,
         Transmission => Runner::Relay,
         Access => Runner::Ribs,
+        Laboratory => Runner::Slides,
+        Beds => Runner::Leaves,
         Halls => Runner::Blanks,
         Excavation => Runner::Survey,
         Plaza => Runner::Rosette,
-        _ => match area.architecture() {
-            Works => Runner::Industrial,
-            Residential => Runner::Inlay,
-            Civic | Garden | Arcade => Runner::Brass,
-        },
+        Concourse => Runner::Portico,
+        Archives => Runner::Spines,
+        Aqueduct => Runner::Channel,
+        Glasshouse => Runner::Trellis,
+        Detention => Runner::Grille,
+        Nave => Runner::Rays,
+        Shop => Runner::Check,
+        Residence => Runner::Inlay,
+        Tunnels => Runner::Industrial,
     };
     (shape, trim(area).1)
 }
@@ -268,7 +287,8 @@ fn inlay(m: &mut Batch, pattern: Runner, hue: Paint) -> bool {
     use Runner::*;
     let base = match pattern {
         Orbit => NAVY.tint(0x223656),
-        Checkpoint | Sound | Ribs => hue,
+        Checkpoint | Sound | Ribs | Portico | Spines | Channel | Trellis | Grille | Rays
+        | Check => hue,
         Relay => NAVY.tint(0x1e424c),
         Rosette => IVORY,
         _ => return false,
@@ -278,6 +298,101 @@ fn inlay(m: &mut Batch, pattern: Runner, hue: Paint) -> bool {
     m.block(up(0.142), v(0.99, 0.036, 0.99), 0., base);
     let bar = |m: &mut Batch, x, z, w, h, yaw, c| m.block(v(x, 0.164, z), v(w, 0.008, h), yaw, c);
     match pattern {
+        Portico => {
+            for side in [-1., 1.] {
+                bar(m, side * 0.41, 0., 0.07, 1., 0., BRASS);
+                for z in [-0.26, 0.26] {
+                    bar(
+                        m,
+                        side * 0.21,
+                        z,
+                        0.17,
+                        0.17,
+                        std::f32::consts::FRAC_PI_4,
+                        IVORY,
+                    );
+                }
+            }
+        }
+        Spines => {
+            for side in [-1., 1.] {
+                for (i, length) in [0.22, 0.32, 0.18, 0.26].into_iter().enumerate() {
+                    bar(
+                        m,
+                        side * (0.45 - length * 0.5),
+                        i as f32 * 0.25 - 0.375,
+                        length,
+                        0.112,
+                        0.,
+                        if i == 1 { IVORY } else { BRASS },
+                    );
+                }
+            }
+        }
+        Channel => {
+            for side in [-1., 1.] {
+                bar(m, side * 0.41, 0., 0.085, 1., 0., IVORY);
+                for z in [-0.25, 0.25] {
+                    bar(
+                        m,
+                        side * 0.138,
+                        z,
+                        0.275,
+                        0.09,
+                        -0.43 * side,
+                        COPPER.tint(0x85e6dc),
+                    );
+                }
+            }
+        }
+        Trellis => {
+            for side in [-1., 1.] {
+                bar(m, side * 0.42, 0., 0.042, 1., 0., BRASS);
+                for z in [-0.25, 0.25] {
+                    bar(m, side * 0.20, z, 0.11, 0.33, side * 0.69, LIME);
+                }
+            }
+        }
+        Grille => {
+            for side in [-1., 1.] {
+                bar(m, side * 0.355, 0., 0.065, 1., 0., BRASS);
+            }
+            for i in -1..=1 {
+                bar(m, 0., i as f32 * 0.29, 0.62, 0.061, 0., IVORY);
+            }
+        }
+        Rays => {
+            for i in -2..=2 {
+                let a = i as f32 * 0.49;
+                bar(
+                    m,
+                    0.31 * a.sin(),
+                    0.14 - 0.31 * a.cos(),
+                    0.055,
+                    0.32,
+                    -a,
+                    IVORY,
+                );
+            }
+            m.disk(v(0., 0.161, 0.14), 0.12, 0.009, BRASS);
+        }
+        Check => {
+            for i in -1..=1 {
+                for j in -1..=1 {
+                    if (i + j) % 2 == 0 {
+                        bar(
+                            m,
+                            i as f32 * 0.31,
+                            j as f32 * 0.31,
+                            0.286,
+                            0.286,
+                            0.,
+                            if i == 0 { BRASS } else { IVORY },
+                        );
+                    }
+                }
+            }
+        }
         Orbit => {
             m.ring(up(0.161), 0.33, 0.036, 0.006, BRASS);
             m.disk(up(0.161), 0.121, 0.009, hue);
@@ -350,7 +465,8 @@ impl Floors {
                 if key < 4 {
                     paving(&mut m, style, key, accent(style))
                 } else {
-                    balcony(&mut m, style, key - 4)
+                    balcony(&mut m, style, key - 4);
+                    m.shade_vertices(|p| 0.48 + 0.52 * ((p.y + 0.09) / 0.26).clamp(0., 1.));
                 }
                 models.insert((style, key), meshes.add(m.mesh()));
             }
@@ -372,6 +488,8 @@ impl Floors {
             (35, 0x96b6ae),
             (36, 0xc07b55),
             (37, 0xb57050),
+            (38, 0x577183),
+            (39, 0x516879),
         ] {
             let mut m = Batch::enamel();
             m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., NAVY);
@@ -399,12 +517,32 @@ impl Floors {
             factory::paving(&mut m, colour, false);
             models.insert((Works, key), meshes.add(m.mesh()));
         }
+        for (area, base) in [(Area::Laboratory, 22), (Area::Beds, 24)] {
+            for variant in 0..2 {
+                let mut m = Batch::enamel();
+                amarant::paving(&mut m, area, variant);
+                models.insert((Garden, base + variant), meshes.add(m.mesh()));
+            }
+        }
         for (area, base) in [(Area::Banking, 20), (Area::Offices, 22), (Area::Vault, 32)] {
             for variant in 0..2 {
                 let mut m = Batch::enamel();
                 reserve::paving(&mut m, area, variant);
                 models.insert((area.architecture(), base + variant), meshes.add(m.mesh()));
             }
+        }
+        for (key, colour) in [(24, 0xf4cd97), (25, 0xefc38d)] {
+            let mut m = Batch::enamel();
+            m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., SHADE);
+            for i in -1..=1 {
+                m.block(
+                    Vec3::new(i as f32 / 3., 0.142, 0.),
+                    Vec3::new(0.331, 0.036, 0.995),
+                    0.,
+                    OAK.tint(colour),
+                );
+            }
+            models.insert((Civic, key), meshes.add(m.mesh()));
         }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
@@ -419,6 +557,8 @@ impl Floors {
                     waterworks::lane(&mut m, area);
                 } else if matches!(key.0, Runner::Blanks | Runner::Survey) {
                     depths::lane(&mut m, area);
+                } else if matches!(key.0, Runner::Slides | Runner::Leaves) {
+                    amarant::paving(&mut m, area, 2);
                 } else if key.0 == Runner::Conveyor {
                     factory::paving(&mut m, factory::BLUE, true);
                 } else if key.0 == Runner::Twin {
@@ -449,6 +589,7 @@ impl Floors {
                         }
                     }
                 }
+                m.shade_vertices(|p| 1.12 - 0.54 * p.x.abs());
                 meshes.add(m.mesh())
             });
         }
@@ -558,12 +699,16 @@ impl Floors {
         } else {
             let base = match site.area() {
                 Area::Market | Area::Hospital => 20,
+                Area::Studio => 24,
+                Area::Transmission => 38,
                 Area::Factory => 22,
                 Area::Reservoir => 24,
                 Area::Treatment => 26,
                 Area::Banking => 20,
                 Area::Offices if site != Location::OFFICE => 22,
                 Area::Vault => 32,
+                Area::Laboratory => 22,
+                Area::Beds => 24,
                 Area::Control => 28,
                 Area::Substation => 30,
                 Area::Halls => 34,
@@ -573,5 +718,24 @@ impl Floors {
             base + ((p.x + p.y) % 2) as u8
         };
         self.tiles[&(site.area().architecture(), key)].clone()
+    }
+}
+
+#[test]
+fn every_area_has_its_own_runner_and_the_inlays_fit_the_tile() {
+    use std::collections::BTreeSet;
+    let areas: BTreeSet<_> = sim::sites::Building::all()
+        .flat_map(|b| b.areas().iter().copied())
+        .collect();
+    let shapes: BTreeSet<_> = areas.iter().map(|&area| runner(area).0).collect();
+    assert_eq!(areas.len(), shapes.len());
+    for area in areas {
+        let mut m = Batch::enamel();
+        if inlay(&mut m, runner(area).0, trim(area)) {
+            let mesh = m.mesh();
+            super::measure::check(&mesh, |p| {
+                p.x.abs() <= 0.501 && p.z.abs() <= 0.501 && p.y < 0.19
+            });
+        }
     }
 }

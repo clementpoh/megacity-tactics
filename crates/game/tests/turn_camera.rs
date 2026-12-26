@@ -217,3 +217,26 @@ fn the_overview_frames_the_map_holds_the_battle_and_goes_back() {
     assert_eq!((back.rig, back.focus), (camera.rig, camera.focus));
     assert_eq!(app.world().resource::<View>().0, view);
 }
+
+#[test]
+fn standalone_openings_keep_the_observers_and_first_defender_in_view() {
+    use megacity_tactics::playtest::Study;
+    let mut app = app(at(17, 4));
+    for study in [Study::Borer, Study::Office] {
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .launch_study(study);
+        app.update();
+        let b = app.world().resource::<BattleSim>().battle().unwrap();
+        let agent = b.unit(b.active().unwrap()).unwrap();
+        assert_eq!(agent.side(), Side::Squad);
+        let p = agent.pos();
+        let middle = (f32::from(p.x) + 0.5, f32::from(p.y) + 0.5);
+        if study == Study::Office {
+            assert_eq!(app.world().resource::<View>().0.focused_level(), Some(p.z));
+            assert_eq!(focus(&app), middle);
+        } else {
+            assert!(Vec2::from(middle).distance(Vec2::from(focus(&app))) < 3.);
+        }
+    }
+}

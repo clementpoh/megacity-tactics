@@ -4,6 +4,7 @@
 /mutants.out/
 /mutants.out.old/
 /scripts/__pycache__/
+/art/blender/__pycache__/
 **/*.rs.bk
 .DS_Store
 
