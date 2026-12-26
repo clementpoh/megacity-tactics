@@ -116,7 +116,17 @@ fn tower(m: &mut Batch, p: Vec3, r: f32, h: f32) {
 }
 
 // A building follows the tangent of its district's boulevard.
-fn residence(m: &mut Batch, p: Vec3, a: f32, w: f32, h: f32, seed: usize) {
+// Roof tiles are visible well before individual awnings at city scale.
+fn roof_tile(id: DistrictId) -> Paint {
+    match id.0 {
+        1 => COPPER.tint(0x318fa8),
+        2 => COPPER.tint(0x56966a),
+        3 => CLAY.tint(0xe35738),
+        _ => COPPER,
+    }
+}
+
+fn residence(m: &mut Batch, p: Vec3, a: f32, w: f32, h: f32, seed: usize, tile: Paint) {
     let v = Vec3::new;
     let d = w * 0.76;
     let wall = [
@@ -150,13 +160,13 @@ fn residence(m: &mut Batch, p: Vec3, a: f32, w: f32, h: f32, seed: usize) {
         a,
         Paint(Finish::Canvas, awning),
     );
-    m.block(p + up(h), v(w + 0.12, 0.105, d + 0.13), a, IVORY);
+    m.block(p + up(h), v(w + 0.12, 0.105, d + 0.13), a, tile);
     let roof = p + up(h + 0.055);
     m.block(
         roof,
         v(w * 0.91, 0.075, d * 0.91),
         a,
-        if seed.is_multiple_of(5) { CLAY } else { GRASS },
+        if seed.is_multiple_of(5) { tile } else { GRASS },
     );
     if !seed.is_multiple_of(5) {
         for j in 0..4 {
@@ -376,7 +386,7 @@ pub(super) fn homes(id: DistrictId) -> Batch {
             }
             Home::Tower => tower(&mut m, p, 0.65, h * 1.9),
             Home::Block => {
-                residence(&mut m, p, a, 1.58, h, seed);
+                residence(&mut m, p, a, 1.58, h, seed, roof_tile(id));
                 m.tree(p + radial(a) * 0.89, 0.65, seed);
             }
         }
@@ -514,7 +524,7 @@ pub(super) fn towers(id: DistrictId) -> Batch {
                     STONE,
                 );
             }
-            m.block(p + up(h), Vec3::new(2.21, 0.15, 2.42), a, IVORY);
+            m.block(p + up(h), Vec3::new(2.21, 0.15, 2.42), a, roof_tile(id));
             let roof = p + up(h + 0.12);
             if seed.is_multiple_of(3) {
                 m.block(roof, Vec3::new(1.75, 0.24, 1.98), a, GRASS);
@@ -524,7 +534,7 @@ pub(super) fn towers(id: DistrictId) -> Batch {
             } else {
                 // Setbacks and lantern roofs break up the distant skyline.
                 let height = 0.28 + (seed % 5) as f32 * 0.17;
-                let lantern = if i % 3 == 0 { CLAY } else { COPPER };
+                let lantern = roof_tile(id);
                 m.block(
                     roof + up(height * 0.5),
                     Vec3::new(1.54, height, 1.72),

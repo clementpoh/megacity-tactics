@@ -122,8 +122,7 @@ pub enum Study {
 }
 
 impl Study {
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 10] = [
+    pub const ALL: [Self; 10] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,

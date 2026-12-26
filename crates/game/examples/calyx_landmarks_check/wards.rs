@@ -81,7 +81,7 @@ fn answer(c: &mut Campaign, ward: DistrictId, outcome: Outcome, heat: u32) {
 }
 
 /// Market has lost three cases, the press is at Reservoir and Pax has closed Terrace.
-fn trouble(c: &mut Campaign) {
+pub(super) fn trouble(c: &mut Campaign) {
     for _ in 0..3 {
         answer(c, MARKET, Outcome::EnemyWon, 0);
     }

@@ -40,8 +40,12 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
         (Palace, false) if site.area() == Area::Reservoir => (Marble, WHITE),
         (Palace, false) if site.area() == Area::Treatment => (Porcelain, WHITE),
         (Palace, _) => (Porcelain, 0x9deaf6),
+        (Amarant, false) if matches!(site.area(), Area::Laboratory | Area::Beds) => {
+            (Porcelain, WHITE)
+        }
         (Amarant, _) => (Porcelain, 0xedffcb),
         (Pax, _) => (Concrete, 0xaac4d4),
+        (Panorama, false) if site.area() == Area::Studio => (Oak, WHITE),
         (Panorama, _) => (Steel, 0xd7f7ff),
         (Caisson, false) if site.area() == Area::Halls => (Steel, WHITE),
         (Caisson, false) => (Concrete, 0xffe2bc),

@@ -1,0 +1,5 @@
+Use: Original prop painting for Panorama in Daymark. Use Image 1 as the studio design and palette reference.
+Scene: A close three-quarter view from behind the same ivory enamel television camera on a short rotating pedestal on a turquoise control desk. The rear square viewfinder has a small hand-cut ivory paper face over it, dark almond eye holes, a crescent smile and two visibly crooked tan strips of tape. The camera head has a single red tally lamp on top, a row of black cooling slots, a chunky cylindrical glass lens projecting from the far end. A row of cream and brass controls below. Across the stage empty coral opera seats recede under a cyan glow. Make the small paper face unmistakable and strangely cheerful.
+Finish: Traditional luminous gouache, warm paper, precise mechanical shapes and brushed shadows.
+Exclude: people, words, letters, logos, labels, numbers, captions, photorealism, watermarks, borders, interface.
+Output: Single landscape painting, 16:9.

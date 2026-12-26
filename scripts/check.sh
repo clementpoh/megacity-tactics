@@ -24,6 +24,9 @@ step "documentation links and indexes"
 python3 scripts/test_check_docs.py
 python3 scripts/check_docs.py
 
+step "art review comparisons"
+python3 scripts/test_review_art.py
+
 step "implemented rules table"
 python3 scripts/check_implemented.py
 

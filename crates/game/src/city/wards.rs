@@ -292,10 +292,14 @@ pub(super) fn populate(
 ) {
     let mut facades = Vec::new();
     for (ward, id) in WARDS.into_iter().enumerate() {
-        for (batch, rotation) in [
-            (skyline::homes(id), Quat::IDENTITY),
-            (skyline::towers(id), landmarks::rim_rotation()),
+        for (mut batch, rotation, outer) in [
+            (skyline::homes(id), Quat::IDENTITY, false),
+            (skyline::towers(id), landmarks::rim_rotation(), true),
         ] {
+            // Cool shadow at street level leaves the roofline in the sun.
+            // Keep campaign gloom independent on the shared material.
+            let height = if outer { 5.5 } else { 2.7 };
+            batch.shade_vertices(|p| 0.54 + 0.46 * (p.y / height).clamp(0., 1.));
             for (finish, mesh) in batch.surfaces() {
                 let known = facades
                     .iter()
@@ -312,13 +316,16 @@ pub(super) fn populate(
                     facades.push((ward, finish, own.clone()));
                     own
                 });
-                commands.spawn((
+                let mut facade = commands.spawn((
                     ChildOf(root),
                     Name::new(format!("Ward {ward} {finish:?}")),
                     Transform::from_rotation(rotation),
                     Mesh3d(meshes.add(mesh)),
                     MeshMaterial3d(handle),
                 ));
+                if outer {
+                    facade.insert(bevy::light::NotShadowCaster);
+                }
             }
         }
     }
