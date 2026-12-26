@@ -63,6 +63,12 @@ CROPS = [
     ("squad-ready", "concepts/daybook/city-life-v1-agy.jpg", 0.6783, 0.0117, 0.31),
     ("street", "concepts/daybook/hazards-v1-agy.jpg", 0.6883, 0.6883, 0.29),
     ("vigil", "catalogue/vigil.png", 0.0, 0.0, 1.0),
+    ("evenhand", "catalogue/evenhand.png", 0.0, 0.0, 1.0),
+    ("tallymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.0000, 0.1230, 0.22),
+    ("sumpers", "concepts/armed-groups/lineup-v1-agy.jpg", 0.1935, 0.1230, 0.22),
+    ("ferrymen", "concepts/armed-groups/lineup-v1-agy.jpg", 0.3772, 0.1230, 0.22),
+    ("quiet-hours", "concepts/armed-groups/lineup-v1-agy.jpg", 0.5915, 0.1230, 0.22),
+    ("old-garrison", "concepts/armed-groups/lineup-v1-agy.jpg", 0.7917, 0.1230, 0.22),
     ("expose", "concepts/daybook/city-life-v1-agy.jpg", 0.0117, 0.3450, 0.31),
     ("inquiry", "concepts/daybook/city-life-v1-agy.jpg", 0.3450, 0.3450, 0.31),
     ("laboratory", "concepts/vigil/restored-v1-agy.jpg", 0.17, 0.362, 0.19),
@@ -118,7 +124,10 @@ def crop(name, source, left, top, side):
             tile.paste(edge.resize((spare, n)), (n - spare, 0))
     tile = tile.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     # A palette keeps the whole set to a few megabytes.
-    tile.quantize(256, method=Image.Quantize.MAXCOVERAGE).save(OUT / f"{name}.png", optimize=True)
+    # Maximum coverage speckles the line-up's flat grey backdrop.
+    flat = "armed-groups" in source
+    method = Image.Quantize.MEDIANCUT if flat else Image.Quantize.MAXCOVERAGE
+    tile.quantize(256, method=method).save(OUT / f"{name}.png", optimize=True)
 
 
 if __name__ == "__main__":

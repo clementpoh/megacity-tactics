@@ -1,39 +1,12 @@
 //! Scenario tests for the enemy AI (ADR 0003, provisional). The AI is a pure function
 //! from battle state and grid to the commands the active unit takes this turn.
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::enemy_ai::plan_turn;
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, MapPart, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
-
-fn arena(w: u16, h: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(GridPos { x, y, z: 0 }, floor());
-        }
-    }
-    b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
-    Unit::new(UnitId(id), side, pos, 10, initiative)
-}
+use support::{at, floor, open as arena, unit};
 
 /// Apply every command the AI plans for the active unit, in order. Returns the first
 /// refusal, so a test fails with the command that broke a rule.

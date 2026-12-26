@@ -2,7 +2,7 @@
 
 The [creature studies](creatures/README.md) select Vatborn C, Bulwark B and Stoker B. Compare the Bulwark and Stoker paintings with their [models in the tactical camera](creatures/models-v1-local.jpg). The other studies remain available for possible variants.
 
-Concept images made to settle shapes, colours and mood before they are modelled in Sculta or built in the game. They are for decisions, not for shipping, with one exception: `scripts/crop_catalogue.py` cuts the [Catalogue’s pictures](../../docs/design/interface/catalogue.md#pictures) from the picked ones. See the [picked Daybook sheets](../catalogue/README.md#picked-paintings) and [Act One creature studies](creatures/README.md#act-one-studies).
+Concept images made to settle shapes, colours and mood before they are modelled in Sculta or built in the game. They are for decisions, not for shipping, with one exception: `scripts/crop_catalogue.py` cuts the [Catalogue’s pictures](../../docs/design/interface/catalogue.md#pictures) and the [places on case files](../catalogue/README.md#places-on-case-files) from the picked ones. See the [picked Daybook sheets](../catalogue/README.md#picked-paintings) and [Act One creature studies](creatures/README.md#act-one-studies).
 
 ## Making one
 
@@ -93,7 +93,7 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 
 ## Gangs and private forces
 
-The [five hired groups](armed-groups/README.md) and the Tallymen's lender have prompts and no paintings yet. Start with the line-up.
+The [five hired groups](armed-groups/README.md) have a [line-up](armed-groups/lineup-v1-agy.jpg). The Tallymen's lender has a prompt and no painting yet.
 
 ## Other studies
 

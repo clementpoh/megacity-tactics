@@ -1567,6 +1567,9 @@ impl Campaign {
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.creatures.report(self.day(), &report.encounters);
+        if let Some(crew) = report.encounters.crew() {
+            self.mark(Milestone::Met(crew));
+        }
         self.mission = None;
         if let Some(defence) = plan.raid {
             // Nobody outside owns the office or files a report on it, so there is no fee,

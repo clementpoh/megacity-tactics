@@ -179,7 +179,7 @@ Doors, curtains, sliding shelves, hatches, bridges and draining spills animate w
 
 ## Campaign and objective feedback
 
-The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
+The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. When the place has been painted, its picture lies beside the dossier. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
 
 ## Earned abilities
 

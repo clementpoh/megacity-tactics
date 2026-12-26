@@ -1,5 +1,5 @@
 //! A Ferryman fetches the crate and leaves with it (ADR 0053). The squad can let them.
-use super::guards::way_out;
+use super::guards::leave;
 use super::*;
 use crate::battle::goods::ELBOW_ROOM;
 use crate::turn::UnitId;
@@ -8,17 +8,7 @@ use crate::turn::UnitId;
 /// because somebody else has the job or an agent is close enough to deal with first.
 pub(super) fn next_order(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
     if battle.has_goods(id) {
-        return Some(match way_out(grid, battle, id) {
-            None => Command::EndTurn,
-            Some(steps) => {
-                steps
-                    .first()
-                    .map_or(Command::Extract { unit: id }, |&to| Command::Move {
-                        unit: id,
-                        to,
-                    })
-            }
-        });
+        return Some(leave(grid, battle, id));
     }
     let me = battle.unit(id)?;
     let at = battle.fetching(id)?;

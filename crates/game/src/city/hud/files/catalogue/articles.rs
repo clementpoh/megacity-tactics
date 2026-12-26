@@ -70,6 +70,7 @@ articles! {
     Market,
     Undercity,
     Enclaves,
+    Evenhand,
 }
 
 fn signed(n: i32) -> String {
@@ -100,7 +101,7 @@ impl Article {
             Senate | Wellspring | Reserve | Conservancy | Amarant | Pax | Panorama | Caisson
             | Skyward => Drawer::Factions,
             Daymark | Canopy | Founding | FoundingDay | Hub | Reservoir | Terrace | Market
-            | Undercity | Enclaves => Drawer::City,
+            | Undercity | Enclaves | Evenhand => Drawer::City,
         }
     }
 
@@ -138,6 +139,7 @@ impl Article {
             Self::Market => "Market ward",
             Self::Undercity => "The undercity",
             Self::Enclaves => "The enclaves",
+            Self::Evenhand => "Evenhand",
         }
     }
 
@@ -175,6 +177,7 @@ impl Article {
             Self::Market => "market",
             Self::Undercity => "undercity",
             Self::Enclaves => "enclaves",
+            Self::Evenhand => "evenhand",
         }
     }
 
@@ -275,6 +278,9 @@ impl Article {
             }
             Self::Enclaves => {
                 "Six domed cities are left, Daymark among them. Ships cross the wastes between them with food, salt, metal and mail. A few liners go much further, to the colonies. Most people in Daymark have never been outside."
+            }
+            Self::Evenhand => {
+                "Evenhand Household Credit lends water and power credit to families the bank turns away. Ten minutes at the counter and no visit from Pax. The Founders’ Reserve funds it, and calls it community outreach."
             }
         }
     }
@@ -449,6 +455,13 @@ impl Article {
                     "Mind the step and mind the damp, and don’t look up past the lamps.",
                 ),
             ]),
+            Self::Evenhand => Some([
+                said("Evenhand poster", "A little ahead, whenever you need it."),
+                said(
+                    "Caisson hardship fund",
+                    "We lend for nothing. They still have the longer queue.",
+                ),
+            ]),
             Self::Undercity => Some([
                 said(
                     "Wellspring Authority",
@@ -470,6 +483,7 @@ impl Article {
             Self::Inquiry => Some(Milestone::Inquiry),
             Self::Laboratory => Some(Milestone::LaboratoryOpen),
             Self::Returnees => Some(Milestone::Returnees),
+            Self::Evenhand => Some(Milestone::LoanOffered),
             _ => None,
         }
     }
@@ -531,6 +545,13 @@ impl Article {
                 said(
                     "Panorama, late bulletin",
                     "We are looking into the reports. Dusk will be on time.",
+                ),
+            ),
+            Self::Evenhand => (
+                Milestone::LenderProven,
+                said(
+                    "Evenhand clerk",
+                    "I had the desk by the window. I never asked whose coats were on the hooks.",
                 ),
             ),
             Self::Undercity => (
@@ -655,6 +676,36 @@ impl Article {
                     format!("Adds {DEATH_COVER_UP} to the bill and {DEATH} scrutiny"),
                 ),
             ],
+            Self::Evenhand => {
+                let today = match c.loan() {
+                    Some(loan) => format!("We owe {}, due day {}", loan.owed, loan.due),
+                    None if c.lender_open() => "We owe nothing".into(),
+                    None => "Closed to us".into(),
+                };
+                let mut lines = vec![("Our account", today)];
+                if c.lender_open() {
+                    lines.extend([
+                        (
+                            "A loan",
+                            format!("{LOAN} funds now, {REPAYMENT} back in {LOAN_DAYS} days"),
+                        ),
+                        (
+                            "Who can ask",
+                            format!(
+                                "Anyone with less than {SHORT_OF_FUNDS} funds and nothing owing"
+                            ),
+                        ),
+                        (
+                            "If it is late",
+                            format!(
+                                "{LATE_CHARGE} more to pay, and {} standing with the Senate",
+                                signed(LATE_STANDING)
+                            ),
+                        ),
+                    ]);
+                }
+                lines
+            }
             Self::Bureau => vec![
                 ("Funds today", c.funding().to_string()),
                 ("Senate grant", format!("{DAILY_GRANT} a day")),
