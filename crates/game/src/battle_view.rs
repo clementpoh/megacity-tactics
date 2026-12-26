@@ -3957,6 +3957,29 @@ fn mouse_click(
             let shaped = matches!(order, Command::PlaceShaped { .. });
             targeting::charge(&mut aim.overlay, &sim, &memory, at, shaped, &mut text);
             aim.text = Some(text);
+        } else if let Command::Stun { .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::stun(&mut aim.overlay, &sim, &memory, bearer, &mut text);
+                aim.text = Some(text);
+            }
+        } else if let Command::TurnKey { flow, .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::turn_key(
+                    &mut aim.overlay,
+                    &sim,
+                    &memory,
+                    bearer.pos(),
+                    flow,
+                    &mut text,
+                );
+                aim.text = Some(text);
+            }
+        } else if let Command::PlaceKeystone { at, storey, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::keystone(&mut aim.overlay, &sim, &memory, at, storey, &mut text);
+            aim.text = Some(text);
         }
         let click = buttons.just_pressed(SELECT);
         if battle.check(grid, order).is_ok()
@@ -3968,6 +3991,14 @@ fn mouse_click(
         } else if let Err(error) = battle.check(grid, order) {
             aim.text = Some(explain(StepError::Battle(error)).to_owned());
         }
+        return;
+    }
+    if let Some(item) = armed.0
+        && let Some(battle) = sim.battle()
+        && let Some(unit) = squad_active(&sim)
+        && let Some(line) = orders::belt_choice(battle, grid, unit, item, cell)
+    {
+        aim.text = Some(line.into());
         return;
     }
     if force_shot

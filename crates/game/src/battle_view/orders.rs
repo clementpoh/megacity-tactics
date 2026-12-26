@@ -112,10 +112,105 @@ pub(super) fn belt_order(
             }
         }
         Belt::WardingChalk => Command::Chalk { unit, at: cell },
+        Belt::CrowdStunner => {
+            if cell != actor.pos() {
+                return None;
+            }
+            Command::Stun { unit }
+        }
+        Belt::MainsKey => {
+            if !grid.has_main(cell) {
+                return None;
+            }
+            let flood = Command::TurnKey {
+                unit,
+                at: cell,
+                flow: sim::grid::Flow::Flood,
+            };
+            let drain = Command::TurnKey {
+                unit,
+                at: cell,
+                flow: sim::grid::Flow::Drain,
+            };
+            match (
+                battle.check(grid, flood).is_ok(),
+                battle.check(grid, drain).is_ok(),
+            ) {
+                (true, false) => flood,
+                (false, true) => drain,
+                (true, true) => return None,
+                (false, false) => flood,
+            }
+        }
+        Belt::KeystoneCharge => {
+            let above = Command::PlaceKeystone {
+                unit,
+                at: cell,
+                storey: sim::grid::Storey::Above,
+            };
+            let below = Command::PlaceKeystone {
+                unit,
+                at: cell,
+                storey: sim::grid::Storey::Below,
+            };
+            match (
+                battle.check(grid, above).is_ok(),
+                battle.check(grid, below).is_ok(),
+            ) {
+                (true, false) => above,
+                (false, true) => below,
+                (true, true) => return None,
+                (false, false) => above,
+            }
+        }
         Belt::None => return None,
     };
-    let _ = grid;
     Some(order)
+}
+
+/// When a mains key or keystone charge can do either of two things on this cell.
+pub(super) fn belt_choice(
+    battle: &Battle,
+    grid: &TileGrid,
+    unit: UnitId,
+    item: Belt,
+    cell: GridPos,
+) -> Option<&'static str> {
+    let actor = battle.unit(unit)?;
+    if !actor.holds(item) {
+        return None;
+    }
+    match item {
+        Belt::MainsKey => {
+            let flood = Command::TurnKey {
+                unit,
+                at: cell,
+                flow: sim::grid::Flow::Flood,
+            };
+            let drain = Command::TurnKey {
+                unit,
+                at: cell,
+                flow: sim::grid::Flow::Drain,
+            };
+            (battle.check(grid, flood).is_ok() && battle.check(grid, drain).is_ok())
+                .then_some("Mains key · right-click to flood or drain")
+        }
+        Belt::KeystoneCharge => {
+            let above = Command::PlaceKeystone {
+                unit,
+                at: cell,
+                storey: sim::grid::Storey::Above,
+            };
+            let below = Command::PlaceKeystone {
+                unit,
+                at: cell,
+                storey: sim::grid::Storey::Below,
+            };
+            (battle.check(grid, above).is_ok() && battle.check(grid, below).is_ok())
+                .then_some("Keystone charge · right-click to drop the floor above or below")
+        }
+        _ => None,
+    }
 }
 
 /// A line for a loud act the squad could hear and could not see. The camera stays put.
