@@ -185,8 +185,11 @@ fi
 
 # Rebuild civilian heads, clothes and props without BoneDry. The skeleton and
 # clips are kept. A turned Window wears the same face and clothes.
-if [[ "${1:-}" == --civilians ]]; then
-    refit=1
+# Use --civilian-rigs after pose or skeleton changes to rebake with BoneDry.
+if [[ "${1:-}" == --civilians || "${1:-}" == --civilian-rigs ]]; then
+    if [[ "$1" == --civilians ]]; then
+        refit=1
+    fi
     civilians
     python3 scripts/texture_figures.py "$staging"/{public,staff,press}.glb
     window
