@@ -1,7 +1,7 @@
 //! The pure part of battle input: which command a click on a cell means for the active
 //! unit. No window is involved; the cursor-to-cell step is drawn and checked visually.
 
-use megacity_tactics::battle_input::{command_for_click, commands_for_click};
+use megacity_tactics::battle_input::{command_for_click, commands_for_click, force_command};
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
@@ -164,6 +164,59 @@ fn clicking_an_adjacent_wall_attacks_it() {
             at: at(2, 1)
         })
     );
+}
+
+#[test]
+fn shift_click_strikes_a_civilian_and_finishes_a_down_enemy() {
+    use sim::civilians::{Affiliation, Civilian, CivilianId};
+    let civilian = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(4, 4), 10, 5),
+        ],
+        vec![Civilian::new(CivilianId(7), at(3, 2), Affiliation::Public)],
+    );
+    assert_eq!(
+        force_command(&arena(), &civilian, at(3, 2)),
+        Some(Command::SubdueCivilian {
+            unit: UnitId(1),
+            civilian: CivilianId(7)
+        })
+    );
+    assert!(matches!(
+        command_for_click(&arena(), &civilian, at(3, 2)),
+        Some(Command::Evacuate { .. })
+    ));
+
+    let mut grid = arena();
+    let mut down = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(2, 3), 3, 5),
+        Unit::new(UnitId(3), Side::Squad, at(1, 2), 10, 4),
+    ]);
+    down.apply(
+        &mut grid,
+        Command::Subdue {
+            unit: UnitId(1),
+            target: UnitId(2),
+        },
+    )
+    .expect("the baton can strike");
+    assert!(
+        down.unit(UnitId(2)).is_some_and(|u| u.down().is_some()),
+        "the enemy is down"
+    );
+    assert_eq!(
+        force_command(&grid, &down, at(2, 3)),
+        Some(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
+    assert!(matches!(
+        command_for_click(&grid, &down, at(2, 3)),
+        Some(Command::Restrain { .. })
+    ));
 }
 
 #[test]

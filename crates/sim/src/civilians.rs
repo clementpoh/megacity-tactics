@@ -360,6 +360,11 @@ impl Civilian {
         self.fear
     }
 
+    /// The exit this civilian is already walking toward, if one was chosen.
+    pub fn destination(&self) -> Option<GridPos> {
+        self.destination
+    }
+
     /// Whether it started fleeing since the last civilian phase, so its panic will spread.
     pub fn is_spreading_panic(&self) -> bool {
         self.spreading
@@ -507,6 +512,21 @@ impl Crowd {
     /// Civilians still on the map, in id order.
     pub fn present(&self) -> &[Civilian] {
         &self.present
+    }
+
+    /// The exit this civilian would walk toward from where they stand: the one already
+    /// chosen, or the nearest reachable exit. Ties break on the lowest cell.
+    pub fn way_out(&self, grid: &TileGrid, id: CivilianId) -> Option<GridPos> {
+        let person = self.get(id)?;
+        if let Some(exit) = person.destination {
+            return Some(exit);
+        }
+        let from = person.pos;
+        let open = |q: GridPos| crate::path::is_standable(grid, q) || grid.is_exit(q);
+        if grid.is_exit(from) {
+            return Some(from);
+        }
+        route_to(grid, from, &open, &|q| grid.is_exit(q)).map(|(exit, _)| exit)
     }
 
     /// Civilians who have left the map, in the order they left.

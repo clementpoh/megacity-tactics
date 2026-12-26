@@ -44,6 +44,8 @@ struct Vitals {
     symbols: Vec<(Symbol, Option<u8>)>,
     /// Armour left, and what it was at its best.
     armour: (u16, u16),
+    /// Pips fire is about to take off a down unit.
+    flash: u16,
 }
 
 impl Vitals {
@@ -54,6 +56,7 @@ impl Vitals {
             of,
             symbols: vec![],
             armour: (0, 0),
+            flash: 0,
         }
     }
 
@@ -101,6 +104,11 @@ fn unit_vitals(
     vitals
         .symbols
         .retain(|(s, _)| !matches!(s, Symbol::Bleeding | Symbol::Unconscious));
+    if let (Some(sim::soldiers::Down::Bleeding(raw)), Some(sim::soldiers::Down::Bleeding(shown))) =
+        (u.down(), battle.care_deadline(grid, u.id()))
+    {
+        vitals.flash = raw.saturating_sub(shown).into();
+    }
     vitals
 }
 
@@ -376,7 +384,14 @@ fn draw(p: &mut ChildSpawnerCommands, v: &Vitals, assets: &HudAssets, symbols: &
             })
             .with_children(|p| {
                 for i in first..v.of.min(first + PIPS_PER_ROW) {
-                    let ink = if i < v.full { v.row.ink() } else { SPENT };
+                    let doomed = v.flash > 0 && i >= v.full.saturating_sub(v.flash) && i < v.full;
+                    let ink = if doomed {
+                        hud::GOLD
+                    } else if i < v.full {
+                        v.row.ink()
+                    } else {
+                        SPENT
+                    };
                     p.spawn((
                         Node {
                             width: px(PIP.x),

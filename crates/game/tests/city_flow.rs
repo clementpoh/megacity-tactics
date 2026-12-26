@@ -2650,6 +2650,10 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     active["layout"]
         .as_object_mut()
         .unwrap()
+        .remove("deliberate_area");
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
         .remove("civilian_health");
     active["layout"]
         .as_object_mut()
@@ -2686,6 +2690,10 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .as_object_mut()
         .unwrap()
         .remove("even_rescue");
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("deliberate_area");
     header["layout"]
         .as_object_mut()
         .unwrap()

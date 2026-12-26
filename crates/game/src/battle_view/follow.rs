@@ -4,32 +4,51 @@
 use super::*;
 use crate::camera::CameraTarget;
 use crate::settings::Settings;
+use sim::battle::Unit;
 use sim::events::Event;
 
 /// An action this near the middle of the view is already easy to see.
 const NEAR: f32 = 2.5;
 
-/// Where the camera should look for an enemy command, if the squad could see it. `seen` is what
-/// the squad saw before the command, and `events` holds only what it could see.
-pub(super) fn watched(
+/// The cell to look at, and the other end of a watch shot when both ends are in sight.
+/// `seen` is what the squad saw before the command, and `events` holds only what it could see.
+pub(super) fn watched_ends(
     before: &feedback::Before,
     after: &SimState,
     enemy: UnitId,
     command: Command,
     events: &[Event],
     seen: &BTreeSet<GridPos>,
-) -> Option<GridPos> {
+) -> Option<(GridPos, Option<GridPos>)> {
     if command == Command::EndTurn {
         return None;
     }
     let battle = after.battle()?;
-    // A Guard shot is the news, wherever the walk would have gone.
-    if let Some(at) = events.iter().rev().find_map(|e| match e {
-        Event::Reaction { at, .. } => Some(*at),
+    // A Guard shot is the news. Look at the shooter, then the target.
+    if let Some((unit, at)) = events.iter().rev().find_map(|e| match e {
+        Event::Reaction { unit, at, .. } => Some((*unit, *at)),
         _ => None,
     }) {
-        return Some(at);
+        let shooter = battle
+            .unit(unit)
+            .map(Unit::pos)
+            .filter(|p| sim::fog::squad_view(after.grid(), battle).contains(p));
+        return Some(match shooter {
+            Some(from) if from != at => (from, Some(at)),
+            _ => (at, None),
+        });
     }
+    watched_rest(before, after, enemy, events, seen).map(|at| (at, None))
+}
+
+fn watched_rest(
+    before: &feedback::Before,
+    after: &SimState,
+    enemy: UnitId,
+    events: &[Event],
+    seen: &BTreeSet<GridPos>,
+) -> Option<GridPos> {
+    let battle = after.battle()?;
     let now = sim::fog::squad_view(after.grid(), battle);
     battle
         .unit(enemy)
@@ -54,8 +73,14 @@ pub(super) fn watched(
 pub(super) struct Turn {
     generation: Option<u64>,
     active: Option<(u32, UnitId)>,
+    /// Seconds left looking at the shooter before the camera moves to the target.
+    hold: f32,
 }
 
+/// How long a watch shot stays on the shooter before the target.
+const WATCH_HOLD: f32 = 0.55;
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn follow(
     mut sim: ResMut<BattleSim>,
     settings: Option<Res<Settings>>,
@@ -64,8 +89,24 @@ pub(super) fn follow(
     mut turn: Local<Turn>,
     target: Option<ResMut<CameraTarget>>,
     view: Option<ResMut<View>>,
+    time: Res<Time>,
 ) {
-    let action = sim.pending.action.take();
+    if turn.hold > 0. {
+        turn.hold = (turn.hold - time.delta_secs()).max(0.);
+    }
+    let action = if turn.hold > 0. {
+        None
+    } else {
+        sim.pending
+            .action
+            .take()
+            .inspect(|_| {
+                if sim.pending.follow_next.is_some() {
+                    turn.hold = WATCH_HOLD;
+                }
+            })
+            .or_else(|| sim.pending.follow_next.take())
+    };
     let active = sim
         .battle()
         .filter(|b| b.outcome().is_none())

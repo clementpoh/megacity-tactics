@@ -205,8 +205,36 @@ pub const EASE_RATE: f32 = 9.0;
 /// fraction for the same elapsed time whatever the frame rate, and the value never passes the
 /// target, however long the frame. Pure, so it is tested without a window.
 pub fn ease(current: f32, target: f32, dt: f32) -> f32 {
-    let keep = (-EASE_RATE * dt.max(0.0)).exp();
+    ease_at(current, target, dt, EASE_RATE)
+}
+
+/// `ease` at a chosen rate, so the settings can slow or quicken the camera.
+pub fn ease_at(current: f32, target: f32, dt: f32, rate: f32) -> f32 {
+    let keep = (-rate * dt.max(0.0)).exp();
     target + (current - target) * keep
+}
+
+/// Screen pan from a pointer on the window edge. Each axis is -1, 0 or 1.
+/// A pointer outside the window does not pan.
+pub fn edge_scroll(cursor: Vec2, size: Vec2, margin: f32) -> (f32, f32) {
+    if cursor.x < 0. || cursor.y < 0. || cursor.x > size.x || cursor.y > size.y {
+        return (0., 0.);
+    }
+    let x = if cursor.x <= margin {
+        -1.
+    } else if cursor.x >= size.x - margin {
+        1.
+    } else {
+        0.
+    };
+    let y = if cursor.y <= margin {
+        1.
+    } else if cursor.y >= size.y - margin {
+        -1.
+    } else {
+        0.
+    };
+    (x, y)
 }
 
 /// Where a pan of `screen` `(right, up)` takes a focus, in ground coordinates, for the rig's
@@ -239,6 +267,8 @@ pub fn move_camera(
     mut target: ResMut<CameraTarget>,
     bounds: Option<Res<crate::MapBounds>>,
     time: Res<Time>,
+    windows: Query<&Window>,
+    settings: Option<Res<crate::settings::Settings>>,
 ) {
     use crate::controls::Bind::*;
     let dt = time.delta_secs();
@@ -285,9 +315,18 @@ pub fn move_camera(
     if keys.held(South) || keys.held(SouthAlt) {
         screen.1 -= 1.0;
     }
+    if settings.as_ref().is_some_and(|s| s.edge_scroll)
+        && let Ok(window) = windows.single()
+        && let Some(cursor) = window.cursor_position()
+    {
+        let edge = edge_scroll(cursor, window.size(), 12.);
+        screen.0 += edge.0;
+        screen.1 += edge.1;
+    }
     if screen != (0.0, 0.0) {
         let (w, d) = bounds.map_or((24.0, 24.0), |b| (b.width, b.depth));
-        let step = PAN_SPEED * dt;
+        let scale = settings.as_ref().map_or(1.0, |s| s.pan_scale());
+        let step = PAN_SPEED * scale * dt;
         let dir = target.rig.to_ground(screen);
         let len = (dir.0 * dir.0 + dir.1 * dir.1).sqrt().max(1e-6);
         let (x, z) = target.focus;
@@ -307,11 +346,13 @@ pub fn ease_camera(
     mut focus: ResMut<CameraFocus>,
     mut rig: ResMut<CameraRig>,
     mut cameras: Query<&mut Transform, With<Camera3d>>,
+    settings: Option<Res<crate::settings::Settings>>,
 ) {
     let dt = time.delta_secs();
+    let rate = EASE_RATE * settings.as_ref().map_or(1.0, |s| s.ease_scale());
     rig.ease_toward(&target.rig, dt);
-    let fx = ease(focus.0.0, target.focus.0, dt);
-    let fz = ease(focus.0.1, target.focus.1, dt);
+    let fx = ease_at(focus.0.0, target.focus.0, dt, rate);
+    let fz = ease_at(focus.0.1, target.focus.1, dt, rate);
     let still_panning = (fx - target.focus.0).abs() > 1e-3 || (fz - target.focus.1).abs() > 1e-3;
     focus.0 = if still_panning {
         (fx, fz)
@@ -356,3 +397,19 @@ pub fn wheel_steps(unit: bevy::input::mouse::MouseScrollUnit, delta: bevy::math:
 
 /// How fast a held pan key moves the focus, in map cells per second.
 pub const PAN_SPEED: f32 = 9.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edge_scroll_pans_toward_the_side_the_pointer_rests_on() {
+        let size = Vec2::new(100., 80.);
+        assert_eq!(edge_scroll(Vec2::new(2., 40.), size, 12.), (-1., 0.));
+        assert_eq!(edge_scroll(Vec2::new(98., 40.), size, 12.), (1., 0.));
+        assert_eq!(edge_scroll(Vec2::new(50., 2.), size, 12.), (0., 1.));
+        assert_eq!(edge_scroll(Vec2::new(50., 78.), size, 12.), (0., -1.));
+        assert_eq!(edge_scroll(Vec2::new(50., 40.), size, 12.), (0., 0.));
+        assert_eq!(edge_scroll(Vec2::new(-1., 40.), size, 12.), (0., 0.));
+    }
+}

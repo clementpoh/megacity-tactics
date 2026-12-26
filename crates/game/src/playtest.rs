@@ -266,6 +266,9 @@ pub(crate) struct Layout {
     /// People on a patrol strike as often as their AP allows, and more lightly (ADR 0003).
     #[serde(default)]
     lighter_blows: bool,
+    /// Confirmed in-sight area harm counts as deliberate (ADR 0028).
+    #[serde(default)]
+    deliberate_area: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -362,6 +365,11 @@ impl Layout {
         } else {
             state.without_lighter_blows()
         };
+        let state = if self.deliberate_area {
+            state
+        } else {
+            state.without_deliberate_area()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -425,6 +433,7 @@ impl Layout {
             queues_at_exits: start.battle().is_some_and(|b| b.queues_at_exits()),
             even_rescue: start.battle().is_some_and(|b| b.even_rescue()),
             lighter_blows: start.battle().is_some_and(|b| b.lighter_blows()),
+            deliberate_area: start.battle().is_some_and(|b| b.deliberate_area()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -1623,6 +1632,8 @@ pub(crate) struct TrialStart {
     pub even_rescue: bool,
     /// People on a patrol strike as often as their AP allows, and more lightly (ADR 0003).
     pub lighter_blows: bool,
+    /// Confirmed in-sight area harm counts as deliberate (ADR 0028).
+    pub deliberate_area: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -1639,6 +1650,7 @@ impl TrialStart {
             queues_at_exits: true,
             even_rescue: true,
             lighter_blows: true,
+            deliberate_area: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -1672,6 +1684,7 @@ pub(crate) fn trial_commands(
         queues_at_exits: state.battle().is_some_and(|b| b.queues_at_exits()),
         even_rescue: state.battle().is_some_and(|b| b.even_rescue()),
         lighter_blows: state.battle().is_some_and(|b| b.lighter_blows()),
+        deliberate_area: state.battle().is_some_and(|b| b.deliberate_area()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -2990,6 +3003,21 @@ mod targeting_recordings {
         assert!(!battle.even_rescue());
         // The rules from the day before still apply to it.
         assert!(battle.counts_unrest());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
+    fn attempts_from_before_deliberate_area_keep_accidental_blast_harm() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().deliberate_area());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("deliberate_area");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.deliberate_area());
+        assert!(battle.even_rescue());
         assert!(old == Layout::capture(plan.city_seed, &restored));
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }
