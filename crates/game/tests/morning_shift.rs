@@ -1337,6 +1337,8 @@ fn title_new_campaign_protects_existing_files_and_continue_resumes_the_lift() {
     assert_eq!(count(&mut app, "New Campaign"), 1);
     assert_eq!(count(&mut app, "Day 1"), 0);
     assert_eq!(count(&mut app, "Five inspectors overdue"), 0);
+    // The broken slot stays on the list, so Continue is selected first.
+    tap(&mut app, KeyCode::ArrowDown);
     read_briefing_and_begin(&mut app);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);

@@ -49,7 +49,7 @@ use sim::events::apply_with_events;
 use sim::fog::{Arc, Facing, in_arc};
 use sim::grid::{GridPos, PartKind, TileGrid};
 
-use sim::replay::{Command as SimCommand, SimState, StepError};
+use sim::replay::{Command as SimCommand, SimState, StepError, state_hash};
 use sim::results::{MissionContext, MissionReport, mission_report};
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
@@ -312,59 +312,7 @@ impl BattleSim {
     ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
-        let state = state
-            .with_impact_rules(start.impact_rules)
-            .with_amphibious_silt(start.amphibious_silt);
-        let state = if start.uses_cover {
-            state
-        } else {
-            state.without_cover_seeking()
-        };
-        let state = if start.counts_unrest {
-            state
-        } else {
-            state.without_unrest()
-        };
-        let state = if start.collapses {
-            state
-        } else {
-            state.without_collapse()
-        };
-        let state = if start.spills {
-            state
-        } else {
-            state.without_spills()
-        };
-        let state = if start.queues_at_exits {
-            state
-        } else {
-            state.without_exit_queues()
-        };
-        let state = if start.even_rescue {
-            state
-        } else {
-            state.without_even_rescue()
-        };
-        let state = if start.lighter_blows {
-            state
-        } else {
-            state.without_lighter_blows()
-        };
-        let state = if start.deliberate_area {
-            state
-        } else {
-            state.without_deliberate_area()
-        };
-        self.begin(
-            plan,
-            if start.extraction {
-                state.with_extraction(None)
-            } else if start.health {
-                state
-            } else {
-                state.with_legacy_injuries()
-            },
-        );
+        self.begin(plan, start.apply_rules(state));
         let mut memory = FogMemory::default();
         memory.refresh(self);
         for cmd in start.commands {
@@ -403,6 +351,7 @@ impl BattleSim {
     pub fn restart(&mut self) {
         if let Some(recorder) = &mut self.recorder {
             recorder.restart();
+            recorder.note_hash(state_hash(&self.start));
         }
         self.state = self.start.clone();
         self.log.clear();
@@ -547,6 +496,9 @@ impl BattleSim {
         };
         self.log.push(c);
         self.version += 1;
+        if let Some(recorder) = &mut self.recorder {
+            recorder.note_hash(state_hash(&self.state));
+        }
     }
 }
 
@@ -1562,89 +1514,113 @@ fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
     text
 }
 
-fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
-    let mut parts = Vec::new();
+enum Condition {
+    Marked,
+    Guarding(u8),
+    Bleeding(u8),
+    Unconscious(u8),
+    Restrained,
+    Drying { turns: u8, left: u8 },
+    Burning(u8),
+    Dazzled,
+    Ringing,
+    Tonic,
+    KnockedDown,
+    Prone,
+    Kneeling,
+}
+
+fn unit_conditions(battle: &Battle, u: &sim::battle::Unit) -> Vec<Condition> {
+    let mut conditions = Vec::new();
     if u.mark().is_some() {
-        parts.push("Marked".into());
+        conditions.push(Condition::Marked);
     }
     if u.watching() {
-        parts.push(format!("Guarding ×{}", u.reactions_left()));
+        conditions.push(Condition::Guarding(u.reactions_left()));
     }
     match u.down() {
-        Some(sim::soldiers::Down::Bleeding(n)) => parts.push(format!("Bleed {n}")),
-        Some(sim::soldiers::Down::Unconscious(n)) => parts.push(format!("Wake {n}")),
-        Some(sim::soldiers::Down::Restrained) => parts.push("Restrained".into()),
+        Some(sim::soldiers::Down::Bleeding(n)) => conditions.push(Condition::Bleeding(n)),
+        Some(sim::soldiers::Down::Unconscious(n)) => conditions.push(Condition::Unconscious(n)),
+        Some(sim::soldiers::Down::Restrained) => conditions.push(Condition::Restrained),
         None => {}
     }
     if u.dry_turns() > 0 {
-        parts.push(format!(
-            "drying · {} turn to water",
-            sim::silt::DRY_LIMIT - u.dry_turns()
-        ));
+        conditions.push(Condition::Drying {
+            turns: sim::silt::DRY_LIMIT - u.dry_turns(),
+            left: sim::silt::DRY_LIMIT.saturating_sub(u.dry_turns()),
+        });
     }
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
-        parts.push(format!("burning {turns}"));
+        conditions.push(Condition::Burning(turns));
     }
     if battle.has_status(u.id(), Status::Dazzled) {
-        parts.push(format!("dazzled · −{} AP next turn", sim::battle::FLASH_AP));
+        conditions.push(Condition::Dazzled);
     }
     if battle.has_ringing_ears(u.id()) {
-        parts.push(format!(
-            "ears ringing · −{} AP next turn",
-            sim::battle::helmet::RINGING_AP
-        ));
+        conditions.push(Condition::Ringing);
     }
     if battle.has_status(u.id(), Status::Tonic) {
-        parts.push(format!(
-            "tonic · −{} HP when the turn ends",
-            sim::battle::DOSE_HP
-        ));
+        conditions.push(Condition::Tonic);
     }
     if battle.has_status(u.id(), Status::KnockedDown) {
-        parts.push("knocked down".to_string());
+        conditions.push(Condition::KnockedDown);
     } else if battle.has_status(u.id(), Status::Prone) {
-        parts.push(format!("prone · stand {} AP", sim::battle::STAND_AP));
+        conditions.push(Condition::Prone);
     } else if u.kneeling() {
-        parts.push("kneeling".into());
+        conditions.push(Condition::Kneeling);
     }
-    parts.join(", ")
+    conditions
+}
+
+fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
+    unit_conditions(battle, u)
+        .into_iter()
+        .map(|condition| match condition {
+            Condition::Marked => "Marked".into(),
+            Condition::Guarding(n) => format!("Guarding ×{n}"),
+            Condition::Bleeding(n) => format!("Bleed {n}"),
+            Condition::Unconscious(n) => format!("Wake {n}"),
+            Condition::Restrained => "Restrained".into(),
+            Condition::Drying { turns, .. } => format!("drying · {turns} turn to water"),
+            Condition::Burning(n) => format!("burning {n}"),
+            Condition::Dazzled => format!("dazzled · −{} AP next turn", sim::battle::FLASH_AP),
+            Condition::Ringing => format!(
+                "ears ringing · −{} AP next turn",
+                sim::battle::helmet::RINGING_AP
+            ),
+            Condition::Tonic => format!("tonic · −{} HP when the turn ends", sim::battle::DOSE_HP),
+            Condition::KnockedDown => "knocked down".to_string(),
+            Condition::Prone => format!("prone · stand {} AP", sim::battle::STAND_AP),
+            Condition::Kneeling => "kneeling".into(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The same conditions as `unit_status`, as symbols with the turns or reactions left.
 fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u8>)> {
     let mut symbols = Vec::new();
-    if u.mark().is_some() {
-        symbols.push((Symbol::Marked, None));
-    }
-    if u.watching() {
-        symbols.push((Symbol::Guarding, Some(u.reactions_left())));
-    }
-    match u.down() {
-        Some(sim::soldiers::Down::Bleeding(n)) => symbols.push((Symbol::Bleeding, Some(n))),
-        Some(sim::soldiers::Down::Unconscious(n)) => symbols.push((Symbol::Unconscious, Some(n))),
-        Some(sim::soldiers::Down::Restrained) => symbols.push((Symbol::Restrained, None)),
-        None => {}
-    }
-    if u.dry_turns() > 0 {
-        let left = sim::silt::DRY_LIMIT.saturating_sub(u.dry_turns());
-        symbols.push((Symbol::Drying, Some(left)));
-    }
-    if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
-        symbols.push((Symbol::Burning, Some(turns)));
-    }
-    // Ringing ears cost AP next turn as well, so they show the same symbol.
-    if battle.has_status(u.id(), Status::Dazzled) || battle.has_ringing_ears(u.id()) {
-        symbols.push((Symbol::Dazzled, None));
-    }
-    if battle.has_status(u.id(), Status::Tonic) {
-        symbols.push((Symbol::Tonic, None));
-    }
-    if battle.has_status(u.id(), Status::KnockedDown) {
-        symbols.push((Symbol::KnockedDown, None));
-    } else if battle.has_status(u.id(), Status::Prone) {
-        symbols.push((Symbol::Prone, None));
-    } else if u.kneeling() {
-        symbols.push((Symbol::Kneeling, None));
+    let mut dazzled = false;
+    for condition in unit_conditions(battle, u) {
+        match condition {
+            Condition::Marked => symbols.push((Symbol::Marked, None)),
+            Condition::Guarding(n) => symbols.push((Symbol::Guarding, Some(n))),
+            Condition::Bleeding(n) => symbols.push((Symbol::Bleeding, Some(n))),
+            Condition::Unconscious(n) => symbols.push((Symbol::Unconscious, Some(n))),
+            Condition::Restrained => symbols.push((Symbol::Restrained, None)),
+            Condition::Drying { left, .. } => symbols.push((Symbol::Drying, Some(left))),
+            Condition::Burning(n) => symbols.push((Symbol::Burning, Some(n))),
+            // Ringing ears cost AP next turn as well, so they show the same symbol.
+            Condition::Dazzled | Condition::Ringing if !dazzled => {
+                symbols.push((Symbol::Dazzled, None));
+                dazzled = true;
+            }
+            Condition::Dazzled | Condition::Ringing => {}
+            Condition::Tonic => symbols.push((Symbol::Tonic, None)),
+            Condition::KnockedDown => symbols.push((Symbol::KnockedDown, None)),
+            Condition::Prone => symbols.push((Symbol::Prone, None)),
+            Condition::Kneeling => symbols.push((Symbol::Kneeling, None)),
+        }
     }
     symbols
 }
@@ -2237,88 +2213,7 @@ fn draw_highlights(
         }
     }
     let shown = |at: GridPos| view.as_ref().is_none_or(|v| v.0.shows(at.z)) && !cut.hides(at);
-    for (at, _) in battle.chalked().filter(|&(at, _)| shown(at)) {
-        let centre = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
-        for (more, tint) in [(0.05, INK), (0., CHALK)] {
-            paint.marks.ring(centre, 0.4, 0.07 + more, tint);
-            for z in [-0.24, 0.24] {
-                let arm = Vec3::new(0.24, 0., z);
-                paint
-                    .marks
-                    .strip(centre - arm, centre + arm, 0.07 + more, tint);
-            }
-        }
-    }
-    for (_, at) in battle.drones().filter(|&(_, at)| shown(at)) {
-        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
-        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
-        if let Some(face) = face {
-            let body = ground + Vec3::Y * 1.7;
-            for x in [-0.27, 0.27] {
-                let rotor = face.at(body, x, 0.08);
-                paint.pins.hoop(face, rotor, 0.15, 0.09, INK);
-                paint.pins.hoop(face, rotor, 0.15, 0.05, hud::MINT);
-            }
-            paint.pins.dot(face, body, 0.2, INK);
-            paint.pins.dot(face, body, 0.15, hud::MINT);
-            paint.pins.dot(face, body, 0.06, INK);
-        }
-    }
-    for (_, at) in battle.stand_ins().filter(|&(_, at)| shown(at)) {
-        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
-        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
-        if let Some(face) = face {
-            // Head and shoulders, tapering to nothing where legs would be.
-            let head = ground + Vec3::Y * 1.17;
-            paint.pins.dot(face, head, 0.16, INK);
-            paint.pins.dot(face, head, 0.13, hud::MINT);
-            let body = [
-                (0., -0.7),
-                (0.23, 0.04),
-                (0.23, 0.15),
-                (0.14, 0.24),
-                (-0.14, 0.24),
-                (-0.23, 0.15),
-                (-0.23, 0.04),
-            ];
-            paint
-                .pins
-                .badge(face, ground + Vec3::Y * 0.75, &body, hud::MINT);
-        }
-    }
-    let haloes = battle
-        .lamps()
-        .map(|(at, _)| (at, targeting::lamp_area(grid, at), LAMP))
-        .chain(
-            battle
-                .litany()
-                .and_then(|id| battle.unit(id))
-                .map(|u| (u.pos(), targeting::litany_area(grid, u.pos()), LITANY)),
-        );
-    for (at, area, tint) in haloes.filter(|&(at, ..)| shown(at)) {
-        let floor = storey.floor(at.z) + 0.05;
-        let area: BTreeSet<_> = area.into_iter().map(column).collect();
-        paint.marks.dashes(&area, floor, 2, 0.06, tint);
-        if let Some(face) = face.filter(|_| tint == LAMP) {
-            let lamp = storey.centre(at).with_y(floor + 0.35);
-            paint.pins.dot(face, lamp, 0.24, INK);
-            paint.pins.dot(face, lamp, 0.18, tint);
-        }
-    }
-    for at in grid
-        .sealed_doors()
-        .filter(|&at| shown(at) && memory.visible.contains(&at))
-    {
-        if let Some(face) = face {
-            let lock = storey.centre(at).with_y(storey.floor(at.z) + 1.1);
-            for (more, tint) in [(0.05, INK), (0., LAMP)] {
-                paint
-                    .pins
-                    .hoop(face, face.at(lock, 0., 0.14), 0.12, 0.06 + more, tint);
-                paint.pins.dot(face, lock, 0.16 + more / 2., tint);
-            }
-        }
-    }
+    draw_placed_gear(battle, grid, storey, paint, face, &shown, &memory);
     let revision = Some((sim.generation(), sim.version()));
     if charged.revision != revision {
         charged.revision = revision;
@@ -2600,14 +2495,129 @@ fn draw_highlights(
     if reach.revision.replace(sim.version()) != Some(sim.version()) {
         reach.cells = battle.reach(grid);
     }
-    let shown = |cell: GridPos| {
-        cut.selectable(&memory, cell) && view.as_ref().is_none_or(|v| v.0.shows(cell.z))
-    };
-    draw_reach(
+    draw_click_targets(
+        battle,
+        grid,
         storey,
         paint,
-        reach.cells.iter().filter(|(c, _)| shown(**c)),
+        &memory,
+        &cut,
+        view.as_deref(),
+        me,
+        &aim,
+        &reach.cells,
     );
+}
+
+fn draw_placed_gear(
+    battle: &Battle,
+    grid: &TileGrid,
+    storey: crate::view::Storey,
+    paint: &mut Paint,
+    face: Option<Face>,
+    shown: &impl Fn(GridPos) -> bool,
+    memory: &FogMemory,
+) {
+    for (at, _) in battle.chalked().filter(|&(at, _)| shown(at)) {
+        let centre = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        for (more, tint) in [(0.05, INK), (0., CHALK)] {
+            paint.marks.ring(centre, 0.4, 0.07 + more, tint);
+            for z in [-0.24, 0.24] {
+                let arm = Vec3::new(0.24, 0., z);
+                paint
+                    .marks
+                    .strip(centre - arm, centre + arm, 0.07 + more, tint);
+            }
+        }
+    }
+    for (_, at) in battle.drones().filter(|&(_, at)| shown(at)) {
+        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
+        if let Some(face) = face {
+            let body = ground + Vec3::Y * 1.7;
+            for x in [-0.27, 0.27] {
+                let rotor = face.at(body, x, 0.08);
+                paint.pins.hoop(face, rotor, 0.15, 0.09, INK);
+                paint.pins.hoop(face, rotor, 0.15, 0.05, hud::MINT);
+            }
+            paint.pins.dot(face, body, 0.2, INK);
+            paint.pins.dot(face, body, 0.15, hud::MINT);
+            paint.pins.dot(face, body, 0.06, INK);
+        }
+    }
+    for (_, at) in battle.stand_ins().filter(|&(_, at)| shown(at)) {
+        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
+        if let Some(face) = face {
+            // Head and shoulders, tapering to nothing where legs would be.
+            let head = ground + Vec3::Y * 1.17;
+            paint.pins.dot(face, head, 0.16, INK);
+            paint.pins.dot(face, head, 0.13, hud::MINT);
+            let body = [
+                (0., -0.7),
+                (0.23, 0.04),
+                (0.23, 0.15),
+                (0.14, 0.24),
+                (-0.14, 0.24),
+                (-0.23, 0.15),
+                (-0.23, 0.04),
+            ];
+            paint
+                .pins
+                .badge(face, ground + Vec3::Y * 0.75, &body, hud::MINT);
+        }
+    }
+    let haloes = battle
+        .lamps()
+        .map(|(at, _)| (at, targeting::lamp_area(grid, at), LAMP))
+        .chain(
+            battle
+                .litany()
+                .and_then(|id| battle.unit(id))
+                .map(|u| (u.pos(), targeting::litany_area(grid, u.pos()), LITANY)),
+        );
+    for (at, area, tint) in haloes.filter(|&(at, ..)| shown(at)) {
+        let floor = storey.floor(at.z) + 0.05;
+        let area: BTreeSet<_> = area.into_iter().map(column).collect();
+        paint.marks.dashes(&area, floor, 2, 0.06, tint);
+        if let Some(face) = face.filter(|_| tint == LAMP) {
+            let lamp = storey.centre(at).with_y(floor + 0.35);
+            paint.pins.dot(face, lamp, 0.24, INK);
+            paint.pins.dot(face, lamp, 0.18, tint);
+        }
+    }
+    for at in grid
+        .sealed_doors()
+        .filter(|&at| shown(at) && memory.visible.contains(&at))
+    {
+        if let Some(face) = face {
+            let lock = storey.centre(at).with_y(storey.floor(at.z) + 1.1);
+            for (more, tint) in [(0.05, INK), (0., LAMP)] {
+                paint
+                    .pins
+                    .hoop(face, face.at(lock, 0., 0.14), 0.12, 0.06 + more, tint);
+                paint.pins.dot(face, lock, 0.16 + more / 2., tint);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_click_targets(
+    battle: &Battle,
+    grid: &TileGrid,
+    storey: crate::view::Storey,
+    paint: &mut Paint,
+    memory: &FogMemory,
+    cut: &crate::cutaway::Cutaway,
+    view: Option<&View>,
+    me: &sim::battle::Unit,
+    aim: &ShotHover,
+    reach: &BTreeMap<GridPos, u8>,
+) {
+    let shown =
+        |cell: GridPos| cut.selectable(memory, cell) && view.is_none_or(|v| v.0.shows(cell.z));
+    draw_reach(storey, paint, reach.iter().filter(|(c, _)| shown(**c)));
     let distant_enemies = battle
         .unit_ids()
         .into_iter()
@@ -2619,7 +2629,7 @@ fn draw_highlights(
         if cut.hides(cell) || !memory.visible.contains(&cell) {
             continue;
         }
-        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+        if view.is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
         if battle
@@ -3790,74 +3800,9 @@ fn mouse_click(
     ),
     mut sim: ResMut<BattleSim>,
 ) {
-    *aim = ShotHover {
-        mode: input.mode,
-        ..default()
-    };
-    if let Some(line) = hud_detail(&sim, input.hovered) {
-        aim.text = Some(line);
-    }
-    if input.pressed == Some(hud::Action::Target)
-        && !sim.shot_in_progress(Some(&playback))
-        && !sim.waiting_for_impact(Some(&playback))
-    {
-        if sim.battle().is_some_and(|b| {
-            b.active()
-                .and_then(|id| b.unit(id))
-                .is_some_and(|u| !free_to_shoot(b, u))
-        }) {
-            aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
-        } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
-            aim.text = Some("No visible enemies".into());
-        }
-        return;
-    }
-    if input.hovered == Some(hud::Action::Kneel)
-        && let Some(unit) = squad_active(&sim)
-        && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
-    {
-        aim.revision = Some((sim.generation(), sim.version()));
-        if actor.has_knack(sim::soldiers::Knack::Steady) {
-            aim.knacks.push(sim::soldiers::Knack::Steady);
-        }
-        aim.text = Some(posture_hint(actor));
-        return;
-    }
-    if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered
-        && let Some(unit) = squad_active(&sim)
-        && let Some(battle) = sim.battle()
-        && let Some(actor) = battle.unit(unit)
-        && let Some(weapon) = actor.weapon()
-    {
-        aim.revision = Some((sim.generation(), sim.version()));
-        aim.overlay.inspect = true;
-        let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
-        if action == hud::Action::Target {
-            if actor.quickdraw_ready() {
-                aim.knacks.push(sim::soldiers::Knack::Quickdraw);
-            }
-            aim.prompts = targeting::mode_hint(actor);
-            return;
-        }
-        aim.overlay.watch = true;
-        aim.text = Some(
-            if battle.ap_units(unit) >= sim::ranged::ShotMode::Standard.ap_units(weapon) {
-                let steps = if actor.has_knack(sim::soldiers::Knack::Sentinel) {
-                    aim.knacks.push(sim::soldiers::Knack::Sentinel);
-                    "Sentinel · first two enemy steps in sight and range"
-                } else {
-                    "First enemy step in sight and range"
-                };
-                format!(
-                    "Guard · {} AP · ends turn\n{steps}\nReaction −{} · Guard +{}\nExpires at your next turn",
-                    weapon.ap,
-                    sim::ranged::REACTION_PENALTY,
-                    proficiency.guard
-                )
-            } else {
-                format!("Guard · needs {} AP", weapon.ap)
-            },
-        );
+    if hover_hud(
+        &sim, &playback, &memory, &names, &input, &mut menu, &mut aim,
+    ) {
         return;
     }
     if input.blocked
@@ -3999,80 +3944,13 @@ fn mouse_click(
     {
         aim.standing = Some(city.campaign.standing(owner));
     }
-    if buttons.just_pressed(CONTEXT) && armed.0.is_some() {
-        armed.0 = None;
-        aim.text = Some("Belt item put away".into());
-        return;
-    }
-    if let Some(item) = armed.0
-        && let Some(battle) = sim.battle()
-        && let Some(unit) = squad_active(&sim)
-        && let Some(order) = orders::belt_order(battle, grid, unit, item, cell)
-    {
-        aim.text = Some(format!(
-            "{} · click the target",
-            crate::symbols::belt_name(item)
-        ));
-        if let Command::Toss { at, item, .. } = order {
-            let mut text = aim.text.take().unwrap_or_default();
-            targeting::toss(&mut aim.overlay, &sim, &memory, unit, at, item, &mut text);
-            aim.text = Some(text);
-        } else if let Command::Throw { at, .. } = order {
-            let mut text = aim.text.take().unwrap_or_default();
-            targeting::steam(&mut aim.overlay, &sim, &memory, at, &mut text);
-            aim.text = Some(text);
-        } else if let Command::PlaceCharge { at, .. }
-        | Command::PlaceHomeCharge { at, .. }
-        | Command::PlaceShaped { at, .. } = order
-        {
-            let mut text = aim.text.take().unwrap_or_default();
-            let blast = battle
-                .unit(unit)
-                .and_then(|actor| targeting::charge_blast(actor, order));
-            targeting::charge(&mut aim.overlay, &sim, &memory, at, blast, &mut text);
-            aim.text = Some(text);
-        } else if let Command::Stun { .. } = order {
-            if let Some(bearer) = battle.unit(unit) {
-                let mut text = aim.text.take().unwrap_or_default();
-                targeting::stun(&mut aim.overlay, &sim, &memory, bearer, &mut text);
-                aim.text = Some(text);
-            }
-        } else if let Command::TurnKey { flow, .. } = order {
-            if let Some(bearer) = battle.unit(unit) {
-                let mut text = aim.text.take().unwrap_or_default();
-                targeting::turn_key(
-                    &mut aim.overlay,
-                    &sim,
-                    &memory,
-                    bearer.pos(),
-                    flow,
-                    &mut text,
-                );
-                aim.text = Some(text);
-            }
-        } else if let Command::PlaceKeystone { at, storey, .. } = order {
-            let mut text = aim.text.take().unwrap_or_default();
-            targeting::keystone(&mut aim.overlay, &sim, &memory, at, storey, &mut text);
-            aim.text = Some(text);
-        }
-        let click = buttons.just_pressed(SELECT);
-        if battle.check(grid, order).is_ok()
-            && !spare_crowd(&mut asked, &mut aim, &sim, &memory, order, click)
-            && click
-        {
+    if let Some(order) = armed_belt_click(
+        &buttons, grid, cell, &memory, &mut asked, &mut aim, &mut armed, &sim,
+    ) {
+        if let Some(order) = order {
             sim.send(order);
             armed.0 = None;
-        } else if let Err(error) = battle.check(grid, order) {
-            aim.text = Some(explain(StepError::Battle(error)).to_owned());
         }
-        return;
-    }
-    if let Some(item) = armed.0
-        && let Some(battle) = sim.battle()
-        && let Some(unit) = squad_active(&sim)
-        && let Some(line) = orders::belt_choice(battle, grid, unit, item, cell)
-    {
-        aim.text = Some(line.into());
         return;
     }
     if force_shot
@@ -4324,6 +4202,170 @@ fn mouse_click(
             }
         }
     }
+}
+
+fn hover_hud(
+    sim: &BattleSim,
+    playback: &CombatPlayback,
+    memory: &FogMemory,
+    names: &FactionNames,
+    input: &hud::HudInput,
+    menu: &mut Menu,
+    aim: &mut ShotHover,
+) -> bool {
+    *aim = ShotHover {
+        mode: input.mode,
+        ..default()
+    };
+    if let Some(line) = hud_detail(sim, input.hovered) {
+        aim.text = Some(line);
+    }
+    if input.pressed == Some(hud::Action::Target)
+        && !sim.shot_in_progress(Some(playback))
+        && !sim.waiting_for_impact(Some(playback))
+    {
+        if sim.battle().is_some_and(|b| {
+            b.active()
+                .and_then(|id| b.unit(id))
+                .is_some_and(|u| !free_to_shoot(b, u))
+        }) {
+            aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
+        } else if !menu.cycle(sim, memory, names, aim) {
+            aim.text = Some("No visible enemies".into());
+        }
+        return true;
+    }
+    if input.hovered == Some(hud::Action::Kneel)
+        && let Some(unit) = squad_active(sim)
+        && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
+    {
+        aim.revision = Some((sim.generation(), sim.version()));
+        if actor.has_knack(sim::soldiers::Knack::Steady) {
+            aim.knacks.push(sim::soldiers::Knack::Steady);
+        }
+        aim.text = Some(posture_hint(actor));
+        return true;
+    }
+    if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered
+        && let Some(unit) = squad_active(sim)
+        && let Some(battle) = sim.battle()
+        && let Some(actor) = battle.unit(unit)
+        && let Some(weapon) = actor.weapon()
+    {
+        aim.revision = Some((sim.generation(), sim.version()));
+        aim.overlay.inspect = true;
+        let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
+        if action == hud::Action::Target {
+            if actor.quickdraw_ready() {
+                aim.knacks.push(sim::soldiers::Knack::Quickdraw);
+            }
+            aim.prompts = targeting::mode_hint(actor);
+            return true;
+        }
+        aim.overlay.watch = true;
+        aim.text = Some(
+            if battle.ap_units(unit) >= sim::ranged::ShotMode::Standard.ap_units(weapon) {
+                let steps = if actor.has_knack(sim::soldiers::Knack::Sentinel) {
+                    aim.knacks.push(sim::soldiers::Knack::Sentinel);
+                    "Sentinel · first two enemy steps in sight and range"
+                } else {
+                    "First enemy step in sight and range"
+                };
+                format!(
+                    "Guard · {} AP · ends turn\n{steps}\nReaction −{} · Guard +{}\nExpires at your next turn",
+                    weapon.ap,
+                    sim::ranged::REACTION_PENALTY,
+                    proficiency.guard
+                )
+            } else {
+                format!("Guard · needs {} AP", weapon.ap)
+            },
+        );
+        return true;
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn armed_belt_click(
+    buttons: &ButtonInput<MouseButton>,
+    grid: &TileGrid,
+    cell: GridPos,
+    memory: &FogMemory,
+    asked: &mut Option<Asked>,
+    aim: &mut ShotHover,
+    armed: &mut orders::Armed,
+    sim: &BattleSim,
+) -> Option<Option<Command>> {
+    if buttons.just_pressed(CONTEXT) && armed.0.is_some() {
+        armed.0 = None;
+        aim.text = Some("Belt item put away".into());
+        return Some(None);
+    }
+    if let Some(item) = armed.0
+        && let Some(battle) = sim.battle()
+        && let Some(unit) = squad_active(sim)
+        && let Some(order) = orders::belt_order(battle, grid, unit, item, cell)
+    {
+        aim.text = Some(format!(
+            "{} · click the target",
+            crate::symbols::belt_name(item)
+        ));
+        if let Command::Toss { at, item, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::toss(&mut aim.overlay, sim, memory, unit, at, item, &mut text);
+            aim.text = Some(text);
+        } else if let Command::Throw { at, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::steam(&mut aim.overlay, sim, memory, at, &mut text);
+            aim.text = Some(text);
+        } else if let Command::PlaceCharge { at, .. }
+        | Command::PlaceHomeCharge { at, .. }
+        | Command::PlaceShaped { at, .. } = order
+        {
+            let mut text = aim.text.take().unwrap_or_default();
+            let blast = battle
+                .unit(unit)
+                .and_then(|actor| targeting::charge_blast(actor, order));
+            targeting::charge(&mut aim.overlay, sim, memory, at, blast, &mut text);
+            aim.text = Some(text);
+        } else if let Command::Stun { .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::stun(&mut aim.overlay, sim, memory, bearer, &mut text);
+                aim.text = Some(text);
+            }
+        } else if let Command::TurnKey { flow, .. } = order {
+            if let Some(bearer) = battle.unit(unit) {
+                let mut text = aim.text.take().unwrap_or_default();
+                targeting::turn_key(&mut aim.overlay, sim, memory, bearer.pos(), flow, &mut text);
+                aim.text = Some(text);
+            }
+        } else if let Command::PlaceKeystone { at, storey, .. } = order {
+            let mut text = aim.text.take().unwrap_or_default();
+            targeting::keystone(&mut aim.overlay, sim, memory, at, storey, &mut text);
+            aim.text = Some(text);
+        }
+        let click = buttons.just_pressed(SELECT);
+        if battle.check(grid, order).is_ok()
+            && !spare_crowd(asked, aim, sim, memory, order, click)
+            && click
+        {
+            return Some(Some(order));
+        } else if let Err(error) = battle.check(grid, order) {
+            aim.text = Some(explain(StepError::Battle(error)).to_owned());
+        }
+        return Some(None);
+    }
+    if let Some(item) = armed.0
+        && let Some(battle) = sim.battle()
+        && let Some(unit) = squad_active(sim)
+        && let Some(line) = orders::belt_choice(battle, grid, unit, item, cell)
+    {
+        aim.text = Some(line.into());
+        return Some(None);
+    }
+    None
 }
 
 #[cfg(test)]

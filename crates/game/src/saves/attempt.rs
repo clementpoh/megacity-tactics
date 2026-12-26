@@ -218,6 +218,7 @@ impl Attempt {
         let fingerprint = match version {
             2 => sim::replay::legacy_state_hash,
             3..=14 => sim::replay::pre_assistance_state_hash,
+            15..PRICE_HASH => sim::replay::pre_price_state_hash,
             _ => state_hash,
         };
         if Layout::capture(plan.city_seed, &state) != self.layout
@@ -225,7 +226,7 @@ impl Attempt {
         {
             return Err(invalid("campaign section layout or initial state changed"));
         }
-        if version == 2 {
+        if version < PRICE_HASH {
             self.start_hash = state_hash(&state);
         }
         for entry in &self.commands {
@@ -234,7 +235,7 @@ impl Attempt {
         if fingerprint(&state) != self.hash {
             return Err(invalid("campaign battle differs from this build"));
         }
-        if version < 15 {
+        if version < PRICE_HASH {
             self.hash = state_hash(&state);
         }
         Ok((plan, state))

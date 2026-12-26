@@ -819,10 +819,38 @@ pub fn replay(start: SimState, log: &[Command]) -> SimState {
     log.iter().fold(start, step)
 }
 
+#[cfg(test)]
+mod price_hash {
+    use super::*;
+    use crate::grid::TileGridBuilder;
+
+    #[test]
+    fn historical_witness_prices_change_the_state_hash() {
+        let mut state = SimState::new(TileGridBuilder::new(2, 2, 1).build(), 1);
+        assert_eq!(state_hash(&state), pre_price_state_hash(&state));
+        state.legacy_prices = true;
+        assert_ne!(state_hash(&state), pre_price_state_hash(&state));
+        assert_eq!(
+            pre_price_state_hash(&state),
+            pre_price_state_hash(&SimState::new(TileGridBuilder::new(2, 2, 1).build(), 1))
+        );
+    }
+}
+
 /// FNV-1a 64-bit over a fixed byte encoding of the state. Covers map dimensions,
 /// every cell with its part and surface, the RNG position, the tick and the collateral tally.
 pub fn state_hash(state: &SimState) -> u64 {
-    let mut h = encode_state(state, false);
+    let mut h = encode_state(state, false, true);
+    if let Some(battle) = &state.battle {
+        battle.encode_assistance(&mut h);
+    }
+    h.finish()
+}
+
+/// Hash used by journals through v83 and recordings through v65, before
+/// `legacy_prices` entered the encoding.
+pub fn pre_price_state_hash(state: &SimState) -> u64 {
+    let mut h = encode_state(state, false, false);
     if let Some(battle) = &state.battle {
         battle.encode_assistance(&mut h);
     }
@@ -831,16 +859,16 @@ pub fn state_hash(state: &SimState) -> u64 {
 
 /// Validate campaign journals from versions 3–14 before upgrading their hashes.
 pub fn pre_assistance_state_hash(state: &SimState) -> u64 {
-    encode_state(state, false).finish()
+    encode_state(state, false, false).finish()
 }
 
 /// Only for validating existing version 2 campaigns and pre-v5 recordings.
 /// New files always use the complete state encoding.
 pub fn legacy_state_hash(state: &SimState) -> u64 {
-    encode_state(state, true).finish()
+    encode_state(state, true, false).finish()
 }
 
-fn encode_state(state: &SimState, legacy: bool) -> Fnv1a {
+fn encode_state(state: &SimState, legacy: bool, prices: bool) -> Fnv1a {
     let mut h = Fnv1a::new();
     state.grid.encode(&mut h);
     h.write_u64(state.rng.position());
@@ -882,6 +910,11 @@ fn encode_state(state: &SimState, legacy: bool) -> Fnv1a {
         h.write_u64(u64::from(round));
         h.write_u64(u64::from(level));
     }
+    // Debrief prices from before district conditions. Written only when set,
+    // so current missions keep the hashes they already recorded.
+    if prices && state.legacy_prices {
+        h.write_u64(LEGACY_PRICES_TAG);
+    }
     match &state.battle {
         None => h.write_u64(0),
         Some(b) => {
@@ -902,6 +935,8 @@ const HEAT_TAG: u64 = 0x4EA7;
 const PRESS_DUE_TAG: u64 = 0xD0E;
 /// Marks the last round gunfire drew scrutiny in the hash.
 const GUNFIRE_TAG: u64 = 0x6F1E;
+/// Marks historical witness prices in the hash.
+const LEGACY_PRICES_TAG: u64 = 0xB11;
 pub(crate) struct Fnv1a(u64);
 
 impl Fnv1a {
