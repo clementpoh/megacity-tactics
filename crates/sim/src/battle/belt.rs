@@ -15,7 +15,7 @@ pub const STIM_AP: u16 = 1;
 pub const STIM_HP: u16 = 4;
 
 /// A breaching charge waiting to go off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Charge {
     pub placer: UnitId,
     pub at: GridPos,
@@ -31,6 +31,9 @@ pub struct Charge {
     /// Caisson's keystone charge, and the floor it drops (ADR 0057).
     pub keystone: Option<Storey>,
     initiative: u8,
+    /// Civilians the placement preview listed. Empty on older charges, enemy charges and
+    /// shaped charges, whose blast stays accidental (ADR 0028).
+    listed: std::collections::BTreeSet<crate::civilians::CivilianId>,
 }
 
 impl Charge {
@@ -69,6 +72,30 @@ impl Battle {
     /// Charges that have not gone off, in the order they were placed.
     pub fn charges(&self) -> &[Charge] {
         &self.charges
+    }
+
+    fn listed_for_charge(
+        &self,
+        grid: &TileGrid,
+        at: GridPos,
+        shaped: bool,
+        theirs: bool,
+    ) -> std::collections::BTreeSet<crate::civilians::CivilianId> {
+        if !self.deliberate_area || shaped || theirs {
+            return Default::default();
+        }
+        let seen = crate::fog::squad_view(grid, self);
+        let mut scratch = grid.observed_terrain(seen.iter().copied());
+        let damage = scratch.explode(at, CHARGE_BLAST);
+        let Some(blast) = damage.blasts.first() else {
+            return Default::default();
+        };
+        self.crowd
+            .present()
+            .iter()
+            .filter(|c| blast.area.contains(&c.pos()) && seen.contains(&c.pos()))
+            .map(|c| c.id())
+            .collect()
     }
 
     /// Check that the active agent can use `item`, and what it leaves them.
@@ -192,6 +219,7 @@ impl Battle {
         self.fixes_to(grid, from, at)?;
         self.use_up(id, item, left);
         face_target(&mut self.units, id, from, at);
+        let listed = self.listed_for_charge(grid, at, shaped, theirs);
         self.charges.push(Charge {
             placer: id,
             at,
@@ -201,6 +229,7 @@ impl Battle {
             rough,
             keystone: None,
             initiative,
+            listed,
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
         Ok(())
@@ -241,6 +270,7 @@ impl Battle {
             rough: false,
             keystone: Some(storey),
             initiative,
+            listed: Default::default(),
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
         Ok(())
@@ -341,7 +371,13 @@ impl Battle {
             if !charge.theirs {
                 self.practise(charge.placer, Knack::Breacher);
             }
+            self.area_intent = if self.deliberate_area && !charge.listed.is_empty() {
+                Some(AreaIntent::Listed(charge.listed.clone()))
+            } else {
+                None
+            };
             self.resolve_hazards(grid, e);
+            self.area_intent = None;
             if charge.theirs {
                 e.sabotage.extend(e.damage.drain(billed..));
             }
@@ -378,6 +414,13 @@ impl Battle {
                     Storey::Above => 1,
                     Storey::Below => 2,
                 });
+            }
+            if !c.listed.is_empty() {
+                h.write_u64(0x4C49_5354);
+                h.write_u64(c.listed.len() as u64);
+                for id in &c.listed {
+                    h.write_u64(u64::from(id.0));
+                }
             }
         }
     }

@@ -22,6 +22,22 @@ use sim::equipment::{Backpack, Helmet};
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
+fn chip(parent: &mut ChildSpawnerCommands, f: &HudAssets, action: Action, title: &str) {
+    parent
+        .spawn((
+            action,
+            Node {
+                padding: UiRect::axes(px(6), px(3)),
+                border_radius: BorderRadius::all(px(5)),
+                ..default()
+            },
+            BackgroundColor(SLATE),
+        ))
+        .with_children(|p| {
+            p.spawn(f.label(title, 12., WHITE, false));
+        });
+}
+
 pub(super) const INK: Color = Color::srgb(0.045, 0.115, 0.15);
 const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
 const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.32);
@@ -82,6 +98,11 @@ pub(super) enum Action {
     FloorUp,
     FloorDown,
     Close,
+    Belt(u8),
+    Main,
+    Side,
+    Scrutiny,
+    Press,
 }
 
 impl Action {
@@ -104,7 +125,14 @@ impl Action {
             Self::Newer => Bind::Newer,
             Self::FloorUp => Bind::Up,
             Self::FloorDown => Bind::Down,
-            Self::Close => return None,
+            Self::Close
+            | Self::Belt(_)
+            | Self::Main
+            | Self::Side
+            | Self::Scrutiny
+            | Self::Press => {
+                return None;
+            }
         })
     }
 }
@@ -163,6 +191,7 @@ pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
     .find(|action| action.binding().is_some_and(|b| keys.pressed(b)))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn input(
     keys: Keyboard,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -176,6 +205,7 @@ pub(super) fn input(
     )>,
     sim: Res<BattleSim>,
     mut state: ResMut<HudInput>,
+    mut armed: ResMut<super::orders::Armed>,
 ) {
     if state.generation != sim.generation {
         *state = HudInput {
@@ -225,6 +255,27 @@ pub(super) fn input(
             state.page = (state.page + 1).min(last);
         }
         Some(Action::Newer) => state.page = state.page.saturating_sub(1),
+        Some(Action::Main) => state.mode = ShotMode::Standard,
+        Some(Action::Side) => {
+            if activation
+                .and_then(|(_, id)| sim.battle()?.unit(id)?.gun(ShotMode::Sidearm))
+                .is_some()
+            {
+                state.mode = ShotMode::Sidearm;
+            }
+        }
+        Some(Action::Belt(slot)) => {
+            let item = activation.and_then(|(_, id)| {
+                sim.battle()?.unit(id).map(|u| {
+                    u.belt_slot(if slot == 0 {
+                        sim::equipment::Pouch::First
+                    } else {
+                        sim::equipment::Pouch::Second
+                    })
+                })
+            });
+            armed.0 = item.filter(|item| *item != sim::equipment::Belt::None);
+        }
         _ => (),
     }
 }
@@ -1661,7 +1712,7 @@ impl Layout<'_> {
                     ..row(4.)
                 })
                 .with_children(|p| {
-                    p.spawn(f.label("SCRUTINY", 13., MUTED, true));
+                    p.spawn((Action::Scrutiny, f.label("SCRUTINY", 13., MUTED, true)));
                     p.spawn(f.label(
                         format!("{}   {}", report.scrutiny, band.to_uppercase()),
                         16.,
@@ -1673,7 +1724,7 @@ impl Layout<'_> {
                     let next = if next == Band::High { "high" } else { "medium" };
                     p.spawn(f.label(format!("{more} more to {next}"), 13., MUTED, false));
                 }
-                p.spawn(f.label(press, 14., WHITE, false));
+                p.spawn((Action::Press, f.label(press, 14., WHITE, false)));
                 p.spawn(Node {
                     justify_content: JustifyContent::SpaceBetween,
                     ..row(4.)
@@ -1909,6 +1960,58 @@ impl Layout<'_> {
                 });
                 if squad && !narrow {
                     f.button(p, Action::Focus, &self.state.keys, "Focus", layout);
+                }
+                if squad && let Some(load) = unit.loadout() {
+                    p.spawn(row(4.)).with_children(|p| {
+                        chip(
+                            p,
+                            f,
+                            Action::Main,
+                            crate::symbols::item_name(sim::equipment::Item::Main(load.main)),
+                        );
+                        if load.secondary.sidearm().is_some() {
+                            chip(
+                                p,
+                                f,
+                                Action::Side,
+                                crate::symbols::item_name(sim::equipment::Item::Secondary(
+                                    load.secondary,
+                                )),
+                            );
+                        }
+                        p.spawn(f.label(format!("Armour {}", unit.armour()), 12., WHITE, false));
+                        for (slot, pouch) in [
+                            (0, sim::equipment::Pouch::First),
+                            (1, sim::equipment::Pouch::Second),
+                        ] {
+                            let item = unit.belt_slot(pouch);
+                            let uses = if item == sim::equipment::Belt::None {
+                                0
+                            } else {
+                                1
+                            };
+                            chip(
+                                p,
+                                f,
+                                Action::Belt(slot),
+                                &format!("{} {uses}", crate::symbols::belt_name(item)),
+                            );
+                        }
+                        if load.backpack != sim::equipment::Backpack::None {
+                            p.spawn(f.label(
+                                format!(
+                                    "{} {}",
+                                    crate::symbols::item_name(sim::equipment::Item::Backpack(
+                                        load.backpack
+                                    )),
+                                    unit.pack_uses()
+                                ),
+                                12.,
+                                WHITE,
+                                false,
+                            ));
+                        }
+                    });
                 }
             });
         commands

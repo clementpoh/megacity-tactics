@@ -112,6 +112,15 @@ enum Contact {
     Stray,
 }
 
+/// Who a confirmed squad area attack may mark as deliberate harm (ADR 0028).
+#[derive(Clone, Debug)]
+enum AreaIntent {
+    /// Civilians the squad can see now, in the primary blast or the floor it drops.
+    Seen,
+    /// Civilians the charge preview listed, still in the primary blast when it goes off.
+    Listed(std::collections::BTreeSet<CivilianId>),
+}
+
 /// Damage per attack.
 pub const ATTACK_DAMAGE: u16 = 4;
 /// What one blow from a person on a patrol does. They strike as often as their AP allows, so
@@ -1065,6 +1074,11 @@ pub struct Battle {
     /// Whether people on a patrol strike again while their AP lasts, for `PERSON_DAMAGE` a blow
     /// (ADR 0003). Not hashed: the units hold the result.
     pub(crate) lighter_blows: bool,
+    /// Confirmed in-sight area harm counts as deliberate (ADR 0028). Earlier attempts
+    /// keep accidental scoring.
+    pub(crate) deliberate_area: bool,
+    /// Who a confirmed squad area attack may mark. Transient, not hashed.
+    area_intent: Option<AreaIntent>,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -1164,6 +1178,8 @@ impl Battle {
             amphibious_silt: true,
             even_rescue: true,
             lighter_blows: true,
+            deliberate_area: true,
+            area_intent: None,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -1304,6 +1320,7 @@ impl Battle {
     pub(crate) fn use_legacy_injuries(&mut self) {
         self.crowd.legacy_injuries = true;
         self.even_rescue = false;
+        self.deliberate_area = false;
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
@@ -1348,6 +1365,80 @@ impl Battle {
             attacker.melee_damage()
         }
     }
+    /// Whether confirmed in-sight area harm counts as deliberate (ADR 0028).
+    pub fn deliberate_area(&self) -> bool {
+        self.deliberate_area
+    }
+    fn intent_for(&self, command: Command) -> Option<AreaIntent> {
+        if !self.deliberate_area {
+            return None;
+        }
+        let unit = match command {
+            Command::AttackPart { unit, .. }
+            | Command::TerrainShot { unit, .. }
+            | Command::ShootPart { unit, .. } => unit,
+            Command::Toss {
+                unit,
+                item: Belt::GasCanister,
+                ..
+            } => unit,
+            _ => return None,
+        };
+        self.unit(unit)
+            .filter(|u| u.side() == Side::Squad)
+            .map(|_| AreaIntent::Seen)
+    }
+
+    fn civilian_health(&self) -> std::collections::BTreeMap<CivilianId, (u16, GridPos)> {
+        self.crowd
+            .present()
+            .iter()
+            .map(|c| (c.id(), (c.hp(), c.pos())))
+            .collect()
+    }
+
+    fn mark_area_harm(&mut self, grid: &TileGrid, area: Option<&[GridPos]>) {
+        let Some(intent) = self.area_intent.clone() else {
+            return;
+        };
+        let seen = crate::fog::squad_view(grid, self);
+        let ids: Vec<_> = self
+            .crowd
+            .present()
+            .iter()
+            .filter(|c| area.is_none_or(|area| area.contains(&c.pos())))
+            .filter(|c| match &intent {
+                AreaIntent::Seen => seen.contains(&c.pos()),
+                AreaIntent::Listed(listed) => listed.contains(&c.id()),
+            })
+            .map(Civilian::id)
+            .collect();
+        for id in ids {
+            self.crowd.mark_deliberate(id);
+        }
+    }
+
+    fn mark_fallen_harm(
+        &mut self,
+        grid: &TileGrid,
+        before: &std::collections::BTreeMap<CivilianId, (u16, GridPos)>,
+    ) {
+        if !matches!(self.area_intent, Some(AreaIntent::Seen)) {
+            return;
+        }
+        let seen = crate::fog::squad_view(grid, self);
+        let ids: Vec<_> = before
+            .iter()
+            .filter(|&(id, &(hp, at))| {
+                seen.contains(&at) && self.crowd.get(*id).is_some_and(|c| c.hp() < hp)
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in ids {
+            self.crowd.mark_deliberate(id);
+        }
+    }
+
     /// Whether someone at `from` is close enough to order `to` out.
     pub fn in_order_reach(&self, grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
         if self.even_rescue {
@@ -1752,7 +1843,9 @@ impl Battle {
         {
             self.field_step(grid, &mut effects, unit, before[index], to, &mut reaction);
         }
+        self.area_intent = self.intent_for(command);
         self.resolve_hazards(grid, &mut effects);
+        self.area_intent = None;
         // A reaction may remove the creature the moment it enters view.
         self.observe_search(grid);
         // New arrivals from a chain reaction join the tail of this queue.
@@ -2429,6 +2522,7 @@ impl Battle {
     ///
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
     fn resolve_hazards(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        let mut primary = self.area_intent.is_some();
         loop {
             self.broken_mounts(grid, effects);
             while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
@@ -2445,6 +2539,10 @@ impl Battle {
                 }
                 self.crowd
                     .injure(&blast.area, blast.source, blast.profile.unit_damage);
+                if primary {
+                    self.mark_area_harm(grid, Some(&blast.area));
+                    primary = false;
+                }
                 effects.acts.push(Act {
                     at: blast.source,
                     noise: Noise::Explosion,
@@ -2453,7 +2551,14 @@ impl Battle {
                 self.knockback(grid, effects, &blast);
                 self.broken_mounts(grid, effects);
             }
-            self.bring_down(grid, effects);
+            if primary {
+                let before = self.civilian_health();
+                self.bring_down(grid, effects);
+                self.mark_fallen_harm(grid, &before);
+                primary = false;
+            } else {
+                self.bring_down(grid, effects);
+            }
             // A surge or a hydrant can light gas with no damage of its own to report.
             if grid.sparked() {
                 let mut flash = Damage::default();
@@ -3216,6 +3321,7 @@ impl Battle {
         if before || burning(grid) {
             effects.burning_rounds += 1;
         }
+        self.area_intent = None;
         self.resolve_hazards(grid, effects);
         if self.objective.task() == crate::objectives::Task::Containment {
             let occupied = self.units.iter().any(|(u, _)| {

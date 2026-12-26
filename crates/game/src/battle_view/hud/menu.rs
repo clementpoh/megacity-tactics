@@ -115,6 +115,9 @@ pub(in crate::battle_view) enum Pick {
     Keys,
     Speed,
     Follow,
+    Edge,
+    Pan,
+    Ease,
     Capture(Bind),
     Page(usize),
     Reset,
@@ -144,6 +147,7 @@ pub(in crate::battle_view) fn handle(
     memory: Res<FogMemory>,
     playback: Res<CombatPlayback>,
     names: Res<crate::results::FactionNames>,
+    mut armed: ResMut<crate::battle_view::orders::Armed>,
 ) {
     menu.consumed = menu.active();
     let cursor = windows
@@ -155,7 +159,10 @@ pub(in crate::battle_view) fn handle(
     let pressed = |b| bindings.pressed(&keys, b);
     let ready = !sim.shot_in_progress(Some(&playback)) && !sim.waiting_for_impact(Some(&playback));
     if !menu.active() {
-        if keys.just_pressed(BACK) && !input.help && !log.0 {
+        if keys.just_pressed(BACK) && armed.0.is_some() {
+            armed.0 = None;
+            *aim = default();
+        } else if keys.just_pressed(BACK) && !input.help && !log.0 {
             menu.screen = Screen::Pause;
             *aim = default();
             input.pressed = None;
@@ -274,6 +281,12 @@ pub(in crate::battle_view) fn handle(
                 settings.next_speed();
             } else if pick == Some(Pick::Follow) || bindings.pressed(&keys, Bind::Follow) {
                 settings.toggle_follow();
+            } else if pick == Some(Pick::Edge) {
+                settings.toggle_edge();
+            } else if pick == Some(Pick::Pan) {
+                settings.next_pan();
+            } else if pick == Some(Pick::Ease) {
+                settings.next_ease();
             } else if pick == Some(Pick::Restart) || bindings.pressed(&keys, Bind::Restart) {
                 menu.screen = Screen::Confirm;
             }
@@ -750,6 +763,37 @@ fn content(
                 };
                 button(f, p, pick, Some(keys.key(b).into()), title, WHITE);
             }
+            let edge = if settings.edge_scroll { "On" } else { "Off" };
+            button(
+                f,
+                p,
+                Pick::Edge,
+                None,
+                format!("Edge scrolling · {edge}"),
+                WHITE,
+            );
+            button(
+                f,
+                p,
+                Pick::Pan,
+                None,
+                format!(
+                    "Pan speed · {}",
+                    crate::settings::Settings::speed_title(settings.pan_speed)
+                ),
+                WHITE,
+            );
+            button(
+                f,
+                p,
+                Pick::Ease,
+                None,
+                format!(
+                    "Camera ease · {}",
+                    crate::settings::Settings::speed_title(settings.ease_speed)
+                ),
+                WHITE,
+            );
         }
         Screen::Leave { title, summary, .. } => {
             p.spawn(f.label(format!("{title}?"), 19., GOLD, true));

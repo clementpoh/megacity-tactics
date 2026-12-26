@@ -1921,12 +1921,8 @@ mod tests {
             if enabled {
                 item.issue(&mut sim);
             }
-            let line = sim.combat_log().all().last().cloned();
-            (
-                enabled,
-                aim.text.unwrap(),
-                line.unwrap_or_default().to_string(),
-            )
+            let line = sim.combat_log().all().join("\n");
+            (enabled, aim.text.unwrap(), line)
         };
         let belt = |item| Loadout {
             belt: [item, Belt::None],

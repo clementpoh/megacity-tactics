@@ -399,6 +399,9 @@ impl Battle {
         if self.even_rescue && !legacy {
             h.write_u64(0x524553435545);
         }
+        if self.deliberate_area && !legacy {
+            h.write_u64(0x41524541);
+        }
         self.encode_charges(h);
         self.encode_chalk(h);
         self.encode_lasting(h);

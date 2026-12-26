@@ -19,7 +19,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Move or use the primary action | Left click |
 | Inspect property, compare actions, break a rail, drop, throw a canister, place a charge or take dropped gear | Right click |
 | Operate a fixture / use stairs or a lift | F / X |
-| Shove / direct map shot, including at a rail | R + click / Shift + click |
+| Shove / direct map shot, finish a down enemy, or strike a civilian | R + click / Shift + click |
 | Preview sight | Hold Alt |
 | Quick, Standard, Aimed / Sidearm / Guard | 1, 2, 3 / 4 / G |
 | Turn / delay / end turn | Q and E / T / Space |
@@ -32,7 +32,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Map overview | M |
 | Controls / log / log pages | H / L / left and right brackets |
 | Mute / steady lighting | V / N |
-| Close a panel or open the mission menu | Esc |
+| Put a belt item away, close a panel, or open the mission menu | Esc |
 | Change keys / restart from the menu | B / R followed by Enter |
 | Enemy turn speed / camera follows turns, from the menu | E / C |
 

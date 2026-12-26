@@ -26,6 +26,8 @@ pub(super) struct Overlay {
     route: Vec<GridPos>,
     /// Steps of the route that an enemy on Guard, in sight of the squad, covers.
     guarded: BTreeSet<GridPos>,
+    /// Steps that cost double because the floor is oil.
+    oil: BTreeSet<GridPos>,
     pub(super) origin: Option<(GridPos, Facing)>,
     pub(super) field: BTreeSet<GridPos>,
     pub(super) opens: BTreeSet<GridPos>,
@@ -493,14 +495,30 @@ pub(super) fn target(
         risk.push('\n');
         risk.push_str(&push);
     }
+    let gun = match (hover.mode, agent.loadout()) {
+        (ShotMode::Sidearm, Some(load)) => {
+            crate::symbols::item_name(sim::equipment::Item::Secondary(load.secondary))
+        }
+        (_, Some(load)) => crate::symbols::item_name(sim::equipment::Item::Main(load.main)),
+        _ => "Weapon",
+    };
+    let marks = crate::battle_view::orders::target_marks(
+        victim.hp(),
+        victim.full_hp(),
+        victim.armour(),
+        victim.loadout().map_or(victim.armour(), |load| {
+            load.armour.points().max(victim.armour())
+        }),
+        victim.down().is_some(),
+    );
+    let condition = unit_condition(battle, victim);
     hover.text = Some(format!(
-        "{title} · {}\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
+        "{gun} · {title} · {}\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {condition} · {marks}\n{risk}\n{} +{scrutiny} scrutiny",
         dart.unwrap_or_else(|| loss(victim, preview.damage, "")),
         parts.accuracy,
         parts.aim,
         parts.range_cost,
         parts.height,
-        unit_condition(battle, victim),
         gunfire(weapon)
     ));
     true
@@ -649,6 +667,7 @@ pub(super) fn toss(
                 "\nFoam on {tiles} tiles · puts out fire and burning people"
             ));
             in_area(overlay, sim, text);
+            area_hits(overlay, sim, memory, 0, text);
         }
         Belt::GasCanister => {
             let known = grid.observed_terrain(memory.visible.iter().copied());
@@ -673,6 +692,7 @@ pub(super) fn toss(
                 )
             });
             in_area(overlay, sim, text);
+            area_hits(overlay, sim, memory, if lit { damage } else { 0 }, text);
         }
         Belt::WaterCanister => {
             let known = grid.observed_terrain(memory.visible.iter().copied());
@@ -684,6 +704,7 @@ pub(super) fn toss(
                 "\nWater on {tiles} tiles · puts out burning people · Silt can cross it"
             ));
             in_area(overlay, sim, text);
+            area_hits(overlay, sim, memory, 0, text);
         }
         Belt::FlashCanister => {
             let seen = battle.flashed(grid, thrower, at).into_iter();
@@ -747,6 +768,7 @@ pub(super) fn steam(
         sim::grid::STEAM_ROUNDS
     ));
     in_area(overlay, sim, text);
+    area_hits(overlay, sim, memory, 0, text);
 }
 
 /// What a charge would do if everyone stood where they stand now. One that is shaped, or was set
@@ -793,6 +815,13 @@ pub(super) fn charge(
     if text.len() == before {
         in_area(overlay, sim, text);
     }
+    area_hits(
+        overlay,
+        sim,
+        memory,
+        if shaped { 0 } else { BLAST.unit_damage },
+        text,
+    );
 }
 
 /// What a cutting rig would open, and what comes with it.
@@ -1237,6 +1266,19 @@ fn aftermath(
             releases.join(" + ")
         ));
     }
+    if changes.blasts.len() > 1 {
+        let tanks = changes.blasts.len();
+        text.push_str(&format!("\nChain: {tanks} tanks"));
+        if let Some(second) = changes.blasts.get(1) {
+            overlay.risks.extend(
+                second
+                    .area
+                    .iter()
+                    .copied()
+                    .filter(|p| memory.visible.contains(p)),
+            );
+        }
+    }
     let (gone, fallen) = collapse(sim, memory, at, blow);
     if !gone.is_empty() {
         let below = fallen.iter().filter_map(debris_at);
@@ -1310,6 +1352,55 @@ fn aftermath(
     in_area(overlay, sim, text);
 }
 
+/// Who a throw or charge would hit, the damage, and any fire already in the area.
+/// Only people and cells in sight are named.
+pub(super) fn area_hits(
+    overlay: &Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    damage: u16,
+    text: &mut String,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let grid = sim.state().grid();
+    for unit in battle.units() {
+        if !unit
+            .cells()
+            .any(|p| overlay.risks.contains(&p) && memory.visible.contains(&p))
+        {
+            continue;
+        }
+        let who = if unit.side() == Side::Squad {
+            format!("S{}", unit.id().0)
+        } else {
+            format!("E{}", unit.id().0)
+        };
+        if damage > 0 {
+            text.push_str(&format!("\n{who} · {damage} damage"));
+        } else {
+            text.push_str(&format!("\n{who} in the area"));
+        }
+    }
+    for person in battle.crowd().present() {
+        if overlay.risks.contains(&person.pos()) && memory.visible.contains(&person.pos()) {
+            if damage > 0 {
+                text.push_str(&format!("\nC{} · {damage} damage", person.id().0));
+            } else {
+                text.push_str(&format!("\nC{} in the area", person.id().0));
+            }
+        }
+    }
+    let fires = overlay
+        .risks
+        .iter()
+        .filter(|p| grid.surface(**p).is_some_and(sim::grid::Surface::burns))
+        .count();
+    if fires > 0 {
+        let word = if fires == 1 { "cell" } else { "cells" };
+        text.push_str(&format!("\nFire · {fires} {word}"));
+    }
+}
+
 pub(super) fn part(
     hover: &mut ShotHover,
     sim: &BattleSim,
@@ -1355,6 +1446,16 @@ pub(super) fn part(
     );
     if let Some(owner) = part.owner {
         text.push_str(&format!("\n{} · value {}", names.name(owner), part.value));
+        if let Some(standing) = hover.standing {
+            let stance = if standing >= sim::city::FRIENDLY {
+                "friendly"
+            } else if standing < 0 {
+                "hostile"
+            } else {
+                "wary"
+            };
+            text.push_str(&format!(" · standing {standing} · {stance}"));
+        }
     }
     if let Some(system) = part.embedded {
         text.push_str(&format!("\nAt risk · {}", utility_name(system.system)));
@@ -1465,6 +1566,8 @@ impl WalkCache {
             }
             self.overlay.route.push(me.pos());
             self.overlay.route.extend(&after.0);
+            self.overlay.oil =
+                crate::battle_view::orders::oil_steps(sim.state().grid(), &self.overlay.route);
             guards = self.guards(grid, battle, memory);
             (&after.2, &after.1)
         };
@@ -1766,10 +1869,15 @@ impl Overlay {
         let up = Vec3::Y * 0.01;
         for (width, bright) in [(0.13, false), (0.075, true)] {
             for pair in self.route.windows(2) {
-                let tint = match (bright, self.guarded.contains(&pair[1])) {
-                    (false, _) => paint::INK,
-                    (true, false) => hud::MINT,
-                    (true, true) => STOP,
+                let tint = match (
+                    bright,
+                    self.guarded.contains(&pair[1]),
+                    self.oil.contains(&pair[1]),
+                ) {
+                    (false, _, _) => paint::INK,
+                    (true, true, _) => STOP,
+                    (true, false, true) => hud::GOLD,
+                    (true, false, false) => hud::MINT,
                 };
                 if shown(pair[0]) && shown(pair[1]) {
                     let (from, to) = (ground(storey, pair[0]), ground(storey, pair[1]));

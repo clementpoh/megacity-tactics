@@ -434,6 +434,13 @@ fn known_non_event_line(line: &str, command: Command) -> bool {
         Command::Extract { unit } => line == format!("S{} extracted", unit.0),
         Command::Secure { .. } => line == "Field recovered",
         Command::Abandon { .. } => line == "Operation abandoned",
+        _ if line.starts_with("Gunfire to the ")
+            || line.starts_with("Blast chain · ")
+            || line.starts_with("Fear · ")
+            || line.starts_with("Civilian harm · ") =>
+        {
+            true
+        }
         _ => false,
     }
 }
