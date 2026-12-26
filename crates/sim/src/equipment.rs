@@ -175,10 +175,13 @@ pub enum Belt {
     WaterCanister,
     ShapedCharge,
     WardingChalk,
+    CrowdStunner,
+    MainsKey,
+    KeystoneCharge,
 }
 
 impl Belt {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 17] = [
         Self::None,
         Self::SteamCanister,
         Self::BreachingCharge,
@@ -193,6 +196,9 @@ impl Belt {
         Self::WaterCanister,
         Self::ShapedCharge,
         Self::WardingChalk,
+        Self::CrowdStunner,
+        Self::MainsKey,
+        Self::KeystoneCharge,
     ];
 
     /// Gone once it is used. The rest come back filled between missions.
@@ -439,6 +445,9 @@ impl Item {
             Self::Belt(Pouch::First, Belt::WaterCanister) => "belt-1-water-canister",
             Self::Belt(Pouch::First, Belt::ShapedCharge) => "belt-1-shaped-charge",
             Self::Belt(Pouch::First, Belt::WardingChalk) => "belt-1-warding-chalk",
+            Self::Belt(Pouch::First, Belt::CrowdStunner) => "belt-1-crowd-stunner",
+            Self::Belt(Pouch::First, Belt::MainsKey) => "belt-1-mains-key",
+            Self::Belt(Pouch::First, Belt::KeystoneCharge) => "belt-1-keystone-charge",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
@@ -453,6 +462,9 @@ impl Item {
             Self::Belt(Pouch::Second, Belt::WaterCanister) => "belt-2-water-canister",
             Self::Belt(Pouch::Second, Belt::ShapedCharge) => "belt-2-shaped-charge",
             Self::Belt(Pouch::Second, Belt::WardingChalk) => "belt-2-warding-chalk",
+            Self::Belt(Pouch::Second, Belt::CrowdStunner) => "belt-2-crowd-stunner",
+            Self::Belt(Pouch::Second, Belt::MainsKey) => "belt-2-mains-key",
+            Self::Belt(Pouch::Second, Belt::KeystoneCharge) => "belt-2-keystone-charge",
             Self::Backpack(Backpack::None) => "no-backpack",
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",

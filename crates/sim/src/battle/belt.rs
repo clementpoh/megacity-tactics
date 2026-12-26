@@ -2,7 +2,7 @@
 //! charge and the field stim. `gadgets.rs` holds the ones each faction sells to anybody. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
-use crate::grid::CHARGE_BLAST;
+use crate::grid::{CHARGE_BLAST, Storey};
 use crate::soldiers::Down;
 
 pub const THROW_AP: u16 = 2;
@@ -26,6 +26,8 @@ pub struct Charge {
     pub shaped: bool,
     /// Set by a gunman, so the Bureau does not pay for what it breaks (ADR 0053).
     pub theirs: bool,
+    /// Caisson's keystone charge, and the floor it drops (ADR 0057).
+    pub keystone: Option<Storey>,
     initiative: u8,
 }
 
@@ -172,6 +174,46 @@ impl Battle {
             round: self.round_number,
             shaped,
             theirs,
+            keystone: None,
+            initiative,
+        });
+        e.events.push(Event::PlacedCharge { unit: id, at });
+        Ok(())
+    }
+
+    /// Fix a keystone charge to an adjacent wall. It drops one floor and does nothing else.
+    pub(super) fn place_keystone(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+        storey: Storey,
+    ) -> Result<(), BattleError> {
+        let item = Belt::KeystoneCharge;
+        let (unit, left) = self.belt_actor(id, item, PLACE_AP)?;
+        let (from, initiative) = (unit.pos, unit.initiative);
+        if !grid.in_bounds(at) {
+            return Err(BattleError::OffMap);
+        }
+        if !in_melee_reach(grid, from, at) {
+            return Err(BattleError::OutOfRange);
+        }
+        if grid.get(at).is_none_or(|part| part.kind != PartKind::Wall) {
+            return Err(BattleError::NotTargetable);
+        }
+        if grid.keystone_drop(at, storey).is_empty() {
+            return Err(BattleError::Unavailable);
+        }
+        self.use_up(id, item, left);
+        face_target(&mut self.units, id, from, at);
+        self.charges.push(Charge {
+            placer: id,
+            at,
+            round: self.round_number,
+            shaped: true,
+            theirs: false,
+            keystone: Some(storey),
             initiative,
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
@@ -252,7 +294,10 @@ impl Battle {
             e.events.push(Event::ChargeWentOff { at: charge.at });
             // Nobody is seen doing it, so the blast is heard but makes no witnesses.
             if charge.shaped {
-                let damage = grid.breach(charge.at, CHARGE_BLAST);
+                let damage = match charge.keystone {
+                    Some(storey) => grid.drop_keystone(charge.at, storey, CHARGE_BLAST),
+                    None => grid.breach(charge.at, CHARGE_BLAST),
+                };
                 e.record(self.round_number, None, damage);
                 // It has no blast to report, but it is as loud and as newsworthy.
                 if e.explosion_rounds.last() != Some(&self.round_number) {
@@ -297,6 +342,13 @@ impl Battle {
             // The same for one a gunman set.
             if c.theirs {
                 h.write_u64(0x5448_4549);
+            }
+            if let Some(storey) = c.keystone {
+                h.write_u64(0x4B45_5953);
+                h.write_u64(match storey {
+                    Storey::Above => 1,
+                    Storey::Below => 2,
+                });
             }
         }
     }

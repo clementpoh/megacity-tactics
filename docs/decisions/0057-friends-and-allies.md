@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests and favours are built
+- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests, favours and three of the nine secrets are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -40,6 +40,16 @@ The details, drafted by Claude and agreed by Clement later that day:
 - While the water is off, a ward has no Silt, burst mains don't flood and hydrants are dry. Tanks and pools keep what they hold.
 - Buried testimony costs neither money nor secrecy, but the injured are still paid.
 - Older campaigns can make allies from the first day after they are opened in this version.
+
+**Gaps filled while building the first three secrets** on 2026-12-26, chosen by Claude and not yet confirmed by Clement:
+
+- The crowd stunner goes off around its carrier, who stays up. The design said it takes your own squad down too, and it still does that to everyone else. If the carrier fell as well, nobody could use the opening.
+- It is loud, walls stop it, and the bystanders it floors miss one turn without harm.
+- The mains key needs a working main beside the agent. It reaches the agent's own room, up to 8 steps, and the water stays.
+- The design has the Bureau pay for what the water ruins, but water ruins nothing in the game yet. Live current and Silt are the risk until it does.
+- The keystone charge waits a turn like any other charge, needs a raised floor, reaches 2 tiles, and counts as an explosion.
+- A used secret is ready again for the next mission. A lost one costs 4 standing and 60 funds to replace.
+- Secrets go back just before a raid on their owner. Nobody but an ally hears what they are.
 
 ## Options considered
 

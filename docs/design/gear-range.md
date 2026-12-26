@@ -71,7 +71,7 @@ They are on the equipment screen from the first day. Until their maker is friend
 
 - **Two unbuilt offers are replaced.** Wellspring's 6-shot cells become the spare cell and gas canister, and Panorama's drone footage becomes the spotter drone. Both are ordinary items instead of special rules.
 - **Some research turns into things you can also buy:** the shaped charge, sedative darts, spotter drone and foam ([C6, C9, C10, C12](research.md#conventional-13)). Researching one would still end the need to buy it.
-- **Secret technology stays ahead.** Nothing here stuns a crowd, drops a floor or sees through walls. Those are still [for allies](alliances.md#secret-technology).
+- **Secret technology stays ahead.** Nothing here stuns a crowd, drops a floor or sees through walls. Those are [for allies](alliances.md#secret-technology).
 
 ## Who else gets it
 

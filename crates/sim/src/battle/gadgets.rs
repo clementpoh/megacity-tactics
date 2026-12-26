@@ -88,7 +88,7 @@ impl Battle {
     }
 
     /// Put out everyone on these cells, on any side.
-    fn douse(&mut self, area: &[GridPos]) {
+    pub(super) fn douse(&mut self, area: &[GridPos]) {
         self.crowd.douse(area);
         for (unit, _) in &mut self.units {
             if unit.cells().any(|p| area.contains(&p)) {

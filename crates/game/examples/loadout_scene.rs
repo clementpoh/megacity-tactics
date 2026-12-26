@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -207,6 +207,40 @@ fn helmets() -> SimState {
     SimState::mission(prototype_map(), 3, battle, 0)
 }
 
+/// One agent for each secret: in a crowd, beside the water main, and at the pump station wall.
+fn secrets() -> SimState {
+    let agent = |id, (x, y), initiative, item| {
+        Unit::with_facing(
+            UnitId(id),
+            Side::Squad,
+            at(x, y),
+            10,
+            initiative,
+            Facing::All,
+        )
+        .with_loadout(Loadout {
+            belt: [item, Belt::None],
+            ..Loadout::default()
+        })
+    };
+    let enemy = |id, x, y| {
+        Unit::with_facing(UnitId(id), Side::Enemy, at(x, y), 12, 1, Facing::West)
+            .with_weapon(sim::ranged::PISTOL)
+    };
+    let units = vec![
+        agent(1, (15, 13), 30, Belt::CrowdStunner),
+        agent(2, (11, 12), 20, Belt::MainsKey),
+        agent(3, (16, 18), 10, Belt::KeystoneCharge),
+        enemy(11, 17, 13),
+        enemy(12, 16, 14),
+        enemy(13, 18, 18),
+    ];
+    let public = sim::civilians::Affiliation::Public;
+    let people = vec![Civilian::new(CivilianId(1), at(16, 12), public)];
+    let battle = Battle::with_civilians(units, people);
+    SimState::mission(prototype_map(), 3, battle, 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -248,6 +282,7 @@ fn main() {
             "friends-battle" => friends(),
             "heal" => hurt(),
             "helmets-battle" => helmets(),
+            "secrets" => secrets(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
             _ => scene((8, 13)),
@@ -357,6 +392,13 @@ fn main() {
         app.add_systems(
             PreUpdate,
             drive_gadgets
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode == "secrets" {
+        app.add_systems(
+            PreUpdate,
+            drive_secrets
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -893,6 +935,93 @@ fn drive_friends_battle(
         &mut commands,
         (&canvas.0, &out.0),
     ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Each secret's order in the menu, and what it did.
+#[allow(clippy::too_many_arguments)]
+fn drive_secrets(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut sim: ResMut<BattleSim>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    // F24 does nothing. It waits, or keeps the pointer still for a picture.
+    let steps = [
+        (KeyY, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("1-stun-menu")),
+        (ArrowUp, Some("2-stun")),
+        (Enter, None),
+        (F24, Some("3-stunned")),
+        (Space, None),
+        (F24, None),
+        (F24, Some("4-key-menu")),
+        (ArrowUp, None),
+        (ArrowUp, Some("5-flood")),
+        (Enter, None),
+        (F24, Some("6-flooded")),
+        (Space, None),
+        (F24, None),
+        (F24, Some("7-keystone-menu")),
+        (ArrowUp, Some("8-keystone")),
+        (Enter, None),
+        (Enter, None),
+        (F24, Some("9-placed")),
+        (F24, None),
+    ];
+    // When to open a menu, and where.
+    let menus = [
+        (3, at(15, 13)),
+        (9, sim::prototype_map::WATER_MAIN_AT),
+        (16, at(17, 18)),
+    ];
+    let step = frame.saturating_sub(60) / 16;
+    let (_, target) = menus
+        .into_iter()
+        .rev()
+        .find(|(from, _)| step + 1 >= *from)
+        .unwrap_or(menus[0]);
+    let point = sim.storey().centre(target);
+    window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
+    mouse.reset_all();
+    if menus.iter().any(|(from, _)| *frame == 60 + 16 * from + 4) {
+        mouse.press(MouseButton::Right);
+    }
+    // The wall gives way at the start of the agent's next turn.
+    if *frame == 60 + 16 * 21 + 2 {
+        while sim
+            .battle()
+            .is_some_and(|b| b.round_number() < 2 || b.active() != Some(UnitId(3)))
+        {
+            sim.send(Command::EndTurn);
+        }
+    }
+    if *frame == 60 + 16 * 22 + 40 {
+        commands
+            .spawn(Screenshot::image(canvas.0.clone()))
+            .observe(save_to_disk(format!("{}/10-dropped.png", out.0)));
+    }
+    let done = play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    );
+    if done && *frame > 60 + 16 * 22 + 50 {
         exit.write(AppExit::Success);
     }
 }

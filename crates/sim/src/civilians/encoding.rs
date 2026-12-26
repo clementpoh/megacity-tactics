@@ -108,6 +108,9 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
     if c.gagged {
         h.write_u64(GAG_TAG);
     }
+    if c.dazed {
+        h.write_u64(DAZE_TAG);
+    }
     // Only the press writes its role, so crowds without press hash as before.
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
@@ -145,6 +148,8 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
 const ARMED_TAG: u64 = 0xA43D;
 /// Marks a witness under a gag order (ADR 0058).
 const GAG_TAG: u64 = 0x4741_4745_4400;
+/// Marks a civilian on the floor after a crowd stunner (ADR 0057).
+const DAZE_TAG: u64 = 0x4441_5A45;
 /// Marks a press civilian in the hash encoding.
 const PRESS_TAG: u64 = 0x9E55;
 /// Marks a civilian hurt in a blast (ADR 0026).

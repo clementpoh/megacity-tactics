@@ -1,4 +1,5 @@
-# Loading a model takes just under 2 MB of stack in the development build, which is all that a
-# new thread gets by default, so Bevy's asset loader sometimes overflowed it and aborted.
+# Bevy's glTF loader runs other queued loads on its own thread while it waits for textures, so
+# model loads nest inside each other. With all our models that overflowed the 2 MB of stack that
+# a new thread gets by default, and the development build aborted.
 [env]
 RUST_MIN_STACK = "8388608"

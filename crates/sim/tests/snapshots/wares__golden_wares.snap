@@ -36,6 +36,9 @@ belt-1-gas-canister       Wellspring   stock 0  price 30  range friends  pattern
 belt-1-water-canister     Conservancy  stock 0  price 30  range friends  pattern -            invention -
 belt-1-shaped-charge      Caisson      stock 0  price 30  range friends  pattern -            invention -
 belt-1-warding-chalk      Skyward      stock 0  price 30  range friends  pattern -            invention -
+belt-1-crowd-stunner      Pax          stock 0  price 60  range secret   pattern -            invention -
+belt-1-mains-key          Conservancy  stock 0  price 60  range secret   pattern -            invention -
+belt-1-keystone-charge    Caisson      stock 0  price 60  range secret   pattern -            invention -
 no-backpack               -            stock -  price -   range -        pattern -            invention -
 medical-pack              Amarant      stock 2  price 30  range -        pattern -            invention -
 jammer                    Panorama     stock 2  price 30  range -        pattern -            invention -

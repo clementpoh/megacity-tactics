@@ -45,6 +45,9 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Water canister | Thrown like steam. Water within 1 step, which puts out fire and carries current | None. 30 funding each, friends only |
 | | Shaped charge | Placed like a breaching charge. 20 damage to the part and none to anyone beside it | None. 30 funding each, friends only |
 | | Warding chalk | 1 AP: no horror walks through a doorway for 2 rounds. +1 spread | None. 30 funding each, friends only |
+| | Crowd stunner | 2 AP: everyone within 2 tiles but the carrier is knocked down, unhurt. Horrors are not | None. 60 funding, [allies of Pax only](alliances.md#three-secrets-in-play) |
+| | Mains key | 1 AP beside a water main: floods or drains the room | None. 60 funding, allies of the Conservancy only |
+| | Keystone charge | 1 AP on an adjacent wall: next turn drops the floor above or below it, 2 tiles around | None. 60 funding, allies of Caisson only |
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
 | | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | Any hit breaks it for the mission. 30 funding each, friends only |

@@ -10,12 +10,14 @@ fn golden_wares() {
     let first = |item: &Item| !matches!(item, Item::Belt(Pouch::Second, _));
     let rows = Item::all().filter(first).map(|item| {
         let word = |some: Option<String>| some.unwrap_or_else(|| "-".into());
-        let range = match (item.is_open_range(), item.is_for_friends()) {
-            (false, false) => "-",
-            (true, false) => "open",
-            (false, true) => "friends",
-            (true, true) => "both",
-        };
+        let ranges = [
+            (item.is_open_range(), "open"),
+            (item.is_for_friends(), "friends"),
+            (item.is_secret(), "secret"),
+        ];
+        let named: Vec<_> = ranges.iter().filter(|(is, _)| *is).map(|r| r.1).collect();
+        assert!(named.len() < 2, "{item:?}: {named:?}");
+        let range = named.first().copied().unwrap_or("-");
         format!(
             "{:25} {:12} stock {:2} price {:3} range {:8} pattern {:12} invention {}",
             item.key(),
