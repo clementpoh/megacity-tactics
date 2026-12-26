@@ -1,5 +1,7 @@
 # Story
 
+**[Continuity Charter · From the first warning to the last report](../continuity-charter.md#from-the-first-warning-to-the-last-report)** — See the playable ending gates and failure window before comparing the proposed story branches.
+
 [Design guide](../README.md) · [Threat](#the-threat) · [What stays unexplained](#what-stays-unexplained) · [Research structure](#research-structure) · [Acts and calendar](campaign-structure.md) · [Endings](#endings)
 
 **Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).

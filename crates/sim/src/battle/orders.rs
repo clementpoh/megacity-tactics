@@ -435,6 +435,7 @@ impl Battle {
         let knelt = self.unit(unit).is_some_and(Unit::kneeling);
         let from = self.unit(unit).map(Unit::pos);
         self.move_unit(grid, unit, to, 0)?;
+        let to = self.unfold(grid, unit, to);
         if let Some(at) = from.filter(|&p| grid.device(p) == Some(crate::grid::Device::Door)) {
             effects.left_door = Some((unit, at));
         }
@@ -444,6 +445,25 @@ impl Battle {
         effects.events.push(Event::Moved { unit, to });
         self.step_onto_surface(grid, effects, unit);
         Ok(())
+    }
+
+    /// In a Fold, an agent who walks into one door comes out at another (ADR 0062). Returns
+    /// where they stand.
+    fn unfold(&mut self, grid: &mut TileGrid, unit: UnitId, at: GridPos) -> GridPos {
+        if self.unit(unit).is_none_or(|u| u.side != Side::Squad) {
+            return at;
+        }
+        let Some(exit) = self.folded_exit(grid, at) else {
+            return at;
+        };
+        if grid.walk_door(exit) {
+            grid.change_door(exit);
+        }
+        if let Some(u) = self.unit_mut(unit) {
+            u.pos = exit;
+        }
+        self.follow_passengers(unit, exit);
+        exit
     }
 
     /// Pay for a shot now and spend the rest of the turn waiting for something to shoot at.

@@ -3827,6 +3827,72 @@ mod tests {
     }
 
     #[test]
+    fn charter_case_replays_the_same_deployment_after_restart_and_reload() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("charter-mission.json");
+        let load = || {
+            let mut app = city_app();
+            app.add_plugins(crate::results::ResultsPlugin);
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        click(&mut app, Action::Charter(0, 0));
+        click(&mut app, Action::CharterOrder("sign", 0));
+        click(&mut app, Action::Charter(6, 0));
+        click(&mut app, Action::CharterOrder("ward", 0));
+        click(&mut app, Action::Deploy);
+        let c = &app.world().resource::<CityLayer>().campaign;
+        let plan = c.mission().unwrap();
+        let expected = c.start_operation(plan);
+        assert_ne!(expected.charter_rules(), 0);
+        let hash = sim::replay::state_hash(&expected);
+        let mut resumed = load();
+        assert_eq!(&resumed.world().resource::<CityLayer>().campaign, c);
+        let mut battle = resumed.world_mut().resource_mut::<BattleSim>();
+        assert_eq!(sim::replay::state_hash(battle.state()), hash);
+        battle.restart();
+        assert_eq!(sim::replay::state_hash(battle.state()), hash);
+    }
+
+    #[test]
+    fn charter_orders_and_timed_wait_survive_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("charter.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        click(&mut app, Action::Charter(0, 0));
+        click(&mut app, Action::CharterOrder("sign", 0));
+        click(&mut app, Action::Charter(2, 0));
+        click(&mut app, Action::CharterOrder("S1", 0));
+        click(&mut app, Action::Charter(0, 0));
+        let first = app.world().resource::<CityLayer>().campaign.day();
+        click(&mut app, Action::Speed(12));
+        for _ in 0..26 {
+            app.update();
+        }
+        let city = app.world().resource::<CityLayer>();
+        assert!(city.campaign.signed());
+        assert_eq!(city.campaign.day(), first + 1);
+        assert_eq!(
+            city.campaign,
+            load().world().resource::<CityLayer>().campaign
+        );
+        let mut journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        journal["version"] = 82.into();
+        let old = dir.path().join("pre-charter.json");
+        std::fs::write(&old, journal.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), old).is_err());
+    }
+
+    #[test]
     fn case_board_links_survive_a_reload_and_older_journals_refuse_them() {
         use sim::{
             boards::{Board, POST_INTERVAL},

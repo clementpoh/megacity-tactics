@@ -376,7 +376,12 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         teams,
         protection: battle.and_then(Battle::contract_result),
         assistance: assistance(state),
-        gear: battle.and_then(Battle::gear_report),
+        gear: battle.and_then(Battle::gear_report).map(|mut g| {
+            if state.charter_rules() != 0 {
+                g.breaches = state.breaches();
+            }
+            g
+        }),
         encounters: battle.map(Battle::reported_encounters).unwrap_or_default(),
         captives: battle.map(Battle::captives).unwrap_or_default(),
         field: battle.and_then(Battle::field_report),

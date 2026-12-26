@@ -404,10 +404,12 @@ impl Battle {
             }
             self.set_ap(id, ap);
         }
-        if weapon.shots().is_some()
-            && let Some(u) = self.unit_mut(id)
-        {
-            u.charge = u.charge.map(|shots| shots.saturating_sub(1));
+        if let Some(u) = self.unit_mut(id) {
+            if mode == Some(ShotMode::Sidearm) && u.charter_kit {
+                u.reserve_shots = u.reserve_shots.saturating_sub(1);
+            } else if mode != Some(ShotMode::Sidearm) {
+                u.charge = u.charge.map(|shots| shots.saturating_sub(1));
+            }
         }
         self.face(id, from, to);
         effects.acts.push(Act {

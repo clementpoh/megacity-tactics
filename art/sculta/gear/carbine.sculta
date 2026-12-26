@@ -1,16 +1,61 @@
-# Presentation model. The origin lies in the firing hand, and -Y points forward.
-def shell_finish(mesh) = mesh | mat("off-white enamel",color=(0.86,0.82,0.69),metallic=0.16,roughness=0.51)
-def housing(mesh) = mesh | mat("blue-grey composite",color=(0.16,0.23,0.31),metallic=0.08,roughness=0.66)
-def dark_metal(mesh) = mesh | mat("dark hardware",color=(0.12,0.16,0.19),metallic=0.40,roughness=0.46)
+# Daymark enamel. The same swept brow and gold edge as the city trams.
+# The rig's local forward is -Y. Rotate the loft so its sections run lengthways.
+def stream(rows) = loft(rows,segs=12) | smooth(58) | rot(90,0,0)
+def ceramic(m) = m | mat("ivory enamel",color=(0.94,0.89,0.74),metallic=0.16,roughness=0.35)
+def midnight(m) = m | mat("midnight lacquer",color=(0.075,0.14,0.21),metallic=0.27,roughness=0.39)
+def sun(m) = m | mat("sunrise brass",color=(0.97,0.65,0.23),metallic=0.54,roughness=0.34)
+def tide(m) = m | mat("lagoon glass",color=(0.13,0.82,0.85),metallic=0.21,roughness=0.21)
 
-enamel_case = shell_finish(fit(0,-0.082,0.046,0.054,0.218,0.059,0.014))
-lower_housing = housing(fit(0,-0.096,0.024,0.047,0.182,0.033,0.010))
-shoulder_pad = boot(fit(0,0.096,0.040,0.037,0.021,0.068,0.008))
-stock = housing(fit(0,0.056,0.041,0.029,0.082,0.033,0.007))
-grip = boot(fit(0,0,0,0.024,0.036,0.048,0.007) | rot(12,0,0))
-forward_grip = boot(fit(0,-0.145,0.005,0.039,0.078,0.020,0.008))
-mag = housing(fit(0,-0.057,-0.005,0.030,0.050,0.054,0.008))
-sight = dark_metal(fit(0,-0.084,0.084,0.031,0.052,0.022,0.008))
-sight_glass = fit(0,-0.058,0.085,0.019,0.005,0.010,0.002)
-  | mat("blue sight glass",color=(0.31,0.64,0.78),metallic=0.23,roughness=0.22)
-tip = dark_metal(cyl(0.019,0.073,16,axis="y",at=(0,-0.207,0.047)))
+spine = midnight(stream([
+    (-0.105,oval(0,0.039,0.011,0.024)),
+    (-0.097,oval(0,0.039,0.018,0.034)),
+    (-0.082,oval(0,0.043,0.018,0.029)),
+    (-0.050,oval(0,0.051,0.013,0.014)),
+    (-0.022,oval(0,0.050,0.016,0.016)),
+    (0.018,oval(0,0.039,0.025,0.028)),
+    (0.067,oval(0,0.030,0.026,0.035)),
+    (0.121,oval(0,0.031,0.023,0.027)),
+    (0.166,oval(0,0.033,0.021,0.029)),
+    (0.206,oval(0,0.044,0.017,0.018)),
+    (0.237,oval(0,0.047,0.012,0.012)),
+    (0.244,oval(0,0.047,0.010,0.010))
+]))
+mantle = ceramic(stream([
+    (-0.080,oval(0,0.058,0.011,0.005)),
+    (-0.047,oval(0,0.061,0.017,0.009)),
+    (-0.004,oval(0,0.057,0.023,0.018)),
+    (0.036,oval(0,0.054,0.029,0.025)),
+    (0.078,oval(0,0.053,0.029,0.023)),
+    (0.126,oval(0,0.058,0.025,0.013)),
+    (0.178,oval(0,0.057,0.021,0.010)),
+    (0.214,oval(0,0.053,0.014,0.006)),
+    (0.220,oval(0,0.052,0.010,0.003))
+]))
+keel = midnight(loft([
+    (-0.031,oval(0,-0.070,0.010,0.013)),
+    (-0.025,oval(0,-0.069,0.015,0.018)),
+    (0.004,oval(0,-0.054,0.019,0.028)),
+    (0.033,oval(0,-0.049,0.020,0.034))
+],segs=12) | smooth(56))
+palm = midnight(loft([
+    (-0.029,oval(0,0.009,0.011,0.014)),
+    (-0.023,oval(0,0.008,0.014,0.018)),
+    (0.013,oval(0,-0.003,0.014,0.017)),
+    (0.042,oval(0,0,0.017,0.024))
+],segs=12) | smooth(52))
+# Paired gilded fins follow the lower seam. Keep the stroke broad at game scale.
+def fin(s) = sun(stream([
+    (0.012,oval(0.024*s,0.041,0.002,0.002)),
+    (0.055,oval(0.026*s,0.036,0.003,0.005)),
+    (0.103,oval(0.023*s,0.042,0.003,0.004)),
+    (0.157,oval(0.021*s,0.051,0.002,0.002))
+]))
+left_fin = fin(-1)
+right_fin = fin(1)
+inlay = tide(stream([
+    (0.004,oval(0,0.072,0.005,0.004)),
+    (0.042,oval(0,0.078,0.012,0.009)),
+    (0.069,oval(0,0.077,0.013,0.009)),
+    (0.126,oval(0,0.068,0.006,0.004))
+]))
+rim = sun(cyl(0.015,0.010,12,axis="y",at=(0,-0.225,0.047)))

@@ -35,7 +35,11 @@ impl Battle {
             return Vec::new();
         }
         self.units()
-            .filter(|u| u.side == Side::Enemy && u.down.is_some())
+            .filter(|u| {
+                u.side == Side::Enemy
+                    && u.down.is_some()
+                    && !(u.id == withdrawal::SURVIVOR && self.survivor().is_some())
+            })
             .map(|u| Captive {
                 unit: u.id,
                 kind: u.kind,

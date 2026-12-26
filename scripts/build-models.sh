@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-[[ "${1:-}" == --creatures || "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery || "${1:-}" == --civilians ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --gear || "${1:-}" == --creatures || "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery || "${1:-}" == --civilians ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -198,6 +198,11 @@ gray='0.35 0.43 0.45'
 if [[ "${1:-}" == --creatures ]]; then
     creatures
     mv "$staging"/*.{glb,png} crates/game/assets/models/
+    exit 0
+fi
+if [[ "${1:-}" == --gear ]]; then
+    gear carbine
+    mv "$staging/carbine.glb" crates/game/assets/models/
     exit 0
 fi
 if [[ "${1:-}" == --kits ]]; then

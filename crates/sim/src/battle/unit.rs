@@ -102,6 +102,9 @@ pub struct Unit {
     pub(super) worn: crate::equipment::Armour,
     pub(super) drilled: bool,
     pub(super) armour: u16,
+    pub(super) charter_kit: bool,
+    pub(super) regarded: bool,
+    pub(super) reserve_shots: u8,
     /// Shots left in a cell carbine, or `None` for a gun that never runs dry.
     pub(super) charge: Option<u8>,
     /// What is left on the belt.
@@ -156,6 +159,9 @@ impl Unit {
             worn: crate::equipment::Armour::None,
             drilled: false,
             armour: 0,
+            charter_kit: false,
+            regarded: false,
+            reserve_shots: 0,
             charge: None,
             belt: Default::default(),
             pack_uses: 0,

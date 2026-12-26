@@ -1,5 +1,7 @@
 # Friends and allies
 
+**[Continuity Charter · Districts, gear and support](continuity-charter.md#districts-gear-and-support)** — The charter permits several time-limited support requests on one call.
+
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
 **Playable.** Discounts, licences, friendly offers, tip-offs, alliances, requests and favours [are built](#what-you-can-play), and so are [all nine secrets](#the-nine-secrets-in-play). Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.

@@ -46,7 +46,7 @@ impl Battle {
         }
         let mut seats: Vec<_> = self
             .units()
-            .filter(|u| u.side == Side::Squad)
+            .filter(|u| u.side == Side::Squad && !u.auxiliary())
             .map(Unit::id)
             .collect();
         seats.sort_unstable();
@@ -55,7 +55,7 @@ impl Battle {
             ..Default::default()
         });
         self.evacuation_exits = grid.exits().to_vec();
-        // A located colleague is a patient, never a reinforcement or an extra turn.
+        // A linked colleague becomes hostile on the second search. Their badge remains in withdrawal.
         if let Some(person) = survivor
             && self.unit(SURVIVOR).is_none()
             && let Some(start) = self
@@ -88,6 +88,9 @@ impl Battle {
                 let mut patient = Unit::new(SURVIVOR, Side::Squad, pos, 0, 0);
                 patient.down = Some(Down::Unconscious(1));
                 patient.wounded = true;
+                if self.charter & charter::LINKED != 0 {
+                    patient = Unit::new(SURVIVOR, Side::Enemy, pos, 5, 4);
+                }
                 self.units.push((patient, Ap::empty()));
                 if let Some(w) = &mut self.withdrawal {
                     w.survivor = Some(person);

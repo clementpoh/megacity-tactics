@@ -1,5 +1,7 @@
 # Enemies
 
+**[Continuity Charter · Trace an anomaly](continuity-charter.md#trace-an-anomaly)** — The charter adds six trace effects and new evidence. The proposed creature bodies and full behaviours below are separate design targets.
+
 [Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster](#shape-of-the-roster) · [First appearances](#first-appearances) · [Field studies](#stoker-field-study)
 
 Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies are in [Gangs and private forces](armed-groups.md) and [factions.md](factions.md) (faction security, Skyward's Lidless); this file covers what the agency fights that is not a human faction.

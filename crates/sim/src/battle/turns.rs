@@ -109,6 +109,7 @@ impl Battle {
                 let fresh = self.ap_of(id).begin_turn_for(self.endurance(id));
                 let ap = self.dazzled(id, fresh);
                 let ap = self.listen_in(grid, effects, id, ap);
+                let ap = self.service_kit(id, ap);
                 self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
@@ -129,6 +130,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     pub(super) fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.charter_round(grid);
         self.advance_shift(grid);
         self.advance_passage();
         let supported: Vec<_> = self
@@ -154,6 +156,9 @@ impl Battle {
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
+        if self.charter & charter::SUPPLIED != 0 {
+            self.crowd.cross_street(grid, &units, self.round_number);
+        }
         self.ward_procession(grid, &units);
         self.tram_departures();
         self.credit_evacuations(previous_exits);
@@ -179,7 +184,11 @@ impl Battle {
         self.round = Round::new(
             self.units
                 .iter()
-                .filter(|(u, _)| self.survivor().is_none() || u.id != withdrawal::SURVIVOR)
+                .filter(|(u, _)| {
+                    self.survivor().is_none()
+                        || u.id != withdrawal::SURVIVOR
+                        || u.side == Side::Enemy
+                })
                 .map(|(u, _)| Entry {
                     unit: u.id,
                     initiative: u.initiative,

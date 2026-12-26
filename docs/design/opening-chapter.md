@@ -1,5 +1,7 @@
 # Chapter one — The Morning Shift
 
+**[Continuity Charter · Careers and care](continuity-charter.md#careers-and-care)** — Agent isolation and reclamation become available after the opening. Treatment of hospital patients follows the separate rules below.
+
 [Design guide](README.md) · [Playable study](#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) · [Founders](#the-founding-squad) · [Missing inspector](#the-missing-inspector) · [The changed worker](#the-changed-worker)
 
 *Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. New Campaign starts the connected opening.*

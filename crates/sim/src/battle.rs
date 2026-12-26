@@ -38,6 +38,7 @@ pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
 pub use chalk::{CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD};
 pub use drone::{DRONE_RANGE, FLY_AP};
 mod casualties;
+pub(crate) mod charter;
 #[cfg(test)]
 mod creature_tests;
 mod encoding;
@@ -214,6 +215,8 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    pub(crate) charter: u16,
+    trace_anchor: Option<GridPos>,
     early_ward: Option<early_ward::Ward>,
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
@@ -326,6 +329,8 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            charter: 0,
+            trace_anchor: None,
             early_ward: None,
             shift: None,
             taps: None,

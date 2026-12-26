@@ -1,5 +1,7 @@
 # Recruitment, training and careers
 
+**[Continuity Charter · Careers and care](continuity-charter.md#careers-and-care)** — A charter referral costs 65 and supplies a more experienced applicant.
+
 [Design guide](README.md) · [Personnel](personnel.md) · [Deployment](soldiers.md#deployment-size)
 
 **Design proposal for playtesting.** [ADR 0048](../decisions/0048-bureau-personnel.md) establishes the shared personnel model. Prices, schedules, grades, vacancies and the rescue plan below are trial values. The [playable campaign](soldiers.md#in-the-campaign) still hires a green agent for 40, allows one to six ready agents on a case and has no courses. A [small first payroll](campaign.md#staff-and-outposts) for engineers, scientists and medics is playable, with its own terms.

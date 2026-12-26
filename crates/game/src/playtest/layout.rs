@@ -88,6 +88,11 @@ impl Rules {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    /// The Continuity Charter rules in force, and the walls earlier missions left broken (ADR 0062).
+    #[serde(default)]
+    charter: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    breaches: Vec<(u16, u16, u8)>,
     /// The Morning Shift search closes the dead lift with solid shutters.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(super) lift_shutters: bool,
@@ -151,6 +156,10 @@ fn legacy_levels() -> u8 {
 }
 
 impl Layout {
+    pub(crate) fn charter_rules_enabled(&self) -> bool {
+        self.charter != 0
+    }
+
     pub(crate) fn legacy(&self) -> bool {
         self.version == 1
     }
@@ -200,6 +209,12 @@ impl Layout {
     }
 
     pub(super) fn apply_rules(&self, state: SimState) -> SimState {
+        let holes: Vec<_> = self
+            .breaches
+            .iter()
+            .map(|&(x, y, z)| sim::grid::GridPos { x, y, z })
+            .collect();
+        let state = state.with_charter(self.charter, &holes);
         // Orchard Row used the first exit rule until its crowd joined the later missions.
         let state = if self.persistent_exits {
             state
@@ -238,7 +253,15 @@ impl Layout {
         let rules = Rules::of(start);
         let battle = start.battle();
         let search = battle.and_then(|b| b.objective().search());
+        let charter = start.charter_rules();
+        let breaches = if charter == 0 {
+            vec![]
+        } else {
+            start.breaches().iter().map(|p| (p.x, p.y, p.z)).collect()
+        };
         Self {
+            charter,
+            breaches,
             lift_shutters: search.is_some() && sim::orchard::shuttered(grid),
             prone_landings: rules.impact != ImpactRules::Original,
             haymakers: rules.impact == ImpactRules::Current,
