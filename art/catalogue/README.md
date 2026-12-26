@@ -4,7 +4,7 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked. So is `husk.jpg`, from [its model](../../scripts/model_husk.py) and [its brief](../concepts/creatures/husk.txt).
+Every page has a painting today.
 
 If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
 
@@ -20,6 +20,8 @@ The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 | [Tools](../equipment/daybook-tools-v1-agy.jpg) · [brief](../equipment/daybook-tools.txt) | Knife, stun baton, steam canister, breaching charge |
 | [Armour](../equipment/daybook-armour-v1-agy.jpg) · [brief](../equipment/daybook-armour.txt) | Vest, plate, composite vest, sealed suit, bulwark plate. The work shirt is spare. |
 | [Hired groups](../concepts/armed-groups/lineup-v1-agy.jpg) · [brief](../concepts/armed-groups/lineup.txt) | Tallymen, Sumpers, Ferrymen, Quiet Hours, Old Garrison |
+| [Borer](../concepts/creatures/borer-v1-agy.jpg) · [brief](../concepts/creatures/borer.txt) | Borer |
+| [Husk](../concepts/creatures/husk-v1-agy.jpg) · [brief](../concepts/creatures/husk.txt) | Husk |
 | [Murmurations](../concepts/murmurations-v1-agy.jpg) · [brief](../concepts/murmurations.txt) | Murmuration |
 | [Evenhand branch](../concepts/armed-groups/evenhand-branch-v1-agy.jpg) · [brief](../concepts/armed-groups/evenhand-branch.txt) | Evenhand Household Credit |
 | [Caisson assembly halls](../concepts/caisson-depths/halls-v1-agy.jpg) · [brief](../concepts/caisson-depths/halls.txt) | Caisson Syndicate |

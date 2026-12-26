@@ -32,9 +32,9 @@ The current models share the Vatborn’s muscle profiles. Keep the Bulwark’s t
 
 Run `scripts/build-models.sh --creatures` to export the Window, Vatborn, Bulwark and Stoker with [Window textures](../../../scripts/texture_figures.py) and [colour and roughness maps for the three large creatures](../../../scripts/texture_creatures.py). Sculta faces −Y with feet at −0.40. On the Vatborn, Bulwark and Stoker each limb has three sibling groups. For example, `front_l`, `front_l_lower` and `front_l_foot` share bind coordinates. The [gait solver](../../../crates/game/src/battle_view/creatures/gait.rs) places the joints between the moving torso and the feet. The head and the Stoker’s `bellows` follow the torso. The `heat organ` material keeps its membrane pattern through each state change.
 
-The [Borer](../../../docs/decisions/0059-borer.md) has no Sculta scene, and only a [brief](borer.txt) for a painting. [scripts/model_borer.py](../../../scripts/model_borer.py) builds it with the same part names, and `cargo run -- --section borer` shows it. Its lapping crust is pressed full of masonry, two shovels do the digging, and a ring of alloy plates takes the place of a face.
+The [Borer](../../../docs/decisions/0059-borer.md) has no Sculta scene. Its [painting](borer-v1-agy.jpg) came after the model and follows a render of it. [scripts/model_borer.py](../../../scripts/model_borer.py) builds it with the same part names, and `cargo run -- --section borer` shows it. Its lapping crust is pressed full of masonry, two shovels do the digging, and a ring of alloy plates takes the place of a face.
 
-The [Husk](../../../docs/decisions/0060-husk.md) is made the same way, by [scripts/model_husk.py](../../../scripts/model_husk.py), with a [brief](husk.txt) for a painting. The script builds the living animal and its shell, which has the flank open and the ribs empty. Both share one set of joints, so the game can swap them when it gets up. `cargo run -- --section husk` shows both.
+The [Husk](../../../docs/decisions/0060-husk.md) is made the same way, by [scripts/model_husk.py](../../../scripts/model_husk.py), and its [painting](husk-v1-agy.jpg) also follows a render. The painting shows the shell. The script builds the living animal and its shell, which has the flank open and the ribs empty. Both share one set of joints, so the game can swap them when it gets up. `cargo run -- --section husk` shows both.
 
 Use `cargo run -- --section bulwark`, `cargo run -- --section stoker-large` or `cargo run -- --section stoker` to inspect them. For repeatable captures run `cargo run -p megacity-tactics --example shot_check -- <output-dir> <section>` with the same section names. Append `walk` after `bulwark` or `stoker-large` to capture movement at 30 frames per second. The Stoker capture disables its organ before the breach.
 
@@ -53,6 +53,8 @@ Append `actions` to the Bulwark capture for a block and a collapse, or to the la
 | [Stoker](stoker-v1-agy.jpg) | [Three body plans](stoker.txt) | [Generation](stoker-v1-agy.json) |
 | [Bulwark B](bulwark-angles-v1-agy.jpg) | [Plate coverage](bulwark-angles.txt) | [Generation](bulwark-angles-v1-agy.json) |
 | [Stoker B](stoker-states-v1-agy.jpg) | [Heat and steam](stoker-states.txt) | [Generation](stoker-states-v1-agy.json) |
+| [Borer](borer-v1-agy.jpg) | [Tunneller](borer.txt) | [Generation](borer-v1-agy.json) |
+| [Husk](husk-v1-agy.jpg) | [The shell](husk.txt) | [Generation](husk-v1-agy.json) |
 | [Gold plates](bulwark-gold-v1-local.png) | Local colour study | [Retouch](bulwark-gold-v1-local.json) |
 | [Lineup](lineup-v1-local.jpg) | Local comparison sheet | [Layout](lineup-v1-local.json) |
 
