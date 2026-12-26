@@ -268,15 +268,11 @@ impl Figure {
 
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
-        let row = match main {
-            // Only the carbine is painted. The cell carbine has the same body.
-            MainWeapon::Carbine
-            | MainWeapon::CellCarbine
-            | MainWeapon::Shotgun
-            | MainWeapon::HeavyGun => 0,
-            MainWeapon::MarksmanRifle => 1,
-        };
-        grid_cell(row * columns + armour as usize, columns, Self::SIZE)
+        grid_cell(
+            main as usize * columns + armour as usize,
+            columns,
+            Self::SIZE,
+        )
     }
 }
 
@@ -744,7 +740,7 @@ mod tests {
         });
         check_cells(
             include_bytes!("../assets/ui/figure.png"),
-            UVec2::new(1484, 776),
+            UVec2::new(1484, 1940),
             &figures.collect::<Vec<_>>(),
         );
         let heads = Helmet::ALL

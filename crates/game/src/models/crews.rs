@@ -75,7 +75,8 @@ const BRASS: u32 = 0xc79a3e;
 const STEEL: u32 = 0x8b9388;
 const SILVER: u32 = 0xc9ccd8;
 
-/// A bowler, a cream scarf and the ledger: a collector dressed for a visit.
+/// A bowler, a cream scarf and the ledger: a collector dressed for a visit. The wide hat band
+/// separates this dark outfit from Quiet Hours without colour.
 const TALLYMEN: Outfit = Outfit {
     coat: 0x6e2b2b,
     trousers: 0x2f2a2e,
@@ -102,8 +103,8 @@ const TALLYMEN: Outfit = Outfit {
             "head",
             Disc,
             0xe2cfa0,
-            [0., 0.153, 0.],
-            [0.0705, 0.008, 0.0705],
+            [0., 0.157, 0.],
+            [0.075, 0.013, 0.075],
         ),
         piece(
             "chest",
@@ -223,7 +224,8 @@ const FERRYMEN: Outfit = Outfit {
     back: -0.168,
 };
 
-/// A smooth helmet, silver shoulders and nothing that rattles.
+/// A smooth helmet, silver shoulders and nothing that rattles. The silver is large enough to
+/// separate this dark outfit from the Tallymen without colour.
 const QUIET_HOURS: Outfit = Outfit {
     coat: 0x2f2e4e,
     trousers: 0x232238,
@@ -247,18 +249,18 @@ const QUIET_HOURS: Outfit = Outfit {
         ),
         piece(
             "head",
-            Block,
+            Ball,
             SILVER,
-            [-0.004, 0.186, 0.],
-            [0.110, 0.014, 0.014],
+            [-0.004, 0.140, 0.],
+            [0.074, 0.062, 0.016],
         ),
         turned(
             piece(
                 "chest",
                 Ball,
                 SILVER,
-                [-0.004, 0.062, 0.088],
-                [0.034, 0.010, 0.036],
+                [-0.004, 0.064, 0.092],
+                [0.048, 0.015, 0.050],
             ),
             [0.5, 0., 0.],
         ),
@@ -267,8 +269,8 @@ const QUIET_HOURS: Outfit = Outfit {
                 "chest",
                 Ball,
                 SILVER,
-                [-0.004, 0.062, -0.088],
-                [0.034, 0.010, 0.036],
+                [-0.004, 0.064, -0.092],
+                [0.048, 0.015, 0.050],
             ),
             [-0.5, 0., 0.],
         ),
