@@ -373,7 +373,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 57);
+    assert_eq!(header["version"], 59);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -785,7 +785,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 57);
+    assert_eq!(old["version"], 59);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1188,7 +1188,7 @@ fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
     assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
     let text = std::fs::read_to_string(&recording).unwrap();
     // Version 51 had no items for friends, and nothing counted towards Reflex.
-    let old = text.replacen(r#""version":57"#, r#""version":51"#, 1);
+    let old = text.replacen(r#""version":59"#, r#""version":51"#, 1);
     let old = old.replacen(r#""reflexes":[0,0,0,0],"#, "", 1);
     assert_eq!(old.len() + r#""reflexes":[0,0,0,0],"#.len(), text.len());
     std::fs::write(&recording, old).unwrap();
@@ -3284,6 +3284,45 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
     tap(&mut game, KeyCode::KeyX);
     assert!(names(&game).is_empty());
     assert!(city(&load()).kits.is_empty());
+}
+
+#[test]
+fn a_v71_dispatch_keeps_team_press_credit_and_fixed_ap_after_resave() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("growth.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let mut game = load();
+    let campaign = &city(&game).campaign;
+    let i = campaign
+        .districts()
+        .iter()
+        .position(|d| campaign.clone().launch(d.id).is_ok())
+        .unwrap();
+    tap(&mut game, KEYS[i]);
+    let mut plan = city(&game).campaign.mission().unwrap();
+    assert!(plan.lineup.unwrap().tracks_veterans());
+    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_veterans);
+    assert!(plan.lineup.unwrap().tracks_reflexes());
+    let hash = state_hash(&city(&game).campaign.start_operation(plan));
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    old["version"] = 71.into();
+    old["active"]["start_hash"] = hash.into();
+    old["active"]["hash"] = hash.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    for _ in 0..2 {
+        let restored = load();
+        assert_eq!(city(&restored).campaign.mission(), Some(plan));
+        let upgraded: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(upgraded["version"], VERSION);
+        assert_eq!(upgraded["active"]["legacy_growth"], true);
+    }
 }
 
 #[test]

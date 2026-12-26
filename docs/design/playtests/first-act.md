@@ -1,6 +1,6 @@
 # The first fifteen days
 
-[Design guide](../README.md) · [Campaign](../campaign.md) · [Ordinary campaign comparison](campaign-balance.md) · [Results](campaign-results.md#connected-campaign-on-2026-12-23)
+[Design guide](../README.md) · [Knack trials](knacks.md) · [Campaign](../campaign.md) · [Ordinary campaign comparison](campaign-balance.md) · [Results](campaign-results.md#connected-campaign-on-2026-12-23)
 
 Run the connected campaign from the search after the lift. The introduction itself is covered by the [game walkthrough](../../../crates/game/tests/morning_shift.rs). Day 0 in the CSV means the opening report. Day 1 means the first city day, ending on the morning of day 2.
 
@@ -55,3 +55,28 @@ For the [Laboratory comparison](campaign-results.md#laboratory-access-on-2026-12
 The trace reports the room price (`lab_price`), saving strategy (`lab_first`) and whether the lab is open at the end of the day (`lab_open`). Read `lab_budget` before paying for the first lab, after recruiting and trying to hire a scientist. A blank means the crew did not consider the order that day. Zero is a real balance. Count a staffed lab when both the room and the scientist are present on the same day.
 
 For a quick human check, stop after the first loss, the next report with witnesses and the Two Taps lead. Ask what the player wants to do, which relationship matters and which interruptions they would remove. Record the version of the economy. The original three-choice test used the grant of 5.
+
+## Recurring debt
+
+Run both strategies on the same seeds. Use 17 as the first seed in both commands for a second group. Summarise the groups separately. See the [cash comparison](campaign-results.md#recurring-debt-on-2026-12-26).
+
+```sh
+mkdir -p playtests
+cargo run --locked --release -p sim --example first_act -- 16 60 1 --city > playtests/usual.csv
+cargo run --locked --release -p sim --example first_act -- 16 60 1 --publish-if-short > playtests/public.csv
+python3 scripts/summarize_connected.py playtests/usual.csv
+python3 scripts/summarize_connected.py playtests/public.csv
+```
+
+Both scripts start with the usual Pax, Senate or Allies choice. In `--publish-if-short`, when a testimony filing would end the day below zero, the script also previews Publish. It switches only if Publish leaves more money, even if the new balance is still negative. It uses the same full settlement as the [debrief preview](../../../crates/game/src/city/hud.rs), including any funding cut. A tie keeps the original choice. The `policy` column identifies the original preference, `filing` the actual choice and `switched` the occasions when this comparison changed it. This option only affects the trial.
+
+Count a day in debt when the closing balance is negative. A spell starts on the first negative day and ends when funds reach zero or above. Recurring means at least two separate spells. Majority means more than 30 of the 60 city days. Day 0 supplies the opening balance and is excluded from the totals. The summary checks that each day's flows reconcile to the next balance.
+
+| Columns | What they measure |
+| --- | --- |
+| `case_net` | Net change from the raid response, captive decisions, questioning, statements, case boards and selling findings before recruitment. |
+| `replacements`, `signings`, `construction` | Cash spent on field hires, professional fees and room work including repairs. |
+| `studies`, `projects_paid`, `deposits` | Studies including screening and therapy, research projects and lease deposits. |
+| `payments`, `grants`, `other_income` | Mission payments including stipends, daily grants, and licence or crate receipts. |
+| `disclosure`, `claims`, `cuts`, `upkeep` | Actual filing charges, compensation, exposé deductions, and wages plus rent. |
+| `therapy_unfunded` | The campaign refused therapy for insufficient funds at the morning decision. The summary counts each affected team once, even if it later paid. |

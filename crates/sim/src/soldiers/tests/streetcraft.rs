@@ -90,6 +90,31 @@ fn the_uncanny_slot_is_separate_from_the_three_ordinary_ones() {
 }
 
 #[test]
+fn veterans_resume_partial_uncanny_deeds_and_stop_at_two() {
+    let mut counts = [0; Knack::ALL.len()];
+    for k in [Quickdraw, Medic, Bouncer, BorrowedEyes] {
+        counts[k as usize] = k.threshold();
+    }
+    counts[WaterReader as usize] = WaterReader.threshold() - 1;
+    let mut rookie = Knacks::checked(counts).unwrap();
+    assert!(!rookie.one_away(WaterReader));
+    rookie.record(WaterReader);
+    assert!(!rookie.has(WaterReader));
+    let mut veteran = Knacks::checked_for_service(counts, true).unwrap();
+    assert!(veteran.one_away(WaterReader));
+    veteran.record(WaterReader);
+    veteran.record(HeatSense);
+    veteran.record(Judo);
+    assert!(veteran.has(WaterReader));
+    assert_eq!((veteran.count(HeatSense), veteran.count(Judo)), (0, 0));
+    counts[WaterReader as usize] += 1;
+    assert!(Knacks::checked(counts).is_none());
+    assert_eq!(Knacks::checked_for_service(counts, true), Some(veteran));
+    counts[HeatSense as usize] = HeatSense.threshold();
+    assert!(Knacks::checked_for_service(counts, true).is_none());
+}
+
+#[test]
 fn borrowed_eyes_show_the_enemy_while_a_window_watches() {
     let run = |count, window_x| {
         let window = Unit::new(ENEMY, Side::Enemy, at(window_x, 2), 8, 5);
@@ -634,7 +659,8 @@ fn quiet_and_well_reported_missions_count_only_when_won() {
     assert_eq!(run(horror, false, true), (0, 0));
     // Nothing to keep quiet about.
     assert_eq!(run(UnitKind::Standard, false, false), (0, 0));
-    assert_eq!(run(UnitKind::Standard, true, false), (0, 1));
+    // A news crew elsewhere on the map is no longer enough.
+    assert_eq!(run(UnitKind::Standard, true, false), (0, 0));
 }
 
 #[test]

@@ -862,6 +862,7 @@ fn lineup_with(knacks: Knacks) -> Lineup {
         credit: 0,
         reflex_credit: 0,
         grafted: false,
+        endurance: Default::default(),
         knacks,
         proficiency: Default::default(),
     };

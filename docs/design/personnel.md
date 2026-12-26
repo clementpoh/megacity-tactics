@@ -14,7 +14,7 @@ When a transit dispatcher joins after a rescue, the player should recognise the 
 
 | Progression | In the campaign | Proposed next |
 | --- | --- | --- |
-| Individual skills | [Field practice](soldiers.md#in-the-campaign) improves Aim, Toughness, Reflex and mode proficiency. Each agent can earn three [ordinary knacks](knacks.md#playable), one uncanny knack and shared abilities with particular partners. | Test the pace of Reflex, Strength for carrying and Resolve under stress. Keep common ceilings for founders and later hires. |
+| Individual skills | [Field practice](soldiers.md#in-the-campaign) improves Aim, Toughness, Reflex and mode proficiency. Each agent can earn three [ordinary knacks](knacks.md#playable), one uncanny knack (two after ten returns) and shared abilities with particular partners. | Test the pace of Veteran AP training and Reflex, Strength for carrying and Resolve under stress. Keep common ceilings for founders and later hires. |
 | Personal history | [Files and contacts](#playable-files) connect applicants to the city. [Shared memories](relationships.md#what-counts-as-evidence) explain trust and volunteer offers. The [HQ memorial](#recognition-and-the-memorial) preserves service records. | Check whether players remember the help when the next personal call arrives. |
 | Institutional knowledge | The [heat organ study](research.md#heat-organ-study) briefs every later team, including replacements. Exposure is recorded against the lab. [Training doctrine](soldiers.md#training-doctrine) accelerates early practice. | Keep instruction available after losing the last expert. |
 | Professional careers | Applicants bring a work history and a starting bonus. The roster hires field staff. | [Experienced referrals](recruitment.md#finding-people), qualifications, field certification, mentorship and automatic [headquarters duties](recruitment.md#assignments-without-daily-housekeeping). |
@@ -62,6 +62,8 @@ The register lists the newest entries first. It records joining, deployments, wo
 
 ## Recognition and the memorial
 
+From day 15, generated field applicants bring [one ordinary Knack from their previous job](knacks.md#how-many-each-agent-keeps). It appears on the hiring offer and counts towards the same three slots.
+
 **Personnel prototype.** If Mara directs Elias to safety, both Mara's and Rin's service records name her after debrief. Rin can learn this at headquarters. If Elias follows a group out or leaves independently, the team gets credit. A successful stabilisation also appears in both employees' records, even if one later dies. See [what counts as evidence](relationships.md#what-counts-as-evidence).
 
 When both employees survive, the person who benefited can volunteer on a later rescue involving the helper's own contact. The offer explains the connection. Ignore it or adjust the squad as usual. The campaign schedules no extra incident to force a reunion.
@@ -72,9 +74,9 @@ When both employees survive, the person who benefited can volunteer on a later r
 | --- | --- |
 | First Responder · teal cross | Stabilise three different colleagues. Repeat care for the same person counts once across the whole career. |
 | Lifesaver · vermilion lifebuoy | Stabilise a colleague who returns from that mission, or directly guide a named contact to a confirmed exit. The citation names the person saved. |
-| Veteran · navy star | Return from ten deployments. A safe return counts even if the case failed. |
+| Veteran · navy star | Return from ten deployments. A safe return counts even if the case failed. A second uncanny slot and [AP training](soldiers.md#veteran-ap-training) open for the next deployment. |
 
-Each ribbon is automatic and belongs to the employee who acted. It carries no bonus, occupies no Knack slot and leaves trust unchanged. A shared service entry can appear in two files while only one person earns the ribbon.
+Each ribbon is automatic and belongs to the employee who acted. It occupies no Knack slot and leaves trust unchanged. A shared service entry can appear in two files while only one person earns the ribbon.
 
 After a permanent loss, **B → Memorial** lists the employee's name, former occupation, service dates, final site and latest recorded act of help if there is one. Select their file number for the original service record. A short career deserves a place even without a distinction.
 

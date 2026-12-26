@@ -28,6 +28,17 @@ impl Roster {
             n
         }
     }
+    /// For I Owe You, the agent who still needs to help and the original rescuer.
+    pub fn owed_rescue(&self, a: SoldierId, b: SoldierId) -> Option<(SoldierId, SoldierId)> {
+        let (low, high) = pair(a, b);
+        let i = Knack::PAIRS.iter().position(|&k| k == Knack::IOweYou)?;
+        match self.partners.0.get(&(low, high))?[i] {
+            1 => Some((high, low)),
+            2 => Some((low, high)),
+            _ => None,
+        }
+    }
+
     pub(super) fn file_pairs(&mut self, returns: &[Service]) {
         for (i, a) in returns.iter().enumerate() {
             let (Some(first), Some(left)) = (a.after, a.joint) else {
@@ -113,9 +124,12 @@ mod tests {
             roster.file_pairs(&[first, other]);
         }
         assert_eq!(roster.joint_progress(a, b, Knack::IOweYou), 1);
+        assert_eq!(roster.owed_rescue(b, a), Some((b, a)));
+        assert_eq!(roster.owed_rescue(a, b), Some((b, a)));
         joint[0] = [0, 0, 1, 0, 0];
         other.joint = Some(joint);
         roster.file_pairs(&[first, other]);
+        assert_eq!(roster.owed_rescue(a, b), None);
         let team = roster.selected(1, &[b, c, a]).unwrap();
         for k in Knack::PAIRS {
             assert!(team.partners(UnitId(3), UnitId(1), k));

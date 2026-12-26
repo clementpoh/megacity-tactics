@@ -29,7 +29,7 @@ Pool size, recovery per turn and the carryover cap need tuning in the prototype.
 
 Chosen to get the battle running, not tuned. Each is one named constant in `crates/sim`:
 
-- 4 AP at the start of each turn (`ap::TURN_AP`), carryover cap 6 (`ap::AP_CAP`).
+- Base recovery is 4 AP at the start of each turn (`ap::TURN_AP`), capped at 6 (`ap::AP_CAP`). [Veteran training](0037-campaign-soldiers.md#veteran-ap-training) raises the personal cap to 7 then 8 and finally recovery to 5. The same cap applies to tonics and transfers.
 - Move costs 1 AP per tile and only to an adjacent tile (`battle::MOVE_AP`); attack costs 2 AP (`battle::ATTACK_AP`) and deals 4 damage (`battle::ATTACK_DAMAGE`), range 1.
 - Hits always land. No hit chance is modelled, because the design doc does not define one; this is the first thing to decide with playtesting.
 - A unit may delay once per round, including after spending AP. When it resumes, it keeps exactly its remaining AP. Turn-start effects, including burning and surface exposure, run once at the original start. An intervening knockdown can still prevent the unit from acting. This preserves the turn budget while allowing coordinated moves.

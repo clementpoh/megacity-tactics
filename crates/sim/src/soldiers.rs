@@ -26,6 +26,8 @@ pub const FIELD_SIZE: usize = 6;
 pub const LEGACY_FIELD_SIZE: usize = 4;
 pub const ROSTER_LIMIT: usize = 6;
 pub const RECRUIT_COST: i32 = 40;
+/// Generated field applicants bring one occupational knack from this day.
+pub const EXPERIENCED_RECRUIT_DAY: u64 = 15;
 pub const RECOVERY_DAYS: u64 = 2;
 /// Funds for one agent's muscle grafts, and days off duty afterwards (research H6).
 pub const GRAFT_COST: i32 = 15;
@@ -177,6 +179,7 @@ pub struct Soldier {
     pub toughness: u8,
     pub proficiency: Proficiency,
     pub knacks: Knacks,
+    pub endurance: crate::ap::Endurance,
     /// A qualifying hit toward the next point carries across debriefs.
     pub credit: u8,
     /// The same towards the next point of Reflex.
@@ -193,6 +196,7 @@ impl Soldier {
             toughness: 0,
             proficiency: Proficiency::default(),
             knacks: Knacks::default(),
+            endurance: Default::default(),
             credit: 0,
             reflex_credit: 0,
             grafted: false,
@@ -263,6 +267,7 @@ enum Growth {
     Streetcraft,
     Talents,
     Reflexes,
+    Veterans,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -326,6 +331,7 @@ impl Lineup {
                     .max(s.proficiency.aimed)
                     .max(s.proficiency.guard)
                     > PROFICIENCY_CAP
+                || (s.endurance.returns() != 0 && !s.knacks.veteran)
                 || s.credit >= AIM_HITS_PER_POINT
                 || s.reflex_credit >= REFLEXES_PER_POINT
                 || slots[..i].iter().flatten().any(|other| other.id == s.id)
@@ -336,7 +342,7 @@ impl Lineup {
         Some(Self {
             slots,
             pairs: [0; 15],
-            growth: Growth::Reflexes,
+            growth: Growth::Veterans,
             loadouts: None,
             briefing: Briefing::default(),
         })
@@ -429,12 +435,29 @@ impl Lineup {
     pub fn tracks_talents(self) -> bool {
         self.growth >= Growth::Talents
     }
+    /// Personal press credit, Veteran slots and AP training arrived together.
+    pub fn tracks_veterans(self) -> bool {
+        self.growth >= Growth::Veterans
+    }
+
+    pub fn pre_veterans(mut self) -> Option<Self> {
+        if self
+            .members()
+            .any(|s| s.endurance.returns() != 0 || s.knacks.uncanny() > UNCANNY_CAP)
+        {
+            return None;
+        }
+        self.growth = self.growth.min(Growth::Reflexes);
+        Some(self)
+    }
+
     /// Whether Guard hits and enemy melee misses count towards Reflex.
     pub fn tracks_reflexes(self) -> bool {
         self.growth >= Growth::Reflexes
     }
     /// Attempts from before Reflex grew in the field.
     pub fn pre_reflexes(mut self) -> Option<Self> {
+        self = self.pre_veterans()?;
         if self.members().any(|s| s.reflex_credit != 0) {
             return None;
         }
@@ -491,7 +514,10 @@ impl Lineup {
         Some(self)
     }
     pub fn pre_knacks(mut self) -> Option<Self> {
-        if self.members().any(|s| s.knacks != Knacks::default()) {
+        if self
+            .members()
+            .any(|s| Knack::ALL.into_iter().any(|k| s.knacks.count(k) != 0))
+        {
             return None;
         }
         self.growth = Growth::Proficiency;
@@ -631,11 +657,14 @@ impl Roster {
     /// The next applicant. Founders who have not joined yet apply first, with the same
     /// record as those who have.
     pub fn candidate(&self, day: u64) -> Option<Soldier> {
+        self.applicant(day, day >= EXPERIENCED_RECRUIT_DAY)
+    }
+    pub(crate) fn applicant(&self, day: u64, experienced: bool) -> Option<Soldier> {
         if let Some(id) = self.founders.front() {
             return (self.members.len() < ROSTER_LIMIT).then(|| Soldier::green(id.0));
         }
         self.candidate_id(day)
-            .map(|id| personnel::applicant(self.seed, id))
+            .map(|id| personnel::applicant(self.seed, id, experienced))
     }
     pub(crate) fn legacy_candidate(&self, day: u64) -> Option<Soldier> {
         self.candidate_id(day).map(|id| Soldier::green(id.0))
@@ -687,6 +716,11 @@ impl Roster {
             .iter()
             .find(|(_, d)| *d == district)
             .map(|(s, _)| s.id)
+    }
+    pub(crate) fn recognise_veteran(&mut self, id: SoldierId) {
+        if let Some(member) = self.members.iter_mut().find(|m| m.soldier.id == id) {
+            member.soldier.knacks.veteran = true;
+        }
     }
     pub(crate) fn settle(
         &mut self,
@@ -822,13 +856,18 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
                         service.joint = Some(b.pair_report(id));
                     }
                     if let Some(after) = &mut service.after {
+                        if u.trained_endurance() {
+                            after.endurance = before.endurance.trained();
+                        }
                         if lineup.tracks_reflexes() {
                             *after = after.quickened(u.reflexes(), drilled);
                         }
                         after.knacks = u.pending_knacks();
-                        for k in b.closing_deeds() {
+                        for k in b.closing_deeds(u) {
                             after.knacks.record(k);
                         }
+                        // A historical attempt used one slot. Keep present eligibility at HQ.
+                        after.knacks.veteran = before.knacks.veteran;
                     }
                     service
                 }
