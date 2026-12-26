@@ -432,6 +432,9 @@ fn pouch(item: Belt) -> Option<(Finish, Vec3)> {
         ShapedCharge => (Ember, case),
         DecoySpeaker => (Midnight, case),
         SpareCell => (Glass, case),
+        CrowdStunner => (Ember, tube),
+        MainsKey => (Brass, vial),
+        KeystoneCharge => (Porcelain, case),
     })
 }
 

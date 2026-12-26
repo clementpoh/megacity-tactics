@@ -332,6 +332,16 @@ impl Campaign {
         item.is_secret() && self.owned(item).is_some_and(|n| n > 0)
     }
 
+    /// Whether the Bureau has heard of `item`. An ally's secret technology is not mentioned to
+    /// anybody else.
+    pub fn knows_of(&self, item: Item) -> bool {
+        !item.is_secret()
+            || self.on_loan(item)
+            || makers::maker(item)
+                .and_then(makers::Maker::faction)
+                .is_some_and(|owner| self.is_ally(owner))
+    }
+
     /// Strike `item` off the books. It can be borrowed again.
     fn give_up_loan(&mut self, item: Item) {
         self.web.bought.remove(&item.stored());

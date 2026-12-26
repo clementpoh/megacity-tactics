@@ -148,7 +148,7 @@ impl TileGrid {
     }
 
     /// Set off a keystone charge. The caller brings down what was cut loose.
-    pub(crate) fn drop_keystone(
+    pub fn drop_keystone(
         &mut self,
         pillar: GridPos,
         storey: Storey,

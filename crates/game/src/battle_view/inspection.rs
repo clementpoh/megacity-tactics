@@ -174,6 +174,7 @@ pub(super) fn describe(
                     sim::soldiers::STABILISE_AP
                 )),
                 Some(_) => facts.push("Pull or pick up".into()),
+                None if c.is_dazed() => facts.push("Knocked down · up next round".into()),
                 None => facts.push(state.into()),
             }
             if c.weapon().is_some() {

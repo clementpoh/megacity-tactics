@@ -126,6 +126,22 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *target),
             if *asleep { "" } else { " · no effect" }
         ),
+        Event::Stunned { unit, people, .. } => {
+            let who = match people {
+                0 => String::new(),
+                1 => " · a civilian fell".into(),
+                n => format!(" · {n} civilians fell"),
+            };
+            format!("{} set off a crowd stunner{who}", tag(units, *unit))
+        }
+        Event::TurnedKey { unit, flow, .. } => format!(
+            "{} {} the area",
+            tag(units, *unit),
+            match flow {
+                sim::grid::Flow::Flood => "flooded",
+                sim::grid::Flow::Drain => "drained",
+            }
+        ),
         Event::Flew { unit, .. } => format!("{} sent up a drone", tag(units, *unit)),
         Event::ShotDrone {
             attacker,
@@ -146,7 +162,7 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::PlacedCharge { unit, .. } => {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }
-        Event::ChargeWentOff { .. } => "Breaching charge went off".into(),
+        Event::ChargeWentOff { .. } => "Charge went off".into(),
         Event::DroppedGear { unit, .. } => format!("{} dropped gear", tag(units, *unit)),
         Event::Took { unit, item, left } => {
             let name = |item| crate::symbols::item_name(item).to_lowercase();

@@ -7,8 +7,8 @@ use sim::{
     battle::{
         ATTACK_AP, ATTACK_DAMAGE, CHALK_AP, CHALK_ROUNDS, CHALK_SPREAD, DECOY_RADIUS, DOSE_AP,
         DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP, HEAL_HP,
-        JAM_RADIUS, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP,
-        THROW_RANGE,
+        JAM_RADIUS, KEY_AP, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, STUN_AP, STUN_RADIUS, SUBDUE_AP,
+        SUBDUE_DAMAGE, THROW_AP, THROW_RANGE,
         helmet::{FOOTSTEP_RADIUS, HEAT_RADIUS, RINGING_AP},
     },
     city::{CityError, FRIENDLY, Supply},
@@ -18,7 +18,7 @@ use sim::{
         MainWeapon, PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
     },
     fog::Arc,
-    grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, STEAM_ROUNDS},
+    grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, KEYSTONE_RADIUS, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
     ranged::{CELL_SHOTS, CLOSE_RANGE, Weapon},
@@ -165,6 +165,15 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
         ),
         Item::Belt(_, Belt::WardingChalk) => format!(
             "Mark a doorway beside you · {CHALK_AP} AP · No horror walks through for {CHALK_ROUNDS} rounds · +{CHALK_SPREAD} spread"
+        ),
+        Item::Belt(_, Belt::CrowdStunner) => format!(
+            "Knocks down everyone within {STUN_RADIUS} tiles but you · {STUN_AP} AP · Hurts nobody · Not horrors"
+        ),
+        Item::Belt(_, Belt::MainsKey) => format!(
+            "Flood or drain the room from a water main beside you · {KEY_AP} AP · Nobody bills you for the water"
+        ),
+        Item::Belt(_, Belt::KeystoneCharge) => format!(
+            "Place on a wall · {PLACE_AP} AP · Next turn drops the floor above or below it, {KEYSTONE_RADIUS} tiles around · No blast"
         ),
         Item::Belt(_, Belt::BreachingCharge) => format!(
             "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
@@ -351,6 +360,9 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 Belt::WaterCanister => "a fire or dry floor",
                 Belt::ShapedCharge => "only the wall or prop",
                 Belt::WardingChalk => "a doorway",
+                Belt::CrowdStunner => "everyone but horrors",
+                Belt::MainsKey => "a water main",
+                Belt::KeystoneCharge => "a wall with a floor to drop",
             };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
@@ -367,6 +379,9 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 }
                 Belt::GagOrder => (GAG_AP.to_string(), "adjacent".into()),
                 Belt::WardingChalk => (CHALK_AP.to_string(), "adjacent".into()),
+                Belt::CrowdStunner => (STUN_AP.to_string(), format!("{STUN_RADIUS} tiles")),
+                Belt::MainsKey => (KEY_AP.to_string(), "adjacent".into()),
+                Belt::KeystoneCharge => (PLACE_AP.to_string(), "adjacent".into()),
                 Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
             };
             vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
@@ -450,15 +465,21 @@ impl Rack {
     }
 }
 
-/// Cards in a row. The belt has too many for rows of three.
+/// Cards in a row. The belt has too many for rows of three, and allies add to it. Three rows
+/// is all that a small window has room for.
 fn columns(cards: usize) -> usize {
-    if cards > 9 { 5 } else { 3 }
+    match cards {
+        0..=9 => 3,
+        10..=15 => 5,
+        _ => 6,
+    }
 }
 
-/// The cards for one slot. An item nobody has invented is left out.
+/// The cards for one slot. An item nobody has invented is left out, and so is an ally's
+/// secret that nobody has told the Bureau about.
 fn cards(c: &Campaign, slot: Slot) -> Vec<(Item, Supply)> {
     Item::all()
-        .filter(|item| item.slot() == slot)
+        .filter(|&item| item.slot() == slot && c.knows_of(item))
         .map(|item| (item, c.supply(item)))
         // A friend or a smuggler may sell what the Bureau cannot make yet.
         .filter(|&(item, supply)| {
@@ -547,7 +568,10 @@ fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
         return None;
     }
     let refused = c.can_buy(item).err();
-    Some((offer_line(c, maker, price, refused), refused.is_none()))
+    Some((
+        offer_line(c, item, maker, price, refused),
+        refused.is_none(),
+    ))
 }
 
 /// Whether the buying line for `item` goes to the Ferrymen today, because nobody else sells
@@ -592,13 +616,24 @@ fn patron(maker: Maker) -> &'static str {
     }
 }
 
-fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
+fn offer_line(
+    c: &Campaign,
+    item: Item,
+    maker: Maker,
+    price: i32,
+    refused: Option<CityError>,
+) -> String {
+    let secret = item.is_secret();
     let rate = match maker.faction() {
         Some(f) if c.is_ally(f) => " · Ally’s price",
         Some(f) if c.is_friend(f) => " · Friend’s price",
         _ => "",
     };
-    let line = format!("Buy from {} · {price} funds{rate}", maker.label());
+    let line = if secret {
+        format!("Borrow from {} · {price} funds", maker.label())
+    } else {
+        format!("Buy from {} · {price} funds{rate}", maker.label())
+    };
     match (refused, maker.faction()) {
         (None, _) => line,
         (Some(CityError::SupplierRefuses), Some(faction)) => {
@@ -902,7 +937,7 @@ impl Layout {
                 let brief = cards.len() > 2 * columns && (self.small || self.size.y < 900.);
                 for (item, supply) in cards {
                     let lit = rack.card == Some(item);
-                    self.gear_card(p, city, worn, [lit, brief, columns > 3], item, supply);
+                    self.gear_card(p, city, worn, [lit, brief, columns > 3, columns > 5], item, supply);
                 }
             });
             let old = worn.item(rack.slot);
@@ -1015,7 +1050,7 @@ impl Layout {
         p: &mut ChildSpawnerCommands,
         city: &CityLayer,
         worn: Loadout,
-        [lit, brief, tight]: [bool; 3],
+        [lit, brief, tight, narrow]: [bool; 4],
         item: Item,
         supply: Supply,
     ) {
@@ -1027,6 +1062,8 @@ impl Layout {
             y if y < 700. => 72.,
             _ => 100.,
         };
+        // The whole phrase takes two lines on the narrowest cards.
+        let none = if narrow { "None" } else { "None in stores" };
         let (status, color) = match supply {
             _ if equipped => ("Equipped".to_owned(), GREEN),
             Supply::Limited { free: 0, .. } => {
@@ -1036,13 +1073,15 @@ impl Layout {
                     None if item.is_for_friends() && city.campaign.price(item).is_none() => {
                         "Friends only".into()
                     }
-                    None => "None in stores".into(),
+                    None if item.is_secret() => "Allies lend it".into(),
+                    None => none.into(),
                 };
                 (status, SEAL)
             }
+            Supply::Limited { .. } if item.is_secret() => ("On loan".to_owned(), INK),
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
             _ if item.is_empty() => (String::new(), INK),
-            Supply::Locked(_) => ("None in stores".to_owned(), SEAL),
+            Supply::Locked(_) => (none.to_owned(), SEAL),
             Supply::Unlimited => ("In stock".to_owned(), INK),
         };
         p.spawn((
@@ -1149,7 +1188,7 @@ mod tests {
         }
         let (short, open) = line(&c);
         assert!(!open && short.ends_with(explain(CityError::InsufficientFunds)));
-        let refuses = |maker| offer_line(&c, maker, 15, Some(CityError::SupplierRefuses));
+        let refuses = |maker| offer_line(&c, rifle, maker, 15, Some(CityError::SupplierRefuses));
         assert_eq!(
             refuses(Maker::Greaves),
             "Greaves Ordnance refuses to sell · Standing 0 with the Founders’ Reserve"
@@ -1169,6 +1208,24 @@ mod tests {
             let (line, sells) = offer(&c, item).unwrap();
             let needs = format!("sells this only to friends · Standing 0 of {FRIENDLY}");
             assert!(!sells && line.contains(&needs), "{line}");
+        }
+    }
+
+    #[test]
+    fn nobody_mentions_an_allys_secret_to_anybody_else() {
+        let (mut c, _) = Campaign::prototype();
+        let secrets: Vec<_> = Item::all().filter(|item| item.is_secret()).collect();
+        let hidden =
+            |c: &Campaign, item: Item| !cards(c, item.slot()).iter().any(|(card, _)| *card == item);
+        assert!(!secrets.is_empty() && secrets.iter().all(|&item| hidden(&c, item)));
+        c.preserve_escape_from(10_000);
+        for _ in 0..30 {
+            c.wait().unwrap();
+            assert!(
+                secrets.iter().all(|&item| hidden(&c, item)),
+                "day {}",
+                c.day()
+            );
         }
     }
 

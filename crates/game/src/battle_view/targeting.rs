@@ -772,6 +772,93 @@ pub(super) fn charge(
     }
 }
 
+/// What a keystone charge would bring down, and who is on it or under it.
+pub(super) fn keystone(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    storey: sim::grid::Storey,
+    text: &mut String,
+) {
+    use sim::grid::Storey;
+    let (gone, events) = collapse(sim, memory, at, Blow::Keystone(storey));
+    let which = match storey {
+        Storey::Above => "the floor above it",
+        Storey::Below => "the floor it stands on",
+    };
+    text.push_str(&format!(
+        "\nAt the start of your next turn drops {which} · {} tiles\nNo blast to the sides · +{} scrutiny",
+        gone.len(),
+        sim::scrutiny::EXPLOSION_ROUND
+    ));
+    overlay.sound(at, Noise::Explosion);
+    overlay.risks.extend(gone);
+    overlay.risks.extend(events.iter().filter_map(debris_at));
+    in_area(overlay, sim, text);
+}
+
+/// Who a crowd stunner would put on the floor, among those the squad can see.
+pub(super) fn stun(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    bearer: &Unit,
+    text: &mut String,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let grid = sim.state().grid();
+    let radius = sim::battle::STUN_RADIUS;
+    let area = grid.observed_terrain(memory.visible.iter().copied());
+    let area = area.foam_reach(bearer.pos(), radius);
+    overlay
+        .risks
+        .extend(area.into_iter().filter(|p| memory.visible.contains(p)));
+    overlay.sound(bearer.pos(), Noise::Crash);
+    let struck = battle.stunned(grid, bearer.id()).into_iter();
+    let struck: Vec<_> = struck
+        .filter_map(|id| battle.unit(id))
+        .filter(|u| u.cells().any(|p| memory.visible.contains(&p)))
+        .collect();
+    let of = |side| struck.iter().filter(|u| u.side() == side).count();
+    let people = battle.crowd().present().iter();
+    let people = people
+        .filter(|c| c.down().is_none() && overlay.risks.contains(&c.pos()))
+        .count();
+    text.push_str(&format!(
+        "\nKnocks down everyone within {radius} tiles but you · nobody is hurt · not horrors\nIn area · enemies {} · squad {} · civilians {people}",
+        of(Side::Enemy),
+        of(Side::Squad)
+    ));
+}
+
+/// The tiles in sight that a mains key would flood or drain.
+pub(super) fn turn_key(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    from: GridPos,
+    flow: sim::grid::Flow,
+    text: &mut String,
+) {
+    let known = sim
+        .state()
+        .grid()
+        .observed_terrain(memory.visible.iter().copied());
+    let area = known.key_reach(from, flow);
+    overlay
+        .risks
+        .extend(area.into_iter().filter(|p| memory.visible.contains(p)));
+    let tiles = overlay.risks.len();
+    text.push_str(&match flow {
+        sim::grid::Flow::Flood => format!(
+            "\nWater on {tiles} tiles in sight · puts out fire · carries current · Silt can cross it"
+        ),
+        sim::grid::Flow::Drain => format!("\nTakes the water off {tiles} tiles in sight"),
+    });
+    in_area(overlay, sim, text);
+}
+
 /// The cells in sight that a charge at `at` reaches. Its own blast hurts people even if the
 /// part it is fixed to holds.
 pub(super) fn charge_area(
@@ -815,6 +902,7 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
             return crowd(&|p| burst.contains(p));
         }
         Command::PlaceShaped { at, .. } => (at, Blow::Shaped),
+        Command::PlaceKeystone { at, storey, .. } => (at, Blow::Keystone(storey)),
         Command::PlaceCharge { unit, at } => {
             let shaped = actor(unit).is_some_and(|u| u.has_knack(Knack::Breacher));
             (at, if shaped { Blow::Shaped } else { Blow::Charge })
@@ -850,6 +938,7 @@ enum Blow {
     Charge,
     /// A Breacher's charge, which only touches the part it is on.
     Shaped,
+    Keystone(sim::grid::Storey),
 }
 
 impl Blow {
@@ -858,6 +947,7 @@ impl Blow {
             Self::Hit(damage) => grid.damage_chain(at, damage),
             Self::Charge => grid.explode(at, sim::grid::CHARGE_BLAST),
             Self::Shaped => grid.breach(at, sim::grid::CHARGE_BLAST),
+            Self::Keystone(storey) => grid.drop_keystone(at, storey, sim::grid::CHARGE_BLAST),
         }
     }
 }

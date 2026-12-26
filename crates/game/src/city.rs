@@ -1802,7 +1802,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         | CityEvent::RequestWithdrawn(_)
         | CityEvent::AllianceMade(_)
         | CityEvent::AllianceEnded { .. }
-        | CityEvent::FavourUsed { .. } => hud::allies::news(e, c, names).unwrap_or_default(),
+        | CityEvent::FavourUsed { .. }
+        | CityEvent::LoanLost { .. }
+        | CityEvent::LoanReturned(_) => hud::allies::news(e, c, names).unwrap_or_default(),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
             Support::SourceProtection => {

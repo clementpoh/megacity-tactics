@@ -23,7 +23,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 68;
+pub const VERSION: u8 = 71;
+/// First version with the secret technology that allies lend (ADR 0057).
+const SECRETS: u8 = 71;
 /// First version with helmets to choose (ADR 0024).
 const HELMETS: u8 = 68;
 /// First version with alliances (ADR 0057).
@@ -99,6 +101,7 @@ fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
         Item::Helmet(_) => HELMETS,
+        _ if item.is_secret() => SECRETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,

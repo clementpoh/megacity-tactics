@@ -365,7 +365,7 @@ fn the_building_is_paid_for_when_a_keystone_brings_it_down() {
         stance: Stance::Requested,
     };
     let report = mission_report(&s, context);
-    let billed: u32 = report.collateral.iter().map(|(_, value)| value).sum();
+    let billed: u32 = report.collateral.values().sum();
     // The pillar and twelve cells of floor, and whatever they broke below.
     assert!(billed >= 13 * VALUE, "{billed}");
 }
