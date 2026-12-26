@@ -270,14 +270,11 @@ impl Figure {
 
     fn rect(armour: Armour, main: MainWeapon) -> Rect {
         let columns = Armour::ALL.len();
+        // The Garrison rifle has no figure of its own yet. It is as long as the marksman rifle.
         let row = match main {
-            // Only the carbine is painted. The cell carbine has the same body.
-            MainWeapon::Carbine
-            | MainWeapon::CellCarbine
-            | MainWeapon::Shotgun
-            | MainWeapon::HeavyGun => 0,
-            MainWeapon::MarksmanRifle | MainWeapon::GarrisonRifle => 1,
-        };
+            MainWeapon::GarrisonRifle => MainWeapon::MarksmanRifle,
+            painted => painted,
+        } as usize;
         grid_cell(row * columns + armour as usize, columns, Self::SIZE)
     }
 }
@@ -747,7 +744,7 @@ mod tests {
         });
         check_cells(
             include_bytes!("../assets/ui/figure.png"),
-            UVec2::new(1484, 776),
+            UVec2::new(1484, 1940),
             &figures.collect::<Vec<_>>(),
         );
         let heads = Helmet::ALL

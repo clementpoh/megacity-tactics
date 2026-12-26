@@ -17,11 +17,12 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [Helmets](helmets-v1-local.png) | Stand-ins for the [six helmets](../../docs/design/helmets.md), after their models. Drawn as [vectors](helmets-v1-local.svg), not painted. The same pictures go over the figure's head, so each keeps its place in its cell |
 | [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
-| [Figures](figures-carbine-v1-agy.jpg) · [correction brief](figures-carbine.txt) · [with the rifle](figures-rifle-v1-agy.jpg) | The agent in each armour, in two poses. The script paints the bare arms as sleeves, because one figure stands for every agent, and dyes the sealed suit green to stand in for the Watcher's coat |
+| Figures: [carbine](figures-carbine-v1-agy.jpg), [rifle](figures-rifle-v1-agy.jpg), [cell carbine](figures-cell-v1-agy.jpg), [shotgun](figures-shotgun-v1-agy.jpg), [heavy gun](figures-heavy-v1-agy.jpg) | The agent in six armours, with each main weapon. The last three are edits of the carbine sheet, so every pose matches: [cell brief](figures-cell.txt), [shotgun brief](figures-shotgun.txt), [heavy gun brief](figures-heavy.txt). The carbine sheet corrects the [first one](figures-v1-agy.jpg) ([brief](figures-carbine.txt)). The script paints the rifle sheet's bare arms as sleeves, because one figure stands for every agent |
+| [Figures in the coat](figures-coat-v1-agy.jpg) | The Watcher's coat with each main weapon, in the order of `MainWeapon`. [Brief](figures-coat.txt) and [layout](figures-coat-v1-local.png), which is the sealed suit from each sheet |
 
 `python3 scripts/cut_equipment.py` (Pillow and NumPy) removes the magenta and writes `equipment.png`, `equipment-small.png`, `figure.png` and `helmets.png` in `crates/game/assets/ui`.
 
-**To add an item:** paint it on flat magenta with [the kit sheet](kit-v1-agy.jpg) as the style reference, add it to `ITEMS` in the script and to `Gear` in `crates/game/src/symbols.rs` in the same order, and run the script. New armour or a new main weapon also needs its figures. A test fails if an item has no picture.
+**To add an item:** paint it on flat magenta with [the kit sheet](kit-v1-agy.jpg) as the style reference, add it to `ITEMS` in the script and to `Gear` in `crates/game/src/symbols.rs` in the same order, and run the script. A new main weapon also needs its sheet of figures, and a place at the end of the coat sheet. New armour needs a figure with every main weapon. A test fails if an item has no picture.
 
 ## Daybook pages
 
@@ -35,6 +36,6 @@ A square painting for an item's page in the [Daybook](../../docs/design/interfac
 
 ## Still to paint
 
-The six [helmets](helmets.txt) and the eight [allies' secrets](secrets.txt) use vector stand-ins. Every other item's picture is painted. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+The six [helmets](helmets.txt) and the eight [allies' secrets](secrets.txt) use vector stand-ins. Every other item's picture is painted. The full-length preview has a painted figure for every armour with every main weapon except the Garrison rifle, which borrows the marksman rifle's.
 
 After painting the helmets, check `HEAD` in the script so that every one still covers the helmet on the figure.
