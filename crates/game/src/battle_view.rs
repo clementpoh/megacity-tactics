@@ -312,49 +312,7 @@ impl BattleSim {
     ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
-        let state = state
-            .with_impact_rules(start.impact_rules)
-            .with_amphibious_silt(start.amphibious_silt);
-        let state = if start.uses_cover {
-            state
-        } else {
-            state.without_cover_seeking()
-        };
-        let state = if start.counts_unrest {
-            state
-        } else {
-            state.without_unrest()
-        };
-        let state = if start.collapses {
-            state
-        } else {
-            state.without_collapse()
-        };
-        let state = if start.spills {
-            state
-        } else {
-            state.without_spills()
-        };
-        let state = if start.queues_at_exits {
-            state
-        } else {
-            state.without_exit_queues()
-        };
-        let state = if start.even_rescue {
-            state
-        } else {
-            state.without_even_rescue()
-        };
-        let state = if start.lighter_blows {
-            state
-        } else {
-            state.without_lighter_blows()
-        };
-        let state = if start.deliberate_area {
-            state
-        } else {
-            state.without_deliberate_area()
-        };
+        let state = start.rules.select(state);
         self.begin(
             plan,
             if start.extraction {

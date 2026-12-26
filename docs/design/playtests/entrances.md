@@ -6,7 +6,7 @@
 
 I compared all 30 front sections with the HUD hidden. The strongest clues were close to the lift and large enough to see beside the squad. A fluted column or a barred screen survives the first camera angle. A bottle label disappears. These are visual judgements from one dispatch per area. Player recognition and the service wings still need separate checks.
 
-Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`. The [tour](../../../crates/game/examples/calyx_landmarks_check.rs) uses the [registry order](../../../crates/game/src/playtest.rs). Each of 30 areas has three frames, giving 90 images. For area 26 compare `0260.png` at deployment with normal fog, `0261.png` with the terrain revealed and `0262.png` rotated onto the entry floor. The two revealed frames are for inspection. Floor signs, people, movement cues and dispatch props can still give clues. Ignore the floor number and ask what work happens here.
+Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`. The [tour](../../../crates/game/examples/calyx_landmarks_check.rs) uses the [registry order](../../../crates/game/src/playtest/studies.rs). Each of 30 areas has three frames, giving 90 images. For area 26 compare `0260.png` at deployment with normal fog, `0261.png` with the terrain revealed and `0262.png` rotated onto the entry floor. The two revealed frames are for inspection. Floor signs, people, movement cues and dispatch props can still give clues. Ignore the floor number and ask what work happens here.
 
 ## What changed and what to try next
 
