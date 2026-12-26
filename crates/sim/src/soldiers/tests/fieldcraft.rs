@@ -1,5 +1,6 @@
 //! The second set of knacks: each deed, what it earns and what an older attempt ignores.
 use super::*;
+use crate::battle::ATTACK_DAMAGE;
 use crate::battle::{Battle, KNEEL_AP, RISE_UNITS, Status};
 use crate::equipment::{Armour, Belt, Secondary};
 use crate::events::{Event, apply_with_events_decided};

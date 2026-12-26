@@ -36,7 +36,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 - **Noise.** The loudest act each round sets the scrutiny charge. A shot costs 1 and a blast 2. Noise can frighten bystanders but creates no witness.
 - **Shooting a Window before it turns** is agreed but not built. To onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
-- **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy attacks require personal sight or a turned Window sharing sight.
+- **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. People on a patrol strike as often as their AP allows, for 2 damage a blow. Creatures strike once a turn. Enemy attacks require personal sight or a turned Window sharing sight.
 
 **Armed patrols.** One person on each section's patrol carries a gun. At first it is a pistol: 2 AP, 3 damage, 70% up to 3 cells and 6 cells at most. They prefer a covered position within reach and shoot from there, crouched between turns. Get around the cover or break it. Creatures and everyone else still close in. From day 6 it is [their employer's kit](enemies.md#what-you-meet-now). An enemy on Guard shows its field in red. Hover an armed enemy to see the weapon ([ADR 0003](../decisions/0003-ap-carryover-and-initiative.md), [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md)).
 

@@ -678,8 +678,12 @@ fn simulate(
                         .without_cover_seeking()
                         .without_unrest()
                         .without_exit_queues()
+                        .without_lighter_blows()
                 }
-                Variant::PreUnrest => start.without_unrest().without_exit_queues(),
+                Variant::PreUnrest => start
+                    .without_unrest()
+                    .without_exit_queues()
+                    .without_lighter_blows(),
                 Variant::Team
                 | Variant::FirstOut
                 | Variant::SkipFourth

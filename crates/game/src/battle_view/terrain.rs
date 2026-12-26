@@ -2556,10 +2556,12 @@ mod tests {
             assert_ne!(found, menu.selected, "never the default order");
             Some((menu.items[found].commands[0], aim.text.unwrap()))
         };
-        sim.send(Command::Attack {
-            unit: foe,
-            target: patient,
-        });
+        for _ in 0..2 {
+            sim.send(Command::Attack {
+                unit: foe,
+                target: patient,
+            });
+        }
         sim.send(Command::EndTurn);
         assert_eq!(sim.battle().unwrap().active(), Some(medic));
         let hp = |sim: &BattleSim| sim.battle().unwrap().unit(patient).unwrap().hp();

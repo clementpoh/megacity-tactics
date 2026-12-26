@@ -67,15 +67,16 @@ fn hp(s: &SimState, id: UnitId) -> u16 {
     s.battle().unwrap().unit(id).unwrap().hp()
 }
 
-/// The enemy knifes the friend this many times over as many rounds, and it is the medic's
-/// turn again.
-fn wound(s: &mut SimState, times: usize) {
-    for _ in 0..times {
+/// The enemy spends this many turns on two blows at the friend, and it is the medic's turn
+/// again.
+fn wound(s: &mut SimState, turns: usize) {
+    for _ in 0..turns {
         give(s, Command::EndTurn).unwrap();
         let blow = Command::Attack {
             unit: ENEMY,
             target: FRIEND,
         };
+        give(s, blow).unwrap();
         give(s, blow).unwrap();
         while s.battle().unwrap().active() != Some(MEDIC) {
             give(s, Command::EndTurn).unwrap();

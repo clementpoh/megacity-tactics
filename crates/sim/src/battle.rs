@@ -112,6 +112,9 @@ enum Contact {
 
 /// Damage per attack.
 pub const ATTACK_DAMAGE: u16 = 4;
+/// What one blow from a person on a patrol does. They strike as often as their AP allows, so
+/// each blow is lighter than an agent's (ADR 0003, amended 2026-12-26).
+pub const PERSON_DAMAGE: u16 = 2;
 /// AP per attack.
 pub const ATTACK_AP: u8 = 2;
 /// AP per tile moved.
@@ -1039,6 +1042,9 @@ pub struct Battle {
     /// Agents and civilians share the fire and first aid rules, and evacuation orders
     /// reach the eight neighbours (ADR 0028, sections 5 and 11).
     pub(crate) even_rescue: bool,
+    /// Whether people on a patrol strike again while their AP lasts, for `PERSON_DAMAGE` a blow
+    /// (ADR 0003). Not hashed: the units hold the result.
+    pub(crate) lighter_blows: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -1137,6 +1143,7 @@ impl Battle {
             walked_out: Vec::new(),
             amphibious_silt: true,
             even_rescue: true,
+            lighter_blows: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -1306,6 +1313,20 @@ impl Battle {
     /// diagonally (ADR 0028, sections 5 and 11).
     pub fn even_rescue(&self) -> bool {
         self.even_rescue
+    }
+    /// Whether people on a patrol strike again while their AP lasts, for `PERSON_DAMAGE` a blow
+    /// instead of one of `ATTACK_DAMAGE`.
+    pub fn lighter_blows(&self) -> bool {
+        self.lighter_blows
+    }
+    /// What a melee hit by `attacker` does before armour.
+    fn blow_damage(&self, attacker: &Unit) -> u16 {
+        let person = attacker.side == Side::Enemy && attacker.kind == UnitKind::Standard;
+        if self.lighter_blows && person {
+            PERSON_DAMAGE
+        } else {
+            attacker.melee_damage()
+        }
     }
     /// Whether someone at `from` is close enough to order `to` out.
     pub fn in_order_reach(&self, grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
@@ -2628,7 +2649,7 @@ impl Battle {
             self.knock_out(target, effects);
             return;
         }
-        let impact = victim.impact_damage(from, attacker.melee_damage());
+        let impact = victim.impact_damage(from, self.blow_damage(attacker));
         if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
             if victim.side == Side::Enemy && attacker.has_blade() {

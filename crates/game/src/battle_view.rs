@@ -344,6 +344,11 @@ impl BattleSim {
         } else {
             state.without_even_rescue()
         };
+        let state = if start.lighter_blows {
+            state
+        } else {
+            state.without_lighter_blows()
+        };
         self.begin(
             plan,
             if start.extraction {
