@@ -37,7 +37,10 @@ impl Rig {
         let alive = 1. - fall;
         let moving = smooth(progress.min(1. - progress) * 10.) * alive;
         let sway = (phase * TAU).sin() * moving;
-        let breath = (time * 2.7).sin() * alive;
+        let cycle = time * 2.7 + f32::from(id.0);
+        let breath = cycle.sin() * alive;
+        // Let the unweighted arm trail a shoulder as the chest settles.
+        let lag = (cycle - 0.83).sin() * (alive - moving);
         let turn = self.turn.lean * alive;
         // Lift, drive through the contact marker, then let the fist settle
         // before the shoulder comes back up.
@@ -100,8 +103,8 @@ impl Rig {
         limb(0, &FIST, drag);
         let free = Vec3::new(
             0.045 * sway.abs() + 0.083 * hit,
-            0.065 * sway + 0.022 * breath + 0.11 * wind + 0.066 * recoil - 0.412 * fall,
-            0.125 * sway - 0.083 * hit + 0.048 * wind + 0.229 * fold,
+            0.065 * sway + 0.048 * lag + 0.11 * wind + 0.066 * recoil - 0.412 * fall,
+            0.125 * sway + 0.038 * lag - 0.083 * hit + 0.048 * wind + 0.229 * fold,
         );
         limb(1, &HAND, free);
         for (index, side) in [(2, -1.), (3, 1.)] {

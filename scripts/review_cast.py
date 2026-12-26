@@ -13,12 +13,16 @@ import tempfile
 from review_art import ROOT, build, peak_mib
 
 VIEWS = ("deployment", "orbit")
-SCENES = ("orchard", "witness", "aperture", "hollow")
+REVEALS = ("witness", "aperture", "hollow")
+SCENES = ("orchard", *REVEALS)
+ENSEMBLE = ("silt", "bulwark", "vatborn", "stoker", "borer", "husk", "shell",
+            "murmuration", "patrol", "tallymen", "sumpers", "ferrymen", "quiet-hours",
+            "old-garrison", *REVEALS)
 VERSION = 1
 
 
 def stills(key):
-    return (75, 90, 120, 150, 180) if key == "orchard" else (75, 105, 150, 158, 168, 190, 208)
+    return (75, 90, 120, 150, 180) if key not in REVEALS else (75, 105, 150, 158, 168, 190, 208)
 
 
 def read_trace(raw, log):
@@ -52,7 +56,7 @@ def summarize(runs):
 def validate(folder, data):
     if data["version"] != VERSION:
         raise ValueError("Cast camera recipe changed")
-    for key in SCENES:
+    for key in ENSEMBLE if data.get("ensemble") else SCENES:
         for i in stills(key):
             path = folder / f"{key}-{i:03}.png"
             with path.open("rb") as stream:
@@ -81,18 +85,20 @@ def encode(source, dest, key):
             raise RuntimeError(f"Cannot encode {key}")
 
 
-def publish(folder, runs, baseline=None):
-    data = dict(version=VERSION, **summarize(runs))
+def publish(folder, runs, baseline=None, ensemble=False):
+    data = dict(version=VERSION, ensemble=ensemble, **summarize(runs))
     validate(folder, data)
     previous = None
     if baseline:
         previous = json.loads((baseline / "cast.json").read_text())
+        if previous.get("ensemble", False) != ensemble:
+            raise ValueError("Different casts")
         validate(baseline, previous)
         if previous["pixels"] != data["pixels"] or previous["count"] != data["count"]:
             raise ValueError("Different resolution or number of runs")
     (folder / "cast.json").write_text(json.dumps(data, indent=2))
     payload = dict(now=data, old=previous, base=os.path.relpath(baseline, folder) if baseline else ".",
-                   shots={key: stills(key) for key in SCENES})
+                   shots={key: stills(key) for key in (ENSEMBLE if ensemble else SCENES)})
     page = Path(__file__).with_suffix(".html").read_text()
     (folder / "index.html").write_text(page.replace("/*DATA*/", json.dumps(payload).replace("<", "\\u003c")))
     print(folder / "index.html")
@@ -103,7 +109,12 @@ def main():
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--baseline", type=Path)
     cli.add_argument("--runs", type=int, default=3)
+    cli.add_argument("--ensemble", action="store_true", help="creatures, crews and mixed street timing")
+    cli.add_argument("--720p", dest="small", action="store_true", help="request 1280 by 720 physical pixels")
+    cli.add_argument("--timing-only", action="store_true", help="save traces and metrics without photos or video")
     args = cli.parse_args()
+    if args.timing_only and args.baseline:
+        cli.error("Compare full reports with --baseline")
     if args.runs < 1:
         cli.error("At least one run is required")
     folder = args.out.resolve()
@@ -112,6 +123,8 @@ def main():
 
     def capture(dest, scene, *options):
         cmd = [binary, dest, "cast", scene, *options]
+        if args.small:
+            cmd.append("--720p")
         if "--time" in options:
             cmd = ["/usr/bin/time", "-l" if sys.platform == "darwin" else "-v", *cmd]
         result = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=180,
@@ -122,16 +135,26 @@ def main():
 
     runs = []
     for i in range(args.runs):
-        result = capture(folder, "orchard", "--time")
+        result = capture(folder, "lineup" if args.ensemble else "orchard", "--time")
         (folder / f"run-{i}.csv").write_text(result.stdout)
         (folder / f"run-{i}.log").write_text(result.stderr)
         runs.append(read_trace(result.stdout, result.stderr))
-    for key in SCENES:
-        capture(folder, key)
+    if args.timing_only:
+        summary = dict(scene="lineup" if args.ensemble else "orchard", **summarize(runs))
+        (folder / "timing.json").write_text(json.dumps(summary, indent=2))
+        print(summary)
+        return
+    for key in ENSEMBLE if args.ensemble else SCENES:
+        if key in SCENES:
+            capture(folder, key)
         with tempfile.TemporaryDirectory() as tmp:
             capture(tmp, key, "--film")
+            if key not in SCENES:
+                for frame in stills(key):
+                    name = f"{key}-{frame:03}.png"
+                    (folder / name).write_bytes((Path(tmp) / name).read_bytes())
             encode(Path(tmp), folder, key)
-    publish(folder, runs, args.baseline)
+    publish(folder, runs, args.baseline, args.ensemble)
 
 
 if __name__ == "__main__":

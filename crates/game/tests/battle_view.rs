@@ -508,6 +508,8 @@ fn check_window_turn(seed: u64, expected: &str) {
         look,
         "a turn changed their look"
     );
+    let elbow = wait_for_descendant(&mut app, window, "window_elbow");
+    assert!(pose(&app, elbow).rotation.angle_between(Quat::IDENTITY) > 1.);
     let held = pose(&app, head).rotation;
     assert!(visible(&app, face));
     assert!(!visible(&app, eye));
@@ -527,6 +529,7 @@ fn check_window_turn(seed: u64, expected: &str) {
     }
     assert!(visible(&app, eye));
     assert!(pose(&app, eye).scale.x > opening);
+    assert_eq!(pose(&app, elbow), Transform::IDENTITY);
     let gaze = pose(&app, eye);
     for _ in 0..12 {
         app.update();
