@@ -23,7 +23,7 @@ The campaign keeps missing people in service order within each incident, oldest 
 
 Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
 
-Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP and initiative unchanged. Starting Reflex now adds to initiative under ADR 0048.
+Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP unchanged. Reflex adds to initiative, from a starting bonus (ADR 0048) and from [Guard hits and enemy melee misses](0029-soldier-progression.md#reflex-2026-12-25) since 2026-12-25.
 
 ## Phase 4A. Mode proficiency
 
@@ -76,7 +76,7 @@ Agreed 2026-12-26. The tenth filed return opens training. The next three mission
 
 Count only the agent’s payments on their own turn, at quarter-point precision. A delay suspends that turn. A fresh turn resets its spending. A gain cannot cancel earlier spending. Penalised AP, another agent’s turn and refused orders give no credit. Record one qualifying return at most per mission, even after a loss. The soldier keeps the same AP budget until the next deployment. Training doctrine cannot double a mission.
 
-Campaign journal v68 replays this progress from the filed orders. Retain fixed AP on earlier attempts, including a v67 attempt resumed after upgrading. Tactical recording v54 includes nonzero counts by deployed Veteran ID. Hash the deployment count, current turn spending and pending credit for attempts under these rules. Preserve the previous encoding for older dispatches.
+Campaign journal v72 replays this progress from the filed orders. Retain fixed AP on earlier attempts, including a v71 attempt resumed after upgrading. Tactical recording v57 includes nonzero counts by deployed Veteran ID. Hash the deployment count, current turn spending and pending credit for attempts under these rules. Preserve the previous encoding for older dispatches.
 
 ## Streetcraft and the uncanny slot (2026-12-25)
 
@@ -88,7 +88,7 @@ Clement sent a shortlist of eight and agreed to build it after the second set. U
 - **Judo** takes three enemies shoved into something that hurts them or off a level. The agent can then shove to either side or diagonally ahead. Clement's version counted any shove, which would have earned Bouncer with the same habit, so he agreed to this one.
 - **Load Bearer** takes three collapses seen. Aiming at a support already previews its collapse for everyone, so Clement agreed to a different effect: supports in view are marked without aiming, and a floor's only support looks different from a shared one.
 - **Discretion** takes three missions won against a horror with no witnesses. The agent can then send a civilian out of the enemy's sight for 1 AP. A mission with no horror is not counted, because it could make no witnesses.
-- **Press Liaison** takes three wins in which the agent ends a turn beside a reporter, the whole crew stays unharmed and the agent returns. End Turn and Guard count. Repeated contact on one case counts once. Dispatches begun through journal v66 or recording v52 retain the old team-wide rule. The agent can then ask an adjacent crew to follow them through the next civilian phase for 1 AP. Witnessing and scrutiny are unchanged.
+- **Press Liaison** takes three wins in which the agent ends a turn beside a reporter, the whole crew stays unharmed and the agent returns. End Turn and Guard count. Repeated contact on one case counts once. Dispatches begun through journal v71 or recording v56 retain the old team-wide rule. The agent can then ask an adjacent crew to follow them through the next civilian phase for 1 AP. Witnessing and scrutiny are unchanged.
 - **Borrowed Eyes** takes three missions in which a turned Window watched the agent. While one is watching, the squad sees where every enemy stands. It gives positions, never sight, and [nothing explains it](0051-unexplained-horror.md).
 
 Borrowed Eyes is uncanny. It fills a fourth slot of its own and never takes one of the three. The slot holds one knack for good, so a second uncanny knack would compete with it. The AP prices and thresholds are guesses.
@@ -146,10 +146,12 @@ Journal v52 records whether a dispatch counts the second set of knacks. Recordin
 
 Journal v56 and recording v47 do the same for the eight streetcraft knacks, under another tag. The civilian who shelters and the agent a news crew follows are part of the hash only while they do so.
 
-Journal v67 and recording v53 introduce personal press contact and a second uncanny slot for Veterans. Hash the contact flag and capacity on new deployments. The casebook counts returns even on failed cases. Filing the tenth opens a slot for the next deployment, retaining any partial counts. Old attempts still use one slot and team-wide press credit through restart. Standalone recordings carry the IDs of deployed Veterans. From day 15 a generated applicant brings one of their three ordinary knacks from [prior work](0048-bureau-personnel.md).
+Journal v72 and recording v57 introduce personal press contact and a second uncanny slot for Veterans. Hash the contact flag and capacity on new deployments. The casebook counts returns even on failed cases. Filing the tenth opens a slot for the next deployment, retaining any partial counts. Old attempts still use one slot and team-wide press credit through restart. Standalone recordings carry the IDs of deployed Veterans. From day 15 a generated applicant brings one of their three ordinary knacks from [prior work](0048-bureau-personnel.md).
 
 Journal v63 records whether a dispatch tracks the new catalogue. Recording v51 stores 28 additional counts per agent and five flags per possible pair of seats. Include the new orders, pending deeds and temporary effects in deterministic replay. Preserve earlier attempts on reload and restart, including their original hashes.
 
+Journal v71 records whether a dispatch counts towards Reflex. Recording v56 stores each agent's credit towards the next point. Earlier attempts keep the Reflex their agents started with.
+
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 
-Compatible pre-roster attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives and non-lethal actions are built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md). Reflex training and professional courses remain separate proposals.
+Compatible pre-roster attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives and non-lethal actions are built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md). Professional courses remain a separate proposal.

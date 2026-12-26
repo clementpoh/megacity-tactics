@@ -15,10 +15,13 @@ pub use gadgets::{
 };
 pub(crate) use pack::is_jammed;
 pub use pack::{HEAL_AP, HEAL_HP, JAM_RADIUS};
+mod aid;
 mod responders;
 pub use responders::{Assignment, ResponseTeam};
+mod borer;
 mod bulwark;
 mod vatborn;
+pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
@@ -36,6 +39,7 @@ mod footprint;
 mod formation;
 mod gadgets;
 mod gear;
+pub mod helmet;
 mod insight;
 pub mod rescue;
 pub mod withdrawal;
@@ -133,13 +137,20 @@ pub enum UnitKind {
     Stoker(HeatOrgan),
     Bulwark,
     Vatborn,
+    /// Bites through walls and floors to reach the squad (ADR 0059).
+    Borer,
 }
 
 impl UnitKind {
     pub fn is_horror(self) -> bool {
         matches!(
             self,
-            Self::Silt | Self::Window | Self::Stoker(_) | Self::Bulwark | Self::Vatborn
+            Self::Silt
+                | Self::Window
+                | Self::Stoker(_)
+                | Self::Bulwark
+                | Self::Vatborn
+                | Self::Borer
         )
     }
 }
@@ -151,10 +162,15 @@ pub const BASE_HIT_CHANCE: u8 = 80;
 pub const FLANK_HIT_BONUS: u8 = 20;
 
 /// The chance, out of 100, that a melee attack from `attacker` lands on a target at
-/// `target` facing `facing`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
+/// `target` facing `facing` and seeing `arc`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
 /// A target with no facing (`All`) has no front, so it cannot be flanked.
-pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing) -> u8 {
-    if crate::fog::in_front_arc(target, attacker, facing) {
+pub fn hit_chance(
+    attacker: GridPos,
+    target: GridPos,
+    facing: crate::fog::Facing,
+    arc: crate::fog::Arc,
+) -> u8 {
+    if crate::fog::in_arc(target, attacker, facing, arc) {
         BASE_HIT_CHANCE
     } else {
         BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100)
@@ -278,6 +294,8 @@ pub(crate) struct ActionEffects {
     pub(crate) explosion_rounds: Vec<u32>,
     /// Violence and noise not yet shown to the crowd (ADR 0025).
     pub(crate) acts: Vec<Act>,
+    /// How many of them have reached a listening headset.
+    acts_rung: usize,
     /// Every explosion during the command (ADR 0026), and how many have hurt the units and
     /// civilians in them so far.
     pub(crate) blasts: Vec<Blast>,
@@ -403,6 +421,8 @@ pub struct Unit {
     soldier: Option<crate::soldiers::Soldier>,
     hits: u8,
     practice: crate::soldiers::Proficiency,
+    /// Guard hits on enemies and enemy melee misses this mission (ADR 0029).
+    reflexes: u8,
     wounded: bool,
     carrier: Option<UnitId>,
     down: Option<crate::soldiers::Down>,
@@ -449,6 +469,7 @@ impl Unit {
             soldier: None,
             hits: 0,
             practice: crate::soldiers::Proficiency::default(),
+            reflexes: 0,
             wounded: false,
             carrier: None,
             down: None,
@@ -960,6 +981,8 @@ pub struct Battle {
     pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
     responders: Vec<ResponseTeam>,
+    /// Every hidden Window is named (ADR 0057).
+    marked: bool,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
     pub(crate) evacuation_exits: Vec<GridPos>,
@@ -974,6 +997,8 @@ pub struct Battle {
     chalk: chalk::Chalk,
     /// Where each agent's spotter drone hovers.
     drones: std::collections::BTreeMap<UnitId, GridPos>,
+    /// What everyone in a listening headset has heard.
+    ears: std::collections::BTreeMap<UnitId, helmet::Ears>,
     salvage: Option<salvage::Salvage>,
     /// The dead, where they fell. Not hashed: they no longer take part.
     fallen: Vec<Unit>,
@@ -1052,6 +1077,7 @@ impl Battle {
             protection: None,
             team: None,
             responders: Vec::new(),
+            marked: false,
             objective: Default::default(),
             evacuation_exits: Vec::new(),
             units,
@@ -1062,6 +1088,7 @@ impl Battle {
             charges: Vec::new(),
             chalk: Default::default(),
             drones: Default::default(),
+            ears: Default::default(),
             salvage: None,
             fallen: Vec::new(),
         };
@@ -1521,7 +1548,10 @@ impl Battle {
             Command::Shove { unit, at } | Command::Judo { unit, at, .. } => {
                 let actor = self.unit(unit)?;
                 if let Some(u) = self.occupant(at) {
-                    Some((hit_chance(actor.pos(), at, u.facing()), None))
+                    Some((
+                        hit_chance(actor.pos(), at, u.facing(), u.helmet().arc()),
+                        None,
+                    ))
                 } else {
                     self.crowd.occupies(at).then_some((BASE_HIT_CHANCE, None))
                 }
@@ -2017,11 +2047,12 @@ impl Battle {
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
+        let down = self.unit(id).is_some_and(|u| u.digs_down(grid, at));
         let from = self
             .unit(id)
-            .and_then(|u| u.cells().find(|&p| in_melee_reach(grid, p, at)))
+            .and_then(|u| u.cells().find(|&p| down || in_melee_reach(grid, p, at)))
             .ok_or(BattleError::OutOfRange)?;
-        if !grid.targetable(at) {
+        if !grid.targetable(at) && !down {
             return Err(BattleError::NotTargetable);
         }
         let ap = self
@@ -2030,6 +2061,10 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
+        if down {
+            // It lands on its back with nothing left to get up with.
+            self.set_ap(id, Ap::empty());
+        }
         let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::part_damage);
         Ok(grid.damage_chain(at, damage))
     }
@@ -2044,7 +2079,15 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
         let pipe = Self::worth_breaking(grid, at) && self.wrecking(id);
+        let digging = self.unit(id).is_some_and(|u| u.kind == UnitKind::Borer);
         let damage = self.attack_part(grid, id, at)?;
+        if digging {
+            let through = damage
+                .outcomes
+                .first()
+                .is_some_and(|(_, o)| matches!(o, DamageOutcome::Destroyed { .. }));
+            effects.events.push(Event::Dug { at, through });
+        }
         if pipe {
             effects.events.push(Event::Sabotage {
                 unit: id,
@@ -2058,6 +2101,8 @@ impl Battle {
 
     /// Show the crowd the violence and noise recorded so far (ADR 0025), once.
     fn alarm(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
+        self.ring(effects);
+        effects.acts_rung = 0;
         let acts = std::mem::take(&mut effects.acts);
         self.hear(&acts);
         self.crowd.alarm(grid, &acts);
@@ -2428,6 +2473,7 @@ impl Battle {
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
             if attacker.side == Side::Enemy && victim.side == Side::Squad && victim.down.is_none() {
+                self.react(target);
                 self.practise(target, Knack::Sidestep);
                 if victim.has_knack(Knack::Sidestep) {
                     self.field_skills.dodge.insert(target);
@@ -2442,7 +2488,7 @@ impl Battle {
         if attacker.side == Side::Squad
             && victim.side == Side::Enemy
             && victim.down.is_none()
-            && !crate::fog::in_front_arc(at, from, victim.facing)
+            && !victim.faces(at, from)
         {
             self.practise(id, Knack::Opportunist);
         }
@@ -2777,6 +2823,9 @@ impl Battle {
         {
             self.practise(attacker, Knack::Steady);
         }
+        if victim.side == Side::Enemy && landed && matches!(contact, Contact::Direct(None)) {
+            self.react(attacker);
+        }
         if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
         }
@@ -2904,11 +2953,12 @@ impl Battle {
             if !resume {
                 let fresh = self.ap_of(id).begin_turn_for(self.endurance(id));
                 let ap = self.dazzled(id, fresh);
+                let ap = self.listen_in(grid, effects, id, ap);
                 self.start_pool(id, ap);
             }
             self.stand_if_ready(id, effects);
-            if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
-                self.respond(grid, id, faction, effects);
+            if let Some(Side::Faction(_)) = self.unit(id).map(Unit::side) {
+                self.respond(grid, id, effects);
                 if self.active() == Some(id) {
                     self.round.finish_turn();
                 }
@@ -3034,6 +3084,9 @@ impl Battle {
             .find(|(u, _)| u.id == id)
             .map(|(u, _)| u)
             .ok_or(BattleError::UnknownUnit)?;
+        if status == Status::Burning && unit.kind == UnitKind::Borer {
+            return Ok(());
+        }
         match unit.conditions.iter_mut().find(|c| c.status == status) {
             Some(existing) => existing.turns = turns,
             None => unit.conditions.push(Condition { status, turns }),
@@ -3168,7 +3221,7 @@ impl Battle {
 
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
         let own_turn = self.active() == Some(id);
-        let training = self.lineup.is_some_and(|l| l.tracks_endurance());
+        let training = self.lineup.is_some_and(|l| l.tracks_veterans());
         if let Some((unit, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             // Only accepted payments count. AP grants, partner reactions and
             // clearing a casualty's pool do not train the agent.

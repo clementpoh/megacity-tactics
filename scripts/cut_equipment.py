@@ -22,15 +22,15 @@ ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
     ("cells-v1-agy.jpg", 2, 1, 0, 0.94),  # CellCarbine
     ("range-v1-agy.jpg", 3, 3, 0, 0.94),  # Shotgun
-    ("friends-v1-local.png", 3, 3, 0, 1.0),  # HeavyGun
+    ("friends-v2-local.png", 3, 3, 0, 1.0),  # HeavyGun
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
     ("guns-v1-agy.jpg", 2, 2, 3, 0.94),  # SuppressedPistol
     ("range-v1-agy.jpg", 3, 3, 1, 0.96),  # Hammer
     ("range-v1-agy.jpg", 3, 3, 2, 0.88),  # Loudhailer
-    ("friends-v1-local.png", 3, 3, 1, 0.94),  # RiotShield
-    ("friends-v1-local.png", 3, 3, 2, 0.72),  # SedativePistol
+    ("friends-v2-local.png", 3, 3, 1, 0.94),  # RiotShield
+    ("friends-v2-local.png", 3, 3, 2, 0.72),  # SedativePistol
     ("armour-v1-agy.jpg", 3, 2, 0, 0.96),  # NoArmour
     ("armour-v1-agy.jpg", 3, 2, 1, 0.96),  # Vest
     ("armour-v1-agy.jpg", 3, 2, 2, 1.0),  # Plate
@@ -47,15 +47,21 @@ ITEMS = [
     ("range-v1-agy.jpg", 3, 3, 6, 0.88),  # DecoySpeaker
     ("range-v1-agy.jpg", 3, 3, 7, 0.84),  # SpareCell
     ("range-v1-agy.jpg", 3, 3, 8, 0.86),  # Tonic
-    ("friends-v1-local.png", 3, 3, 3, 0.88),  # GagOrder
-    ("friends-v1-local.png", 3, 3, 4, 0.8),  # GasCanister
-    ("friends-v1-local.png", 3, 3, 5, 0.8),  # WaterCanister
-    ("friends-v1-local.png", 3, 3, 6, 0.86),  # ShapedCharge
-    ("friends-v1-local.png", 3, 3, 7, 0.84),  # WardingChalk
+    ("friends-v2-local.png", 3, 3, 3, 0.88),  # GagOrder
+    ("friends-v2-local.png", 3, 3, 4, 0.8),  # GasCanister
+    ("friends-v2-local.png", 3, 3, 5, 0.8),  # WaterCanister
+    ("friends-v2-local.png", 3, 3, 6, 0.86),  # ShapedCharge
+    ("friends-v2-local.png", 3, 3, 7, 0.84),  # WardingChalk
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
-    ("friends-v1-local.png", 3, 3, 8, 0.94),  # SpotterDrone
+    ("friends-v2-local.png", 3, 3, 8, 0.94),  # SpotterDrone
+    ("helmets-v1-local.png", 3, 2, 0, 0.96),  # StandardHelmet
+    ("helmets-v1-local.png", 3, 2, 1, 0.96),  # RangeVisor
+    ("helmets-v1-local.png", 3, 2, 2, 0.96),  # TunnelHelmet
+    ("helmets-v1-local.png", 3, 2, 3, 0.96),  # FlashVisor
+    ("helmets-v1-local.png", 3, 2, 4, 0.96),  # ListeningHeadset
+    ("helmets-v1-local.png", 3, 2, 5, 0.96),  # ThermalVisor
 ]
 
 
@@ -65,6 +71,11 @@ FIGURES = ["figures-carbine-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
 ARMOURS = 6
 SEALED_SUIT = 4  # The Watcher's coat has no figure yet, so it is this one dyed.
 BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
+
+# Every figure is painted in the standard helmet. The others are drawn over it, so this part of
+# each cell in their sheet lands on `Head` in symbols.rs.
+HELMETS = ("helmets-v1-local.png", 3, 2)
+HEAD = (70, 24, 378, 304)
 
 
 def keyed(name):
@@ -204,6 +215,20 @@ def figures(names, size, path):
     print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
 
 
+def heads(size, path):
+    """Every helmet but the standard one, all at one scale and one height."""
+    name, across, down = HELMETS
+    image = keyed(name)
+    w, h = image.width // across, image.height // down
+    out = Image.new("RGBA", ((across * down - 1) * (size[0] + 2 * GUTTER), size[1] + 2 * GUTTER))
+    for i in range(1, across * down):
+        x, y = i % across * w, i // across * h
+        head = image.crop((x + HEAD[0], y + HEAD[1], x + HEAD[2], y + HEAD[3]))
+        out.paste(resized(head, size), ((i - 1) * (size[0] + 2 * GUTTER) + GUTTER, GUTTER))
+    out.save(path, optimize=True)
+    print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
+
+
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
@@ -213,6 +238,7 @@ def main():
     # The research list shows them at icon size, where the big sheet would shimmer.
     sheet(pictures, 4, (64, 48), OUT / "equipment-small.png")
     figures(FIGURES, (208, 384), OUT / "figure.png")
+    heads((88, 80), OUT / "helmets.png")
 
 
 if __name__ == "__main__":

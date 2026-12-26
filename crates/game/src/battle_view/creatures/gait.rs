@@ -61,6 +61,17 @@ impl Leg {
                 knee: point(0.267, -0.116, 0.282),
                 ankle: point(0.268, -0.337, 0.424),
             },
+            // The shovels reach forward and the short hind legs push.
+            (Actor::Borer, true) => Self {
+                socket: point(0.235, -0.06, 0.145),
+                knee: point(0.375, 0.055, 0.265),
+                ankle: point(0.347, -0.24, 0.42),
+            },
+            (Actor::Borer, false) => Self {
+                socket: point(0.175, -0.13, 0.225),
+                knee: point(0.33, -0.025, 0.315),
+                ankle: point(0.352, -0.295, 0.385),
+            },
             _ => Self {
                 socket: point(0.309, -0.12, 0.277),
                 knee: point(0.433, 0.113, 0.354),
@@ -201,6 +212,8 @@ pub(in crate::battle_view) fn stride(
         }
         let neck = if heavy {
             Vec3::new(0., 0.26, 0.19)
+        } else if actor.0 == Actor::Borer {
+            Vec3::new(0., -0.05, 0.24)
         } else {
             Vec3::new(0., 0.08, 0.28)
         };

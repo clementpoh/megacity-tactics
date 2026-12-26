@@ -18,7 +18,7 @@ use bevy::prelude::*;
 use sim::ap::UNITS_PER_AP;
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
-use sim::equipment::Backpack;
+use sim::equipment::{Backpack, Helmet};
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
@@ -425,6 +425,21 @@ pub(super) fn name_states(
         } else {
             Visibility::Hidden
         });
+    }
+}
+
+/// What the agent's helmet does now, where that differs from a standard one. The action bar
+/// leaves no room for its name.
+fn helmet_state(battle: &Battle, unit: &sim::battle::Unit) -> Option<(String, Color)> {
+    let helmet = unit.helmet();
+    if battle.has_ringing_ears(unit.id()) {
+        Some(("Ears ringing".into(), GOLD))
+    } else if battle.is_drowned_out(unit.id()) {
+        Some(("Drowned out".into(), GOLD))
+    } else if helmet == Helmet::ListeningHeadset {
+        Some(("Listening".into(), WHITE))
+    } else {
+        (helmet != Helmet::Standard).then(|| (format!("Sees {}", helmet.sight()), WHITE))
     }
 }
 
@@ -1303,13 +1318,26 @@ impl Layout<'_> {
                     use sim::battle::{HeatOrgan, UnitKind};
                     // How to fight a creature stops mattering once it is down.
                     for u in battle.units().filter(|u| u.down().is_none()) {
-                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn)
+                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn | UnitKind::Borer)
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
                                     && a.down().is_none()
                                     && a.sees_unit(sim.state().grid(), u)
                             })
                         {
+                            if u.kind() == UnitKind::Borer {
+                                let title = if sim.location().is_none() { "BORER   /   Field study" } else { "BORER   /   Contact" };
+                                p.spawn(f.label(title, 16., GOLD, true));
+                                p.spawn(f.label("Digs through walls and floors", 14., CORAL, true));
+                                let (state, colour) = if u.hide_holds() {
+                                    (format!("Hide · {} less from every hit", sim::battle::HIDE), WHITE)
+                                } else {
+                                    ("Off its feet · hits land in full".into(), MINT)
+                                };
+                                p.spawn(f.label(state, 14., colour, true));
+                                p.spawn(f.label("Live water or a fall puts it down. Fire does nothing.", 14., WHITE, false));
+                                continue;
+                            }
                             if u.kind() == UnitKind::Vatborn {
                                 let title = if sim.vatborn_escape() { "VATBORN   /   Escape" } else { "VATBORN   /   Field study" };
                                 p.spawn(f.label(title, 16., GOLD, true));
@@ -1735,6 +1763,9 @@ impl Layout<'_> {
                         if let Some(shots) = unit.charge() {
                             let tint = if shots > 0 { WHITE } else { GOLD };
                             p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                        }
+                        if let Some((state, tint)) = helmet_state(battle, unit) {
+                            p.spawn(f.label(state, 13., tint, true));
                         }
                         match unit.backpack() {
                             Backpack::MedicalPack => {

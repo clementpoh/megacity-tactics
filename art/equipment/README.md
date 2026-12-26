@@ -12,18 +12,19 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [Kit](kit-v1-agy.jpg) | Knife, stun baton, and the steam canister and breaching charge for the belt. Its four guns were replaced, because they looked like real ones |
 | [Cell carbine and field stim](cells-v1-agy.jpg) | The cyan cell and the green injector · [brief](cells.txt) |
 | [The open range](range-v1-agy.jpg) | The [nine items that every faction sells](../../docs/design/gear-range.md): shotgun, hammer, loudhailer, coat, foam, flash, decoy, spare cell and tonic. [Brief](range.txt) and [layout reference](range-v1-local.svg) |
-| [For friends](friends-v1-local.png) | Stand-ins for the [nine items sold to friends only](../../docs/design/gear-range.md#the-nine-for-friends-in-play): heavy gun, riot shield, sedative pistol, gag order, gas and water canisters, shaped charge, warding chalk and spotter drone. Drawn as [vectors](friends-v1-local.svg), not painted |
+| [For friends](friends-v2-local.png) | The [nine items sold to friends only](../../docs/design/gear-range.md#the-nine-for-friends-in-play): heavy gun, riot shield, sedative pistol, gag order, gas and water canisters, shaped charge, warding chalk and spotter drone. The [painting](friends-v1-agy.jpg) with its chalk line redrawn. [Brief](friends.txt) and [layout reference](friends-v1-local.svg) |
+| [Helmets](helmets-v1-local.png) | Stand-ins for the [six helmets](../../docs/design/helmets.md), after their models. Drawn as [vectors](helmets-v1-local.svg), not painted. The same pictures go over the figure's head, so each keeps its place in its cell |
 | [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
 | [Figures](figures-carbine-v1-agy.jpg) · [correction brief](figures-carbine.txt) · [with the rifle](figures-rifle-v1-agy.jpg) | The agent in each armour, in two poses. The script paints the bare arms as sleeves, because one figure stands for every agent, and dyes the sealed suit green to stand in for the Watcher's coat |
 
-`python3 scripts/cut_equipment.py` (Pillow and NumPy) removes the magenta and writes `equipment.png`, `equipment-small.png` and `figure.png` in `crates/game/assets/ui`.
+`python3 scripts/cut_equipment.py` (Pillow and NumPy) removes the magenta and writes `equipment.png`, `equipment-small.png`, `figure.png` and `helmets.png` in `crates/game/assets/ui`.
 
 **To add an item:** paint it on flat magenta with [the kit sheet](kit-v1-agy.jpg) as the style reference, add it to `ITEMS` in the script and to `Gear` in `crates/game/src/symbols.rs` in the same order, and run the script. New armour or a new main weapon also needs its figures. A test fails if an item has no picture.
 
 ## Daybook pages
 
-A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). The carbine's page uses its painting. The other items' pages show the picture from the equipment screen, because most items have no painting. To use one, add its square to `CROPS` in `scripts/crop_catalogue.py` and name it in `Topic::picture`.
+A square painting for an item's page in the [Daybook](../../docs/design/interface/catalogue.md). Every square below is on its item's page, except the work shirt, which has no page. The other items' pages show the picture from the equipment screen, because they have no painting. To add one, put its square in `CROPS` in `scripts/crop_catalogue.py` and name it in `picture` in `crates/game/src/city/hud/files/catalogue/gear.rs`.
 
 | Painting | Top row | Bottom row |
 | --- | --- | --- |
@@ -33,4 +34,6 @@ A square painting for an item's page in the [Daybook](../../docs/design/interfac
 
 ## Still to paint
 
-The nine [items for friends](friends.txt) use vector stand-ins. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+The six [helmets](helmets.txt) use vector stand-ins. Every other item's picture is painted. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+
+After painting the helmets, check `HEAD` in the script so that every one still covers the helmet on the figure.

@@ -45,7 +45,7 @@ What it has to fit:
 | Stat | What it does | Recruit | Cap | Grows from |
 | --- | --- | --- | --- | --- |
 | Aim | Added to the weapon's accuracy in every shot's hit chance, shown in the preview as its own part | 0 | `AIM_CAP` (+30) | +1 for every `AIM_HITS_PER_POINT` (2) shots that hit a standing enemy, at most `AIM_PER_MISSION` (4) a mission |
-| Reflex | Added to initiative, so the soldier acts earlier in the round | 0 | `REFLEX_CAP` (+6) | +1 for every `REFLEX_WATCH_HITS` (2) watch shots that hit an enemy, at most `REFLEX_PER_MISSION` (2) a mission |
+| Reflex | Added to initiative, so the soldier acts earlier in the round | 0 | `REFLEX_CAP` (+3) | +1 for every `REFLEXES_PER_POINT` (3) quick reactions, at most `REFLEX_PER_MISSION` (1) a mission. A quick reaction is a Guard shot that hits a standing enemy, or an enemy's melee attack that misses the soldier ([amended 2026-12-25](#reflex-2026-12-25)) |
 | Toughness | Added to max HP | 0 | `TOUGHNESS_CAP` (+10) | +1 for every mission survived |
 
 - **Only real fighting counts.** Hits on civilians, on the squad, on down units and on map parts teach nothing. That closes Apocalypse's friendly-fire farm, and finishing a down enemy is not practice.
@@ -64,8 +64,8 @@ What it has to fit:
 
 - So the gap shows most where it should feel earned: shooting into cover and on watch. In the open the 95% clamp caps the veteran, so no shot is ever certain; past +20 aim, extra aim only matters against cover, range or watch.
 - **Toughness:** 10 HP against 20. Against a pistol (3 a hit), a recruit goes down on the 4th hit (3 × 3 = 9 < 10, 4 × 3 = 12 ≥ 10) and a veteran on the 7th (6 × 3 = 18 < 20, 7 × 3 = 21 ≥ 20). A veteran takes three more hits.
-- **Reflex:** initiative 6 to 9 becomes 12 to 15, so every capped veteran acts before every prototype enemy (highest 8). Silt (3) and turned Windows (5) were already slower.
-- **Time to cap:** aim needs at least 30 / 4 = 7.5, so 8 missions with 8 or more hits each; more often 12 to 15. Toughness needs 10 missions survived. Reflex needs 12 watch hits, at least 6 missions. If a campaign has around 25 to 40 missions (a guess from 20 to 30 hours at 30 to 45 minutes a mission, not validated), a survivor from the start caps in the second half of the campaign.
+- **Reflex:** the six places in the squad start at initiative 9, 8, 7, 6, 5 and 4, and the fastest enemy has 8. At the cap they reach 12, 11, 10, 9, 8 and 7. A tie goes to the squad, so the first five act before every enemy and the sixth does not. Silt (3) and turned Windows (5) were already slower.
+- **Time to cap:** aim needs at least 30 / 4 = 7.5, so 8 missions with 8 or more hits each; more often 12 to 15. Toughness needs 10 missions survived. Reflex needs 3 × 3 = 9 quick reactions over at least 3 missions. If a campaign has around 25 to 40 missions (a guess from 20 to 30 hours at 30 to 45 minutes a mission, not validated), a survivor from the start caps in the second half of the campaign.
 - So act 1's enemies become easy for an act 3 veteran, which is the intent. Act 3's new kinds are not easier, because their rules are not about hit chance or HP.
 
 ### 2. Knacks: verbs earned by deeds
@@ -133,3 +133,15 @@ Every knack's AP cost and any exact numbers are for its own build step.
 ## Review (2026-12-17)
 
 Clement chose option 4 as proposed, "for now": stats grow by use with the raised caps (+30 aim, +6 reflex, +10 toughness), knacks are earned automatically (at most 3), and late recruits catch up through the Training doctrine starting project. His rulings that shaped it: enemies feeling weaker over time is fine because it feels earned, and catch-up should come from research. The numbers stay placeholders, and the open items above stay open.
+
+## Reflex (2026-12-25)
+
+Clement chose a smaller Reflex that more people can earn. The first version gave +1 for every 2 Guard hits, up to +2 a mission and +6 over a career. It was never built.
+
+- **Two ways to earn it.** A Guard shot that hits a standing enemy, or an enemy's melee attack that misses the soldier. So it does not belong only to people who sit on Guard.
+- **Pace.** Three of either make one point, at most one point a mission. One or two left over carry to the next mission. Any beyond the limit are lost, as with Aim.
+- **Cap.** +3, counting the +1 that some applicants start with. At +6 even the sixth place would reach 4 + 6 = 10, and turn order would stop mattering for a veteran squad.
+- **What +3 still allows.** Ties go to the squad, so a full squad of five at the cap acts before today's fastest enemy. Only a sixth agent acts after it. A later enemy above 8 would act before some or all of them.
+- **Training doctrine** doubles quick reactions while Reflex is below half its cap, so up to 1. The mission limit stays.
+
+The pace has not been playtested.

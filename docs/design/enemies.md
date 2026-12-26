@@ -11,7 +11,8 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
 | Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. The [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) follows in the Glasshouse from day 10. |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). |
+| Campaign cases from day 8 | One ordinary case in four has a [Borer](#below) on the patrol. Listen for the digging. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md), the [Vatborn](../decisions/0047-vatborn.md) and the [Borer](../decisions/0059-borer.md). |
 
 ## Shape of the roster
 
@@ -36,8 +37,9 @@ There is no alien army and no invasion plan. The Bureau's working account is tha
 | Vatborn | From day 4, at House Amarant | Built |
 | Bulwark | From day 10, after the Vatborn case | Built |
 | Stoker | From 10 spread in a district, in Combat and Investigation | Built |
+| Borer | From day 8, in one ordinary case out of four | Built |
 | Afterimages, Murmurations | Act 1 | Draft |
-| Seep, Borers | Act 2 | Draft |
+| Seep | Act 2 | Draft |
 | Keelworm | Act 2 set piece | Draft |
 | Folds, the Regard, Husks | Act 3 | Draft |
 | Shepherd | Act 3 set piece | Draft |
@@ -58,7 +60,7 @@ The draft rows keep the earlier act order until each creature gets its own answe
 
 Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible. How to fight a creature is always learnable. What it is never is (proposed, [ADR 0051](../decisions/0051-unexplained-horror.md)).
 
-Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the five creatures already playable:
+Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the six creatures already playable:
 
 | Creature | The line at the end of its file |
 | --- | --- |
@@ -67,6 +69,7 @@ Each study ends with one observation that the Bureau's account cannot hold. It i
 | Stoker | Two Stokers from opposite sides of the city carry the same scar. |
 | Vatborn | It answers to a name. Nobody at Amarant gave it one. |
 | Bulwark | The plates have growth rings. There are more rings than the Glasshouse has years. |
+| Borer | Every tunnel we followed back begins at a wall, with solid ground behind it. |
 
 ## Within
 
@@ -108,9 +111,14 @@ The breach follows the Vatborn case regardless of how it ended. Clear the packin
 - Fire kills it; flooding spreads it; breaking a seeped system releases something worse.
 - Hidden until a wall is opened, so it can only be witnessed once exposed. Evidence: a contained sample.
 
-**Borers.** Heavy tunnellers that move by breaking walls and floors, leaving rubble and collateral, and later feeding collapse.
-- Fire does not harm them; electrified water knocks them down.
-- Evidence: a gut stone of founding-era alloy, a clue toward the Veil facility.
+**Borers.** Heavy tunnellers that come through walls and floors. The [rules](../decisions/0059-borer.md) are built and await review.
+
+- A Borer walks round or digs through, whichever is quicker. Concrete takes it a full turn, and everyone hears each bite, so the squad knows where it is coming.
+- Its hide takes 2 off every hit while it stands. Live water or a fall puts it down, and then every hit lands in full. Fire does nothing to it.
+- It cannot tell what is inside a wall. Let it bite through a conduit beside a puddle.
+- It drops through a raised floor to reach someone below, and spends its next moments on its back.
+- Try it with `cargo run -- --section borer`. It has no eyes and no face, only a ring of grinding plates between two shovels.
+- Not built: the evidence, a gut stone of founding-era alloy that gives a clue toward the Veil facility, and the [Cutting rig](research.md) it leads to.
 
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 

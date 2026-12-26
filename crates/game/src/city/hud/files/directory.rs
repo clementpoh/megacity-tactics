@@ -84,7 +84,10 @@ impl Layout {
                     (Action::Catalogue(city.bookmarks.opening(c)), "Catalogue"),
                 ],
             );
-            let mut links = vec![(Action::CaseBoard, "Case board")];
+            let mut links = vec![
+                (Action::CaseBoard, "Case board"),
+                (Action::Factions, "Factions"),
+            ];
             if !c.captives().is_empty() {
                 links.push((Action::Captives, "Captives"));
             }

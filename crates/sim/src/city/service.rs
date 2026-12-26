@@ -550,7 +550,7 @@ mod tests {
             );
             if deployment > VETERAN_RETURNS {
                 let mut legacy = plan;
-                legacy.lineup = plan.lineup.map(|l| l.pre_press_contact());
+                legacy.lineup = plan.lineup.map(|l| l.pre_veterans().unwrap());
                 let old = legacy.start();
                 let agent = old.battle().unwrap().unit(UnitId(1)).unwrap();
                 assert_eq!(agent.soldier().unwrap().knacks.uncanny_cap(), 1);

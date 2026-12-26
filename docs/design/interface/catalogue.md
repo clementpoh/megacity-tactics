@@ -17,7 +17,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has eight drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has nine drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions, hired hands and the city. The creature and hired hands drawers stay out of sight until there is a page in them. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -42,13 +42,15 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 | Factions | All nine, each with its crest | Standing with the Bureau, and whether they ask it in |
 | The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
 
-- **Every article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open during the campaign are [proposed](#when-new-pages-arrive).
+- **Hired hands (built).** Clement asked on 2026-12-25 whether the [gangs and private forces](../armed-groups.md) would be here. Each of the five has a page from the first time a team sees them, with their patch and how to deal with them. The Ferrymen's also arrives with the first purchase from them. A page never says who hired them or who usually does, because [only a captive can](../armed-groups.md#who-sent-them).
+- **Evenhand sits with the city,** not with the gangs, and says nothing about the Tallymen. Its page arrives when it first offers a loan. A quote about the coats on its hooks waits until the Bureau has proof.
+- **Every other article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open during the campaign are [proposed](#when-new-pages-arrive).
 - **Prose has no digits,** like the cards. Numbers sit in the lines below it, built from the constants the rules use.
 - **Accounts disagree.** Many pages end with two short quotes from named people who do not agree, following [Accounts that disagree](../narrative/story.md#accounts-that-disagree). The page never says which to believe. They are only about people, places and what a creature is. None is about a rule, a number or how to fight something. The quotes are drafts for Clement to review.
 
 ## Equipment
 
-**Built 2026-12-25.** Every item has a page, 35 in all, in three drawers: 13 weapons, 9 pieces of armour and packs, and 13 things for the belt.
+**Built 2026-12-25.** Every item has a page, 41 in all, in three drawers: 13 weapons, 15 pieces of armour, helmets and packs, and 13 things for the belt.
 
 - **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle. The carbine is the exception: it has its own painting. Squares for nine more items [are painted](../../../art/equipment/README.md#daybook-pages) but not used, because the rest have none.
 - **The page says what the equipment screen says:** the same numbers, less the lines where it is no different from ordinary issue, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
@@ -58,10 +60,11 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 ## Pictures
 
-Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) other than the carbine use their equipment picture. A test fails if one is missing, shared or unused.
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) without a painting use their equipment picture. Thirteen items have a painting. A test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
-- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. A test tracks any future screenshot stand-ins.
+- The five hired groups use stills of their models, and Evenhand its flyer, until they are [painted](../../../art/concepts/armed-groups/README.md).
+- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. Twelve more items use the [equipment paintings](../../../art/equipment/README.md#daybook-pages). A test tracks any future screenshot stand-ins.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears
@@ -104,6 +107,7 @@ The day-one articles stay short and the campaign adds to them. New entries come 
 | --- | --- | --- |
 | Something new in the field | A creature card at its first sighting, five so far. Weapon and fixture cards wait for those things to be built | Built for creatures |
 | A campaign event | Four articles: exposés, inquiries, the laboratory and the returned | Built |
+| A hired group | A page when a team first sees them, and what they have noticed themselves once one of their captives talks | Built |
 | A page the campaign already has | One more signed quote after an event, which sits badly with the first two. Thirteen pages have one | Built |
 | The story | Articles at the calendar anchors and the three act revelations | Waits for the [acts](../narrative/campaign-structure.md) |
 
@@ -122,6 +126,10 @@ The day-one articles stay short and the campaign adds to them. New entries come 
 | Someone claims the Vatborn's body | | Vatborn |
 | The Vatborn tissue is studied | | House Amarant |
 | Secrecy falls to 40 | | The Senate |
+| A team sees a hired group, or the Bureau buys from the Ferrymen | That group's page | |
+| A captive from a hired group talks | | That group's page |
+| Evenhand first offers a loan | Evenhand | |
+| Two leads tie Evenhand to the Tallymen | | Evenhand |
 
 - **A quote never announces itself early.** It waits for both its event and its page.
 - **A changed page counts as news.** New and changed pages carry a dot until they are opened. The headquarters button counts them and the mail names up to three. What the player has read is kept in the save. A campaign from before this change shows its earned pages as new once.

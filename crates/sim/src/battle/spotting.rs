@@ -1,7 +1,6 @@
 //! First contact is permanent for this encounter. Only a marked cell is
 //! remembered in fog. The target's live coordinates still require sight.
 use super::*;
-use crate::fog::sees_from_facing;
 
 pub const SPOTTER_BONUS: u8 = 10;
 
@@ -46,7 +45,7 @@ impl Battle {
                 .filter_map(|u| {
                     enemy
                         .cells()
-                        .find(|&at| sees_from_facing(grid, u.pos, at, u.facing))
+                        .find(|&at| u.sees_part(grid, enemy, at))
                         .map(|at| (u, at))
                 })
                 .min_by_key(|(u, _)| (Some(u.id) != actor, u.id))

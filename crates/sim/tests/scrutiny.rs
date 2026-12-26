@@ -1,21 +1,19 @@
 //! Mission scrutiny (ADR 0012, prototype scope): bursts and rounds of fire raise it
 //! through the replay layer, and the report adds the mission's length and the band.
 
+mod support;
 use sim::battle::{Battle, Command as BattleCommand, Side, Unit};
 use sim::grid::{
-    Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder,
+    Embedded, EmbeddedSystem, FactionId, MapPart, Material, PartKind, TileGridBuilder,
 };
 use sim::replay::{Command, SimState, replay};
 use sim::results::{MissionContext, Stance, mission_report};
 use sim::scrutiny::{BURST, Band, FIRE_ROUND, GRACE_ROUNDS};
 use sim::turn::UnitId;
+use support::at;
 
 const SQUAD: UnitId = UnitId(1);
 const ENEMY: UnitId = UnitId(2);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// A 3-row strip of `material` floor with a one-hit gas wall at (2, 1), the squad next
 /// to it and an enemy far off.

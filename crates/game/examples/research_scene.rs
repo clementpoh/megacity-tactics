@@ -1,5 +1,5 @@
 //! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, Senate reviews, what a friendly faction offers, a raid on the office, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|raid|battle] [width height scale]
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|allies|raid|battle] [width height scale]
 
 #[path = "support/office.rs"]
 mod office;
@@ -17,13 +17,13 @@ use sim::city::{Campaign, CityEvent, Graft, Knowledge, Payment, SpecimenChoice};
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
 use sim::equipment::{Armour, Belt, Item, MainWeapon, Pouch};
 use sim::fog::Facing;
-use sim::grid::GridPos;
+use sim::grid::{FactionId, GridPos};
 use sim::headquarters::Room;
 use sim::projects::{Briefing, Project};
 use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
 use sim::replay::SimState;
 use sim::results::{Disclosure, mission_report};
-use sim::sites::RESERVE;
+use sim::sites::{PAX, RESERVE};
 use sim::soldiers::{Lineup, Service};
 use sim::turn::UnitId;
 
@@ -75,6 +75,45 @@ fn befriended() -> (Campaign, Vec<CityEvent>) {
     news.extend(c.wait().expect("a quiet night"));
     news.retain(|e| matches!(e, CityEvent::FriendMade(_)));
     (c, news)
+}
+
+/// Clean wins for `ally` until it makes its first request, and then until it is one.
+/// Also returns that day's letters.
+fn courted(ally: FactionId, sealed: bool) -> (Campaign, Vec<CityEvent>) {
+    use sim::{city::Errand, disclosure::Filing};
+    let (mut c, _) = Campaign::prototype();
+    loop {
+        let wanted = match c.request(ally).map(|r| r.errand) {
+            Some(Errand::TakeCase(at)) => Some(at.building().district()),
+            _ => None,
+        };
+        let first = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+        let news = if let Some(district) = wanted.or_else(|| first().map(|d| d.id)) {
+            let plan = c.launch(district).expect("an open case");
+            let mut report = mission_report(&c.start_operation(plan), plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.standing.faction = ally;
+            report.standing.from_outcome = 10;
+            report.field = None;
+            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                .map(|agent| Service::returned(agent, 0, false))
+                .collect();
+            let filing = Filing::Account(Disclosure::Suppress);
+            c.file_report(&report, filing, None).expect("a report")
+        } else {
+            c.wait().expect("a quiet night")
+        };
+        assert!(c.day() < 60, "nobody asked");
+        if sealed && c.is_ally(ally) || !sealed && c.request(ally).is_some() {
+            return (c, news);
+        }
+        if sealed && wanted.is_none() && c.request(ally).is_some() {
+            let _ = c.grant_request(ally);
+            if c.is_ally(ally) {
+                return (c, news);
+            }
+        }
+    }
 }
 
 /// A campaign that answers its calls, has met every creature and finished most of its web.
@@ -262,6 +301,8 @@ enum Step {
     Review(u64),
     /// Jump to a campaign with a friendly faction.
     Friends,
+    /// Win this faction over, until it asks for something or until it is an ally.
+    Court(FactionId, bool),
     /// Jump to a stage of a raid on the office.
     Raid(usize),
     /// Jump to a campaign with this many questions answered.
@@ -396,7 +437,28 @@ fn drive_city(
         Press("Licence / 20 funds"),
         Shot("3-licensed"),
     ];
+    let allies = [
+        Court(PAX, false),
+        Key(KeyCode::KeyM),
+        Shot("1-letter"),
+        Press("Answer"),
+        Shot("2-request"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
+        Shot("3-ledger"),
+        Key(KeyCode::Escape),
+        Court(PAX, true),
+        Key(KeyCode::KeyM),
+        Shot("4-allied"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
+        Press("Factions · 1 ally"),
+        Shot("5-ally"),
+        Press("Senate of Daymark"),
+        Shot("6-rival"),
+    ];
     let steps: &[Step] = match mode.0.as_str() {
+        "allies" => &allies,
         "board" => &casework,
         "bureau" => &bureau,
         "senate" => &senate,
@@ -439,6 +501,19 @@ fn drive_city(
         }
         (0, Friends) => {
             let (campaign, news) = befriended();
+            city.campaign = campaign;
+            city.report(news);
+        }
+        (0, Court(ally, sealed)) => {
+            let (campaign, mut news) = courted(*ally, *sealed);
+            news.retain(|e| {
+                matches!(
+                    e,
+                    CityEvent::RequestMade(_)
+                        | CityEvent::RequestDone(_)
+                        | CityEvent::AllianceMade(_)
+                )
+            });
             city.campaign = campaign;
             city.report(news);
         }

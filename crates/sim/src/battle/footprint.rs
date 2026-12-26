@@ -38,14 +38,14 @@ impl Unit {
         let radius = if self.kind.is_horror() {
             other.notice_radius()
         } else {
-            crate::fog::SIGHT_RADIUS
+            u16::MAX
         };
-        self.cells().any(|p| {
-            other.cells().any(|q| {
-                crate::ranged::distance(p, q) <= radius
-                    && crate::fog::sees_from_facing(grid, p, q, self.facing)
+        self.can_make_out(other)
+            && other.cells().any(|q| {
+                self.cells().any(|p| {
+                    crate::ranged::distance(p, q) <= radius && self.sees_cell_from(grid, p, q)
+                }) || self.feels_heat(grid, q)
             })
-        })
     }
 
     /// A plate and the flank bonus use the same origin, including at a seam.
@@ -55,7 +55,7 @@ impl Unit {
             return BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100);
         }
         if self.kind != UnitKind::Bulwark {
-            return hit_chance(from, contact, self.facing);
+            return hit_chance(from, contact, self.facing, self.helmet().arc());
         }
         if self.plated_from(from) || self.facing == crate::fog::Facing::All {
             BASE_HIT_CHANCE

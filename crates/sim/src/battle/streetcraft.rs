@@ -117,11 +117,10 @@ impl Battle {
         let squad: Vec<_> = self
             .units()
             .filter(|u| u.side == Side::Squad && u.down.is_none())
-            .map(|u| (u.id, u.pos, u.facing))
+            .map(|u| (u.id, u.pos, fell.iter().any(|&at| u.sees_cell(grid, at))))
             .collect();
-        for (id, pos, facing) in squad {
-            let saw = |&at: &GridPos| crate::fog::sees_from_facing(grid, pos, at, facing);
-            if fell.iter().any(saw) {
+        for (id, pos, saw) in squad {
+            if saw {
                 self.practise(id, Knack::LoadBearer);
             }
             // Once a mission, however long it watched.
@@ -140,7 +139,7 @@ impl Battle {
     // End Turn and Guard finish an activation voluntarily. Delay, forced
     // skips and a crew walking past during its own phase do not count.
     pub(super) fn note_press_contact(&mut self, grid: &TileGrid) {
-        if !self.lineup.is_some_and(|l| l.tracks_press_contact()) {
+        if !self.lineup.is_some_and(|l| l.tracks_veterans()) {
             return;
         }
         let Some(id) = self.active() else { return };
@@ -179,7 +178,7 @@ impl Battle {
             .chain(crowd.dead())
             .filter(|c| c.role() == Role::Press)
             .peekable();
-        let contact = agent.contacted_press || !lineup.tracks_press_contact();
+        let contact = agent.contacted_press || !lineup.tracks_veterans();
         let unharmed = press.peek().is_some() && press.all(|c| !c.is_hurt());
         [
             (Knack::Discretion, discreet),
@@ -465,7 +464,7 @@ mod tests {
                 ],
             )
             .with_lineup(if legacy {
-                lineup.pre_press_contact()
+                lineup.pre_veterans().unwrap()
             } else {
                 lineup
             });

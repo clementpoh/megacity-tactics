@@ -21,7 +21,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, water barrels and incendiary rounds | Oil barrels and gas leaks are built. Add the rest when a map or weapon needs it. |
 | 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents, civilian first aid, capturing enemies, the fates of captives, questioning and civilian knockouts implemented | Find a use for a live Bulwark |
 | 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Fleeing costs, hazard escape, burning agents and diagonal evacuation are built. Review whether a flank should ignore armour, and direct attacks on civilians. |
-| 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
+| 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
 | 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | A first payroll is [playable](campaign.md#staff-and-outposts). Decide whether field agents draw a wage. Test the cost and timing of replacing veterans and retaining expertise. |
@@ -31,6 +31,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0054 | [The changed worker](../decisions/0054-changed-worker.md) | The four-agent start, scene wording, the finale and whether treatment can restore the worker | Play the new first mission. Check that players notice the habits and can predict them, and that four agents feel like enough. |
 | 0055 | [Collapse and easy breaking](../decisions/0055-collapse-and-easy-breaking.md) | What bears a floor, hit points, falling debris and charges on floors | All playable. Drop a deck on someone and see whether the forecast made it clear. Decide whether the whole office deck in Market hall should hang on one landing. |
 | 0056 | [Raids the Bureau starts](../decisions/0056-raids-the-bureau-starts.md) | Prices, the week on alert, what strongrooms hold, using up proof and the guard rules | Gear and evidence raids are [playable](campaign.md#raids). Check whether a raid is ever worth its price, then decide on seizing a suspect. |
+| 0059 | [Borer](../decisions/0059-borer.md) | All of it: the digging, the hide, how often it turns up | Playable. Check that the sound gives enough warning, that knocking it down feels worth it, and whether to build its study and the Cutting rig next. |
 
 ## Story and design questions
 
@@ -59,9 +60,9 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 
 - [ ] Resolve the [interface questions](interface/proposals.md#open-questions) about undo, captive decisions and confirming civilian harm.
 - [ ] Whether to add a real-time tactical mode later. Missions are turn-based for now.
-- [ ] Soldier progression (ADR 0029, proposed): whether to add Reflex to Aim and Toughness, whether three ordinary knacks and one uncanny knack (two for Veterans) feel right with 42 ordinary and eight uncanny options, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
+- [ ] Soldier progression (ADR 0029, proposed): whether three quick reactions a point is the right pace for Reflex, whether three ordinary knacks and one uncanny knack (two for Veterans) feel right with 42 ordinary and eight uncanny options, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
-- [ ] Equipment (ADR 0024, accepted): the proposed [helmet slot](helmets.md), stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
+- [ ] Equipment (ADR 0024, accepted): the [finer helmet rules](helmets.md#choices-claude-made), stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
 - [ ] Test the [withdrawal and recovery design](recovery.md) beyond the [standalone departure trials](campaign.md#standalone-playtests). Can players explain who controls the site and what happens to missing agents?
 
 ### Settled story questions

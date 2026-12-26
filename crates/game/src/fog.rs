@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use sim::battle::{Battle, Side};
-use sim::fog::squad_view;
+use sim::fog::{overlooked, squad_view};
 use sim::grid::GridPos;
 
 use crate::battle_view::{BattleSim, CivilianMarker, UnitMarker};
@@ -62,6 +62,9 @@ pub struct FogMemory {
     terrain: BTreeMap<GridPos, Observation>,
     // Share this frame's sight with terrain, tint and transient effects.
     pub(crate) visible: BTreeSet<GridPos>,
+    /// Cells with a Silt that a thermal visor misses. They are drawn like any other floor in
+    /// view, because a dark tile there would give the Silt away.
+    overlooked: BTreeSet<GridPos>,
 }
 
 // Restarting or loading creates a different session. The player's
@@ -170,7 +173,8 @@ impl FogMemory {
         let Some(battle) = sim.battle() else { return };
         let grid = sim.state().grid();
         let visible = squad_view(grid, battle);
-        for &cell in &visible {
+        self.overlooked = overlooked(grid, battle);
+        for &cell in visible.union(&self.overlooked.clone()) {
             self.remember(grid, battle, cell);
         }
         self.visible = visible;
@@ -196,6 +200,15 @@ impl FogMemory {
 
     pub fn knows(&self, p: GridPos) -> bool {
         self.seen.contains(&p)
+    }
+
+    /// How the ground at `p` is drawn. Who stands on it goes by `visible` alone.
+    fn ground(&self, p: GridPos) -> FogLook {
+        if self.overlooked.contains(&p) {
+            FogLook::Visible
+        } else {
+            fog_look(self, &self.visible, p)
+        }
     }
 }
 
@@ -383,7 +396,6 @@ pub fn apply_fog_tint(
     if sim.battle().is_none() {
         return;
     }
-    let squad = &memory.visible;
     let (mesh, material) = shared
         .get_or_insert_with(|| {
             (
@@ -402,7 +414,7 @@ pub fn apply_fog_tint(
         })
         .clone();
     for (cell, pos, children) in &cells {
-        let tinted = fog_tint(fog_look(&memory, squad, pos.0)) > 0.0;
+        let tinted = fog_tint(memory.ground(pos.0)) > 0.0;
         let existing = children
             .into_iter()
             .flatten()
@@ -453,12 +465,11 @@ pub fn apply_terrain_fog(
     if sim.battle().is_none() {
         return;
     }
-    let squad = &memory.visible;
     for (cell, mut ambient) in &mut atmosphere {
-        ambient.live = squad.contains(&cell.0);
+        ambient.live = memory.ground(cell.0) == FogLook::Visible;
     }
     for (cell, mut visibility, utility) in &mut cells {
-        let look = fog_look(&memory, squad, cell.0);
+        let look = memory.ground(cell.0);
         let visible = if utility {
             look == FogLook::Visible
         } else {
@@ -532,5 +543,37 @@ mod left_behind {
         let loaded = FogMemory::restore(serde_json::from_str(&saved).unwrap());
         assert_eq!(loaded.gear().collect::<Vec<_>>(), left);
         assert_eq!(loaded.bodies(), [Body::Unit(2)].into());
+    }
+
+    #[test]
+    fn floor_with_a_missed_silt_on_it_looks_like_floor_in_view() {
+        use sim::{battle::UnitKind, equipment::Helmet};
+        let at = |x, y| GridPos { x, y, z: 0 };
+        let mut map = TileGridBuilder::new(7, 3, 1);
+        for (x, y) in (0..7).flat_map(|x| (0..3).map(move |y| (x, y))) {
+            let floor = MapPart {
+                kind: PartKind::Floor,
+                material: Material::Concrete,
+                hp: 20,
+                owner: None,
+                value: 0,
+                embedded: None,
+            };
+            map.place(at(x, y), floor);
+        }
+        let agent = Unit::with_facing(UnitId(1), Side::Squad, at(1, 1), 10, 9, Facing::East)
+            .with_loadout(Loadout {
+                helmet: Helmet::ThermalVisor,
+                ..Loadout::default()
+            });
+        let silt = Unit::new(UnitId(2), Side::Enemy, at(4, 1), 6, 1).with_kind(UnitKind::Silt);
+        let battle = Battle::new(vec![agent, silt]);
+        let sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        assert_eq!(memory.ground(at(4, 1)), FogLook::Visible);
+        assert_eq!(memory.ground(at(4, 2)), FogLook::Visible);
+        // The Silt itself is not drawn there.
+        assert!(!memory.visible.contains(&at(4, 1)));
     }
 }

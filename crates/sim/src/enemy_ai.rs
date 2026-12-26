@@ -38,11 +38,15 @@
 //!     it, the group ignores any agent who keeps their distance (`ferry`, ADR 0053).
 //! 13. An Old Garrison sapper sets a charge on what an agent is hiding behind, and the whole
 //!     patrol keeps clear of it (`sapper`, ADR 0053).
-//! 14. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 14. A Borer bites through a wall or the floor under it when that is quicker than walking
+//!     round (`digger`, ADR 0059).
+//! 15. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
+mod breaker;
 mod collector;
+mod digger;
 mod ferry;
 mod guards;
 mod gunner;
@@ -58,6 +62,7 @@ use crate::grid::{GridPos, TileGrid};
 use crate::path::find_path_weighted;
 pub use guards::{REACH, ROOM};
 pub use gunner::MIN_SHOT;
+pub(crate) use gunner::heading;
 
 /// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
 /// any short detour, so enemies go round; finite, so they still cross when they must.
@@ -70,7 +75,7 @@ fn is_hazard(grid: &TileGrid, battle: &Battle, me: &Unit, p: GridPos) -> bool {
         return true;
     }
     match grid.surface(p) {
-        Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => true,
+        Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => me.kind() != UnitKind::Borer,
         Some(Surface::ElectrifiedWater { .. }) => !me.is_insulated(),
         Some(Surface::Water | Surface::Oil | Surface::Foam { .. }) | None => false,
     }
@@ -86,11 +91,12 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     let Some(me_id) = battle.active() else {
         return plan;
     };
-    if battle
-        .unit(me_id)
-        .is_some_and(|u| u.footprint() == crate::battle::Footprint::Square)
-    {
-        return large::plan(grid, battle, me_id);
+    let me = battle.unit(me_id);
+    if me.is_some_and(|u| u.footprint() == crate::battle::Footprint::Square) {
+        return breaker::plan(grid, battle, me_id, large::route);
+    }
+    if me.is_some_and(|u| u.kind() == UnitKind::Borer) {
+        return breaker::plan(grid, battle, me_id, digger::route);
     }
     let mut work = battle.clone();
     // `apply` takes the grid mutably (a part attack damages it). The plan never attacks

@@ -122,6 +122,7 @@ enum Variant {
     PreGoods,
     /// Rules from before the Old Garrison brought a charge.
     PreBreach,
+    PreBorer,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -275,6 +276,10 @@ struct Metrics {
     /// belongs to somebody. The ones on unowned scenery are not counted.
     charges: u32,
     charges_blown: u32,
+    borers: u32,
+    borer_losses: u32,
+    borer_damage: u64,
+    borer_dead: u32,
     evacuated: u32,
     forays: u32,
     forays_won: u32,
@@ -630,6 +635,10 @@ fn simulate(
                     breach: false,
                     ..plan
                 },
+                Variant::PreBorer => sim::city::MissionPlan {
+                    borer: false,
+                    ..plan
+                },
                 _ if variant.pre_goods() => sim::city::MissionPlan {
                     goods: false,
                     breach: false,
@@ -667,6 +676,7 @@ fn simulate(
                 | Variant::PreSpills
                 | Variant::PreGoods
                 | Variant::PreBreach
+                | Variant::PreBorer
                 | Variant::Ordinary
                 | Variant::PreLoadouts => start,
             };
@@ -720,6 +730,18 @@ fn simulate(
                 m.crates += u32::from(plan.goods);
                 m.crates_kept += u32::from(report.goods);
                 m.charges += u32::from(plan.breach);
+                if plan.borer {
+                    m.borers += 1;
+                    m.borer_losses += u32::from(report.outcome != Some(Outcome::SquadWon));
+                    m.borer_damage += (report.collateral.values().copied())
+                        .map(u64::from)
+                        .sum::<u64>();
+                    m.borer_dead += report
+                        .soldiers
+                        .iter()
+                        .filter(|r| r.after().is_none())
+                        .count() as u32;
+                }
                 m.charges_blown += u32::from(plan.breach && !report.sabotage.is_empty());
                 m.evacuated += report.evacuated;
                 m.witnesses += u64::from(report.public_witnesses + report.press_witnesses)
@@ -824,7 +846,7 @@ fn main() -> Result<(), String> {
     if args.peek().map(String::as_str) == Some("senate") {
         return senate::run(args.skip(1));
     }
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|pre-borer|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -873,6 +895,7 @@ fn main() -> Result<(), String> {
         "loans" => Variant::Loans,
         "ordinary" => Variant::Ordinary,
         "pre-breach" => Variant::PreBreach,
+        "pre-borer" => Variant::PreBorer,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -1023,6 +1046,10 @@ fn main() -> Result<(), String> {
                 ("crates_kept", m.crates_kept.to_string()),
                 ("charges", m.charges.to_string()),
                 ("charges_blown", m.charges_blown.to_string()),
+                ("borers", m.borers.to_string()),
+                ("borer_losses", m.borer_losses.to_string()),
+                ("borer_damage", m.borer_damage.to_string()),
+                ("borer_dead", m.borer_dead.to_string()),
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),

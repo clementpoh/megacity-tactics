@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sim::{
     city::{MissionPlan, PROTOTYPE_SEED},
     disclosure::{Filing, Route},
+    grid::FactionId,
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
@@ -22,9 +23,19 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 68;
-const ENDURANCE: u8 = 68;
-const PRESS_CONTACT: u8 = 67;
+pub const VERSION: u8 = 72;
+/// Personal press contact, Veteran slots and AP training.
+const VETERANS: u8 = 72;
+/// First version in which Reflex grows in the field (ADR 0029).
+const REFLEXES: u8 = 71;
+/// First version in which a Borer can come with a patrol (ADR 0059).
+const BORER: u8 = 70;
+/// Older laboratory work orders keep their original price on every replay.
+const LAB_PRICE: u8 = 69;
+/// First version with helmets to choose (ADR 0024).
+const HELMETS: u8 = 68;
+/// First version with alliances (ADR 0057).
+const ALLIANCES: u8 = 67;
 /// First journal that can commission civilian suppression therapy.
 const SUPPRESSION: u8 = 66;
 /// First version in which the Ferrymen also have one restricted item a week (ADR 0053).
@@ -95,6 +106,7 @@ const RESEARCH: u8 = 32;
 fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
+        Item::Helmet(_) => HELMETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,
@@ -158,18 +170,21 @@ struct Attempt {
     /// Whether the Old Garrison brought a breaching charge. Since v62.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// Whether a Borer took the place of one of the patrol. Since v68.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    borer: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
     /// Track personal and shared deeds from the expanded catalogue since v63.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     talents: bool,
-    /// Preserve team-wide Press Liaison credit on a resumed older attempt.
+    /// Whether quick reactions counted towards Reflex. Since v71.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    team_press: bool,
-    /// A v67 dispatch resumed after AP training was introduced.
+    reflexes: bool,
+    /// Keep fixed AP and team-wide press credit on resumed Reflex-era attempts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    fixed_ap: bool,
+    legacy_growth: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -211,13 +226,12 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
-            fixed_ap: plan
+            borer: plan.borer,
+            legacy_growth: plan
                 .lineup
-                .is_some_and(|l| l.tracks_press_contact() && !l.tracks_endurance()),
-            team_press: plan
-                .lineup
-                .is_some_and(|l| l.tracks_talents() && !l.tracks_press_contact()),
+                .is_some_and(|l| l.tracks_reflexes() && !l.tracks_veterans()),
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
+            reflexes: plan.lineup.is_some_and(|l| l.tracks_reflexes()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -262,18 +276,21 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
-            || (self.fixed_ap && (!self.talents || self.team_press || version < PRESS_CONTACT))
-            || (self.team_press && !self.talents)
+            || (self.reflexes && (version < REFLEXES || !self.talents))
+            || (self.legacy_growth && !self.reflexes)
             || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
-            return Err(invalid("inconsistent knack rules"));
+            return Err(invalid("inconsistent growth rules"));
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
         }
         if self.breach && (version < BREACH || !self.named) {
             return Err(invalid("inconsistent charge rules"));
+        }
+        if self.borer && (version < BORER || !self.named) {
+            return Err(invalid("inconsistent Borer rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -370,24 +387,20 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        // The journal version advances on save. Keep the old rule on each
-        // historical and active dispatch, never on subsequent deployments.
-        if version < PRESS_CONTACT && self.talents {
-            self.team_press = true;
+        // The journal version changes on resave. Keep each historical dispatch's rules.
+        if version < VETERANS && self.reflexes {
+            self.legacy_growth = true;
         }
-        if version < ENDURANCE && self.talents && !self.team_press {
-            self.fixed_ap = true;
-        }
-        let plan = if self.fixed_ap {
+        let plan = if self.legacy_growth {
             city.campaign
-                .recall_endurance()
+                .recall_veterans()
                 .map_err(|_| invalid("invalid dispatch"))?
-        } else if self.team_press && self.talents {
-            city.campaign
-                .recall_press_contact()
-                .map_err(|_| invalid("invalid dispatch"))?
-        } else if self.talents {
+        } else if self.reflexes {
             plan
+        } else if self.talents {
+            city.campaign
+                .recall_reflexes()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else if self.streetcraft {
             city.campaign
                 .recall_talents()
@@ -415,18 +428,25 @@ impl Attempt {
                 .recall_breach()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.borer {
+            plan
+        } else {
+            city.campaign
+                .recall_borer()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
             || plan.breach != self.breach
+            || plan.borer != self.borer
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
-            || plan.lineup.is_some_and(|l| l.tracks_endurance())
-                != (self.talents && !self.team_press && !self.fixed_ap)
-            || plan.lineup.is_some_and(|l| l.tracks_press_contact())
-                != (self.talents && !self.team_press)
+            || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes
+            || plan.lineup.is_some_and(|l| l.tracks_veterans())
+                != (self.reflexes && !self.legacy_growth)
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
@@ -544,6 +564,74 @@ pub(crate) enum Deal {
     Settle(sim::city::LenderVerdict),
 }
 
+/// An order about an alliance (ADR 0057).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pact {
+    /// Hand over what a faction asked for.
+    Grant(FactionId),
+    Refuse(FactionId),
+    Leave(FactionId),
+    Favour(sim::city::Favour, Option<DistrictId>),
+}
+
+impl Pact {
+    pub fn carry_out(
+        self,
+        c: &mut sim::city::Campaign,
+    ) -> Result<Vec<sim::city::CityEvent>, sim::city::CityError> {
+        match self {
+            Self::Grant(faction) => c.grant_request(faction),
+            Self::Refuse(faction) => c.refuse_request(faction),
+            Self::Leave(faction) => c.leave_alliance(faction),
+            Self::Favour(favour, ward) => c.call_favour(favour, ward),
+        }
+    }
+}
+
+impl From<Pact> for Decision {
+    fn from(pact: Pact) -> Self {
+        let answer = |FactionId(faction), answer| Self::Ally { faction, answer };
+        match pact {
+            Pact::Grant(faction) => answer(faction, Answer::Grant),
+            Pact::Refuse(faction) => answer(faction, Answer::Refuse),
+            Pact::Leave(faction) => answer(faction, Answer::Leave),
+            Pact::Favour(favour, ward) => Self::Favour {
+                favour: favour.key().into(),
+                ward: ward.map(|d| d.0),
+            },
+        }
+    }
+}
+
+impl Decision {
+    fn pact(&self) -> Option<Pact> {
+        match self {
+            Self::Ally { faction, answer } => {
+                let faction = FactionId(*faction);
+                Some(match answer {
+                    Answer::Grant => Pact::Grant(faction),
+                    Answer::Refuse => Pact::Refuse(faction),
+                    Answer::Leave => Pact::Leave(faction),
+                })
+            }
+            Self::Favour { favour, ward } => {
+                let favour = sim::city::Favour::from_key(favour)?;
+                Some(Pact::Favour(favour, ward.map(DistrictId)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// How a journal keeps a `Pact`.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Answer {
+    Grant,
+    Refuse,
+    Leave,
+}
+
 impl Deal {
     pub fn carry_out(self, c: &mut sim::city::Campaign) -> Result<(), sim::city::CityError> {
         match self {
@@ -609,6 +697,16 @@ enum Decision {
     Research(String),
     /// A maker's pattern used on licence, by its project's number.
     License(String),
+    /// What the Bureau said to a faction's request, or to an ally it leaves (ADR 0057).
+    Ally {
+        faction: u8,
+        answer: Answer,
+    },
+    /// A favour from an ally, by its key, and the ward it is for.
+    Favour {
+        favour: String,
+        ward: Option<u8>,
+    },
     /// A professional signed, by file number.
     Employ(u64),
     LetGo(u64),
@@ -638,6 +736,9 @@ enum Decision {
     LegacyWait,
     Wait,
     Restore(String),
+    LegacyLab {
+        depth: Option<u8>,
+    },
     Dig,
     Build {
         depth: u8,
@@ -686,9 +787,15 @@ struct Journal {
     /// The first day a raid can be planned, in a journal older than raids.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     raids_from: Option<u64>,
+    /// How many decisions were taken before anyone could be an ally.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pre_alliances: usize,
     /// How many decisions were taken before friendly factions gave better terms.
     #[serde(default, skip_serializing_if = "is_zero")]
     pre_friends: usize,
+    /// Whether the campaign began before helmets, so the Ferrymen never have one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pre_helmets: bool,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -839,6 +946,10 @@ impl Journal {
             }
             city.campaign.preserve_raids_from(day);
         }
+        self.pre_helmets |= self.version < HELMETS;
+        if self.pre_helmets {
+            city.campaign.preserve_pre_helmets();
+        }
         if self.version < FRIENDS {
             self.pre_friends = self.history.len();
         }
@@ -848,12 +959,37 @@ impl Journal {
         if self.pre_friends > 0 {
             city.campaign.preserve_pre_friends();
         }
+        if self.version < ALLIANCES {
+            self.pre_alliances = self.history.len();
+        }
+        if self.pre_alliances > self.history.len() {
+            return Err(invalid("invalid alliance boundary"));
+        }
+        if self.pre_alliances > 0 {
+            city.campaign.preserve_pre_alliances();
+        }
         for (n, action) in self.history.iter_mut().enumerate() {
+            if n > 0 && n == self.pre_alliances {
+                city.campaign.begin_alliances();
+            }
             if n > 0 && n == self.pre_friends {
                 city.campaign.begin_friendships();
             }
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
+            }
+            if self.version < LAB_PRICE {
+                match action {
+                    Decision::Restore(name) if name == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab { depth: None };
+                    }
+                    Decision::Build { depth, room } if room == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab {
+                            depth: Some(*depth),
+                        };
+                    }
+                    _ => {}
+                }
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
@@ -938,7 +1074,7 @@ impl Journal {
                     career_knack,
                 } => {
                     if self.version < 15
-                        || (*career_knack && self.version < PRESS_CONTACT)
+                        || (*career_knack && self.version < VETERANS)
                         || *aid != city.campaign.aid_available()
                     {
                         return Err(invalid("invalid appointment terms"));
@@ -1062,6 +1198,13 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Ally { .. } | Decision::Favour { .. } => {
+                    let pact = action.pact().filter(|_| self.version >= ALLIANCES);
+                    if !pact.is_some_and(|pact| city.agree(pact).is_ok()) {
+                        return Err(invalid("invalid business with a faction"));
+                    }
+                    continue;
+                }
                 Decision::StandAside => {
                     let taken = city.campaign.stand_aside();
                     city.report(taken.map_err(|_| invalid("no raid to stand aside for"))?);
@@ -1102,6 +1245,15 @@ impl Journal {
                 Decision::Wait => {
                     let news = city.campaign.wait();
                     city.report(news.map_err(|_| invalid("invalid wait"))?);
+                    continue;
+                }
+                Decision::LegacyLab { depth } => {
+                    if depth.is_some() && self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    city.campaign
+                        .replay_legacy_lab(*depth)
+                        .map_err(|_| invalid("invalid laboratory work order"))?;
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -1170,6 +1322,9 @@ impl Journal {
         }
         if self.pre_friends == self.history.len() {
             city.campaign.begin_friendships();
+        }
+        if self.pre_alliances == self.history.len() {
+            city.campaign.begin_alliances();
         }
         if let Some(attempt) = &mut self.active {
             if attempt.retained_vatborn.is_some() {
@@ -1245,6 +1400,9 @@ impl Slot {
     }
     pub fn stand_aside(&mut self) {
         self.journal.history.push(Decision::StandAside);
+    }
+    pub fn pact(&mut self, pact: Pact) {
+        self.journal.history.push(pact.into());
     }
     pub fn deal(&mut self, deal: Deal) {
         self.journal
@@ -1376,6 +1534,8 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
         pre_friends: 0,
+        pre_helmets: false,
+        pre_alliances: 0,
         history: vec![],
         active: None,
         explored: Vec::new(),
@@ -1609,6 +1769,47 @@ mod tests {
     use super::*;
     use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
 
+    #[test]
+    fn laboratory_orders_keep_the_price_paid_across_upgrades() {
+        for (version, upgrade_before_bay, house, bay) in [
+            (66, false, 90, 90),
+            (66, true, 90, 60),
+            (67, false, 90, 90),
+            (67, true, 90, 60),
+            (68, false, 90, 90),
+            (68, true, 90, 60),
+            (VERSION, false, 60, 60),
+        ] {
+            let mut journal = fresh(false, PROTOTYPE_SEED);
+            journal.version = version;
+            journal.history.extend([
+                Decision::Restore(Room::Quarters.name().into()),
+                Decision::Wait,
+                Decision::Restore(Room::Laboratory.name().into()),
+            ]);
+            if upgrade_before_bay {
+                assert_eq!(
+                    journal.restore().unwrap().campaign.funding(),
+                    200 - 50 + 10 - house
+                );
+            }
+            // Finish the room, dig a level and wait until either price is affordable.
+            journal
+                .history
+                .extend([Decision::Wait, Decision::Wait, Decision::Dig]);
+            journal.history.extend((0..6).map(|_| Decision::Wait));
+            journal.history.push(Decision::Build {
+                depth: 1,
+                room: Room::Laboratory.name().into(),
+            });
+            let expected = 200 + 9 * 10 - 50 - house - 60 - bay;
+            assert_eq!(journal.restore().unwrap().campaign.funding(), expected);
+            let mut loaded: Journal =
+                serde_json::from_slice(&serde_json::to_vec(&journal).unwrap()).unwrap();
+            assert_eq!(loaded.restore().unwrap().campaign.funding(), expected);
+        }
+    }
+
     /// Before the shutters were solid, Sera could walk through the dead lift.
     /// A campaign saved after doing that must still load.
     #[test]
@@ -1634,6 +1835,39 @@ mod tests {
         let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
         sim.resume(plan, &new, &walk[..1]);
         assert!(sim.refusal().is_some());
+    }
+
+    #[test]
+    fn a_journal_keeps_every_answer_to_a_faction_and_older_ones_had_none() {
+        let faction = sim::sites::PAX;
+        let ward = Some(DistrictId(2));
+        let favours = sim::city::Favour::ALL.map(|favour| Pact::Favour(favour, ward));
+        let answers = [
+            Pact::Grant(faction),
+            Pact::Refuse(faction),
+            Pact::Leave(faction),
+            Pact::Favour(sim::city::Favour::LendCrew, None),
+        ];
+        for pact in favours.into_iter().chain(answers) {
+            let text = serde_json::to_string(&Decision::from(pact)).unwrap();
+            let read: Decision = serde_json::from_str(&text).unwrap();
+            assert_eq!(read.pact(), Some(pact), "{text}");
+        }
+        let mut journal = fresh(false, PROTOTYPE_SEED);
+        let mut city = journal.restore().unwrap();
+        // Three quiet days in an old journal are replayed without alliances.
+        journal.version = ALLIANCES - 1;
+        journal.history = (0..3).map(|_| Decision::Wait).collect();
+        let restored = journal.restore().unwrap();
+        city.campaign.preserve_pre_helmets();
+        for _ in 0..3 {
+            city.campaign.wait().unwrap();
+        }
+        assert_eq!(restored.campaign, city.campaign);
+        assert_eq!((journal.version, journal.pre_alliances), (VERSION, 3));
+        // A request nobody made cannot be answered.
+        journal.history.push(Pact::Refuse(faction).into());
+        assert!(journal.restore().is_err());
     }
 
     #[test]

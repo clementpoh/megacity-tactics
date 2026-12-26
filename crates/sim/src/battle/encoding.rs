@@ -36,7 +36,7 @@ fn encode_knacks(
     lineup: crate::soldiers::Lineup,
 ) {
     use crate::soldiers::Knack;
-    if lineup.tracks_press_contact() {
+    if lineup.tracks_veterans() {
         h.write_u64(progress.uncanny_cap() as u64);
     }
     for k in Knack::ALL {
@@ -86,10 +86,8 @@ impl Unit {
                     h.write_u64(u64::from(id.0));
                 }
             }
-            if lineup.is_some_and(|l| l.tracks_press_contact()) {
+            if lineup.is_some_and(|l| l.tracks_veterans()) {
                 h.write_u64(u64::from(self.contacted_press));
-            }
-            if lineup.is_some_and(|l| l.tracks_endurance()) {
                 h.write_u64(u64::from(self.turn_spending));
                 h.write_u64(u64::from(self.trained_endurance));
             }
@@ -97,6 +95,10 @@ impl Unit {
             if self.practice != crate::soldiers::Proficiency::default() {
                 h.write_u64(0x50524143);
                 encode_proficiency(h, self.practice);
+            }
+            if self.reflexes > 0 {
+                h.write_u64(0x52464c58);
+                h.write_u64(self.reflexes.into());
             }
             h.write_u64(u64::from(self.wounded));
             h.write_u64(match self.down {
@@ -182,6 +184,7 @@ impl Unit {
                 UnitKind::Stoker(super::HeatOrgan::Disabled) => 5,
                 UnitKind::Bulwark => 6,
                 UnitKind::Vatborn => 7,
+                UnitKind::Borer => 8,
             });
         }
         if !legacy {
@@ -280,9 +283,9 @@ impl Battle {
                     h.write_u64(mask.into());
                 }
             }
-            h.write_u64(if lineup.tracks_endurance() {
+            h.write_u64(if lineup.tracks_veterans() {
                 0x524f5341
-            } else if lineup.tracks_press_contact() {
+            } else if lineup.tracks_reflexes() {
                 0x524f5339
             } else if lineup.tracks_talents() {
                 0x524f5338
@@ -307,8 +310,12 @@ impl Battle {
                 h.write_u64(u64::from(s.aim));
                 h.write_u64(u64::from(s.toughness));
                 // Old lineups encode zero Reflex exactly as before. Credit is 0 or 1.
-                h.write_u64(u64::from(s.credit) | (u64::from(s.reflex) << 8));
-                if lineup.tracks_endurance() {
+                h.write_u64(
+                    u64::from(s.credit)
+                        | (u64::from(s.reflex) << 8)
+                        | (u64::from(s.reflex_credit) << 16),
+                );
+                if lineup.tracks_veterans() {
                     h.write_u64(u64::from(s.endurance.returns()));
                 }
                 if lineup.tracks_proficiency() {
@@ -325,6 +332,9 @@ impl Battle {
             h.write_u64(cover.occupant.map_or(u64::MAX, |id| u64::from(id.0)));
         }
         self.encode_responders(h);
+        if self.marked {
+            h.write_u64(0x4e414d45);
+        }
         if let Some(team) = self.team {
             h.write_u64(0x43524557);
             h.write_u64(u64::from(team.faction.0));
@@ -381,6 +391,7 @@ impl Battle {
         self.encode_charges(h);
         self.encode_chalk(h);
         self.encode_drones(h);
+        self.encode_ears(h);
         self.encode_salvage(h);
     }
 }

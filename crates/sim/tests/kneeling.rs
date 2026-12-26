@@ -3,6 +3,7 @@
 // The helpers below fail the test loudly, like the tests that call them.
 #![allow(clippy::unwrap_used)]
 
+mod support;
 use sim::{
     ap::UNITS_PER_AP,
     battle::{
@@ -10,22 +11,19 @@ use sim::{
         Unit, UnitKind,
     },
     enemy_ai::plan_turn,
-    events::{Event, apply_with_events_decided},
+    events::Event,
     fog::Facing,
-    grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder},
+    grid::{MapPart, Material, PartKind, TileGrid, TileGridBuilder},
     ranged::{CARBINE, PISTOL, ShotMode, reaction, shot_details, terrain_chance},
-    replay::{Command::Battle as Order, SimState, StepError, state_hash},
+    replay::{SimState, StepError, state_hash},
     turn::UnitId,
 };
+use support::{at, give, unit_in as unit};
 
 const AGENT: UnitId = UnitId(1);
 const FOE: UnitId = UnitId(2);
 const KNEEL: Command = Command::Kneel { unit: AGENT };
 const STAND: Command = Command::Stand { unit: AGENT };
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// Open floor, with one part beside the agent's cell at (1, 1) to hide behind.
 fn floor(cover: Option<PartKind>) -> TileGrid {
@@ -61,14 +59,6 @@ fn foe(x: u16) -> Unit {
 
 fn scene(cover: Option<PartKind>, foe: Unit) -> SimState {
     SimState::mission(floor(cover), 7, Battle::new(vec![agent(), foe]), 0)
-}
-
-fn give(s: &mut SimState, command: Command) -> Result<Vec<Event>, StepError> {
-    apply_with_events_decided(s, &Order(command), true)
-}
-
-fn unit(s: &SimState, id: UnitId) -> &Unit {
-    s.battle().unwrap().unit(id).unwrap()
 }
 
 fn ap(s: &SimState) -> u16 {

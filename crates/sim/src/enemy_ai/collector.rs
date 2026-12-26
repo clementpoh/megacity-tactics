@@ -1,6 +1,6 @@
 //! A Tallyman takes someone away (ADR 0053). Losing them costs the squad nothing in the
 //! fight, so the choice to go after the collector is about the person.
-use super::guards::way_out;
+use super::guards::leave;
 use super::*;
 use crate::civilians::CivilianId;
 use crate::turn::UnitId;
@@ -12,17 +12,7 @@ const ERRAND: u32 = 96;
 /// rules, because there is nobody to take or an agent is close enough to deal with first.
 pub(super) fn next_order(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Command> {
     if battle.held_by(id).is_some() {
-        return Some(match way_out(grid, battle, id) {
-            None => Command::EndTurn,
-            Some(steps) => {
-                steps
-                    .first()
-                    .map_or(Command::Extract { unit: id }, |&to| Command::Move {
-                        unit: id,
-                        to,
-                    })
-            }
-        });
+        return Some(leave(grid, battle, id));
     }
     let side = battle.unit(id)?.side();
     if !battle.collecting(id) || adjacent_enemy(grid, battle, id, side).is_some() {

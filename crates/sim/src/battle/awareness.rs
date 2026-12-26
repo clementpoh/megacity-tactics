@@ -22,7 +22,7 @@ impl Battle {
         if c.spread >= pressure::INFILTRATED {
             self.crowd.infiltrate()
         }
-        if c.spread >= pressure::FLOODED {
+        if c.spread >= pressure::FLOODED && !grid.mains_off() {
             self.flood(grid)
         }
         self.notice_horrors(grid);

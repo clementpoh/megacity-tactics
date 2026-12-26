@@ -1,6 +1,7 @@
 //! Destruction scenarios (milestone item 3): units target walls and props, a burst
 //! water main floods the cells around it, and collateral feeds the per-faction tally.
 
+mod support;
 use sim::battle::{
     ATTACK_AP, ATTACK_DAMAGE, Battle, BattleError, Command as BattleCommand, Side, Unit,
 };
@@ -13,15 +14,12 @@ use sim::prototype_map::{
 };
 use sim::replay::{Command, SimState, replay, state_hash};
 use sim::turn::UnitId;
+use support::at;
 
 const SQUAD: UnitId = UnitId(1);
 const ENEMY: UnitId = UnitId(2);
 const OWNER: FactionId = FactionId(3);
 const UTILITY: FactionId = FactionId(4);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 fn part(kind: PartKind, hp: u16, embedded: Option<EmbeddedSystem>) -> MapPart {
     MapPart {

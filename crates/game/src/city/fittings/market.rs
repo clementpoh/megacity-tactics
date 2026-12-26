@@ -295,17 +295,8 @@ pub(super) fn paving(m: &mut Batch, finish: Paint, border: bool) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::vertices;
     use super::*;
-
-    fn vertices(mesh: &Mesh) -> impl Iterator<Item = Vec3> + '_ {
-        let positions = mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap();
-        assert!(!positions.is_empty());
-        positions.iter().copied().map(Vec3::from_array)
-    }
 
     #[test]
     fn market_counters_and_mechanism_fit_a_single_cell() {

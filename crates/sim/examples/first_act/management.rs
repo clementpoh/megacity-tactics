@@ -24,11 +24,47 @@ pub(super) struct Day {
     pub yielded: usize,
     pub evictions: usize,
     pub upkeep: i32,
+    case_net: i32,
+    replacements: i32,
+    signings: i32,
+    construction: i32,
+    studies: i32,
+    projects_paid: i32,
+    deposits: i32,
+    pub payments: i32,
+    pub grants: i32,
+    pub other_income: i32,
+    pub disclosure: i32,
+    pub claims: i32,
+    pub cuts: i32,
+    therapy_unfunded: bool,
+    pub switched: bool,
     pub standing: i32,
+    // Available cash when the crew can start the original lab. Blank on other days.
+    lab_budget: Option<i32>,
 }
 
 impl Day {
-    pub fn columns(&self, c: &Campaign) -> String {
+    // Morning orders can change the balance even on days without a mission.
+    pub fn morning(&self) -> i32 {
+        self.case_net
+            - self.replacements
+            - self.signings
+            - self.construction
+            - self.studies
+            - self.projects_paid
+            - self.deposits
+    }
+
+    pub fn settlement(&self) -> i64 {
+        i64::from(self.payments) + i64::from(self.grants) + i64::from(self.other_income)
+            - i64::from(self.disclosure)
+            - i64::from(self.claims)
+            - i64::from(self.cuts)
+            - i64::from(self.upkeep)
+    }
+
+    pub fn columns(&self, c: &Campaign, mode: Mode) -> String {
         let boards = Board::ALL.into_iter().filter(|&b| c.revealed(b)).count();
         let projects = Project::ALL
             .into_iter()
@@ -41,8 +77,28 @@ impl Day {
                     sim::city::Suppression::Stable,
                 ))
         });
+        let cash = [
+            self.case_net,
+            self.replacements,
+            self.signings,
+            self.construction,
+            self.studies,
+            self.projects_paid,
+            self.deposits,
+            self.payments,
+            self.grants,
+            self.other_income,
+            self.disclosure,
+            self.claims,
+            self.cuts,
+            i32::from(self.therapy_unfunded),
+            i32::from(mode == Mode::PublishIfShort),
+            i32::from(self.switched),
+        ]
+        .map(|n| n.to_string())
+        .join(",");
         format!(
-            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{cash}",
             c.staff().len(),
             c.leases().count(),
             self.trades,
@@ -62,11 +118,17 @@ impl Day {
             usize::from(ward.is_some_and(|r| r.ward.transfer)),
             ward.map_or(0, |r| r.recovered()),
             usize::from(stable),
+            usize::from(c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open),
+            Room::Laboratory.price(),
+            usize::from(mode == Mode::LabFirst),
+            self.lab_budget
+                .map_or_else(String::new, |cash| cash.to_string()),
         )
     }
 }
 
-pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
+pub(super) fn office(c: &mut Campaign, day: &mut Day, mode: Mode) -> Result<(), String> {
+    let start = c.funding();
     if c.raid_today().is_some() {
         if c.roster().lineup(c.day()).is_some() {
             return Ok(());
@@ -135,14 +197,33 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
             day.trades += 1;
         }
     }
+    day.case_net = c.funding() - start;
+    let before = c.funding();
     super::recruit(c)?;
-    let reserve = RECRUIT_COST;
+    day.replacements = before - c.funding();
+    // Replacements still come first. Protect the lab price from optional
+    // spending until construction starts, then release the reserve.
+    let reserve = |c: &Campaign| {
+        if mode == Mode::LabFirst
+            && matches!(
+                c.headquarters().status(Room::Laboratory, c.day()),
+                RoomStatus::Available | RoomStatus::Sealed(_)
+            )
+        {
+            RECRUIT_COST.max(Room::Laboratory.price())
+        } else {
+            RECRUIT_COST
+        }
+    };
+    let before = c.funding();
     if c.staff().is_empty() {
         let p = Profession::Scientist;
-        if c.can_employ(p).is_ok() && c.funding() >= reserve + p.fee() {
+        if c.can_employ(p).is_ok() && c.funding() >= reserve(c) + p.fee() {
             accepted(c.employ(p))?;
         }
     }
+    day.signings = before - c.funding();
+    let before = c.funding();
     if c.headquarters().project().is_none() {
         let rooms = [
             Room::Quarters,
@@ -155,11 +236,18 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
                 c.headquarters().status(r, c.day()),
                 RoomStatus::Available | RoomStatus::Wrecked
             )
-        }) && c.funding() >= c.headquarters().price(Order::Restore(room))
-        {
-            accepted(c.restore(room))?;
+        }) {
+            if room == Room::Laboratory && !c.headquarters().wrecked(room) {
+                day.lab_budget = Some(c.funding());
+            }
+            if c.funding() >= c.headquarters().price(Order::Restore(room)) {
+                accepted(c.restore(room))?;
+            }
         }
     }
+    day.construction = before - c.funding();
+    let before = c.funding();
+    let reserve = reserve(c);
     super::studies(c)?;
     if matches!(c.assessment(), Research::Complete(_))
         && matches!(c.screening(), Research::Recovered(_))
@@ -168,9 +256,13 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
     {
         accepted(c.screen_patients())?;
     }
-    if c.can_suppress_link().is_ok() {
-        accepted(c.suppress_link())?;
+    match c.can_suppress_link() {
+        Ok(()) => accepted(c.suppress_link())?,
+        Err(CityError::InsufficientFunds) => day.therapy_unfunded = true,
+        Err(_) => {}
     }
+    day.studies = before - c.funding();
+    let before = c.funding();
     for p in [Project::Signals, Project::Composites]
         .into_iter()
         .chain(Project::ALL)
@@ -179,6 +271,8 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
             accepted(c.research(p))?;
         }
     }
+    day.projects_paid = before - c.funding();
+    let before = c.funding();
     for o in [Outpost::Clinic, Outpost::Workshop] {
         if c.staff().is_empty() || c.leases().next().is_some() {
             break;
@@ -187,6 +281,7 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
             accepted(c.lease(o))?;
         }
     }
+    day.deposits = before - c.funding();
     let ids: Vec<_> = c
         .roster()
         .members()

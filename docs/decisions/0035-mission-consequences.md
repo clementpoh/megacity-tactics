@@ -28,7 +28,7 @@ If the bill is zero there is only a file button. The extra heat is a campaign co
 
 For example, starting from 10 heat with 1 mission heat and one ordinary witness gives a suppression bill of 10. Suppression leaves 10 heat after decay. Selective disclosure costs 5, reaches 12, triggers a 60 cut and leaves 11 heat. Publishing reaches 14 and leaves 13 heat after the same cut. The cheapest filing can be expensive overall.
 
-[ADR 0038](0038-campaign-pressure.md) replaces the 15 daily grant with 10 and pays 20 per win before charges, reduced to 10 if secrecy was at most 40 at dispatch. With the Workshop first the grant-only route now takes (320 − 200) / 10 + 1 = 13 days. The debrief also forecasts secrecy, spread and payment after any Senate obligation.
+[ADR 0038](0038-campaign-pressure.md) replaces the 15 daily grant with 10 and pays 20 per win before charges, reduced to 10 if secrecy was at most 40 at dispatch. With the Workshop first the grant-only route now takes (290 − 200) / 10 + 1 = 10 days. The debrief also forecasts secrecy, spread and payment after any Senate obligation.
 
 ## Tactical accounting
 

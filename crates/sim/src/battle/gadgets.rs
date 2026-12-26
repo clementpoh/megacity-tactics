@@ -3,7 +3,7 @@
 //! through `gear.rs` and `ranged.rs`. `drone.rs`, `chalk.rs` and `capture.rs` hold the drone,
 //! the warding chalk and the sedative dart.
 use super::*;
-use crate::equipment::Secondary;
+use crate::equipment::{Helmet, Secondary};
 use crate::ranged::CELL_SHOTS;
 
 /// Steps that foam spreads from where its canister lands.
@@ -67,6 +67,7 @@ impl Battle {
                     self.add_condition(seen, Status::Dazzled, 1)?;
                     e.events.push(Event::Dazzled { unit: seen });
                 }
+                self.ring_ears(e, at);
                 e.acts.push(Act {
                     at,
                     noise: LOUD,
@@ -74,11 +75,14 @@ impl Battle {
                 });
             }
             // It fools whoever is hunting the squad. The crowd is left alone.
-            _ => self.hear(&[Act {
-                at,
-                noise: DECOY,
-                seen: Vec::new(),
-            }]),
+            _ => {
+                self.drown(at);
+                self.hear(&[Act {
+                    at,
+                    noise: DECOY,
+                    seen: Vec::new(),
+                }]);
+            }
         }
         Ok(())
     }
@@ -116,15 +120,13 @@ impl Battle {
         Ok(())
     }
 
-    /// Everyone who would see a flash at `at`, on either side. Whoever throws it knows to
-    /// look away.
+    /// Everyone a flash at `at` would dazzle, on either side. Whoever throws it knows to
+    /// look away, and a flash visor stops it.
     pub fn flashed(&self, grid: &TileGrid, thrower: UnitId, at: GridPos) -> Vec<UnitId> {
         self.units()
             .filter(|u| u.id != thrower && u.down.is_none())
-            .filter(|u| {
-                u.cells()
-                    .any(|p| p == at || crate::fog::sees_from_facing(grid, p, at, u.facing))
-            })
+            .filter(|u| u.helmet() != Helmet::FlashVisor)
+            .filter(|u| u.cells().any(|p| p == at || u.sees_cell_from(grid, p, at)))
             .map(Unit::id)
             .collect()
     }

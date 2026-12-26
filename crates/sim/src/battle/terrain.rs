@@ -33,7 +33,7 @@ impl Unit {
             return 0;
         }
         force.saturating_sub(u16::from(
-            self.heavy_armour || self.kind == UnitKind::Vatborn,
+            self.heavy_armour || matches!(self.kind, UnitKind::Vatborn | UnitKind::Borer),
         ))
     }
 }
@@ -142,7 +142,7 @@ impl Battle {
         if damage > 0
             && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
         {
-            u.hp = u.hp.saturating_sub(damage);
+            u.hp = u.hp.saturating_sub(u.through_hide(damage));
             if u.hp == 0 {
                 self.lethal(id, e);
             }
@@ -196,9 +196,12 @@ impl Battle {
                 } else {
                     land.effective_levels >= 2
                 };
-                if shock || hard_fall {
+                // A Borer lands on its back from any height, and rolls over (ADR 0059).
+                let flipped =
+                    land.levels > 0 && self.unit(id).is_some_and(|u| u.kind == UnitKind::Borer);
+                if shock || (hard_fall && !flipped) {
                     let _ = self.record_knockdown(e, id);
-                } else if land.effective_levels == 1 {
+                } else if flipped || land.effective_levels == 1 {
                     self.lay_prone(e, id);
                 }
                 if Self::surface_status(g, to) == Some(Status::Burning) {
@@ -659,6 +662,8 @@ impl Battle {
                 g.flip(p);
                 true
             }
+            // Nothing comes out while the mains are off.
+            Hydrant if g.mains_off() => false,
             Hydrant => {
                 g.flood(p, crate::grid::HYDRANT_FLOOD_RADIUS);
                 true

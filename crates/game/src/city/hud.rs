@@ -16,9 +16,9 @@ mod standing;
 pub use files::{Bookmarks, Kit};
 pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
+pub(super) use files::{Rack, SLOT_ORDER, Shelf, Topic, adjacent_topic, from_ferrymen, step};
 pub(super) use files::{
-    board, bureau, discovery, lender, live_finding, raid, research, senate, sharing,
+    allies, board, bureau, discovery, lender, live_finding, raid, research, senate, sharing,
 };
 use sim::soldiers::SoldierId;
 use sim::{
@@ -153,6 +153,8 @@ pub(super) enum OfficePage {
     Captives(usize),
     Statements(usize),
     Lender,
+    /// Where the Bureau stands with one faction.
+    Factions(sim::grid::FactionId),
     Memorial(usize),
     Inspectors,
     Senate,
@@ -278,6 +280,10 @@ pub(super) enum Action {
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Question(sim::city::CaptiveId),
     Statements,
+    /// The page about whichever faction matters most today.
+    Factions,
+    Faction(sim::grid::FactionId),
+    Ally(crate::saves::Pact),
     Lender,
     Borrow,
     Repay,
@@ -1708,6 +1714,10 @@ pub(super) fn show_city(
         }
         if let OfficePage::Statements(index) = selection.office {
             ui.statements(&mut commands, &city.campaign, &names, index);
+            return;
+        }
+        if let OfficePage::Factions(faction) = selection.office {
+            ui.factions(&mut commands, &city, &names, faction);
             return;
         }
         if selection.office == OfficePage::Lender {

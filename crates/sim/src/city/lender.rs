@@ -149,6 +149,7 @@ impl Campaign {
             owed: REPAYMENT,
             due: self.day().saturating_add(LOAN_DAYS),
         });
+        self.mark(Milestone::LoanOffered);
         Ok(())
     }
 
@@ -307,7 +308,9 @@ mod tests {
 
     fn proven() -> Campaign {
         let mut c = broke();
+        assert_eq!(c.reached(Milestone::LoanOffered), None);
         c.borrow().unwrap();
+        assert_eq!(c.reached(Milestone::LoanOffered), Some(c.day()));
         let mut news = Vec::new();
         c.lender_trace(Trace::Ledger, &mut news);
         c.lender_trace(Trace::Ledger, &mut news);

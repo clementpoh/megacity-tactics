@@ -2,45 +2,11 @@
 //! (the game's movement display). The display reads `Battle::reach`, which must agree
 //! with `Battle::apply` cell for cell.
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
-
-fn wall() -> MapPart {
-    MapPart {
-        kind: PartKind::Wall,
-        material: Material::Concrete,
-        owner: None,
-        value: 1,
-        hp: 5,
-        embedded: None,
-    }
-}
-
-fn grid(w: u16, h: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(GridPos { x, y, z: 0 }, floor());
-        }
-    }
-    b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::{at, floor, open as grid, wall};
 
 fn battle(at_pos: GridPos) -> Battle {
     Battle::new(vec![

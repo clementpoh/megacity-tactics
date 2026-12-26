@@ -4,12 +4,91 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-25** · [Knack progression](knacks.md) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
+- **2026-12-26** · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-25** · [Knack progression](knacks.md) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Recurring debt on 2026-12-26
+
+**Filing charges and exposés consumed more than the Bureau took in.** The [connected trial](first-act.md#recurring-debt) ran on `36288158` after the 60-fund Laboratory reached main. On seeds 1–16, each of the three policies ran 16 campaigns for 60 days. All 48 went into debt, typically early (median first day 3). Of those, 42 recovered to at least zero and later fell back into debt. On day 60, 35 were in debt. The earlier lab study used a different build.
+
+| Usual filing policy | Net receipts | Filing charges | Exposé cuts | Days in debt out of 960 | In debt on day 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pax | 17,590 | 24,060 | 5,340 | 834 | 16 |
+| Senate | 25,942 | 23,722 | 3,180 | 575 | 15 |
+| Allies | 18,825 | 5,934 | 4,920 | 333 | 4 |
+
+Net receipts include mission payments, grants, licences, crate sales and net morning case proceeds. After opening, the books across all campaigns reconcile to 10,144 + 62,357 − 53,716 − 13,440 − 23,624 = −18,279. Wages and rent accounted for 1,257 of the 23,624 in other expenses. The three policies play different later missions, so the differences between rows include those consequences.
+
+**One decision on day 5.** In seed 1, the team favouring Pax had 42 funds and won. The fee and grant brought in 20 + 10. The exposé cost 60 with either filing. Briefing Pax cost another 30 and left −18. Publishing left 12. The team gave up Pax's next-mission help and lost more secrecy.
+
+### What helped
+
+Each row covers 48 campaigns from the same seeds. Recurring counts campaigns with two or more spells of debt. Days in debt count negative balances across 48 × 60 = 2,880 days. The last three columns are day 60 counts.
+
+| Trial | Recurring | Days in debt | In debt | Stable patient | Empty roster |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Usual filing | 42 | 1,742 | 35 | 33 | 17 |
+| Keep 40 after every room order | 41 | 1,541 | 35 | 22 | 19 |
+| Reduce the exposé cut from 60 to 40 | 40 | 1,526 | 35 | 39 | 15 |
+| Charge one third for selective filing instead of half | 44 | 1,305 | 25 | 43 | 22 |
+| Publish when it improves a projected deficit | 26 | 203 | 0 | 48 | 20 |
+
+The three middle rows are experiments only. Each changes one thing in the usual trial. Add `RECRUIT_COST` to the room affordability check in the [script](../../../crates/sim/examples/first_act/management.rs), set `EXPOSE_FUNDING_CUT` to 40 or set `SELECTIVE_DIVISOR` to 3. Rebuild separately for each. The last row uses existing choices. The trial never borrows from Evenhand.
+
+The flexible teams changed 740 filings. All 48 stabilised a patient, including 11 that initially lacked therapy funds. Under usual filing, 13 teams lacked funds for therapy at least once and six of them never paid by day 60. More teams had an empty roster at the end of the flexible trial. Median time to zero secrecy fell from day 39 to day 22.5.
+
+### Check on fresh campaigns
+
+On seeds 17–32, the usual policies spent 1,817 days in debt and 34 teams ended in debt. With flexible filing those figures fell to 268 days and zero teams. Stable patients rose from 27 to 48. Median time to zero secrecy fell from day 39.5 to 23.
+
+Across both groups (32 seeds × 3 policies = 96 campaigns per strategy), recurring debt fell from 84 to 54 teams. Days in debt fell from 3,559 to 471 out of 5,760. Day 60 debt fell from 69 teams to zero and patient stabilisations rose from 60 to 96. The median team hit zero secrecy on day 23 instead of 39. Roster results depend on when we look. Flexible teams had more empty rosters on day 60 (40 versus 31), yet spent fewer days without agents overall (1,536 versus 1,748).
+
+**Keep the current prices for the next playtest.** The concern is whether a player under financial pressure feels free to protect testimony. At the first debrief where publishing averts debt, ask which consequence matters more and why. Follow up when secrecy reaches zero. The scripts can see every projected balance and do not assign a value to keeping a secret. They cannot tell us whether losing secrecy feels costly enough to make this choice interesting.
+
+## Laboratory access on 2026-12-26
+
+In the [Early Ward trial](#early-ward-on-2026-12-25), 12 of 24 teams never opened the Laboratory. Ten of those twelve came within 10 funds of its 90-fund price when the crew was ready. The other two peaked at 77 and 42. Saving for the lab helped, but the script then rarely hired a scientist.
+
+Each row uses the [connected city trial](first-act.md#connected-city-trial) on `1ec5ae69` with 16 seeds × 3 filing policies = 48 campaigns. Only the room price or the script's reserve changed. Counts are campaigns reaching each milestone by day 60. Debt and completed boards are measured on day 60. Staffed means an open lab and a scientist on the same day.
+
+| Lab price and strategy | Open by day 10 | Open by day 60 | Staffed | Screened | Patient stable | All three boards | In debt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 90 | 13 | 28 | 22 | 25 | 24 | 21 | 38 |
+| 90, save for lab | 38 | 43 | 10 | 37 | 31 | 19 | 33 |
+| 80 | 32 | 45 | 25 | 33 | 31 | 21 | 30 |
+| 70 | 41 | 47 | 27 | 36 | 35 | 15 | 34 |
+| **60** | **46** | **47** | **33** | **39** | **33** | **21** | **34** |
+| 50 | 46 | 47 | 30 | 38 | 36 | 18 | 33 |
+
+**Use 60 funds.** In seeds 1–8 the lab opened in 23 campaigns instead of 12. In seeds 9–16 it opened in 24 instead of 16. Of the prices that reached 47 teams, 60 had the most staffed labs and kept all three boards within reach of as many teams as before. At 50 three more teams stabilised a patient, with no gain in access. The [restoration route](../../decisions/0038-campaign-pressure.md#funding-and-assistance) on grants alone now takes 10 days.
+
+**Where teams still struggle.** At 60, Pax opened 15 labs but staffed only two and stabilised five patients. Senate stabilised 13 and Allies 15. Across all policies 47 labs led to 42 assessments, 39 screenings and 33 stabilisations. All six teams that screened patients but missed therapy ended every day from screening through day 60 in debt. Even the best of those daily balances was −3. Check spending before the ward next. These balances omit transactions during morning orders, so they cannot tell us whether the team could have paid for therapy by changing its priorities.
+
+The trial cannot tell us how human players would budget or how often they would reach the ward. Different spending decisions can change later missions.
+
+## A Borer in one case out of four
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../../decisions/0059-borer.md)
+
+**25 December 2026.** Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way, with the daily grant at 10. Borers appear from day 8.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls | Mean funds at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Without Borers (`pre-borer`) | 2,197 | 152 | 152 / 2,349 = 6.5% | 142 | 41 | -140 |
+| With Borers (`team`) | 2,172 | 176 | 176 / 2,348 = 7.5% | 166 | 38 | -184 |
+
+**A little harder, and within chance.** The gap is 1.0 point, with a standard error of about 0.7 if every mission is independent.
+
+**The missions with one are dangerous.** There were 385, about 4 in each campaign. The squad lost 51 of them (13.2%) and 95 agents. They all fall on day 8 or later, when patrols are better armed too, so the Borer is not the whole reason.
+
+**Broken walls cost little.** Those 385 missions ended with 3,799 in damage, 9.9 each, against 43,874 / 2,348 = 18.7 for all missions.
+
+**What the script cannot show.** It never lures a Borer into a conduit, never knocks one down on purpose and never gets out of the way of the digging. A player who listens should do better.
 
 ## Friendly prices on 2026-12-25
 

@@ -151,3 +151,12 @@ pub(super) fn way_out(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Ve
         .min_by_key(|(cost, exit, _)| (*cost, *exit))
         .map(|(_, _, steps)| steps)
 }
+
+/// The next order for someone going straight out with what they came for.
+pub(super) fn leave(grid: &TileGrid, battle: &Battle, id: UnitId) -> Command {
+    match way_out(grid, battle, id).as_deref() {
+        None => Command::EndTurn,
+        Some([]) => Command::Extract { unit: id },
+        Some(&[to, ..]) => Command::Move { unit: id, to },
+    }
+}

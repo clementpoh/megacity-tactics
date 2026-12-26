@@ -35,6 +35,8 @@ pub use senate::{
 };
 mod bureau;
 pub use bureau::Bench;
+mod allies;
+pub use allies::*;
 mod captives;
 mod foray;
 mod friends;
@@ -188,6 +190,10 @@ pub fn prototype_districts() -> Vec<District> {
 }
 
 pub const BREACH_DAY: u64 = 10;
+/// The first day a Borer can turn up, and how many ordinary cases there are to each one that
+/// has it (ADR 0059).
+pub const BORER_DAY: u64 = 8;
+pub const BORER_ODDS: u64 = 4;
 
 /// The two Amarant incidents share a district and a single progression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,9 +279,14 @@ pub struct MissionPlan {
     /// Whether the Ferrymen come for a crate (ADR 0053). False for every other group, or a
     /// dispatch from before this rule.
     pub goods: bool,
+    /// What allies arranged for it (ADR 0057).
+    pub aid: Aid,
     /// Whether one of the Old Garrison has a breaching charge (ADR 0053). False for every
     /// other group, or a dispatch from before this rule.
     pub breach: bool,
+    /// Whether a Borer takes one of the patrol's places (ADR 0059). False for a scripted
+    /// case, or a dispatch from before this rule.
+    pub borer: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -450,6 +461,27 @@ pub enum CityEvent {
         pattern: Project,
         maker: FactionId,
     },
+    /// A faction wants something, to become an ally or for a favour it did (ADR 0057).
+    RequestMade(Request),
+    /// The Bureau did what an ally wanted.
+    RequestDone(FactionId),
+    RequestBroken {
+        faction: FactionId,
+        how: Broken,
+        standing: i32,
+    },
+    /// A faction no longer wants what it asked for.
+    RequestWithdrawn(FactionId),
+    AllianceMade(FactionId),
+    AllianceEnded {
+        ally: FactionId,
+        how: Parting,
+    },
+    /// A favour that was waiting helped with a report, and saved this much.
+    FavourUsed {
+        favour: Favour,
+        saved: i32,
+    },
     /// A new incident needs the agency.
     IncidentOpened {
         location: Location,
@@ -511,6 +543,14 @@ pub enum CityError {
     NoCell,
     /// No such captive, or that choice is not open for it.
     NoCaptive,
+    /// Only an ally does favours.
+    NotAllied,
+    /// The ally has yet to be paid back for the last favour.
+    FavourOwed,
+    /// There is nothing for the favour to help with.
+    NoUse,
+    /// The faction has asked for nothing, or it can't be handed over now.
+    NoRequest,
     /// Evenhand has nothing to offer, or the Bureau owes it nothing.
     NoLoan,
     /// The lender's link to the Tallymen is not proven, or has been dealt with.
@@ -650,6 +690,7 @@ impl MissionPlan {
             // Earlier dispatches met unarmed patrols.
             state.arm_patrol(self.issue, self.seed);
         }
+        state.reinforce(self.aid);
         state
     }
     /// Replay an opening recorded before the lift shutters were solid.
@@ -692,6 +733,14 @@ impl MissionPlan {
         state.legacy_terrain();
         self.prepare(state)
     }
+    /// A case with its own cast.
+    fn is_scripted(self) -> bool {
+        self.graft.is_some()
+            || self.early_ward.is_some()
+            || self.third_shift.is_some()
+            || self.two_taps.is_some()
+    }
+
     // Install permanent pools and fixtures before district flooding adds spills.
     fn prepare(self, mut state: crate::replay::SimState) -> crate::replay::SimState {
         if let Some(lineup) = self.lineup {
@@ -700,8 +749,12 @@ impl MissionPlan {
         if self.salvage {
             state.count_gear();
         }
+        state.arrange(self.aid);
         if let Some(graft) = self.graft {
             state.field_graft(graft);
+        }
+        if self.borer {
+            state.field_borer();
         }
         state.prepare(
             self.conditions,
@@ -747,6 +800,7 @@ pub struct Campaign {
     web: web::Web,
     bureau: bureau::Bureau,
     friends: friends::Friends,
+    allies: allies::Allies,
     audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
@@ -827,6 +881,7 @@ impl Campaign {
             web: web::Web::default(),
             bureau: bureau::Bureau::default(),
             friends: friends::Friends::default(),
+            allies: allies::Allies::default(),
             audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
@@ -902,11 +957,25 @@ impl Campaign {
     /// Build a room in the first free bay of a dug level.
     pub fn build(&mut self, depth: u8, room: Room) -> Result<(), CityError> {
         self.crew_free()?;
+        self.commission_works(self.bay_order(depth, room)?)
+    }
+    fn bay_order(&self, depth: u8, room: Room) -> Result<Order, CityError> {
         let bay = self
             .headquarters
             .free_bay(depth)
             .ok_or(CityError::RoomUnavailable)?;
-        self.commission_works(Order::Build { depth, bay, room })
+        Ok(Order::Build { depth, bay, room })
+    }
+    /// Replay a laboratory paid for before the price fell. Only the house can need repair.
+    pub fn replay_legacy_lab(&mut self, depth: Option<u8>) -> Result<(), CityError> {
+        let room = Room::Laboratory;
+        let order = match depth {
+            Some(d) => self.bay_order(d, room)?,
+            None => Order::Restore(room),
+        };
+        let repair = depth.is_none() && self.headquarters.wrecked(room);
+        let price = if repair { 90 / 2 } else { 90 };
+        self.commission_at_price(order, price)
     }
     /// All ordinary HQ orders pause at the door. Dispatch and standing aside
     /// have their own checks so the player can always resolve the raid.
@@ -925,11 +994,13 @@ impl Campaign {
         Ok(())
     }
     fn commission_works(&mut self, order: Order) -> Result<(), CityError> {
+        self.commission_at_price(order, self.headquarters.price(order))
+    }
+    fn commission_at_price(&mut self, order: Order, price: i32) -> Result<(), CityError> {
         self.crew_free()?;
         if !self.headquarters.allows(order, self.day()) {
             return Err(CityError::RoomUnavailable);
         }
-        let price = self.headquarters.price(order);
         if self.funding < price {
             return Err(CityError::InsufficientFunds);
         }
@@ -1235,6 +1306,9 @@ impl Campaign {
             plan.raid = Some(self.defence(raid));
             plan.conditions = modern.then(Conditions::default);
             plan.heat = 0;
+        } else {
+            plan.aid = self.take_aid(district);
+            self.dispatched_to(plan.location);
         }
         self.mission = Some(plan);
         Ok(plan)
@@ -1280,7 +1354,12 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid {
+                dry: self.dry_for(district).is_some(),
+                ..Aid::default()
+            },
             breach: false,
+            borer: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1314,17 +1393,25 @@ impl Campaign {
         plan.spread = plan.raid.is_none();
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
         plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
+        plan.borer = self.meets_borer(plan);
         self.mission = Some(plan);
         Ok(plan)
     }
 
+    /// An ordinary case, late enough, with no other creature in the patrol's place.
+    fn meets_borer(&self, plan: MissionPlan) -> bool {
+        !plan.is_scripted()
+            && plan.stoker.is_none()
+            && plan.raid.is_none()
+            && plan.context.stance.raid().is_none()
+            && plan.conditions.is_some()
+            && self.day() >= BORER_DAY
+            && (plan.seed >> 8).is_multiple_of(BORER_ODDS)
+    }
+
     /// Scripted cases and the earliest rules keep their own enemies.
     fn issue_for(&self, plan: MissionPlan) -> Option<Issue> {
-        let scripted = plan.graft.is_some()
-            || plan.early_ward.is_some()
-            || plan.third_shift.is_some()
-            || plan.two_taps.is_some();
-        if scripted
+        if plan.is_scripted()
             || plan.conditions.is_none()
             || !matches!(plan.response, ResponseRules::Teams { .. })
         {
@@ -1386,6 +1473,14 @@ impl Campaign {
         Ok(*plan)
     }
 
+    /// Return the current mission to the patrols of journals through v67, which never met a
+    /// Borer. Call it before the mission starts.
+    pub fn recall_borer(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.borer = false;
+        Ok(*plan)
+    }
+
     /// Return the current mission to the seven knacks that journals through v51 counted.
     /// Call it before the mission starts.
     pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
@@ -1396,19 +1491,22 @@ impl Campaign {
         Ok(*plan)
     }
 
-    /// Retain fixed action points for attempts recorded through journal v67.
-    pub fn recall_endurance(&mut self) -> Result<MissionPlan, CityError> {
+    /// Retain fixed action points for attempts recorded through journal v71.
+    pub fn recall_veterans(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_endurance().ok_or(CityError::WrongSquad)?);
+            plan.lineup = Some(lineup.pre_veterans().ok_or(CityError::WrongSquad)?);
         }
         Ok(*plan)
     }
 
-    /// Restore the rule used when a saved mission began, through journal v66.
-    pub fn recall_press_contact(&mut self) -> Result<MissionPlan, CityError> {
+    /// Return the current mission to the fixed Reflex of journals through v70. Call it before
+    /// the mission starts.
+    pub fn recall_reflexes(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.lineup = plan.lineup.map(|l| l.pre_press_contact());
+        if let Some(lineup) = plan.lineup {
+            plan.lineup = Some(lineup.pre_reflexes().ok_or(CityError::WrongSquad)?);
+        }
         Ok(*plan)
     }
 
@@ -1553,6 +1651,9 @@ impl Campaign {
             }
         }
         self.creatures.report(self.day(), &report.encounters);
+        if let Some(crew) = report.encounters.crew() {
+            self.mark(Milestone::Met(crew));
+        }
         self.mission = None;
         if let Some(defence) = plan.raid {
             // Nobody outside owns the office or files a report on it, so there is no fee,
@@ -1589,6 +1690,8 @@ impl Campaign {
         let previous = self.support.take();
         let mut bill = report.settlement(disclosure);
         let mut cut = EXPOSE_FUNDING_CUT;
+        // An ally pays before yesterday's contact does.
+        let buried = self.call_in(report, disclosure, &mut bill, &mut events);
         let saved = previous.map(|support| support.settle(report, disclosure, &mut bill, &mut cut));
         let crate::results::Settlement {
             cover_up_paid,
@@ -1612,7 +1715,7 @@ impl Campaign {
         }
         let modern = plan.conditions.is_some();
         let raid = plan.context.stance.raid();
-        let account = report.has_testimony().then_some(disclosure);
+        let account = (report.has_testimony() && !buried).then_some(disclosure);
         let payment = if raid.is_some() {
             // Nobody hired us, and nothing was contained.
             self.pressure.testify(account);
@@ -1678,6 +1781,10 @@ impl Campaign {
             }
         }
         self.add_standing(change.faction, standing);
+        self.case_closed(plan.location, true);
+        if let Some(route) = route {
+            self.testimony_filed(route);
+        }
         for team in &report.teams {
             if team.lost > 0 {
                 self.add_standing(team.faction, team.standing());
@@ -1832,6 +1939,7 @@ impl Campaign {
                 self.next_lead = self.day().saturating_add(2);
             }
             self.incidents.remove(&district);
+            self.case_closed(location, false);
             if let Some(contact) = incident.contact {
                 self.casebook.contact_event(
                     self.day().saturating_sub(1),
@@ -1902,6 +2010,7 @@ impl Campaign {
             self.open_incident(&mut events);
         }
         self.review_day(case, &mut events);
+        self.advance_allies(&mut events);
         events
     }
 
@@ -2005,7 +2114,7 @@ impl Campaign {
     }
 
     fn add_standing(&mut self, faction: FactionId, change: i32) {
-        let standing = self.limited(self.standing(faction).saturating_add(change));
+        let standing = self.limited(faction, self.standing(faction).saturating_add(change));
         self.standing.insert(faction, standing);
     }
 }
@@ -2053,7 +2162,9 @@ impl crate::battle::trial::TrialKind {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid::default(),
             breach: false,
+            borer: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

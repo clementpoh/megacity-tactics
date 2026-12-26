@@ -1,4 +1,5 @@
 //! Orchard Row uses the ordinary movement, fog and interaction rules.
+mod support;
 use sim::{
     battle::{Command, Side},
     civilians::CivilianId,
@@ -6,9 +7,10 @@ use sim::{
     grid::{Fixture, GridPos},
     orchard::{EXITS, LIFT, Party, STAIRS, VENT, mission},
     path::{find_path, stairs_link},
-    replay::{self, SimState},
+    replay::SimState,
     turn::UnitId,
 };
+use support::send;
 
 fn at(x: u16, y: u16, z: u8) -> GridPos {
     GridPos { x, y, z }
@@ -52,11 +54,6 @@ fn both_stairs_reach_the_service_exit_on_dry_ground_without_the_lift() {
                 .all(|exit| find_path(grid, c.pos(), *exit, |p| p.z != 1).is_some())
         );
     }
-}
-
-fn send(s: &mut SimState, c: Command) {
-    let result = replay::apply(s, &replay::Command::Battle(c));
-    assert!(result.is_ok(), "{c:?} failed with {result:?}");
 }
 
 fn next_round(s: &mut SimState) {

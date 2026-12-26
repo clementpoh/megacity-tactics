@@ -1,19 +1,17 @@
+mod support;
 use sim::{
     battle::{BULWARK_HP, BULWARK_VALUE, Command, Footprint, Outcome, UnitKind, bulwark_study},
     events::{Event, apply_with_events_decided},
-    grid::{GridPos, Surface},
+    grid::Surface,
     prototype_map::BIOTECH_HOUSE,
     replay::{self, Command::Battle, apply, state_hash},
     turn::UnitId,
 };
+use support::at;
 
 const FIRST: UnitId = UnitId(1);
 const SECOND: UnitId = UnitId(2);
 const GRAFT: UnitId = UnitId(10);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 #[test]
 fn bulwark_plate_stops_melee_before_damage_and_flank_bypasses_it() {

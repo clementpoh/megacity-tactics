@@ -24,16 +24,19 @@ Filing awards growth once to returning agents and records [who helped whom](rela
 
 ## Stats
 
-New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Reflex adds to initiative. Aim and Toughness grow through field work. Veterans can [train their AP](#veteran-ap-training). Open **File** to see all [five attributes](personnel.md#playable-files).
+New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Aim, Toughness and Reflex grow through field work. Veterans can [train their AP](#veteran-ap-training). Open **File** to see all [five attributes](personnel.md#playable-files).
 
 | Stat | Does | Grows from | Cap |
 | --- | --- | --- | --- |
 | Aim | Adds to every shot's hit chance, shown as its own line in the preview | Shots that hit a standing enemy (+1 per 2 hits, at most +4 a mission) | +30 |
 | Toughness | Adds to max HP | Missions survived (+1 each) | +10 |
+| Reflex | Adds to initiative, so the agent acts earlier in the round | Guard shots that hit a standing enemy, and enemy melee attacks that miss the agent (+1 per 3 of either, at most +1 a mission) | +3 |
 
 A qualifying hit damages a standing enemy. Reactions and strays count toward Aim. One unpaired hit carries forward until a mission or career cap discards excess credit. Melee, misses and damage to civilians, allies or property earn nothing.
 
 With the same carbine in half cover, a recruit with zero Aim has a Standard chance that is 75 − 20 = 55%. A veteran at the Aim cap reaches 75 − 20 + 30 = 85%. Full Toughness raises starting HP from 10 to 10 + 10 = 20.
+
+One or two quick reactions carry over to the next mission, like the unpaired hit for Aim. The Reflex cap includes the +1 that some applicants start with. The fastest enemy has initiative 8 and ties go to the squad, so at the cap the first five places act before it and the sixth, at 4 + 3 = 7, does not.
 
 ## Deployment size
 
@@ -99,7 +102,6 @@ These goals include the wider design for staff and mental exposure.
 The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanent loss. The following extensions remain proposals.
 
 - **Backgrounds.** A former Pax Mutual officer, Caisson diver, Amarant orderly or garden-district marshal could start closer to a relevant knack.
-- **Reflex.** The proposed training rule adds initiative for Guard hits at one point per two hits, up to two per mission and six over a career. The comparison with veteran initiative in [ADR 0029](../decisions/0029-soldier-progression.md) assumes this change. The [starting Reflex bonus](personnel.md) already affects initiative.
 
 ### Training doctrine
 

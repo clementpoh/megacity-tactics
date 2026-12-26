@@ -267,10 +267,14 @@ impl Layout {
                     if on_offer(c, project)
                         && let Some(maker) = Campaign::licensor(project)
                     {
-                        let terms = format!(
-                            "{} offers a licence: make it at once, until standing falls below {LICENCE_STANDING}",
-                            names.name(maker)
-                        );
+                        let name = names.name(maker);
+                        let terms = if c.is_ally(maker) {
+                            format!("{name} gives us a licence, ours for good")
+                        } else {
+                            format!(
+                                "{name} offers a licence: make it at once, until standing falls below {LICENCE_STANDING}"
+                            )
+                        };
                         p.spawn(self.label(terms, 13., GREEN, false));
                     }
                     if let Some(risk) = risk(c, project) {
@@ -285,7 +289,10 @@ impl Layout {
                 if c.licensed(project) && !done {
                     p.spawn(self.label("On licence", 14., GREEN, true));
                 } else if on_offer(c, project) {
-                    let text = format!("Licence / {} funds", Campaign::licence_fee(project));
+                    let text = match c.licence_fee(project) {
+                        0 => "Free licence".into(),
+                        fee => format!("Licence / {fee} funds"),
+                    };
                     if c.can_license(project).is_ok() {
                         self.button(p, Action::License(project), text);
                     } else {

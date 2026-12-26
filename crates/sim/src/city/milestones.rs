@@ -20,6 +20,13 @@ pub enum Milestone {
     /// The Bureau decided who keeps the Vatborn's body.
     BodyClaimed,
     VatbornStudied,
+    /// A team saw people of this gang or private force, or the Bureau bought from it.
+    Met(Crew),
+    /// A captive from this group talked.
+    Talked(Crew),
+    /// Evenhand first offered the Bureau a loan.
+    LoanOffered,
+    LenderProven,
     /// City secrecy fell far enough to alarm the Senate.
     Alarm,
 }
@@ -41,6 +48,7 @@ impl Milestone {
             CityEvent::HeatOrganCatalogued => Self::HeatOrganStudied,
             CityEvent::SpecimenFiled(_) => Self::BodyClaimed,
             CityEvent::VatbornCatalogued => Self::VatbornStudied,
+            CityEvent::LenderProven => Self::LenderProven,
             CityEvent::MissionDebriefed { .. }
             | CityEvent::ScreeningFiled
             | CityEvent::PatientStabilised(_)
@@ -60,7 +68,6 @@ impl Milestone {
             | CityEvent::LoanRepaid { .. }
             | CityEvent::LoanMissed { .. }
             | CityEvent::LenderTrace(_)
-            | CityEvent::LenderProven
             | CityEvent::LenderSecretOut
             | CityEvent::CaptiveTalked { .. }
             | CityEvent::LiveFindingFiled(_)
@@ -79,6 +86,13 @@ impl Milestone {
             | CityEvent::GraftsKnown { .. }
             | CityEvent::FriendMade(_)
             | CityEvent::FriendLost(_)
+            | CityEvent::RequestMade(_)
+            | CityEvent::RequestDone(_)
+            | CityEvent::RequestBroken { .. }
+            | CityEvent::RequestWithdrawn(_)
+            | CityEvent::AllianceMade(_)
+            | CityEvent::AllianceEnded { .. }
+            | CityEvent::FavourUsed { .. }
             | CityEvent::PatternWithdrawn { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
@@ -108,10 +122,16 @@ impl Campaign {
             .contains(&CityEvent::RoomOpened(Room::Laboratory))
             .then_some(Milestone::LaboratoryOpen);
         let alarm = (self.secrecy() <= pressure::PANIC_LEVEL).then_some(Milestone::Alarm);
-        let day = self.day();
+        let offered = self.loan().is_some() || self.can_borrow().is_ok();
+        let loan = offered.then_some(Milestone::LoanOffered);
         let first = events.iter().filter_map(Milestone::of);
-        for milestone in first.chain(laboratory).chain(alarm) {
-            self.milestones.entry(milestone).or_insert(day);
+        for milestone in first.chain(laboratory).chain(alarm).chain(loan) {
+            self.mark(milestone);
         }
+    }
+
+    pub(super) fn mark(&mut self, milestone: Milestone) {
+        let day = self.day();
+        self.milestones.entry(milestone).or_insert(day);
     }
 }
