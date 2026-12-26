@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Enemy gear today](enemies.md#what-you-meet-now) · [More gear to buy](gear-range.md) · [Gangs and private forces](armed-groups.md)
 
-**Proposed on 2026-12-26. Nothing on this page is built.** Clement asked for one signature item for each faction's patrols. The choices and numbers are Claude's, for him to change.
+**Agreed by Clement on 2026-12-26. Nothing on this page is built yet.** He asked for one signature item for each faction's patrols. The choices and numbers are Claude's, and the numbers are placeholders.
 
 ## The problem
 
