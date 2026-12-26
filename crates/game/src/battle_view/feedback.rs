@@ -26,6 +26,8 @@ pub(super) struct Pending {
     pub crossing: Option<UnitId>,
     /// What an enemy just did in sight of the squad, for the camera to follow.
     pub action: Option<GridPos>,
+    /// The other end of a watch shot, shown after the first.
+    pub follow_next: Option<GridPos>,
     pub callouts: Vec<super::callouts::Callout>,
 }
 

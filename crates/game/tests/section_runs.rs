@@ -250,6 +250,7 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
             layout.remove("spills");
             layout.remove("queues_at_exits");
             layout.remove("even_rescue");
+            layout.remove("deliberate_area");
             layout.insert("prone_landings".into(), true.into());
             layout.insert("haymakers".into(), true.into());
             let start = sim::replay::SimState::trial(TrialKind::LastTram)
@@ -259,7 +260,8 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
                 .without_unrest()
                 .without_collapse()
                 .without_exit_queues()
-                .without_even_rescue();
+                .without_even_rescue()
+                .without_deliberate_area();
             header["start_hash"] = state_hash(&start).into();
         }
         std::fs::write(&file, format!("{header}\n")).unwrap();
@@ -327,7 +329,13 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
             header["east_ward"] = true.into();
             header.as_object_mut().unwrap().remove("trial");
         }
-        for key in ["civilian_health", "even_rescue", "extraction", "survivor"] {
+        for key in [
+            "civilian_health",
+            "even_rescue",
+            "deliberate_area",
+            "extraction",
+            "survivor",
+        ] {
             header["layout"].as_object_mut().unwrap().remove(key);
         }
         header["start_hash"] = state_hash(&legacy).into();

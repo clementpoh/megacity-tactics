@@ -106,7 +106,11 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             .into_iter()
             .flat_map(team::Entry::lines),
     );
-    lines.extend(consequences(report, names).into_iter().map(|d| d.text));
+    lines.extend(
+        consequences(report, names, None)
+            .into_iter()
+            .map(|d| d.text),
+    );
     lines
 }
 
@@ -266,7 +270,11 @@ fn house_losses(after: &sim::office::Aftermath) -> Vec<String> {
 }
 
 /// Sections of figures, split by empty lines.
-fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
+fn consequences(
+    report: &MissionReport,
+    names: &FactionNames,
+    battle: Option<&sim::battle::Battle>,
+) -> Vec<Detail> {
     let mut lines = Vec::new();
     if !report.captives.is_empty() {
         lines.push(Detail::symbol(
@@ -391,10 +399,30 @@ fn people(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
         ));
     }
     if report.civilians_hurt + report.civilians_dead > 0 {
+        let deliberate = battle.map_or(0, |b| b.crowd().harmed_on_purpose() as u32);
+        let accidental = report.civilians_hurt.saturating_sub(deliberate);
         lines.push(Detail::plain(format!(
-            "  Injured {}  /  Dead {}  /  suppression cost {}",
+            "  Injured {}  /  {accidental} accidental  /  {deliberate} deliberate  /  Dead {}  /  suppression cost {}",
             report.civilians_hurt, report.civilians_dead, report.injury_cost
         )));
+    }
+    if let Some(battle) = battle {
+        let released = battle
+            .crowd()
+            .present()
+            .iter()
+            .filter(|c| c.down() == Some(sim::soldiers::Down::Restrained))
+            .count();
+        if released > 0 {
+            let word = if released == 1 {
+                "civilian"
+            } else {
+                "civilians"
+            };
+            lines.push(Detail::plain(format!(
+                "  {released} {word} released to medics"
+            )));
+        }
     }
     if report.civilians_taken > 0 {
         lines.push(Detail::plain(format!(
@@ -692,7 +720,7 @@ pub fn show_results(
         crate::trial::debrief(sim, report, &bindings)
     } else {
         let (mut lines, contract) = mission_heading(sim.as_deref(), report);
-        let details = consequences(report, &names);
+        let details = consequences(report, &names, sim.as_deref().and_then(BattleSim::battle));
         let mut rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
         if !rows.is_empty() {
             if let Some(city) = &city
