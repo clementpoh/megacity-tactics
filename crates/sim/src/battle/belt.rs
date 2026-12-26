@@ -128,7 +128,7 @@ impl Battle {
         if crate::ranged::distance(from, at) > THROW_RANGE {
             return Err(BattleError::OutOfRange);
         }
-        if at != from && !crate::fog::sees_from_facing(grid, from, at, unit.facing) {
+        if at != from && !unit.sees_cell(grid, at) {
             return Err(BattleError::Blocked);
         }
         Ok(left)

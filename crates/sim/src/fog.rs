@@ -8,7 +8,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::battle::{Battle, Side};
+use crate::battle::{Battle, Side, Unit, UnitKind};
+use crate::equipment::Helmet;
 use crate::grid::{GridPos, TileGrid};
 use crate::los::has_line_of_sight;
 
@@ -102,6 +103,33 @@ pub fn in_front_arc(from: GridPos, to: GridPos, facing: Facing) -> bool {
     fx * dx + fy * dy >= 0
 }
 
+/// How much of the way round a unit sees. Helmets change it (ADR 0024).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arc {
+    /// Five of the eight directions, like everyone in a standard helmet.
+    Front,
+    /// The facing and the two directions beside it.
+    Ahead,
+    All,
+}
+
+/// `in_front_arc` for a unit that sees `arc`.
+pub fn in_arc(from: GridPos, to: GridPos, facing: Facing, arc: Arc) -> bool {
+    match arc {
+        Arc::Front => in_front_arc(from, to, facing),
+        Arc::All => true,
+        Arc::Ahead => {
+            let Some((fx, fy)) = facing.step() else {
+                return true;
+            };
+            let dx = i32::from(to.x) - i32::from(from.x);
+            let dy = i32::from(to.y) - i32::from(from.y);
+            // Within 45 degrees of the facing: at least as far along it as across it.
+            fx * dx + fy * dy >= (fx * dy - fy * dx).abs()
+        }
+    }
+}
+
 /// Whether a unit at `from` facing `facing` sees the cell `to`: the same radius and line of
 /// sight as `sees`, restricted to the front arc for a unit with a facing (ADR 0019).
 pub fn sees_from_facing(grid: &TileGrid, from: GridPos, to: GridPos, facing: Facing) -> bool {
@@ -110,11 +138,16 @@ pub fn sees_from_facing(grid: &TileGrid, from: GridPos, to: GridPos, facing: Fac
 
 /// Whether a unit standing at `from` sees the cell `to`.
 pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
-    from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)) <= SIGHT_RADIUS
-        && has_line_of_sight(grid, from, to)
+    sees_within(grid, from, to, SIGHT_RADIUS)
 }
 
-/// Every cell the squad can see: the union of what each living squad unit and each drone sees.
+/// `sees` for somebody who sees `radius` steps.
+pub(crate) fn sees_within(grid: &TileGrid, from: GridPos, to: GridPos, radius: u16) -> bool {
+    from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)) <= radius && has_line_of_sight(grid, from, to)
+}
+
+/// Every cell the squad can see: the union of what each living squad unit and each drone sees,
+/// and where a thermal visor shows somebody in steam, less what is `overlooked`.
 pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     let mut seen = BTreeSet::new();
     for unit in battle
@@ -122,14 +155,42 @@ pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
         .filter(|u| u.side() == Side::Squad && u.down().is_none())
     {
         for (cell, _) in grid.iter() {
-            if sees_from_facing(grid, unit.pos(), cell, unit.facing()) {
+            if unit.sees_cell(grid, cell) {
                 seen.insert(cell);
             }
         }
+        seen.extend(battle.warm_cells().filter(|&p| unit.feels_heat(grid, p)));
     }
     // A spotter drone looks every way at once.
     for (_, at) in battle.drones() {
         seen.extend(grid.iter().map(|(p, _)| p).filter(|&p| sees(grid, at, p)));
     }
+    for cell in overlooked(grid, battle) {
+        seen.remove(&cell);
+    }
     seen
+}
+
+/// Cells that look empty to the squad because Silt stand there and only a thermal visor is turned
+/// their way (ADR 0024). They are not in `squad_view`, so nothing about the Silt is given away. A
+/// hole in the view would, so whoever draws the map shows them as ordinary floor.
+pub fn overlooked(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
+    let agents: Vec<_> = battle
+        .units()
+        .filter(|u| u.side() == Side::Squad && u.down().is_none())
+        .collect();
+    if !agents.iter().any(|u| u.helmet() == Helmet::ThermalVisor) {
+        return BTreeSet::new();
+    }
+    battle
+        .units()
+        .filter(|u| u.kind() == UnitKind::Silt)
+        .filter(|silt| {
+            let cell = silt.pos();
+            agents.iter().any(|a| a.sees_cell(grid, cell))
+                && !agents.iter().any(|a| a.sees_unit(grid, silt))
+                && !battle.drones().any(|(_, at)| sees(grid, at, cell))
+        })
+        .map(Unit::pos)
+        .collect()
 }

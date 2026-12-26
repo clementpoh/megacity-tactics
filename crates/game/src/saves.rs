@@ -23,7 +23,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 67;
+pub const VERSION: u8 = 68;
+/// First version with helmets to choose (ADR 0024).
+const HELMETS: u8 = 68;
 /// First version with alliances (ADR 0057).
 const ALLIANCES: u8 = 67;
 /// First journal that can commission civilian suppression therapy.
@@ -96,6 +98,7 @@ const RESEARCH: u8 = 32;
 fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
+        Item::Helmet(_) => HELMETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,
@@ -735,6 +738,9 @@ struct Journal {
     /// How many decisions were taken before friendly factions gave better terms.
     #[serde(default, skip_serializing_if = "is_zero")]
     pre_friends: usize,
+    /// Whether the campaign began before helmets, so the Ferrymen never have one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pre_helmets: bool,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -884,6 +890,10 @@ impl Journal {
                 return Err(invalid("invalid raid boundary"));
             }
             city.campaign.preserve_raids_from(day);
+        }
+        self.pre_helmets |= self.version < HELMETS;
+        if self.pre_helmets {
+            city.campaign.preserve_pre_helmets();
         }
         if self.version < FRIENDS {
             self.pre_friends = self.history.len();
@@ -1434,6 +1444,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
         pre_friends: 0,
+        pre_helmets: false,
         pre_alliances: 0,
         history: vec![],
         active: None,
@@ -1717,6 +1728,7 @@ mod tests {
         journal.version = ALLIANCES - 1;
         journal.history = (0..3).map(|_| Decision::Wait).collect();
         let restored = journal.restore().unwrap();
+        city.campaign.preserve_pre_helmets();
         for _ in 0..3 {
             city.campaign.wait().unwrap();
         }

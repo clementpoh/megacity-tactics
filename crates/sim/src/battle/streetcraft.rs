@@ -117,11 +117,10 @@ impl Battle {
         let squad: Vec<_> = self
             .units()
             .filter(|u| u.side == Side::Squad && u.down.is_none())
-            .map(|u| (u.id, u.pos, u.facing))
+            .map(|u| (u.id, u.pos, fell.iter().any(|&at| u.sees_cell(grid, at))))
             .collect();
-        for (id, pos, facing) in squad {
-            let saw = |&at: &GridPos| crate::fog::sees_from_facing(grid, pos, at, facing);
-            if fell.iter().any(saw) {
+        for (id, pos, saw) in squad {
+            if saw {
                 self.practise(id, Knack::LoadBearer);
             }
             // Once a mission, however long it watched.
