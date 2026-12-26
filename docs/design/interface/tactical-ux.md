@@ -24,8 +24,8 @@ This page covers what the player sees before and after an action. Check the [rul
 - **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. The up and down buttons at the left of the turn order do the same with a click, and dim at the top and bottom floors. A map with one level has no buttons. From the automatic view, the first step counts from the active agent's floor. Levels above the selected floor are hidden.
 - **Reach overlay:** reachable tiles are filled by AP left: a full green tile for 3 or more, a faint yellow one for 1 to 2 and a hollow red one for 0. Solid frames mark what the agent can attack, break or evacuate.
 - **Solid markers** ([`paint.rs`](../../../crates/game/src/battle_view/paint.rs)). Everything drawn over the map is a filled shape with a dark edge, so it reads at any zoom and on pale floors. Only the squad's own pointers show through scenery.
-- **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
-- **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop.
+- **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim. Steps through oil are marked on the route.
+- **Shot preview on hover** (ADRs 0023 and 0040). Show the weapon the click will use, hit chance, damage, AP, what a miss can hit, and the target's health and armour pips. A down target is marked Down. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop. Shift-click a down enemy finishes them and says "Kills (deliberate)". Shift-click a civilian says "Civilian: deliberate harm, +2 scrutiny" and asks for a second click.
 - **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
 - **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
 - **Fog of war** (ADR 0013): enemies out of sight are hidden. Seen terrain, bodies and dropped gear are remembered.
@@ -80,7 +80,11 @@ Carbine   61%   2 AP
 
 [ADR 0012](../../decisions/0012-scrutiny.md) settled the political preview. Show owner and value on hover and the exact standing change in the results.
 
-**Built.** Shift-hover a visible wall or prop to preview the Standard hit chance, AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
+**Built.** Shift-hover a visible wall or prop to preview the Standard hit chance, AP, material, HP before and after, owner, standing with that owner, and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. A release that sets off another tank outlines the second area and says "Chain: 2 tanks". Shift-click commits the shot. Plain clicks keep their adjacent interaction.
+
+### Throw or place
+
+**Built.** Right-click a tile and choose the throw or the charge, or select the item on the loadout strip and point at the target. The preview outlines the area, lists who is in it and the damage, parts that break, systems released and chains, and fire cells. Throws need a visible cell in range, land exactly and roll nothing. Walls stop the blast or cloud. Esc or right-click puts the item away.
 
 ### Placed charges
 
@@ -94,7 +98,7 @@ This covers placing a breaching charge, and shooting or striking a part that wou
 
 ### Civilians and down units
 
-**Built.** Hover or select a civilian for an evacuation order. A bleeding agent shows a countdown and a stabilisation prompt when reachable. A [Medic](../knacks.md#playable) sees the immediate revival effect. See [rescue and recovery](../soldiers.md#in-the-campaign).
+**Built.** Hover or select a civilian for an evacuation order. The preview names their state and the exit they would take. A bleeding agent shows a countdown and a stabilisation prompt when reachable. A [Medic](../knacks.md#playable) sees the immediate revival effect. A plain click on an unconscious enemy restrains them; it never finishes them, and it never attacks a civilian. Shift-click does either, with the warning above. Dropped gear on the same or a neighbouring cell shows "Pick up, 1 AP". The default click still does not take it. See [rescue and recovery](../soldiers.md#in-the-campaign).
 
 **Civilian rescue is playable.** Hover or use the tile menu to inspect a visible civilian. The person lies down at zero HP. The upper right panel shows the three most urgent visible patients, with bleeding ahead of stable cases and a count of any others. The deadline includes current fire exposure. Click an adjacent bleeding civilian or choose **Stabilise** in the menu for 2 AP. The combat log records visible changes, including stabilisation, waking and death.
 
@@ -116,7 +120,8 @@ See [civilian harm and transport](../tactical.md#civilian-harm) for costs and de
 
 **Built.** A [stamped word](../../../crates/game/src/battle_view/callouts.rs) appears over the place where something changed state and fades within two seconds. It never carries a number, and nothing out of the squad's sight gets one.
 
-- **Combat:** Miss, Hit cover, Stray, Blocked, Armour gone, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
+- **Combat:** Miss, Hit cover, Stray, Blocked, Armour holds, Armour gone, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
+- **Fire beside a down unit.** The countdown pips the fire is about to take off flash gold.
 - **Map:** Breached, Destroyed, Railing gone, Main burst, Tank burst, Conduit cut, Explodes, Chain, On fire, Electrified, Steam.
 - **People:** Witness in purple, Panic, Fled, Hurt, Press arrives.
 
@@ -128,7 +133,7 @@ A click that would be refused shows its reason from `explain` before the click, 
 
 ## Combat log
 
-**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed log entries](proposals.md#combat-log-additions). [The event cue tests](../../../crates/game/tests/event_cues.rs) check that every sim event the squad can see adds exactly one line, that no line appears without an event (apart from the civilian and trial lines the game still reads from the state), and that the log never names an enemy moving, guarding, fighting or falling out of sight.
+**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking, death, restraint, fled civilians and deliberate civilian harm. A blast that takes two or more tanks adds "Blast chain". Newly frightened civilians add a fear count. New civilian harm is split into accidental and deliberate. An unseen shot the squad can hear adds "Gunfire to the north" and does not move the camera. [The event cue tests](../../../crates/game/tests/event_cues.rs) check that every sim event the squad can see adds exactly one line, that no line appears without an event (apart from the civilian, trial and hearing lines the game still reads from the state), and that the log never names an enemy moving, guarding, fighting or falling out of sight.
 
 ## Camera focus
 
@@ -136,9 +141,9 @@ Press **Y** to focus the active agent or **O** to cycle objective markers. Both 
 
 ### Camera follow
 
-**Built.** The [camera glides](../../../crates/game/src/battle_view/follow.rs) to each agent as their turn starts, and to each enemy action the squad can see when it is not already near the middle of the view. Something the squad cannot see never moves the camera. The player can pan away at any time. A mission keeps its own opening shot.
+**Built.** The [camera glides](../../../crates/game/src/battle_view/follow.rs) to each agent as their turn starts, and to each enemy action the squad can see when it is not already near the middle of the view. A watch shot pauses on the shooter, then the target. Something the squad cannot see never moves the camera. The player can pan away at any time. A mission keeps its own opening shot.
 
-Hold **Space** during an enemy turn to skip through it. The mission menu (**Esc**) sets enemy turns to normal, fast or instant, and turns the following on or off. Both are kept in `saves/settings.json`. A shot the squad can see is always played in full, at any speed.
+Hold **Space** during an enemy turn to skip through it. The mission menu (**Esc**) sets enemy turns to normal, fast or instant, turns the following on or off, and sets edge scrolling and the pan and ease speeds. Those choices are kept in `saves/settings.json`. A shot the squad can see is always played in full, at any speed.
 
 ### Overview
 
@@ -169,11 +174,11 @@ Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civili
 
 ## Mission results
 
-**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
+**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. Civilian harm is split into accidental and deliberate. Restrained civilians are counted as released to medics, without naming anyone. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. Gear lost or recovered is listed without provenance. Captives are settled at [headquarters](../campaign.md#captives). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results).
 
 ## Tooltips
 
-**Built for map cells.** Hover or move the keyboard cursor to inspect visible people, current conditions, property and utilities. The action menu uses the same fixture preview. Green brackets mark a passage opening and red brackets mark one closing. A cyan boundary shows visible spill tiles a drain can clear or the visible reach of an evacuation announcement. Red marks show tiles affected by a hydrant or vent. Hidden connections do not propagate a forecast. The last observed terrain stays on screen in fog, without a live tooltip.
+**Built for map cells.** Hover or move the keyboard cursor to inspect visible people, current conditions, property and utilities. A unit shows AP, facing, and a squad loadout. A down unit offers Stabilise or Restrain when a squad unit can reach them. A map part shows cover, whether it blocks sight or movement, and what breaking it does. A gas tank or oil barrel cooking in fire says "Explodes next round" once the next cook would destroy it. Civilian state and faction are shown, and an unturned Window looks like any other civilian. Surfaces and clouds name what they do to a unit and to movement. Hovering scrutiny or the press clock shows the band thresholds and the arrival rule. A turn-order entry already spells that unit's states while the pointer is over it. The action menu uses the same fixture preview. Green brackets mark a passage opening and red brackets mark one closing. A cyan boundary shows visible spill tiles a drain can clear or the visible reach of an evacuation announcement. Red marks show tiles affected by a hydrant or vent. Hidden connections do not propagate a forecast. The last observed terrain stays on screen in fog, without a live tooltip.
 
 Doors, curtains, sliding shelves, hatches, bridges and draining spills animate when the squad witnesses the change. Picking and pathfinding use the new grid immediately.
 
