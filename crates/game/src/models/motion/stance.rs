@@ -65,12 +65,12 @@ impl AgentProfile {
             // A collector stands back and takes a long look.
             Some(Tallymen) => [1.048, 0.95, 0.84, 0.062, -0.062, 0.37, 0.07],
             // Lean forward against the weight of the hose.
-            Some(Sumpers) => [0.955, 1.115, 1.08, -0.084, 0.212, -0.19, 0.22],
+            Some(Sumpers) => [0.955, 1.08, 1.08, -0.084, 0.212, -0.19, 0.22],
             // Rock from one hip to the other beneath the load.
             Some(Ferrymen) => [1.008, 1.058, 0.91, 0.155, 0.095, 0.24, 0.16],
             // Short checks over the shoulder with almost no body sway.
             Some(QuietHours) => [0.97, 0.922, 1.18, -0.019, 0.121, -0.43, 0.18],
-            Some(OldGarrison) => [1.061, 1.102, 0.78, 0.025, -0.022, 0.14, 0.09],
+            Some(OldGarrison) => [1.061, 1.074, 0.78, 0.025, -0.022, 0.14, 0.09],
             None => [1., 1., 1., -0.047, 0.075, 0.21, 0.12],
         };
         Self {
