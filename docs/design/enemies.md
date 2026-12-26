@@ -206,6 +206,8 @@ An employer that got [research from the Bureau](research.md#sharing-a-finding) a
 
 Play one late patrol on its own with `cargo run -- --section patrol`.
 
+**Proposed next:** [one signature item for each employer](patrol-gear.md) from day 14.
+
 ### Where enemy gear comes from
 
 The first of these is built.
