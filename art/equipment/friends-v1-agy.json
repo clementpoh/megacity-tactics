@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-25T23:48:21+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/friends.txt",
+  "prompt_sha256": "debebc8830ff14a9b4c27426835c98b7dc6b0b7d8415067ffa0bec709ae23f06",
+  "prompt": "Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.\n\nRequest: a sheet of exactly nine separate pieces of field kit, one per cell of an even grid of three columns and three rows. They belong with the kit in Image 1 (guns) and Image 2 (field kit). Image 3 is a rough layout with the right items in the right cells: keep its order and paint each one properly.\n\nSubject, top row from left to right:\n1. A heavy squad gun: long blue-grey barrel with cooling slots and a dark muzzle block, ivory enamel body, a carrying handle on top, a brick red ammunition box below and a folded steel bipod.\n2. A riot shield: a tall curved sky blue panel in a dark frame, a clear viewing slot near the top, an ivory band across the middle with a plain steel shield shape, and four rivets.\n3. A sedative pistol: a small ivory enamel body, a slim blue-grey barrel, a dark ribbed grip, and a glass vial of green liquid lying along the top.\nSubject, middle row from left to right:\n4. A gag order: one sheet of ivory paper with a folded corner, two solid black bars, faint grey lines that are not letters, and a brick red wax seal with a short blue ribbon.\n5. A gas canister: a rounded ochre cylinder with an ivory band showing one plain flame shape, a ring pull and a lever.\n6. A water canister: a straight sky blue cylinder with steel bands and an ivory disc showing one plain drop shape, a ring pull and a lever.\nSubject, bottom row from left to right:\n7. A shaped charge: a blue-grey steel cone, wide end up, standing on three short legs, with an ochre collar and a red wire.\n8. Warding chalk: a thick stick of ivory chalk in a dark holder with ochre rings, tilted, with a short wavy chalk line beneath its tip.\n9. A spotter drone: a small ivory body with one large round blue lens, two rotors on arms and two landing skids.\n\nComposition: strict side view for the two guns, pointing right and lying level. Front view for the rest. Each piece is centred in its cell, fills most of its width, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.\n\nFinish: exactly the drawing style of Images 1 and 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.\n\nLight and palette: even front light. Warm ivory, blue-grey, dark navy, steel, ochre, brick red, sky blue, green. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, muzzle flash, bullets in flight, real-world brand shapes, extra items.\n\nOutput: one wide image, 4:3.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/guns-v1-agy.jpg",
+      "role": "style",
+      "sha256": "bacf919e1c01efa951bd6ab29d5cce6370ec2c37abe1ba99a68725ce39d756fb",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/kit-v1-agy.jpg",
+      "role": "accessories",
+      "sha256": "0b7bba2b6b927791967eb567ae8a4074d569a08d2ea0d4917652ee3de62932f2",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/equipment/friends-v1-local.png",
+      "role": "layout",
+      "sha256": "ee4b3cb5b86c9b085f44da06211851ceb4d7b7b2e2a2cb33cd1efc66630a4c54",
+      "width": 1344,
+      "height": 1008,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "1ec5ae69f6c9d5e6ed4af5e8d957897fd02017b4",
+    "branch": "friends-paintings",
+    "dirty": false
+  },
+  "output": {
+    "path": "art/equipment/friends-v1-agy.jpg",
+    "sha256": "debb158c5e4bb107cac8e3620a4ed52c77ae97c64f7ba00b7082209b22809f21",
+    "width": 1152,
+    "height": 864,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "c71dab6b-2f4a-4e16-b721-6c5fc6414f0c",
+    "denied_actions": null,
+    "reply": "Generating the image now...\n/Users/cpoh/.gemini/antigravity-cli/brain/c71dab6b-2f4a-4e16-b721-6c5fc6414f0c/friends_equipment_sheet_1798242561022.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/c71dab6b-2f4a-4e16-b721-6c5fc6414f0c/friends_equipment_sheet_1798242561022.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
