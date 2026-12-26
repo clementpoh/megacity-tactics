@@ -93,6 +93,35 @@ pub(super) fn describe(
                 }
             }
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
+            facts.push(format!(
+                "AP {} of {} · facing {:?}",
+                b.ap(u.id()),
+                sim::ap::AP_CAP,
+                u.facing()
+            ));
+            if u.side() == Side::Squad
+                && let Some(load) = u.loadout()
+            {
+                facts.push(format!(
+                    "{} · {} · armour {}",
+                    crate::symbols::item_name(sim::equipment::Item::Main(load.main)),
+                    crate::symbols::item_name(sim::equipment::Item::Secondary(load.secondary)),
+                    u.armour()
+                ));
+            }
+            if let Some(down) = u.down() {
+                let can = squad_active(sim)
+                    .and_then(|id| b.unit(id))
+                    .is_some_and(|me| in_melee_reach(g, me.pos(), p));
+                if can && matches!(down, sim::soldiers::Down::Bleeding(_)) {
+                    facts.push("Stabilise".into());
+                } else if can
+                    && u.side() == Side::Enemy
+                    && matches!(down, sim::soldiers::Down::Unconscious(_))
+                {
+                    facts.push("Restrain".into());
+                }
+            }
             if u.side() == Side::Enemy {
                 facts.extend(enemy_gear(u));
                 // Who hired them is for a captive to say (ADR 0053).
@@ -255,6 +284,42 @@ pub(super) fn describe(
             property.push_str(&format!(" · {} · value {}", names.name(owner), part.value));
         }
         facts.push(property);
+        let cover = match sim::ranged::cover_at(g, p) {
+            sim::ranged::Cover::Full => "full cover",
+            sim::ranged::Cover::Half => "half cover",
+            sim::ranged::Cover::None => "no cover",
+        };
+        let sight = if part.kind == PartKind::Wall {
+            "blocks sight"
+        } else {
+            "does not block sight"
+        };
+        let movement = if part.blocks() {
+            "blocks movement"
+        } else {
+            "does not block movement"
+        };
+        facts.push(format!("{cover} · {sight} · {movement}"));
+        if part.embedded.is_some() {
+            facts.push("Breaking it releases the system".into());
+        } else if part.kind != PartKind::Floor {
+            facts.push("Breaking it leaves rubble".into());
+        }
+        let cooking = part.embedded.is_some_and(|e| {
+            matches!(
+                e.system,
+                sim::grid::EmbeddedSystem::GasTank | sim::grid::EmbeddedSystem::OilBarrel
+            )
+        }) && std::iter::once(p)
+            .chain(sim::path::neighbours(g, p))
+            .any(|q| g.surface(q).is_some_and(sim::grid::Surface::burns));
+        if cooking {
+            facts.push(if part.hp <= sim::grid::FIRE_PART_DAMAGE {
+                "Explodes next round".into()
+            } else {
+                "Cooking in the fire".into()
+            });
+        }
     }
     if !facts.is_empty() {
         let hint = aim.text.get_or_insert_default();

@@ -135,6 +135,43 @@ pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> 
     })
 }
 
+/// Shift + click: finish a down enemy with a lethal weapon, or strike a civilian.
+/// A plain click still restrains, evacuates or stabilises. `None` if this click is
+/// not one of those orders.
+pub fn force_command(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
+    let me = battle.unit(battle.active()?)?;
+    if me.side() != Side::Squad || !grid.in_bounds(cell) || !squad_sees(grid, battle, cell) {
+        return None;
+    }
+    if let Some(enemy) = battle
+        .units()
+        .find(|u| u.side() == Side::Enemy && u.occupies(cell) && u.down().is_some())
+    {
+        if enemy.down() == Some(sim::soldiers::Down::Restrained) || me.unarmed() {
+            return None;
+        }
+        if in_melee_reach(grid, me.pos(), cell) {
+            return Some(Command::Attack {
+                unit: me.id(),
+                target: enemy.id(),
+            });
+        }
+        return shot_for_cell(grid, battle, cell);
+    }
+    let civilian = battle.crowd().present().iter().find(|c| c.pos() == cell)?;
+    if matches!(
+        civilian.down(),
+        Some(sim::soldiers::Down::Bleeding(_) | sim::soldiers::Down::Restrained)
+    ) || !me.has_baton()
+    {
+        return None;
+    }
+    in_melee_reach(grid, me.pos(), cell).then_some(Command::SubdueCivilian {
+        unit: me.id(),
+        civilian: civilian.id(),
+    })
+}
+
 /// Every command a click on `cell` issues, in order: the single command from
 /// `command_for_click` if there is one, otherwise one `Move` per step of the cheapest
 /// route to a cell in the unit's reach (`Battle::route`). Empty if the click means

@@ -86,6 +86,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::ArmourHit { unit, left: 0, .. } => {
             (Over::Unit(unit), "Armour gone", Tone::Harm, Note)
         }
+        Event::ArmourHit { unit, .. } => (Over::Unit(unit), "Armour holds", Tone::Plain, Note),
         Event::Rail { at } => (Over::Cell(at), "Railing gone", Tone::Hazard, Note),
         Event::GasLeak { at } => (Over::Cell(at), "Gas leak", Tone::Hazard, Note),
         Event::Sprinkler { at } => (Over::Cell(at), "Foam", Tone::Help, Note),
@@ -180,7 +181,6 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         | Event::WaterLive { .. }
         | Event::ShotPart(_) => return None,
         Event::Hit { .. }
-        | Event::ArmourHit { .. }
         // The picture on the floor says it.
         | Event::DroppedGear { .. }
         | Event::Took { .. }
@@ -722,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn armour_gets_a_stamp_only_when_it_is_worn_through() {
+    fn armour_gets_a_stamp_when_it_holds_or_is_worn_through() {
         let sim = game(floor(&[]), vec![]);
         let before = Before::capture(sim.battle(), sim.state().grid(), Command::EndTurn);
         let unit = UnitId(1);
@@ -735,7 +735,7 @@ mod tests {
             let stamps = unit_stamps(&before, &hit, &|_| true);
             stamps.first().map(|c| c.word)
         };
-        assert_eq!(word(2), None);
+        assert_eq!(word(2), Some("Armour holds"));
         assert_eq!(word(0), Some("Armour gone"));
     }
 

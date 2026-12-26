@@ -13,7 +13,7 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 ## Implementation status
 
-[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Restraint is built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md), and armour soaks hits under [ADR 0024](0024-equipment-and-loadouts.md). A flank that ignores armour (section 4) and shooting civilians on purpose remain proposals.
+[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Restraint is built under [ADR 0027](0027-unconscious-bleeding-out-and-captives.md), and armour soaks hits under [ADR 0024](0024-equipment-and-loadouts.md). A flank that ignores armour (section 4) and shooting civilians on purpose remain proposals. Confirmed in-sight area harm now counts as deliberate; hidden civilians, chain reactions, cook-offs and earlier attempts stay accidental.
 
 ### One rule for fire, reach and the end of a round, 2026-12-24
 

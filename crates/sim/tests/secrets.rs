@@ -304,7 +304,7 @@ fn a_keystone_charge_drops_the_floor_it_holds_up_and_spares_whoever_is_beside_it
     );
     let (cost, _) = spent(&mut s, keystone(pillar, Storey::Above));
     assert_eq!(cost, PLACE_AP * UNITS_PER_AP);
-    let charge = battle(&s).charges()[0];
+    let charge = &battle(&s).charges()[0];
     assert_eq!(charge.keystone, Some(Storey::Above));
     walk(&mut s, at(2, 3, 0));
     let events = next_turn(&mut s);

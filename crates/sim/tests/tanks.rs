@@ -218,7 +218,8 @@ fn a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire() {
     );
     assert_eq!(b.crowd().witnesses().count(), 0);
     assert_eq!(b.crowd().hurt(), 1);
-    assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + INJURY);
+    assert_eq!(b.crowd().harmed_on_purpose(), 1);
+    assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + 2 * INJURY);
     let summary = sim::results::mission_report(
         &s,
         sim::results::MissionContext {
@@ -226,8 +227,8 @@ fn a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire() {
             stance: sim::results::Stance::Requested,
         },
     );
-    assert_eq!(summary.injury_cost, 15);
-    assert_eq!(summary.cover_up_cost, 15);
+    assert_eq!(summary.injury_cost, 40);
+    assert_eq!(summary.cover_up_cost, 40);
     assert_eq!(s.collateral(), &[(STALL_OWNER, 30), (UTILITY, 100)].into());
 }
 
@@ -302,7 +303,7 @@ fn a_press_injury_counts_twice_and_a_blast_supersedes_a_shot() {
     hit_tank(&mut s);
     hit_tank(&mut s);
     let before = s.event_scrutiny();
-    assert_eq!(before, BURST + EXPLOSION_ROUND + 2 * INJURY);
+    assert_eq!(before, BURST + EXPLOSION_ROUND + 4 * INJURY);
     assert!(apply(&mut s, &ReplayCommand::Battle(Command::EndTurn)).is_ok());
     assert!(
         sim::replay::apply_with_roll(
@@ -325,7 +326,7 @@ fn a_press_injury_counts_twice_and_a_blast_supersedes_a_shot() {
     );
     assert_eq!(summary.civilians_hurt, 1);
     assert_eq!(summary.press_witnesses, 0);
-    assert_eq!(summary.injury_cost, 40);
+    assert_eq!(summary.injury_cost, 80);
 }
 
 #[test]
@@ -420,4 +421,82 @@ fn shooting_a_prop_forecasts_only_observed_chain_reactions() {
     assert_eq!(s.collateral(), &[(STALL_OWNER, 60), (UTILITY, 200)].into());
     assert!(burning(s.grid(), at(7, 2)));
     assert_eq!(s.rng_position(), 3);
+}
+
+#[test]
+fn a_confirmed_blast_marks_an_in_sight_civilian_as_deliberate() {
+    let mut s = tank_fight();
+    hit_tank(&mut s);
+    hit_tank(&mut s);
+    let crowd = s.battle().unwrap().crowd();
+    assert_eq!(crowd.harmed_on_purpose(), 1);
+    assert_eq!(crowd.hurt(), 1);
+}
+
+#[test]
+fn a_hidden_civilian_in_the_blast_stays_accidental() {
+    let grid = map(
+        8,
+        6,
+        1,
+        &[
+            (at(2, 2), tank(EmbeddedSystem::GasTank)),
+            (at(2, 3), wall(20, None)),
+        ],
+    );
+    let battle = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(7, 5), 10, 1),
+        ],
+        vec![Civilian::new(CivilianId(1), at(3, 3), Affiliation::Public)],
+    );
+    let mut s = SimState::mission(grid, 3, battle, 0);
+    hit_tank(&mut s);
+    hit_tank(&mut s);
+    let crowd = s.battle().unwrap().crowd();
+    assert_eq!(crowd.hurt(), 1);
+    assert_eq!(crowd.harmed_on_purpose(), 0);
+    assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + INJURY);
+}
+
+#[test]
+fn earlier_attempts_keep_blast_harm_accidental() {
+    let mut s = tank_fight().without_deliberate_area();
+    hit_tank(&mut s);
+    hit_tank(&mut s);
+    assert_eq!(s.battle().unwrap().crowd().harmed_on_purpose(), 0);
+    assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + INJURY);
+}
+
+#[test]
+fn a_chain_blast_stays_accidental_even_when_the_first_was_confirmed() {
+    let target = at(4, 2);
+    let second = at(6, 2);
+    let grid = map(
+        10,
+        5,
+        1,
+        &[
+            (target, tank(EmbeddedSystem::GasTank)),
+            (second, tank(EmbeddedSystem::GasTank)),
+        ],
+    );
+    let battle = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 2), 10, 9).with_weapon(sim::ranged::CARBINE),
+            Unit::new(UnitId(2), Side::Enemy, at(9, 3), 8, 5),
+        ],
+        vec![Civilian::press(CivilianId(1), at(7, 2))],
+    );
+    let mut s = SimState::mission(grid, 3, battle, 0);
+    let order = ReplayCommand::Battle(Command::ShootPart {
+        unit: UnitId(1),
+        at: target,
+    });
+    apply(&mut s, &order).unwrap();
+    apply(&mut s, &order).unwrap();
+    let crowd = s.battle().unwrap().crowd();
+    assert_eq!(crowd.hurt(), 1);
+    assert_eq!(crowd.harmed_on_purpose(), 0);
 }

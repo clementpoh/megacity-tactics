@@ -1,5 +1,6 @@
 ---
 source: crates/sim/tests/surfaces.rs
+assertion_line: 481
 expression: "format!(\"{:016x}\", state_hash(&end))"
 ---
-65f68d1c7432cfd0
+09be8ea28858dd63

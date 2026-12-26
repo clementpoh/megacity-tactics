@@ -60,7 +60,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 
 ### Squad and tactical rules
 
-- [ ] Resolve the [interface questions](interface/proposals.md#open-questions) about undo, captive decisions and confirming civilian harm.
+- [ ] Resolve the [interface questions](interface/proposals.md#open-questions) about undo and captive decisions.
 - [ ] Whether to add a real-time tactical mode later. Missions are turn-based for now.
 - [ ] Soldier progression (ADR 0029, proposed): whether three quick reactions a point is the right pace for Reflex, whether three ordinary knacks and one uncanny knack (two for Veterans) feel right with 42 ordinary and eight uncanny options, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
