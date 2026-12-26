@@ -285,7 +285,9 @@ impl Battle {
                     h.write_u64(mask.into());
                 }
             }
-            h.write_u64(if lineup.tracks_veterans() {
+            h.write_u64(if lineup.tracks_uncanny_deeds() {
+                0x524f5342
+            } else if lineup.tracks_veterans() {
                 0x524f5341
             } else if lineup.tracks_reflexes() {
                 0x524f5339

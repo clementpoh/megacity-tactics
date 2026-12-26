@@ -1252,7 +1252,7 @@ mod tests {
         assert!(
             labels.contains(&"Next  ·  End a turn beside a reporter. Win with the crew unharmed.")
         );
-        assert!(labels.contains(&"Next  ·  Return from one more mission together."));
+        assert!(labels.contains(&"Next  ·  Return from a mission together."));
         assert_eq!(
             labels
                 .iter()
@@ -1356,7 +1356,34 @@ mod tests {
                 shown,
                 shared * (before.roster().members().len() - usize::from(knack.shared()))
             );
+            click(&mut app, Action::KnackRow(knack));
+            let world = app.world_mut();
+            let deed = hud::discovery::deed(knack);
+            assert!(
+                world
+                    .query::<&Text>()
+                    .iter(world)
+                    .any(|t| t.ends_with(deed))
+            );
+            click(&mut app, Action::KnackRow(knack));
+            assert!(app.world().resource::<Selection>().knack_view == hud::KnackView::Rewards);
         }
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Digit3);
+        app.update();
+        let world = app.world_mut();
+        world.resource_mut::<ButtonInput<KeyCode>>().reset_all();
+        let mut labels = world.query::<&Text>();
+        for k in sim::soldiers::Knack::PAIRS {
+            assert!(
+                labels
+                    .iter(world)
+                    .any(|t| t.ends_with(hud::discovery::deed(k)))
+            );
+        }
+        click(&mut app, Action::ToggleDeeds);
+        assert!(app.world().resource::<Selection>().knack_view == hud::KnackView::Rewards);
         for _ in 0..5 {
             click(&mut app, Action::Previous);
         }

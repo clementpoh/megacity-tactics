@@ -30,6 +30,8 @@ pub use visitors::Visitors;
 pub(crate) mod checkpoints;
 
 const VERSION: u8 = 61;
+/// First version with additional ways to earn uncanny Knacks.
+const UNCANNY_DEEDS: u8 = 60;
 /// The first version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 59;
 /// First version with the seal, the lamp, the stand-in projector and the litany.
@@ -788,6 +790,9 @@ struct Header {
     /// Keep fixed AP and team-wide press credit on resumed Reflex-era attempts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     legacy_growth: bool,
+    /// Keep the original uncanny deeds on resumed Veteran-era attempts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    legacy_uncanny: bool,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1361,6 +1366,7 @@ impl Recorder {
             streetcraft: None,
             talents: None,
             legacy_growth: false,
+            legacy_uncanny: false,
             reflexes: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
@@ -1463,6 +1469,9 @@ impl Recorder {
                 };
                 l.members().map(counts).collect()
             }),
+            legacy_uncanny: mission
+                .lineup
+                .is_some_and(|l| l.tracks_veterans() && !l.tracks_uncanny_deeds()),
             legacy_growth: mission
                 .lineup
                 .is_some_and(|l| l.tracks_reflexes() && !l.tracks_veterans()),
@@ -1671,6 +1680,7 @@ fn read_recording(
         streetcraft,
         talents,
         legacy_growth,
+        legacy_uncanny,
         reflexes,
         layout,
         version,
@@ -1712,6 +1722,7 @@ fn read_recording(
                     .enumerate()
                     .any(|(i, id)| !fielded(id) || veterans[..i].contains(id))))
         || (legacy_growth && reflexes.is_none())
+        || (legacy_uncanny && (version < UNCANNY_DEEDS || legacy_growth || reflexes.is_none()))
         || talents.as_ref().is_some_and(|(all, _)| {
             version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
         })
@@ -2087,6 +2098,8 @@ fn read_recording(
                             lineup.pre_reflexes().ok_or_else(invalid)
                         } else if version < VETERANS || legacy_growth {
                             lineup.pre_veterans().ok_or_else(invalid)
+                        } else if version < UNCANNY_DEEDS || legacy_uncanny {
+                            Ok(lineup.pre_uncanny_deeds())
                         } else {
                             Ok(lineup)
                         }
@@ -2585,6 +2598,7 @@ mod targeting_recordings {
             2
         );
         let mut bad: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let mut old = bad.clone();
         assert_eq!(
             restored
                 .battle()
@@ -2606,6 +2620,26 @@ mod targeting_recordings {
             fs::write(&file, format!("{bad}\n")).unwrap();
             assert!(replay_file(&file).is_err());
         }
+
+        let mut previous = veteran_plan;
+        previous.lineup = previous.lineup.map(Lineup::pre_uncanny_deeds);
+        let before = city.start_operation(previous);
+        for version in VETERANS..UNCANNY_DEEDS {
+            old["version"] = version.into();
+            old["start_hash"] = state_hash(&before).into();
+            fs::write(&path, format!("{old}\n")).unwrap();
+            assert_eq!(
+                state_hash(&replay_file(&path).unwrap()),
+                state_hash(&before)
+            );
+        }
+        old["version"] = VERSION.into();
+        old["legacy_uncanny"] = true.into();
+        fs::write(&path, format!("{old}\n")).unwrap();
+        assert_eq!(
+            state_hash(&replay_file(&path).unwrap()),
+            state_hash(&before)
+        );
 
         let mut fixed = header.clone();
         fixed["version"] = 56.into();

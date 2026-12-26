@@ -2558,6 +2558,11 @@ impl Battle {
             if attacker.side == Side::Enemy && victim.side == Side::Squad && victim.down.is_none() {
                 self.react(target);
                 self.practise(target, Knack::Sidestep);
+                if attacker.kind.is_horror()
+                    && self.lineup.is_some_and(|l| l.tracks_uncanny_deeds())
+                {
+                    self.practise(target, Knack::Matador);
+                }
                 if victim.has_knack(Knack::Sidestep) {
                     self.field_skills.dodge.insert(target);
                 }

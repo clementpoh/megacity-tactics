@@ -4,6 +4,8 @@
 
 Open **B → Knacks** at headquarters to see all 55 abilities. Agents can hold three of the 42 ordinary knacks and one of the eight uncanny knacks. Veterans can earn a second uncanny knack. Five more belong to pairs. New abilities take effect on the next deployment. Right-click a tile or press **Enter** for orders. See [soldier progression](soldiers.md#knacks-phase-4b) for credit and restarts.
 
+Click any Knack row to see its deed and threshold, even before the first credit. Click again for the reward. **Deeds** (default **3**) switches the whole page, including subsequent pages. **Rewards** switches back. Closed slots remain closed. Both agents must return for a shared deed.
+
 When a filed report leaves someone one deed short, **One away** appears beside the new progress. In HQ, choose **One away** on the roster (default **B → 3**) for the names, next deed and reward. Use left and right to turn pages and Escape to go back. Gold cells in the catalogue mark the same opportunities. A filled category stops offering hints. Both partners must come back for shared credit. See [when agents earn Knacks](playtests/knacks.md) for the campaign trials.
 
 ## Playable
@@ -102,12 +104,14 @@ These compete with Borrowed Eyes for the available uncanny slots. Impressions gi
 | Knack | Career milestone | Effect |
 | --- | --- | --- |
 | Water Reader | See Silt on 3 missions | See ripples where unseen Silt moved through water last round. |
-| Cold Reader | Witness 3 Windows turn | After the Window autopsy, recognise a visible Window about to turn at round end. |
+| Cold Reader | Witness 3 Window turns or spot already turned Windows | After the Window autopsy, recognise a visible Window about to turn at round end. |
 | Heat Sense | See a Stoker on 3 missions | See the Stoker’s outline through its own steam. |
-| Matador | Escape 3 marked Vatborn haymakers | On the next activation, step for free onto an open marked or vacated tile. |
-| Undertow | Strand 3 Silt by draining water | See a route from visible stranded Silt back to water. |
+| Matador | Escape 3 marked Vatborn haymakers or dodge melee attacks from horrors | On the next activation, step for free onto an open marked or vacated tile. |
+| Undertow | Strand 3 Silt by draining water or see them crawl on dry ground | See a route from visible stranded Silt back to water. |
 | Bad Feeling | End a turn beside a visible horror on 3 missions | A symbol on the agent warns of an unseen horror within five tiles on the same floor. Walls block the warning. |
 | Déjà Vu | See a civilian become a witness on 3 missions | See echoes of witness sites through the following round. |
+
+Cold Reader, Matador and Undertow each take three credits in any mix of their listed deeds. A personal sighting of an already turned Window or a Silt crawling on dry land gives at most one credit per Knack per case, and only if the agent has no credit for that Knack yet this case. Each witnessed turn and each distinct Silt stranded by the operator still count. A missed melee attack from a horror teaches Matador but only escaping a marked haymaker opens its free step.
 
 ### Shared knacks
 

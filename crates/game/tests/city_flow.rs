@@ -1192,10 +1192,11 @@ fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
     assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
     let text = std::fs::read_to_string(&recording).unwrap();
     // Version 51 had no items for friends, and nothing counted towards Reflex.
-    let old = text.replacen(r#""version":61"#, r#""version":51"#, 1);
-    let old = old.replacen(r#""reflexes":[0,0,0,0],"#, "", 1);
-    assert_eq!(old.len() + r#""reflexes":[0,0,0,0],"#.len(), text.len());
-    std::fs::write(&recording, old).unwrap();
+    let (header, log) = text.split_once('\n').unwrap();
+    let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
+    old["version"] = 51.into();
+    assert!(old.as_object_mut().unwrap().remove("reflexes").is_some());
+    std::fs::write(&recording, format!("{old}\n{log}")).unwrap();
     let refused = replay_file(&recording).unwrap_err().to_string();
     assert_eq!(refused, "invalid squad");
 }
@@ -3312,41 +3313,54 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
 }
 
 #[test]
-fn a_v71_dispatch_keeps_team_press_credit_and_fixed_ap_after_resave() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("growth.json");
-    let load = || {
-        let mut game = app();
-        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
-        game.update();
-        game
-    };
-    let mut game = load();
-    let campaign = &city(&game).campaign;
-    let i = campaign
-        .districts()
-        .iter()
-        .position(|d| campaign.clone().launch(d.id).is_ok())
-        .unwrap();
-    tap(&mut game, KEYS[i]);
-    let mut plan = city(&game).campaign.mission().unwrap();
-    assert!(plan.lineup.unwrap().tracks_veterans());
-    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_veterans);
-    assert!(plan.lineup.unwrap().tracks_reflexes());
-    let hash = state_hash(&city(&game).campaign.start_operation(plan));
-    let mut old: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    old["version"] = 71.into();
-    old["active"]["start_hash"] = hash.into();
-    old["active"]["hash"] = hash.into();
-    std::fs::write(&path, old.to_string()).unwrap();
-    for _ in 0..2 {
-        let restored = load();
-        assert_eq!(city(&restored).campaign.mission(), Some(plan));
-        let upgraded: serde_json::Value =
+fn v71_through_v74_dispatches_keep_their_growth_rules_after_resave() {
+    for version in 71..=74 {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("growth.json");
+        let load = || {
+            let mut game = app();
+            megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+            game.update();
+            game
+        };
+        let mut game = load();
+        let campaign = &city(&game).campaign;
+        let i = campaign
+            .districts()
+            .iter()
+            .position(|d| campaign.clone().launch(d.id).is_ok())
+            .unwrap();
+        tap(&mut game, KEYS[i]);
+        let mut plan = city(&game).campaign.mission().unwrap();
+        assert!(plan.lineup.unwrap().tracks_uncanny_deeds());
+        plan.lineup = if version == 71 {
+            plan.lineup.and_then(sim::soldiers::Lineup::pre_veterans)
+        } else {
+            plan.lineup.map(sim::soldiers::Lineup::pre_uncanny_deeds)
+        };
+        assert_eq!(plan.lineup.unwrap().tracks_veterans(), version >= 72);
+        assert!(!plan.lineup.unwrap().tracks_uncanny_deeds());
+        assert!(plan.lineup.unwrap().tracks_reflexes());
+        let hash = state_hash(&city(&game).campaign.start_operation(plan));
+        let mut old: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert_eq!(upgraded["version"], VERSION);
-        assert_eq!(upgraded["active"]["legacy_growth"], true);
+        old["version"] = version.into();
+        old["active"]["start_hash"] = hash.into();
+        old["active"]["hash"] = hash.into();
+        std::fs::write(&path, old.to_string()).unwrap();
+        for _ in 0..2 {
+            let restored = load();
+            assert_eq!(city(&restored).campaign.mission(), Some(plan));
+            let upgraded: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            assert_eq!(upgraded["version"], VERSION);
+            let flag = if version == 71 {
+                "legacy_growth"
+            } else {
+                "legacy_uncanny"
+            };
+            assert_eq!(upgraded["active"][flag], true);
+        }
     }
 }
 
@@ -3644,6 +3658,8 @@ fn old_dispatch_meets_none(
     let still = version < 71;
     if still {
         plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_reflexes);
+    } else {
+        plan.lineup = plan.lineup.map(sim::soldiers::Lineup::pre_uncanny_deeds);
     }
     let before = city(&game).campaign.start_operation(plan);
     assert!(!met(&before));

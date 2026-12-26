@@ -20,6 +20,30 @@ impl Input<'_, '_> {
         }
         let page = self.selection.office;
         let turn = self.turn(click);
+        if let Some(list) = page.knacks() {
+            use hud::KnackView;
+            if let Some(Action::KnackRow(k)) = click
+                && list.contains(&k)
+            {
+                self.selection.knack_view = if self.selection.knack_view == KnackView::Deed(k) {
+                    KnackView::Rewards
+                } else {
+                    KnackView::Deed(k)
+                };
+                return;
+            }
+            if click == Some(Action::ToggleDeeds) || self.pressed(Bind::Three) {
+                self.selection.knack_view = if self.selection.knack_view == KnackView::Deeds {
+                    KnackView::Rewards
+                } else {
+                    KnackView::Deeds
+                };
+                return;
+            }
+            if turn.is_some() && matches!(self.selection.knack_view, KnackView::Deed(_)) {
+                self.selection.knack_view = KnackView::Rewards;
+            }
+        }
         // The roster and everything filed behind it share the shortcuts at the foot of the page.
         let front = matches!(
             page,
