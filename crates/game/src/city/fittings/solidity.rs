@@ -79,7 +79,7 @@ fn open(grid: &TileGrid, p: GridPos, edge: (i32, i32)) -> bool {
 }
 
 /// The triangles of an authored model, read straight from its file.
-fn authored(name: &str) -> Vec<(Mesh, Transform)> {
+pub(super) fn authored(name: &str) -> Vec<(Mesh, Transform)> {
     use bevy::{
         asset::RenderAssetUsages,
         mesh::{Indices, PrimitiveTopology},
@@ -186,7 +186,7 @@ struct Inspector {
 impl Inspector {
     fn new() -> Self {
         let mut meshes = Assets::default();
-        let fittings = Fittings::new(&mut meshes, &mut Assets::default(), None);
+        let fittings = Fittings::new(&mut meshes, &mut Assets::default(), None, None);
         Self {
             world: World::new(),
             meshes,
@@ -454,4 +454,43 @@ fn the_check_catches_the_old_walk_through_lift() {
     // All four sides on both floors.
     assert_eq!(faults.len(), 8, "{faults:#?}");
     assert!(faults.iter().all(|f| f.starts_with("Shutter at")));
+}
+
+#[test]
+fn city_ornaments_stay_in_their_batches() {
+    let [centre, rim] = crate::models::CITY_ORNAMENTS;
+    for (name, budget, sites) in [
+        (
+            centre,
+            2200,
+            &[
+                (-1.94, 0.63),
+                (0., -1.7),
+                (1.89, 0.34),
+                (-10.4, -2.02),
+                (10.5, -2.1),
+                (-17.1, -4.9),
+                (19.82, -5.36),
+            ][..],
+        ),
+        (rim, 1600, &[(0., -52.)][..]),
+    ] {
+        let models = authored(name);
+        assert_eq!(models.len(), 1);
+        let (mesh, pose) = &models[0];
+        assert_eq!(*pose, Transform::IDENTITY);
+        let count = super::measure::triangles(mesh, pose).len();
+        assert!(count > 0 && count <= budget);
+        for &(x, z) in sites {
+            assert!(
+                super::measure::vertices(mesh)
+                    .any(|p| (p.x - x).abs() < 2.6 && (p.z - z).abs() < 2.6)
+            );
+        }
+        if name == rim {
+            for hall in [true, false] {
+                assert!(super::measure::vertices(mesh).any(|p| (p.y < 0.) == hall));
+            }
+        }
+    }
 }

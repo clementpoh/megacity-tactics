@@ -314,6 +314,10 @@ pub(super) fn frame_squad(
             rig.rotate(-2.65);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.7);
+        } else if sim.study == Some(crate::playtest::Study::Borer) {
+            // The wall hides most of the board. Frame the observers on their
+            // side, rather than aiming into the unseen half of the building.
+            rig.zoom(1.);
         } else if sim.location().is_none() && start.units().any(|u| has_creature_rig(u.kind())) {
             // Keep both observers and the creature clear of the turn strip.
             let (w, h, _) = sim.state().grid().dims();
@@ -328,7 +332,8 @@ pub(super) fn frame_squad(
                 rig.zoom(-0.28);
             }
         }
-        let restored = (!sim.log().is_empty())
+        // The upper offices hide the first defender under a solid roof.
+        let restored = (!sim.log().is_empty() || start.raid().is_some())
             .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
             .flatten();
         if let Some(u) = restored {

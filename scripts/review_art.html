@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daymark • Location review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e22;color:#f6ecd5;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:2vw}header,.row,nav{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+header{justify-content:space-between}h1,h2{font:normal 2.3rem Georgia,serif;margin:.3em 0}h2{font-size:1.7rem}
+small{color:#93deca;text-transform:uppercase;letter-spacing:.14em;font-size:.72rem}
+button,a{color:#abe2d5}button{background:#193035;border:1px solid #365457;border-radius:5px;padding:.6em .9em;font:inherit;font-size:.88rem;cursor:pointer}
+button[aria-pressed=true]{background:#a3ebca;color:#102127}button:hover{border-color:#ffcc80}
+figure{position:relative;margin:.75em 0;overflow:hidden}img,video{width:100%;display:block}
+#old{position:absolute;inset:0}#line{position:absolute;top:0;bottom:0;width:2px;background:#f9e2aa}
+input{flex:1;min-width:70px;accent-color:#ffce8d}p{color:#bccecc;max-width:84ch}
+section{margin:2em 0}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:.45em;border-bottom:1px solid #315055}td:first-child,th:first-child{text-align:left}
+.warn{color:#ffc079}[hidden]{display:none!important}
+</style>
+<main>
+<header><div><small>Daymark &nbsp; / &nbsp; Location review</small><h1></h1></div><a href="verdict.md">Review notes</a></header>
+<nav aria-label="View"></nav>
+<figure><img id="now" alt="Current pass"><img id="old" alt="Baseline"><span id="line"></span></figure>
+<div class="row" id="wipe"><span>Baseline</span><input type="range" min="0" max="100" value="50" aria-label="Baseline share"><span>Current</span></div>
+<p id="check"></p>
+<section>
+<h2>In motion</h2>
+<p>Turn around the squad with fog and the HUD on. Damage uses a separate display copy. Movies play at 30 frames per second.</p>
+<div class="row" id="clips"></div>
+<figure><video playsinline muted controls loop></video></figure>
+</section>
+<section>
+<h2>Window performance</h2>
+<p id="method"></p>
+<table></table>
+<p id="flag"></p>
+<p><a href="timing.csv">Frame intervals</a> · <a href="review.json">Run details</a></p>
+</section>
+</main>
+<script>
+const data=__REVIEW__;
+const $=s=>document.querySelector(s), paired=!!data.baseline;
+$('h1').textContent=data.recipe.site==='glasshouse'?'Seedling Walk':'Pump Street';
+function choices(parent, labels, select){
+  const buttons=labels.map((label,i)=>{
+    const b=document.createElement('button');
+    b.textContent=label;
+    b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));select(i)};
+    $(parent).append(b);
+    return b;
+  });
+  buttons[0].click();
+}
+for(const el of ['#wipe','#old','#line'])$(el).hidden=!paired;
+$('input').oninput=()=>{
+  const x=$('input').value;
+  $('#old').style.clipPath='inset(0 '+(100-x)+'% 0 0)';
+  $('#line').style.left=x+'%';
+};
+$('input').oninput();
+choices('nav',data.recipe.frames,i=>{
+  $('#now').src=data.paths[i];
+  if(paired)$('#old').src='before/'+i+'.png';
+  $('#check').textContent=(i===0?'Can you pick out each agent, the route and the reachable tiles?':i<3?'Check the floor edges, sight lines and path through cover.':'Check the finish and silhouette against the deployment view.')+
+    (paired&&!data.changed[i]?' Both files are identical.':'');
+});
+const films=['Orbit','Damage'];
+choices('#clips',paired?[...films.map(x=>x+' · current'),...films.map(x=>x+' · baseline')]:films,i=>{
+  const player=$('video'), t=player.currentTime, playing=!player.paused;
+  player.src=(i>1?'before/':'')+(i%2?'break':'orbit')+'.mp4';
+  player.onloadedmetadata=()=>{player.currentTime=Math.min(t,player.duration);if(playing)player.play()};
+});
+$('#method').textContent=data.pixels.join(' × ')+' physical pixels. Each of '+data.runs+' runs includes 45 warm-up frames and 120 timed frames per view. Memory, median and p95 use the middle result across runs. The last two rows cover every frame. Display pacing can mask differences.';
+if(paired){
+  const link=document.createElement('a');link.href='before/timing.csv';link.textContent='Baseline intervals';
+  $('a[href="timing.csv"]').parentNode.append(' · ',link);
+}
+const table=$('table');
+function row(cells,tag){
+  const tr=table.insertRow();
+  cells.forEach(value=>{const cell=document.createElement(tag);cell.textContent=value;tr.append(cell)});
+  return tr;
+}
+row(paired?['Measure','Baseline','Current','Change']:['Measure','Current'],'th');
+let caution=false;
+for(const [name,value] of Object.entries(data.stats)){
+  const before=data.previous_stats?.[name],delta=value-before;
+  const digits=name.startsWith('Frames')?0:2;
+  const tr=row(paired?[name,before.toFixed(digits),value.toFixed(digits),(delta>0?'+':'')+delta.toFixed(digits)]:[name,value.toFixed(digits)],'td');
+  if(((name.includes('p95')||name.startsWith('Worst'))&&value>1000/30)||(paired&&value>before*1.1)){
+    tr.className='warn'; caution=true;
+  }
+}
+$('#flag').textContent=(caution?'Repeat the highlighted measurements before accepting this pass. ':'')+
+  'Review prompts flag a p95 or worst frame above 33.3 ms or a rise above 10%. Repeat on a modest integrated GPU before judging hardware support.';
+</script>
+</html>
