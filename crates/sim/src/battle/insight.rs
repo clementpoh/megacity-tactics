@@ -3,14 +3,15 @@ use super::*;
 use crate::projects::Project;
 
 impl Battle {
-    /// Whether a conscious teammate sees `target` for an agent trained in Linked sights.
+    /// Whether a conscious teammate sees `target` for an agent trained in Linked sights. What a
+    /// thermal visor finds in steam is its wearer's alone.
     pub(crate) fn shares_sight(&self, grid: &TileGrid, agent: &Unit, target: &Unit) -> bool {
         agent.briefing.has(Project::LinkedSights)
             && self.units().any(|u| {
                 u.side == Side::Squad
                     && u.id != agent.id
                     && u.down.is_none()
-                    && u.sees_unit(grid, target)
+                    && u.sees_plainly(grid, target)
             })
     }
 
@@ -18,9 +19,10 @@ impl Battle {
         self.units().any(|u| u.briefing.has(project))
     }
 
-    /// Windows that have not turned, among the people an agent can see (research U1).
+    /// Windows that have not turned, among the people an agent can see (research U1). Once
+    /// Skyward has named them, everywhere.
     pub fn window_tells(&self, grid: &TileGrid) -> Vec<CivilianId> {
-        if !self.taught(Project::WindowAutopsy) {
+        if !self.marked && !self.taught(Project::WindowAutopsy) {
             return Vec::new();
         }
         self.crowd
@@ -28,11 +30,10 @@ impl Battle {
             .iter()
             .filter(|c| c.nature() == crate::civilians::Nature::Window)
             .filter(|c| {
-                self.units().any(|u| {
-                    u.side == Side::Squad
-                        && u.down.is_none()
-                        && crate::fog::sees_from_facing(grid, u.pos, c.pos(), u.facing)
-                })
+                self.marked
+                    || self.units().any(|u| {
+                        u.side == Side::Squad && u.down.is_none() && u.sees_cell(grid, c.pos())
+                    })
             })
             .map(Civilian::id)
             .collect()

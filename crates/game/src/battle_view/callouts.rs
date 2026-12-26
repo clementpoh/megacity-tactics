@@ -109,6 +109,7 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
             _ => (Over::Cell(at), "Decoy", Tone::Plain, Note),
         },
         Event::Dazzled { unit } => (Over::Unit(unit), "Dazzled", Tone::Harm, Note),
+        Event::EarsRung { unit } => (Over::Unit(unit), "Ears ring", Tone::Harm, Note),
         Event::Hailed { unit, .. } => (Over::Unit(unit), "Calls out", Tone::Help, Note),
         Event::Reloaded { unit } => (Over::Unit(unit), "Reloaded", Tone::Help, Note),
         Event::Dosed { unit } => (Over::Unit(unit), "Tonic", Tone::Help, Note),

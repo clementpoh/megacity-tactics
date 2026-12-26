@@ -9,13 +9,15 @@ use sim::{
         DOSE_HP, DRONE_RANGE, FLASH_AP, FLY_AP, GAG_AP, HAIL_AP, HAIL_RADIUS, HEAL_AP, HEAL_HP,
         JAM_RADIUS, PLACE_AP, RELOAD_AP, STIM_AP, STIM_HP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP,
         THROW_RANGE,
+        helmet::{FOOTSTEP_RADIUS, HEAT_RADIUS, RINGING_AP},
     },
     city::{CityError, FRIENDLY, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{
-        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Item, Loadout, MainWeapon,
-        PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
+        Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Helmet, Item, Loadout,
+        MainWeapon, PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
     },
+    fog::Arc,
     grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
@@ -180,6 +182,27 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
         ),
         Item::Backpack(Backpack::Jammer) => {
             format!("Press cameras within {JAM_RADIUS} tiles film nothing · Always on")
+        }
+        Item::Helmet(helmet) => {
+            let sight = helmet.sight();
+            match helmet {
+                Helmet::Standard => format!("Sees {sight} tiles in five of eight directions"),
+                Helmet::RangeVisor => {
+                    format!("Sees {sight} tiles · Only the three directions ahead")
+                }
+                Helmet::TunnelHelmet => {
+                    format!("Sees all round and is never flanked · Only {sight} tiles")
+                }
+                Helmet::FlashVisor => {
+                    format!("Flash canisters do not dazzle · Sees {sight} tiles")
+                }
+                Helmet::ListeningHeadset => format!(
+                    "Marks footsteps you cannot see within {FOOTSTEP_RADIUS} tiles · Gunfire drowns them · Explosions cost {RINGING_AP} AP"
+                ),
+                Helmet::ThermalVisor => format!(
+                    "People show through steam within {HEAT_RADIUS} tiles · Sees {sight} tiles · Never shows Silt"
+                ),
+            }
         }
     }
 }
@@ -365,6 +388,39 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
             };
             vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
         }
+        Item::Helmet(helmet) => {
+            let pick = |is, yes: String, no: &str| if is { yes } else { no.to_owned() };
+            let ears = helmet == Helmet::ListeningHeadset;
+            let heat = helmet == Helmet::ThermalVisor;
+            let around = match helmet.arc() {
+                Arc::Front => "5 of 8",
+                Arc::Ahead => "3 of 8",
+                Arc::All => "all 8",
+            };
+            let dark = helmet == Helmet::FlashVisor;
+            vec![
+                ("Sees", format!("{} tiles", helmet.sight())),
+                ("Directions", around.into()),
+                ("Flash canister", pick(dark, "no effect".into(), "dazzles")),
+                (
+                    "Unseen footsteps",
+                    pick(
+                        ears,
+                        format!("marked within {FOOTSTEP_RADIUS} tiles"),
+                        "unheard",
+                    ),
+                ),
+                (
+                    "Explosion nearby",
+                    pick(ears, format!("−{RINGING_AP} AP"), "no effect"),
+                ),
+                (
+                    "People in steam",
+                    pick(heat, format!("seen within {HEAT_RADIUS} tiles"), "hidden"),
+                ),
+                ("Silt", pick(heat, "never seen".into(), "seen")),
+            ]
+        }
     }
 }
 
@@ -537,8 +593,11 @@ fn patron(maker: Maker) -> &'static str {
 }
 
 fn offer_line(c: &Campaign, maker: Maker, price: i32, refused: Option<CityError>) -> String {
-    let friend = maker.faction().is_some_and(|f| c.is_friend(f));
-    let rate = if friend { " · Friend’s price" } else { "" };
+    let rate = match maker.faction() {
+        Some(f) if c.is_ally(f) => " · Ally’s price",
+        Some(f) if c.is_friend(f) => " · Friend’s price",
+        _ => "",
+    };
     let line = format!("Buy from {} · {price} funds{rate}", maker.label());
     match (refused, maker.faction()) {
         (None, _) => line,
@@ -562,8 +621,20 @@ pub(super) fn title(slot: Slot) -> &'static str {
         Slot::Belt(Pouch::First) => "BELT 1",
         Slot::Belt(Pouch::Second) => "BELT 2",
         Slot::Backpack => "BACKPACK",
+        Slot::Helmet => "HELMET",
     }
 }
+
+/// The order the arrow keys go through the slots, which is how the frames are laid out.
+pub(in crate::city) const SLOT_ORDER: [Slot; 7] = [
+    Slot::Main,
+    Slot::Secondary,
+    Slot::Helmet,
+    Slot::Armour,
+    Slot::Belt(Pouch::First),
+    Slot::Belt(Pouch::Second),
+    Slot::Backpack,
+];
 
 pub(super) fn frame(lit: bool, node: Node) -> impl Bundle {
     (
@@ -693,55 +764,64 @@ impl Layout {
         worn: Loadout,
         rack: Rack,
     ) {
-        let node = if self.small {
-            Node {
-                flex_grow: 1.,
-                justify_content: JustifyContent::Center,
-                ..row(16.)
-            }
-        } else {
-            Node {
-                width: percent(42),
-                flex_shrink: 0.,
-                justify_content: JustifyContent::SpaceBetween,
-                ..row(8.)
-            }
-        };
-        p.spawn(node).with_children(|p| {
-            p.spawn(column(12.)).with_children(|p| {
-                self.gear_slot(p, city, worn, rack, Slot::Main);
-                self.gear_slot(p, city, worn, rack, Slot::Secondary);
-                if !self.small {
-                    self.gear_slot(p, city, worn, rack, Slot::Backpack);
+        let [main, secondary, helmet, armour, first, second, pack] = SLOT_ORDER;
+        let stack = |p: &mut ChildSpawnerCommands, slots: &[Slot]| {
+            p.spawn(column(10.)).with_children(|p| {
+                for &slot in slots {
+                    self.gear_slot(p, city, worn, rack, slot);
                 }
             });
-            self.figure(p, worn);
-            let belt = Pouch::ALL.map(Slot::Belt);
-            // A small window is too short for three frames in one column.
-            let columns: &[&[Slot]] = if self.small {
-                &[&[Slot::Armour, Slot::Backpack], &belt]
-            } else {
-                &[&[Slot::Armour, belt[0], belt[1]]]
+        };
+        // A small window is too short for three frames in one column.
+        if self.small {
+            p.spawn(Node {
+                flex_grow: 1.,
+                align_items: AlignItems::FlexStart,
+                justify_content: JustifyContent::Center,
+                ..row(8.)
+            })
+            .with_children(|p| {
+                stack(p, &[main, secondary]);
+                self.figure(p, worn);
+                stack(p, &[helmet, armour]);
+                stack(p, &[first, second]);
+                stack(p, &[pack]);
+            });
+            return;
+        }
+        p.spawn(Node {
+            width: percent(42),
+            flex_shrink: 0.,
+            ..column(10.)
+        })
+        .with_children(|p| {
+            let across = || Node {
+                align_items: AlignItems::FlexStart,
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(8.)
             };
-            for slots in columns {
-                p.spawn(column(if self.small { 12. } else { 8. }))
-                    .with_children(|p| {
-                        for &slot in *slots {
-                            self.gear_slot(p, city, worn, rack, slot);
-                        }
-                    });
-            }
+            p.spawn(across()).with_children(|p| {
+                stack(p, &[main, secondary]);
+                self.figure(p, worn);
+                stack(p, &[helmet, armour]);
+            });
+            // The two belt slots are side by side, which leaves the head its own place.
+            p.spawn(across()).with_children(|p| {
+                for slot in [first, second, pack] {
+                    self.gear_slot(p, city, worn, rack, slot);
+                }
+            });
         });
     }
 
-    /// The agent in the armour and with the main weapon they carry.
+    /// The agent in the helmet and armour and with the main weapon they carry.
     fn figure(&self, p: &mut ChildSpawnerCommands, worn: Loadout) {
         let height = match self.size.x {
-            _ if self.small => 280.,
-            x if x < 1200. => 290.,
-            _ => 340.,
+            _ if self.small => 250.,
+            x if x < 1200. => 250.,
+            _ => 290.,
         };
-        p.spawn(self.symbols.figure(worn.armour, worn.main, height));
+        self.symbols.figure(p, worn, height);
     }
 
     fn gear_slot(
@@ -753,10 +833,10 @@ impl Layout {
         slot: Slot,
     ) {
         let item = worn.item(slot);
-        let width = if self.small || self.size.x >= 1200. {
-            124.
-        } else {
-            108.
+        let width = match self.size.x {
+            _ if self.small => 100.,
+            x if x < 1200. => 108.,
+            _ => 124.,
         };
         p.spawn((
             Action::Slot(slot),
@@ -893,6 +973,17 @@ impl Layout {
                             .to_owned(),
                     ),
                     _ => None,
+                },
+                Slot::Helmet => match rack.card.unwrap_or(old) {
+                    Item::Helmet(Helmet::ListeningHeadset) => Some(
+                        "A mark never says who it is, and the first ones come on your second turn."
+                            .to_owned(),
+                    ),
+                    Item::Helmet(Helmet::ThermalVisor) => Some(
+                        "Silt are as cold as their water, so this agent cannot see one at all."
+                            .to_owned(),
+                    ),
+                    _ => Some("A helmet changes what an agent senses. None of them stop damage.".to_owned()),
                 },
             };
             if let Some(note) = note {

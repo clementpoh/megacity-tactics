@@ -63,7 +63,7 @@ impl Unit {
         carried
             .items()
             .into_iter()
-            .filter(|item| !item.is_empty())
+            .filter(|item| item.is_dropped())
             .map(|item| match item {
                 Item::Armour(_) => (item, self.armour),
                 Item::Main(_) => (item, self.charge.map_or(0, u16::from)),
@@ -108,11 +108,12 @@ impl Unit {
                 let uses = u8::try_from(points).unwrap_or(u8::MAX);
                 std::mem::replace(&mut self.pack_uses, uses).into()
             }
+            Item::Helmet(_) => 0,
         };
         self.loadout = Some(kit);
         std::iter::once((old, left))
             .chain(pushed)
-            .filter(|(item, _)| !item.is_empty())
+            .filter(|(item, _)| item.is_dropped())
             .collect()
     }
 }
@@ -290,7 +291,7 @@ impl Battle {
                 .get(&seat)
                 .or_else(|| self.unit(seat).filter(|_| held))
                 .and_then(Unit::loadout);
-            for item in issued.items().into_iter().filter(|item| !item.is_empty()) {
+            for item in issued.items().into_iter().filter(|item| item.is_dropped()) {
                 *report.changes.entry(item.stored()).or_default() -= 1;
                 if back.is_some_and(|kit| !kit.carries(item)) {
                     report.parted.push((soldier.id, item));

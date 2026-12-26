@@ -846,7 +846,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
 
 #[test]
 fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() {
-    use sim::equipment::{Armour, Backpack, Belt, Loadout, MainWeapon, Secondary};
+    use sim::equipment::{Armour, Backpack, Belt, Helmet, Loadout, MainWeapon, Secondary};
     use sim::makers::{CHARGE_PRICE, PRICE};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("campaign.json");
@@ -883,6 +883,13 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         KeyCode::ArrowDown,
         KeyCode::Enter,
         KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::Escape,
+        // Helmet: the first card along. Buy one from its maker and take it.
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::ArrowRight,
+        KeyCode::KeyP,
         KeyCode::Enter,
         KeyCode::Escape,
         // Armour: past the vest they wear.
@@ -922,6 +929,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         armour: Armour::Plate,
         belt: [Belt::SteamCanister, Belt::BreachingCharge],
         backpack: Backpack::MedicalPack,
+        helmet: Helmet::RangeVisor,
     };
     let mut expected = vec![Loadout::default(); kits(&game).len()];
     expected[0] = chosen;
@@ -942,7 +950,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     );
     assert_eq!(
         campaign.funding(),
-        sim::city::START_FUNDING - CHARGE_PRICE - PRICE
+        sim::city::START_FUNDING - CHARGE_PRICE - 2 * PRICE
     );
     assert_eq!(
         campaign.supply(sim::equipment::Item::Main(MainWeapon::MarksmanRifle)),
@@ -989,6 +997,8 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     );
     let mut pack = only(r#""item":"medical-pack""#);
     pack["version"] = 49.into();
+    let mut visor = only(r#""Purchase":"range-visor""#);
+    visor["version"] = 67.into();
     // Version 36 wrote belt purchases under another name, and they still load.
     let mut v36 = buy.clone();
     v36["version"] = 36.into();
@@ -1007,6 +1017,7 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         ("belt.json", belt),
         ("buy.json", buy),
         ("pack.json", pack),
+        ("visor.json", visor),
     ] {
         let file = dir.path().join(name);
         std::fs::write(&file, broken.to_string()).unwrap();
@@ -1921,6 +1932,7 @@ fn disclosure_controls_and_reload_match_the_simulation() {
                 .remove("fieldcraft");
             std::fs::write(&path, old.to_string()).unwrap();
             let mut legacy = original.clone();
+            legacy.preserve_pre_helmets();
             legacy
                 .debrief_with(&report, sim::results::Disclosure::Selective)
                 .unwrap();
@@ -2837,6 +2849,7 @@ fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
         .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
     expected.preserve_pre_contract_days(days as u64);
+    expected.preserve_pre_helmets();
     expected.preserve_escape_from(days as u64 + 3);
     for _ in 0..days {
         expected.wait().unwrap();
@@ -2920,6 +2933,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
     )
     .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
+    expected.preserve_pre_helmets();
     expected.wait().unwrap();
     for _ in 0..2 {
         let mut game = app();
@@ -2940,7 +2954,9 @@ fn the_first_campaign_slot_opens_the_documented_campaign() {
     std::fs::write(&path, include_str!("fixtures/first-campaign.json")).unwrap();
     let mut game = app();
     megacity_tactics::saves::install_seeded(&mut game, path, false, 99).unwrap();
-    assert_eq!(city(&game).campaign, sim::city::Campaign::prototype().0);
+    let mut expected = sim::city::Campaign::prototype().0;
+    expected.preserve_pre_helmets();
+    assert_eq!(city(&game).campaign, expected);
 }
 
 #[test]
@@ -3167,6 +3183,7 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
         KeyCode::KeyE,
         KeyCode::ArrowDown,
         KeyCode::ArrowDown,
+        KeyCode::ArrowDown,
         KeyCode::Enter,
         KeyCode::ArrowRight,
         KeyCode::Enter,
@@ -3205,6 +3222,7 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
     for key in [
         KeyCode::Escape,
         KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
         KeyCode::ArrowDown,
         KeyCode::ArrowDown,
         KeyCode::Enter,

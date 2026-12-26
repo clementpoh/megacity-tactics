@@ -110,6 +110,7 @@ impl Campaign {
             salvage: false,
             spread: false,
             goods: false,
+            aid: Aid::default(),
             breach: false,
             borer: false,
             conditions: Some(city.conditions(district)),

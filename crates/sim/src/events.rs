@@ -253,6 +253,11 @@ pub enum Event {
     Dazzled {
         unit: UnitId,
     },
+    /// A flash or an explosion rang in the ears of a listening headset's wearer, who has less
+    /// to do next turn.
+    EarsRung {
+        unit: UnitId,
+    },
     /// A loudhailer sent `people` to an exit.
     Hailed {
         unit: UnitId,

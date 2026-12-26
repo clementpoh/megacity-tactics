@@ -48,7 +48,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 ## Equipment
 
-**Built 2026-12-25.** Every item has a page, 35 in all, in three drawers: 13 weapons, 9 pieces of armour and packs, and 13 things for the belt.
+**Built 2026-12-25.** Every item has a page, 41 in all, in three drawers: 13 weapons, 15 pieces of armour, helmets and packs, and 13 things for the belt.
 
 - **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle. The carbine is the exception: it has its own painting. Squares for nine more items [are painted](../../../art/equipment/README.md#daybook-pages) but not used, because the rest have none.
 - **The page says what the equipment screen says:** the same numbers, less the lines where it is no different from ordinary issue, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.

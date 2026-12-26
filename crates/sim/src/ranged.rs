@@ -340,6 +340,8 @@ pub enum AimError {
     Blocked(Obstruction),
     /// A heavy gun cannot be brought to bear on someone beside it.
     TooClose,
+    /// A thermal visor does not show Silt.
+    Cold,
 }
 
 /// What a target on one knee costs a shooter this far away.
@@ -374,14 +376,14 @@ pub fn sight_with(
     let weapon = attacker.gun(mode).ok_or(AimError::Unarmed)?;
     let from = attacker.pos();
     let distance = distance(from, to);
-    let limit = weapon.max_range.min(SIGHT_RADIUS);
+    let limit = weapon.max_range.min(attacker.helmet().sight());
     if distance > limit {
         return Err(AimError::Range { distance, limit });
     }
     if weapon.too_close(distance) {
         return Err(AimError::TooClose);
     }
-    if !in_front_arc(from, to, attacker.facing()) {
+    if !attacker.faces(from, to) {
         return Err(AimError::Facing);
     }
     trace(grid, from, to).map_err(AimError::Blocked)?;
@@ -395,6 +397,26 @@ fn crowds(attacker: &Unit, target: &Unit, mode: ShotMode) -> bool {
             .cells()
             .any(|p| p.z == attacker.pos().z && gun.too_close(distance(attacker.pos(), p)))
     })
+}
+
+/// `sight_with` for a chosen shot at `target`, with what the shooter's own helmet makes of it: a
+/// thermal visor finds people in steam, and misses Silt.
+fn own_aim(
+    grid: &TileGrid,
+    attacker: &Unit,
+    target: &Unit,
+    mode: ShotMode,
+) -> Result<Weapon, AimError> {
+    let to = target_cell(grid, attacker, target);
+    match sight_with(grid, attacker, to, mode) {
+        Ok(_) if !attacker.can_make_out(target) => Err(AimError::Cold),
+        Err(AimError::Blocked(Obstruction::Steam(_)))
+            if attacker.can_make_out(target) && attacker.feels_heat(grid, to) =>
+        {
+            attacker.gun(mode).ok_or(AimError::Unarmed)
+        }
+        own => own,
+    }
 }
 
 /// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
@@ -411,10 +433,12 @@ pub fn aim_at(
         return Err(AimError::TooClose);
     }
     let to = target_cell(grid, attacker, target);
-    let own = sight_with(grid, attacker, to, mode);
+    let own = own_aim(grid, attacker, target, mode);
     if !matches!(
         own,
-        Err(AimError::Facing | AimError::Blocked(Obstruction::Steam(_) | Obstruction::Smoke(_)))
+        Err(AimError::Facing
+            | AimError::Cold
+            | AimError::Blocked(Obstruction::Steam(_) | Obstruction::Smoke(_)))
     ) || !battle.shares_sight(grid, attacker, target)
     {
         return own;
@@ -531,6 +555,17 @@ pub(crate) fn chance_from(
     Some(parts.chance())
 }
 
+/// Whether `watcher` can cover `to` on Guard. The mirrors of a tunnel helmet show what is behind,
+/// but the gun still points forward (ADR 0024).
+fn guards_towards(watcher: &Unit, to: GridPos) -> bool {
+    in_front_arc(watcher.pos(), to, watcher.facing())
+}
+
+/// Whether Guard covers the cell `to`, for somebody walking onto it.
+pub fn guards(grid: &TileGrid, watcher: &Unit, to: GridPos) -> bool {
+    guards_towards(watcher, to) && sight(grid, watcher, to).is_ok()
+}
+
 /// A watch shot is prepaid. Apply the penalty before clamping.
 pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPreview> {
     if !watcher.watching() || mover.down().is_some() || !watcher.side().hostile_to(mover.side()) {
@@ -539,7 +574,11 @@ pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPre
     if crowds(watcher, mover, ShotMode::Standard) {
         return None;
     }
-    sight(grid, watcher, target_cell(grid, watcher, mover)).ok()?;
+    let at = target_cell(grid, watcher, mover);
+    own_aim(grid, watcher, mover, ShotMode::Standard).ok()?;
+    if !guards_towards(watcher, at) {
+        return None;
+    }
     let (mut preview, mut parts) = shot_details(grid, watcher, mover, ShotMode::Standard)?;
     parts.reaction = REACTION_PENALTY;
     parts.proficiency = watcher.soldier().map_or(0, |s| s.proficiency.guard);

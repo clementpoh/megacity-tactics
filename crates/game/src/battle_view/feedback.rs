@@ -294,6 +294,7 @@ impl Pending {
                 | Event::Threw { .. }
                 | Event::Tossed { .. }
                 | Event::Dazzled { .. }
+                | Event::EarsRung { .. }
                 | Event::Hailed { .. }
                 | Event::Reloaded { .. }
                 | Event::Dosed { .. }

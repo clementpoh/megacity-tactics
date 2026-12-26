@@ -1,5 +1,6 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
-//! of armour, two belt items and one backpack.
+//! of armour, two belt items, one backpack and one helmet.
+use crate::fog::{Arc, SIGHT_RADIUS};
 use crate::ranged::{
     CARBINE, CELL_CARBINE, HEAVY_GUN, MARKSMAN_RIFLE, PISTOL, SEDATIVE_PISTOL, SHOTGUN,
     SUPPRESSED_PISTOL, Weapon,
@@ -229,6 +230,50 @@ impl Backpack {
     }
 }
 
+/// Changes what its wearer senses, and never stops damage. `battle/helmet.rs` holds what each
+/// one does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Helmet {
+    #[default]
+    Standard,
+    RangeVisor,
+    TunnelHelmet,
+    FlashVisor,
+    ListeningHeadset,
+    ThermalVisor,
+}
+
+impl Helmet {
+    pub const ALL: [Self; 6] = [
+        Self::Standard,
+        Self::RangeVisor,
+        Self::TunnelHelmet,
+        Self::FlashVisor,
+        Self::ListeningHeadset,
+        Self::ThermalVisor,
+    ];
+
+    /// How far the wearer sees, in tiles.
+    pub fn sight(self) -> u16 {
+        match self {
+            Self::Standard | Self::ListeningHeadset => SIGHT_RADIUS,
+            Self::RangeVisor => 10,
+            Self::TunnelHelmet => 5,
+            Self::FlashVisor | Self::ThermalVisor => 6,
+        }
+    }
+
+    pub fn arc(self) -> Arc {
+        match self {
+            Self::RangeVisor => Arc::Ahead,
+            Self::TunnelHelmet => Arc::All,
+            Self::Standard | Self::FlashVisor | Self::ListeningHeadset | Self::ThermalVisor => {
+                Arc::Front
+            }
+        }
+    }
+}
+
 /// The two belt slots work the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pouch {
@@ -249,16 +294,19 @@ pub enum Slot {
     Armour,
     Belt(Pouch),
     Backpack,
+    Helmet,
 }
 
 impl Slot {
-    pub const ALL: [Self; 6] = [
+    /// In the order that recordings name them.
+    pub const ALL: [Self; 7] = [
         Self::Main,
         Self::Secondary,
         Self::Armour,
         Self::Belt(Pouch::First),
         Self::Belt(Pouch::Second),
         Self::Backpack,
+        Self::Helmet,
     ];
 }
 
@@ -271,6 +319,7 @@ pub enum Item {
     /// A belt item names its slot, so an order says which one it fills.
     Belt(Pouch, Belt),
     Backpack(Backpack),
+    Helmet(Helmet),
 }
 
 impl Item {
@@ -286,6 +335,7 @@ impl Item {
             .chain(armour)
             .chain(belt)
             .chain(backpack)
+            .chain(Helmet::ALL.into_iter().map(Self::Helmet))
     }
 
     pub fn slot(self) -> Slot {
@@ -295,6 +345,7 @@ impl Item {
             Self::Armour(_) => Slot::Armour,
             Self::Belt(pouch, _) => Slot::Belt(pouch),
             Self::Backpack(_) => Slot::Backpack,
+            Self::Helmet(_) => Slot::Helmet,
         }
     }
 
@@ -304,6 +355,12 @@ impl Item {
             self,
             Self::Armour(Armour::None) | Self::Belt(_, Belt::None) | Self::Backpack(Backpack::None)
         )
+    }
+
+    /// Whether it can lie on the floor or be missed at headquarters. Nobody bends down for a
+    /// standard helmet.
+    pub fn is_dropped(self) -> bool {
+        !self.is_empty() && self != Self::Helmet(Helmet::Standard)
     }
 
     /// The same item as the stores count it: either belt slot draws on one shelf.
@@ -318,7 +375,7 @@ impl Item {
         match self {
             Self::Main(main) => Some(main.weapon()),
             Self::Secondary(secondary) => secondary.sidearm(),
-            Self::Armour(_) | Self::Belt(..) | Self::Backpack(_) => None,
+            Self::Armour(_) | Self::Belt(..) | Self::Backpack(_) | Self::Helmet(_) => None,
         }
     }
 
@@ -341,6 +398,7 @@ impl Item {
             Self::Armour(i) => 2 << 8 | i as u64,
             Self::Belt(pouch, i) => (3 + pouch as u64) << 8 | i as u64,
             Self::Backpack(i) => 5 << 8 | i as u64,
+            Self::Helmet(i) => 6 << 8 | i as u64,
         }
     }
 
@@ -399,6 +457,12 @@ impl Item {
             Self::Backpack(Backpack::MedicalPack) => "medical-pack",
             Self::Backpack(Backpack::Jammer) => "jammer",
             Self::Backpack(Backpack::SpotterDrone) => "spotter-drone",
+            Self::Helmet(Helmet::Standard) => "standard-helmet",
+            Self::Helmet(Helmet::RangeVisor) => "range-visor",
+            Self::Helmet(Helmet::TunnelHelmet) => "tunnel-helmet",
+            Self::Helmet(Helmet::FlashVisor) => "flash-visor",
+            Self::Helmet(Helmet::ListeningHeadset) => "listening-headset",
+            Self::Helmet(Helmet::ThermalVisor) => "thermal-visor",
         }
     }
 
@@ -414,6 +478,7 @@ pub struct Loadout {
     pub armour: Armour,
     pub belt: [Belt; 2],
     pub backpack: Backpack,
+    pub helmet: Helmet,
 }
 
 /// What a new agent is issued.
@@ -425,6 +490,7 @@ impl Default for Loadout {
             armour: Armour::default(),
             belt: [Belt::SteamCanister, Belt::None],
             backpack: Backpack::None,
+            helmet: Helmet::Standard,
         }
     }
 }
@@ -438,7 +504,7 @@ impl Loadout {
         }
     }
 
-    pub fn items(self) -> [Item; 6] {
+    pub fn items(self) -> [Item; 7] {
         Slot::ALL.map(|slot| self.item(slot))
     }
 
@@ -449,16 +515,18 @@ impl Loadout {
             Slot::Armour => Item::Armour(self.armour),
             Slot::Belt(pouch) => Item::Belt(pouch, self.belt[pouch as usize]),
             Slot::Backpack => Item::Backpack(self.backpack),
+            Slot::Helmet => Item::Helmet(self.helmet),
         }
     }
 
     /// `None` unless `items` fill the slots in order. A recording from before belts names
-    /// only the first three, and one from before backpacks the first five. The rest are empty.
+    /// only the first three, one from before backpacks the first five and one from before helmets
+    /// the first six. The rest are empty, and the helmet is the standard one.
     pub fn from_items(items: &[Item]) -> Option<Self> {
         let empty = Self::default().without_belt();
         let loadout = items.iter().copied().fold(empty, Self::with);
         let all = loadout.items();
-        let named = [3, 5, all.len()].contains(&items.len());
+        let named = [3, 5, 6, all.len()].contains(&items.len());
         (named && all.starts_with(items)).then_some(loadout)
     }
 
@@ -469,6 +537,7 @@ impl Loadout {
             Item::Armour(i) => self.armour == i,
             Item::Belt(pouch, i) => self.belt[pouch as usize] == i,
             Item::Backpack(i) => self.backpack == i,
+            Item::Helmet(i) => self.helmet == i,
         }
     }
 
@@ -501,6 +570,7 @@ impl Loadout {
             Item::Armour(i) => self.armour = i,
             Item::Belt(pouch, i) => self.belt[pouch as usize] = i,
             Item::Backpack(i) => self.backpack = i,
+            Item::Helmet(i) => self.helmet = i,
         }
         self
     }
@@ -512,5 +582,6 @@ impl Loadout {
             | (self.secondary as u64) << 8
             | (self.armour as u64) << 16
             | (self.backpack as u64) << 24
+            | (self.helmet as u64) << 32
     }
 }

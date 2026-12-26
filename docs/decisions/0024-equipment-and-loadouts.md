@@ -219,16 +219,16 @@ Claude's choices, open to review:
 
 **Not built:** the jetpack, cell pack, ammo pack and cordon kit, drones for the jammer to hide from, and the research that would let the Bureau make its own of either.
 
-## Proposed amendment (2026-12-25): a helmet slot
+## Amendment (2026-12-25): a helmet slot
 
-- Status: proposed. Clement agreed to the slot and its principle on 2026-12-25. The details await his review.
+- Status: accepted and built. Clement agreed to the slot and the six helmets on 2026-12-25 and asked for them to be built. He has not confirmed the [finer choices](../design/helmets.md#choices-claude-made).
 - Amends: section 1 (six slots).
 
 ### Context
 
 Clement asked on 2026-12-25 whether the game should have helmets. Section 2 rules out location damage, so a helmet cannot protect the head as such.
 
-### Decision (proposed)
+### Decision
 
 1. **A seventh slot holds one helmet.** The standard one is free and does nothing.
 2. **A helmet changes what its wearer senses and never adds armour.** Every helmet but the standard one also costs the wearer something.
@@ -247,6 +247,7 @@ Clement asked on 2026-12-25 whether the game should have helmets. Section 2 rule
 
 ### Consequences
 
-- `Loadout` gains a slot, so the campaign journal and the recordings need new versions, and older ones keep their state hashes.
-- `fog::sees` reads a fixed radius. Its callers need the viewer's own distance and arc instead, in the simulation and in the previews.
-- Civilians and enemies keep today's sight.
+- `Loadout` has a seventh slot. Campaign journals from version 68 and recordings from version 54 hold it, and older ones keep their state hashes.
+- Whoever asks what an agent sees asks the `Unit`, in `battle/helmet.rs`, because distance and arc now differ between agents. Guard asks `ranged::guards`, because it keeps the front arc under every helmet.
+- `squad_view` leaves out a Silt that only thermal wearers look at. `fog::overlooked` lists those tiles, so the map can draw them as ordinary floor.
+- Civilians and enemies keep the sight they had.
