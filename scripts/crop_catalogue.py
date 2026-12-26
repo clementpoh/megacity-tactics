@@ -19,6 +19,7 @@ CROPS = [
     ("stoker", "concepts/creatures/stoker-states-v1-agy.jpg", 0.008, 0.115, 0.335),
     ("bulwark", "concepts/creatures/bulwark-gold-v1-local.png", 0.07, 0.015, 0.545),
     ("vatborn", "concepts/creatures/vatborn-v1-agy.jpg", 0.635, 0.095, 0.415),
+    ("borer", "catalogue/borer.jpg", 0.0, 0.0, 1.0),
     ("carbine", "equipment/daybook-guns-v1-agy.jpg", 0.0050, 0.0050, 0.49),
     ("water", "concepts/daybook/hazards-v1-agy.jpg", 0.0217, 0.0217, 0.29),
     ("live-water", "concepts/daybook/hazards-v1-agy.jpg", 0.3550, 0.0217, 0.29),

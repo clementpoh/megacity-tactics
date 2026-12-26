@@ -71,6 +71,8 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::GasLeak { .. } => "Gas leaking · any flame sets it off".into(),
         Event::Sprinkler { .. } => "Sprinkler sprayed foam".into(),
         Event::Collapsed { at, to, kind } => collapse_line(*kind, 1, at.z - to.z),
+        Event::Dug { through: false, .. } => "Something is grinding through a wall or floor".into(),
+        Event::Dug { .. } => "Something has dug its way through".into(),
         Event::Displaced { from, to, damage } => {
             if from.z != to.z {
                 format!("Fall · {} levels · {damage} damage", from.z.abs_diff(to.z))
