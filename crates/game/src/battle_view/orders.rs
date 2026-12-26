@@ -83,6 +83,7 @@ pub(super) fn belt_order(
     let order = match item {
         Belt::SteamCanister => Command::Throw { unit, at: cell },
         Belt::BreachingCharge => Command::PlaceCharge { unit, at: cell },
+        Belt::HomeCharge => Command::PlaceHomeCharge { unit, at: cell },
         Belt::ShapedCharge => Command::PlaceShaped { unit, at: cell },
         Belt::FoamCanister
         | Belt::WaterCanister
@@ -177,12 +178,14 @@ pub(super) fn belt_order(
             }
             Command::PlayLitany { unit }
         }
-        Belt::None => return None,
+        // Last stand works by itself.
+        Belt::LastStand | Belt::None => return None,
     };
     Some(order)
 }
 
-/// When a mains key or keystone charge can do either of two things on this cell.
+/// When a mains key or keystone charge can do either of two things on this cell, or when the
+/// item is not one to point at anything.
 pub(super) fn belt_choice(
     battle: &Battle,
     grid: &TileGrid,
@@ -195,6 +198,7 @@ pub(super) fn belt_choice(
         return None;
     }
     match item {
+        Belt::LastStand => Some("Last stand · works by itself at 0 HP"),
         Belt::MainsKey => {
             let flood = Command::TurnKey {
                 unit,
@@ -400,6 +404,27 @@ mod tests {
         assert_eq!(compass(from, GridPos { x: 4, y: 1, z: 0 }), "north");
         assert_eq!(compass(from, GridPos { x: 8, y: 4, z: 0 }), "east");
         assert_eq!(compass(from, GridPos { x: 4, y: 4, z: 0 }), "here");
+    }
+
+    #[test]
+    fn the_strip_places_a_home_made_charge_and_explains_last_stand() {
+        use sim::equipment::Loadout;
+        let grid = &sim::grid::TileGridBuilder::new(8, 8, 1).build();
+        let cell = GridPos { x: 4, y: 4, z: 0 };
+        let unit = UnitId(1);
+        let kit = Loadout {
+            belt: [Belt::HomeCharge, Belt::LastStand],
+            ..Loadout::default()
+        };
+        let agent = Unit::new(unit, Side::Squad, cell, 10, 9).with_loadout(kit);
+        let battle = Battle::new(vec![agent]);
+        let order = |item| belt_order(&battle, grid, unit, item, cell);
+        assert_eq!(
+            order(Belt::HomeCharge),
+            Some(Command::PlaceHomeCharge { unit, at: cell })
+        );
+        assert_eq!(order(Belt::LastStand), None);
+        assert!(belt_choice(&battle, grid, unit, Belt::LastStand, cell).is_some());
     }
 
     #[test]

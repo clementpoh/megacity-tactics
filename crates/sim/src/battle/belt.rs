@@ -78,15 +78,14 @@ impl Battle {
         &self,
         grid: &TileGrid,
         at: GridPos,
-        shaped: bool,
-        theirs: bool,
+        profile: BlastProfile,
     ) -> std::collections::BTreeSet<crate::civilians::CivilianId> {
-        if !self.deliberate_area || shaped || theirs {
+        if !self.deliberate_area {
             return Default::default();
         }
         let seen = crate::fog::squad_view(grid, self);
         let mut scratch = grid.observed_terrain(seen.iter().copied());
-        let damage = scratch.explode(at, CHARGE_BLAST);
+        let damage = scratch.explode(at, profile);
         let Some(blast) = damage.blasts.first() else {
             return Default::default();
         };
@@ -219,7 +218,13 @@ impl Battle {
         self.fixes_to(grid, from, at)?;
         self.use_up(id, item, left);
         face_target(&mut self.units, id, from, at);
-        let listed = self.listed_for_charge(grid, at, shaped, theirs);
+        let listed = if shaped || theirs {
+            Default::default()
+        } else if rough {
+            self.listed_for_charge(grid, at, HOME_CHARGE_BLAST)
+        } else {
+            self.listed_for_charge(grid, at, CHARGE_BLAST)
+        };
         self.charges.push(Charge {
             placer: id,
             at,

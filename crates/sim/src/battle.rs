@@ -1375,6 +1375,7 @@ impl Battle {
         }
         let unit = match command {
             Command::AttackPart { unit, .. }
+            | Command::Cut { unit, .. }
             | Command::TerrainShot { unit, .. }
             | Command::ShootPart { unit, .. } => unit,
             Command::Toss {

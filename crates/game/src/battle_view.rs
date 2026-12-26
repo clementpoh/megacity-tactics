@@ -3965,10 +3965,15 @@ fn mouse_click(
             let mut text = aim.text.take().unwrap_or_default();
             targeting::steam(&mut aim.overlay, &sim, &memory, at, &mut text);
             aim.text = Some(text);
-        } else if let Command::PlaceCharge { at, .. } | Command::PlaceShaped { at, .. } = order {
+        } else if let Command::PlaceCharge { at, .. }
+        | Command::PlaceHomeCharge { at, .. }
+        | Command::PlaceShaped { at, .. } = order
+        {
             let mut text = aim.text.take().unwrap_or_default();
-            let shaped = matches!(order, Command::PlaceShaped { .. });
-            targeting::charge(&mut aim.overlay, &sim, &memory, at, shaped, &mut text);
+            let blast = battle
+                .unit(unit)
+                .and_then(|actor| targeting::charge_blast(actor, order));
+            targeting::charge(&mut aim.overlay, &sim, &memory, at, blast, &mut text);
             aim.text = Some(text);
         } else if let Command::Stun { .. } = order {
             if let Some(bearer) = battle.unit(unit) {

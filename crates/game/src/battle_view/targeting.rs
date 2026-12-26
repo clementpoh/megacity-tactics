@@ -771,6 +771,16 @@ pub(super) fn steam(
     area_hits(overlay, sim, memory, 0, text);
 }
 
+/// The blast of the charge that `order` places, or `None` when it spares whoever is beside it.
+pub(super) fn charge_blast(actor: &Unit, order: Command) -> Option<BlastProfile> {
+    let blast = match order {
+        Command::PlaceCharge { .. } => CHARGE_BLAST,
+        Command::PlaceHomeCharge { .. } => HOME_CHARGE_BLAST,
+        _ => return None,
+    };
+    (!actor.has_knack(Knack::Breacher)).then_some(blast)
+}
+
 /// What a charge would do if everyone stood where they stand now. One that is shaped, or was set
 /// by a Breacher, has no `blast`.
 pub(super) fn charge(
@@ -819,7 +829,7 @@ pub(super) fn charge(
         overlay,
         sim,
         memory,
-        if shaped { 0 } else { BLAST.unit_damage },
+        blast.map_or(0, |b| b.unit_damage),
         text,
     );
 }
@@ -1020,18 +1030,10 @@ pub(super) fn blast_crowd(sim: &BattleSim, memory: &FogMemory, command: Command)
         Command::PlaceShaped { at, .. } => (at, Blow::Shaped),
         Command::PlaceKeystone { at, storey, .. } => (at, Blow::Keystone(storey)),
         Command::PlaceCharge { unit, at } | Command::PlaceHomeCharge { unit, at } => {
-            let blast = match command {
-                Command::PlaceCharge { .. } => CHARGE_BLAST,
-                _ => HOME_CHARGE_BLAST,
-            };
-            let shaped = actor(unit).is_some_and(|u| u.has_knack(Knack::Breacher));
+            let Some(actor) = actor(unit) else { return 0 };
             (
                 at,
-                if shaped {
-                    Blow::Shaped
-                } else {
-                    Blow::Charge(blast)
-                },
+                charge_blast(actor, command).map_or(Blow::Shaped, Blow::Charge),
             )
         }
         Command::Cut { at, .. } => (at, Blow::Cut),

@@ -262,15 +262,10 @@ impl Item {
                     if self.enabled =>
                 {
                     let mut text = self.title();
-                    let blast = match cmd {
-                        Command::PlaceCharge { .. } => sim::grid::CHARGE_BLAST,
-                        _ => sim::grid::HOME_CHARGE_BLAST,
-                    };
-                    let shaped = actor.has_knack(Knack::Breacher);
-                    if shaped {
+                    let blast = targeting::charge_blast(actor, cmd);
+                    if blast.is_none() {
                         aim.knacks.push(Knack::Breacher);
                     }
-                    let blast = (!shaped).then_some(blast);
                     targeting::charge(&mut aim.overlay, sim, memory, at, blast, &mut text);
                     aim.text = Some(text);
                 }

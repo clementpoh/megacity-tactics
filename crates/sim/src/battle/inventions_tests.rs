@@ -195,6 +195,42 @@ fn a_rig_cuts_the_floor_from_under_its_owner() {
     );
 }
 
+#[test]
+fn people_in_sight_that_our_own_gear_hurts_were_hurt_on_purpose() {
+    use crate::civilians::Affiliation;
+    let harmed = |kit, levels, me, them, order, turns| {
+        let mut g = map(levels, &[at(4, 1, 0)], &[]);
+        let mut b = squad(kit, at(11, 4, 0));
+        b.crowd = Crowd::new(vec![Civilian::new(
+            CivilianId(1),
+            them,
+            Affiliation::Public,
+        )]);
+        b.units[0].0.pos = me;
+        b.units[0].0.facing = Facing::East;
+        b.apply(&mut g, order).unwrap();
+        for _ in 0..turns {
+            b.apply(&mut g, Command::EndTurn).unwrap();
+        }
+        (b.crowd().hurt(), b.crowd().harmed_on_purpose())
+    };
+    // Two tiles from the charge, where only the wider blast reaches.
+    let charge = Command::PlaceHomeCharge {
+        unit: A,
+        at: at(4, 1, 0),
+    };
+    let kit = Item::Belt(Pouch::First, Belt::HomeCharge);
+    let (me, them) = (at(3, 1, 0), at(4, 3, 0));
+    assert_eq!(harmed(kit, 1, me, them, charge, 3), (1, 1));
+    // The floor that the rig cuts from under somebody.
+    let cut = Command::Cut {
+        unit: A,
+        at: at(6, 2, 1),
+    };
+    let (me, them) = (at(5, 2, 1), at(6, 2, 1));
+    assert_eq!(harmed(RIG, 2, me, them, cut, 0), (1, 1));
+}
+
 /// Hurt `id` past their last hit point.
 fn kill(b: &mut Battle, id: UnitId) -> Vec<Event> {
     let mut e = ActionEffects::default();
