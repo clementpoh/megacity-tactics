@@ -6,8 +6,6 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 `borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
 
-The five hired groups use stills of their game models until the [line-up](../concepts/armed-groups/README.md) is painted: `tallymen.jpg`, `sumpers.jpg`, `ferrymen.jpg`, `quiet-hours.jpg` and `old-garrison.jpg`. They come from `crew_scene` at 3840 by 2160, the near view.
-
 If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
 
 Evenhand's page shows its counter flyer, which is drawn in `evenhand.svg` and rendered to `evenhand.png`. The [painted branch](../concepts/armed-groups/README.md) can replace it.
@@ -23,7 +21,20 @@ The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 | [Issued equipment](../equipment/daybook-guns-v1-agy.jpg) · [brief](../equipment/daybook-guns.txt) | Carbine, marksman rifle, pistol, suppressed pistol. See the [other equipment paintings](../equipment/README.md#daybook-pages). |
 | [Tools](../equipment/daybook-tools-v1-agy.jpg) · [brief](../equipment/daybook-tools.txt) | Knife, stun baton, steam canister, breaching charge |
 | [Armour](../equipment/daybook-armour-v1-agy.jpg) · [brief](../equipment/daybook-armour.txt) | Vest, plate, composite vest, sealed suit, bulwark plate. The work shirt is spare. |
+| [Hired groups](../concepts/armed-groups/lineup-v1-agy.jpg) · [brief](../concepts/armed-groups/lineup.txt) | Tallymen, Sumpers, Ferrymen, Quiet Hours, Old Garrison |
 | [Caisson assembly halls](../concepts/caisson-depths/halls-v1-agy.jpg) · [brief](../concepts/caisson-depths/halls.txt) | Caisson Syndicate |
+
+## Places on case files
+
+`crop_catalogue.py` also cuts thirteen place paintings into `crates/game/assets/places`. The [case file](../../docs/design/campaign.md) shows one beside it when the case is in a painted place. To add a place, add its painting to `PLACES` in the script and its name to `painting` in `crates/game/src/city/hud/files/places.rs`.
+
+| Paintings | Places |
+| --- | --- |
+| [Founders’ Reserve](../concepts/reserve/README.md) | Banking hall, administrative floor, vaults |
+| [Wellspring](../concepts/wellspring/README.md) | Control hall, underground substation |
+| [North Intake](../concepts/waterworks/README.md) | Reservoir, treatment works |
+| [Caisson depths](../concepts/caisson-depths/README.md) and [lift junction](../concepts/caisson/README.md) | Assembly halls, maintenance tunnels |
+| [Factory](../concepts/factory/README.md), [East Ward](../concepts/east-ward/README.md), [East apartments](../concepts/east-apartments/README.md), [Pump Street](../concepts/pump-street/README.md) | Factory, hospital, residential tower, Pump Street |
 
 ## Designed, not in the game yet
 
