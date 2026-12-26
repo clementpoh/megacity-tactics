@@ -3,6 +3,7 @@
 //! log holds the exact figures.
 use super::{feedback::Before, hud::HudAssets, *};
 use sim::equipment::Belt;
+use sim::grid::Flow;
 use sim::{
     battle::raid::Custody,
     events::Event,
@@ -124,6 +125,11 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         }
         Event::ShotDrone { at, .. } => (Over::Cell(at), "Miss", Tone::Plain, Note),
         Event::Chalked { at, .. } => (Over::Cell(at), "Warded", Tone::Help, Note),
+        Event::Stunned { unit, .. } => (Over::Unit(unit), "Stun", Tone::Hazard, Note),
+        Event::TurnedKey { unit, flow, .. } => match flow {
+            Flow::Flood => (Over::Unit(unit), "Floods", Tone::Hazard, Note),
+            Flow::Drain => (Over::Unit(unit), "Drains", Tone::Help, Note),
+        },
         Event::PlacedCharge { at, .. } => (Over::Cell(at), "Charge set", Tone::Hazard, Note),
         Event::ChargeWentOff { at } => (Over::Cell(at), "Charge", Tone::Hazard, Note),
         Event::Watching { unit } => (Over::Unit(unit), "On guard", Tone::Plain, Note),

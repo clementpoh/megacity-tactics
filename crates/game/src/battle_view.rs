@@ -1315,7 +1315,7 @@ fn sync_civilians(
             continue;
         }
         let heading = fall.heading(transform.rotation);
-        let lying = c.down().is_some() || dead.is_some();
+        let lying = c.down().is_some() || c.is_dazed() || dead.is_some();
         if lying && walk.segment().is_some() {
             walk.advance(time.delta_secs());
         }
@@ -1696,7 +1696,12 @@ fn charge_line(battle: &Battle, charge: &sim::battle::Charge) -> String {
         return format!("Enemy charge · get clear · goes off {when}");
     }
     let who = field_name(battle, charge.placer);
-    format!("Charge · {when}, {who}'s turn")
+    let what = match charge.keystone {
+        Some(sim::grid::Storey::Above) => "Keystone, floor above",
+        Some(sim::grid::Storey::Below) => "Keystone, this floor",
+        None => "Charge",
+    };
+    format!("{what} · {when}, {who}'s turn")
 }
 
 fn civic_status(
@@ -4166,7 +4171,7 @@ mod tests {
         });
         sim.send(Command::EndTurn);
         assert!(sim.battle().unwrap().charges().is_empty());
-        assert!(log(&sim, "Breaching charge went off"));
+        assert!(log(&sim, "Charge went off"));
         assert_eq!(
             sabotage_line(sim.state()).as_deref(),
             Some("Damage by the other side · not our bill")

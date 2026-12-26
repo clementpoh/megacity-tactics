@@ -171,6 +171,9 @@ sheet! {
         WaterCanister,
         ShapedCharge,
         WardingChalk,
+        CrowdStunner,
+        MainsKey,
+        KeystoneCharge,
         EmptyBackpack,
         MedicalPack,
         Jammer,
@@ -221,6 +224,9 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::WaterCanister) => Self::WaterCanister,
             Item::Belt(_, Belt::ShapedCharge) => Self::ShapedCharge,
             Item::Belt(_, Belt::WardingChalk) => Self::WardingChalk,
+            Item::Belt(_, Belt::CrowdStunner) => Self::CrowdStunner,
+            Item::Belt(_, Belt::MainsKey) => Self::MainsKey,
+            Item::Belt(_, Belt::KeystoneCharge) => Self::KeystoneCharge,
             Item::Backpack(Backpack::None) => Self::EmptyBackpack,
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
@@ -435,6 +441,9 @@ pub(crate) fn belt_name(item: Belt) -> &'static str {
         Belt::WaterCanister => "Water canister",
         Belt::ShapedCharge => "Shaped charge",
         Belt::WardingChalk => "Warding chalk",
+        Belt::CrowdStunner => "Crowd stunner",
+        Belt::MainsKey => "Mains key",
+        Belt::KeystoneCharge => "Keystone charge",
     }
 }
 
@@ -707,12 +716,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 2156),
+                UVec2::new(1040, 2352),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 572),
+                UVec2::new(272, 624),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));

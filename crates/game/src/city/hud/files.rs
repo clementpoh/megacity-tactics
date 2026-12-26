@@ -320,7 +320,8 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             lender::letter(event).unwrap_or_default()
         }
         RequestMade(_) | RequestDone(_) | RequestBroken { .. } | RequestWithdrawn(_)
-        | AllianceMade(_) | AllianceEnded { .. } | FavourUsed { .. } => allies::letter(event, c, names)
+        | AllianceMade(_) | AllianceEnded { .. } | FavourUsed { .. }
+        | LoanLost { .. } | LoanReturned(_) => allies::letter(event, c, names)
             .or_else(|| allies::news(event, c, names))
             .unwrap_or_default(),
         SampleRecovered { study, .. } => format!(
@@ -1391,6 +1392,11 @@ impl Layout {
         let ((from, crest), stamp) = match event {
             Some(PatrolsEquipped(_)) => (desk("Field intelligence"), "WARNING"),
             Some(GearLost { .. }) => (desk("Bureau stores"), "WRITTEN OFF"),
+            Some(LoanLost { item, .. }) => (
+                allies::lender(*item).map_or(desk("Bureau stores"), house),
+                "LOST",
+            ),
+            Some(LoanReturned(_)) => (desk("Bureau stores"), "RETURNED"),
             Some(ChalkSpread { .. }) => (desk("Field intelligence"), "WARNING"),
             Some(GearRecovered { .. }) => (desk("Bureau stores"), "RECEIVED"),
             Some(Reissued { .. }) => (desk("Bureau stores"), "ISSUED"),

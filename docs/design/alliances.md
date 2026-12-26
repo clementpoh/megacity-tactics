@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play). Secret technology and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [three pieces of secret technology](#three-secrets-in-play). The other six and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -106,9 +106,9 @@ Nobody else in Daymark knows these exist. Each does something no other gear does
 | Secret | What it does | The catch |
 | --- | --- | --- |
 | **Master seal** (Senate) | A founding-era pass. Locks or unlocks any door or shutter the carrier can see | Exits can't be locked while civilians are inside |
-| **Crowd stunner** (Pax) | Knocks down everyone within 2 tiles, with no injuries | It takes your own squad down too, and does nothing to horrors |
+| **Crowd stunner** (Pax) | Knocks down everyone within 2 tiles of whoever carries it, with no injuries | It takes the rest of your squad down too, and does nothing to horrors |
 | **Daylight lamp** (Wellspring) | Thrown. For 3 rounds the squad sees everyone within 3 tiles of it, walls or not | Adds 3 spread to the ward. Wellspring won't say why |
-| **Mains key** (Watershed) | From any pipe, floods the room or drains it. Watershed doesn't bill you for the water | Everything else the water ruins is still on your bill |
+| **Mains key** (Watershed) | From any water main, floods the room or drains it. Watershed doesn't bill you for the water | Water carries current, and Silt can cross it |
 | **Keystone charge** (Caisson) | Drops the floor above or below a pillar, with no blast to the sides | Whoever stands on it falls, and whoever is under it is hit |
 | **A Vatborn on loan** (Amarant) | A Vatborn fights beside the squad for one mission | Anyone who sees it is a horror witness. Losing it costs 6 standing |
 | **Stand-in projector** (Panorama) | Projects a copy of an agent. Enemies who see it treat it as real for one round | Horrors are not fooled |
@@ -118,6 +118,20 @@ Nobody else in Daymark knows these exist. Each does something no other gear does
 - **One of each, for 60 funds, with no discount.** That is what the most advanced research costs. Apart from the Vatborn, each is a belt item or a main weapon and works once a mission unless the table says otherwise.
 - **It is on loan.** You can't copy, trade or license it. If you lose one, a replacement costs 60 again and the owner takes 4 standing.
 - **Some of these give secrets away.** The Vatborn shows who grows them, and the lamp hints at where the daylight comes from. An ally tells you things an investigation would otherwise have to prove.
+
+### Three secrets in play
+
+The crowd stunner, the mains key and the keystone charge can be borrowed. All three go on the belt, work once a mission and are ready again for the next.
+
+- **Nobody mentions them until you are allied.** The Factions page only says that the faction has something it talks about with allies. Then the item appears on the Equipment page, in the Daybook and in the letter that seals the alliance.
+- **Crowd stunner, 2 AP.** It goes off where its carrier stands, and only the carrier stays up. Walls stop it. Enemies and agents lose their footing as they do after a fall, and bystanders miss one turn on the floor, unhurt. It is as loud as breaking furniture, so enemies nearby hear it and the crowd takes fright.
+- **Mains key, 1 AP.** Stand beside a water main that still works and choose to flood or drain. It reaches the room the agent stands in, up to 8 steps, and stops at walls, furniture and doorways. A flood puts out fires and stays for the rest of the mission. Nothing floods while [the Conservancy has the water off](#what-each-faction-offers). The game has no water damage yet, so the danger is live current and Silt.
+- **Keystone charge, 1 AP.** It goes on a wall beside the agent and goes off at the start of that agent's next turn. Every floor tile within 2 steps drops, either above the wall or under it, by the [ordinary rules for falling](tactical.md). The ground can't fall. The Bureau pays for the building, and it counts as an explosion for noise and scrutiny.
+- **Each has a preview.** The menu marks the tiles and counts who is there before you confirm.
+- **A lost one costs 4 standing,** and you can borrow another for 60.
+- **It goes home when the alliance ends,** including just before a raid on its owner.
+
+These details are Claude's, filled in while building, and Clement has not confirmed them.
 
 ## What they ask for
 
@@ -156,4 +170,4 @@ The policy that answers no cases never made a friend.
 
 1. Discounts, licences, friendly offers and the +20 limit. Built.
 2. Alliances, requests, favours and rivals. Built.
-3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game: the crowd stunner, mains key and keystone charge.
+3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game. The crowd stunner, mains key and keystone charge are built.

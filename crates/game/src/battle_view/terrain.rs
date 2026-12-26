@@ -295,6 +295,22 @@ impl Item {
                         sim::battle::CHALK_SPREAD
                     ));
                 }
+                Command::Stun { .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::stun(&mut aim.overlay, sim, memory, actor, &mut text);
+                    aim.text = Some(text);
+                }
+                Command::TurnKey { flow, .. } if self.enabled => {
+                    let mut text = self.title();
+                    let from = actor.pos();
+                    targeting::turn_key(&mut aim.overlay, sim, memory, from, flow, &mut text);
+                    aim.text = Some(text);
+                }
+                Command::PlaceKeystone { at, storey, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::keystone(&mut aim.overlay, sim, memory, at, storey, &mut text);
+                    aim.text = Some(text);
+                }
                 Command::Stim { target, .. } => {
                     aim.text = Some(format!(
                         "{} · {} · up at once at {} HP\nUsed up · Still needs days to recover",
@@ -482,6 +498,16 @@ impl Item {
                     }
                     (Command::Fly { .. }, BattleError::Unavailable) => {
                         "The drone is already there."
+                    }
+                    (
+                        Command::TurnKey {
+                            flow: sim::grid::Flow::Flood,
+                            ..
+                        },
+                        BattleError::Unavailable,
+                    ) if g.mains_off() => "The water is shut off in this district.",
+                    (Command::TurnKey { .. }, BattleError::Unavailable) => {
+                        "It would change nothing here."
                     }
                     (Command::Reload { .. }, BattleError::Unavailable) => "The cell is still full.",
                     (Command::Dose { .. }, BattleError::Unavailable) => {
@@ -834,6 +860,27 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             Icon::ChalkDoor,
             "Ward doorway",
             sim::battle::CHALK_AP * UNITS_PER_AP,
+        ),
+        Command::Stun { .. } => (
+            Icon::Stun,
+            "Set off crowd stunner",
+            sim::battle::STUN_AP * UNITS_PER_AP,
+        ),
+        Command::TurnKey { flow, .. } => (
+            Icon::TurnKey,
+            match flow {
+                sim::grid::Flow::Flood => "Flood this area",
+                sim::grid::Flow::Drain => "Drain this area",
+            },
+            sim::battle::KEY_AP * UNITS_PER_AP,
+        ),
+        Command::PlaceKeystone { storey, .. } => (
+            Icon::PlaceCharge,
+            match storey {
+                sim::grid::Storey::Above => "Drop the floor above",
+                sim::grid::Storey::Below => "Drop this floor",
+            },
+            sim::battle::PLACE_AP * UNITS_PER_AP,
         ),
         Command::Stim { .. } => (
             Icon::Stabilise,
@@ -1274,6 +1321,25 @@ pub(super) fn choices(
                 let place = Command::PlaceShaped { unit, at };
                 items.push(item(sim, memory, actor, place));
             }
+            if near && actor.holds(Belt::KeystoneCharge) {
+                use sim::grid::Storey;
+                let orders = [Storey::Above, Storey::Below]
+                    .map(|storey| Command::PlaceKeystone { unit, at, storey })
+                    .into_iter()
+                    .filter(|cmd| {
+                        !matches!(
+                            b.check(g, *cmd),
+                            Err(BattleError::NotTargetable | BattleError::Unavailable)
+                        )
+                    });
+                items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
+            }
+            if (near || at == from) && actor.holds(Belt::MainsKey) && g.has_main(at) {
+                use sim::grid::Flow;
+                let orders = [Flow::Flood, Flow::Drain];
+                let orders = orders.map(|flow| Command::TurnKey { unit, at, flow });
+                items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
+            }
             if (near || at == from) && actor.holds(Belt::WardingChalk) && g.is_doorway(at) {
                 items.push(item(sim, memory, actor, Command::Chalk { unit, at }));
             }
@@ -1310,6 +1376,7 @@ pub(super) fn choices(
                         Command::Reload { unit },
                     ),
                     (actor.holds(Belt::Tonic), Command::Dose { unit }),
+                    (actor.holds(Belt::CrowdStunner), Command::Stun { unit }),
                 ];
                 let orders = orders.into_iter().filter(|(held, _)| *held);
                 items.extend(orders.map(|(_, cmd)| item(sim, memory, actor, cmd)));
@@ -1907,6 +1974,80 @@ mod tests {
         let dart = |armour| run(Belt::None, false, armour, cell(4, 0), Icon::Sidearm);
         says(dart(bare), "asleep for 3 turns");
         says(dart(Armour::Vest), "armour stops the dart");
+    }
+
+    #[test]
+    fn the_menu_says_what_an_allys_secret_would_do_before_it_does_it() {
+        use sim::equipment::{Belt, Loadout};
+        use sim::grid::{Embedded, EmbeddedSystem};
+        let part = |kind| MapPart {
+            kind,
+            material: Material::Concrete,
+            hp: 20,
+            owner: None,
+            value: 0,
+            embedded: None,
+        };
+        // A corridor with a floor above it that hangs on one pillar, and a water main.
+        let pillar = GridPos { x: 1, y: 0, z: 0 };
+        let main = GridPos { x: 0, y: 0, z: 0 };
+        let mut map = TileGridBuilder::new(8, 2, 2);
+        for x in 0..8 {
+            map.place(cell(x, 0), part(PartKind::Floor));
+        }
+        for x in 0..4 {
+            map.place(cell(x, 1), part(PartKind::Floor));
+        }
+        map.place(pillar, part(PartKind::Wall));
+        let pipe = Embedded {
+            system: EmbeddedSystem::WaterMain,
+            owner: None,
+            value: 1,
+        };
+        let main_part = MapPart {
+            embedded: Some(pipe),
+            ..part(PartKind::Wall)
+        };
+        map.place(main, main_part);
+        let map = map.build();
+        let run = |belt, at, label: &str| {
+            let agent = Unit::with_facing(UnitId(1), Side::Squad, cell(1, 0), 10, 9, Facing::All);
+            let agent = agent.with_loadout(Loadout {
+                belt: [belt, Belt::None],
+                ..Loadout::default()
+            });
+            let enemy = Unit::with_facing(UnitId(2), Side::Enemy, cell(3, 0), 8, 1, Facing::West);
+            let battle = Battle::new(vec![agent, enemy]);
+            let sim = BattleSim::new(SimState::mission(map.clone(), 0, battle, 0));
+            let mut memory = FogMemory::default();
+            for z in 0..2 {
+                memory.visible.extend((0..8).map(|x| cell(x, z)));
+            }
+            memory.visible.extend([pillar, main]);
+            let names = crate::results::prototype_faction_names();
+            let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard)?;
+            let item = menu.items.into_iter().find(|i| i.name == label)?;
+            let mut aim = ShotHover::default();
+            item.preview(&sim, &memory, &names, &mut aim);
+            Some((item.enabled, aim.text.unwrap(), aim.overlay.risks.len()))
+        };
+        let says = |belt, at, label, words: &str| {
+            let (enabled, text, tiles) = run(belt, at, label).expect(label);
+            assert!(enabled && text.contains(words), "{words} in {text}");
+            assert!(tiles > 0, "{label} marks no tiles");
+        };
+        let stun = "Set off crowd stunner";
+        says(Belt::CrowdStunner, cell(1, 0), stun, "enemies 1 · squad 0");
+        assert_eq!(run(Belt::CrowdStunner, cell(2, 0), stun), None);
+        says(Belt::MainsKey, main, "Flood this area", "Water on 8 tiles");
+        let (dry, why, _) = run(Belt::MainsKey, main, "Drain this area").unwrap();
+        assert!(!dry && why.contains("change nothing"), "{why}");
+        assert_eq!(run(Belt::MainsKey, pillar, "Flood this area"), None);
+        let drop = "Drop the floor above";
+        says(Belt::KeystoneCharge, pillar, drop, "drops the floor above");
+        // The ground does not fall, and the open floor holds nothing up.
+        assert_eq!(run(Belt::KeystoneCharge, pillar, "Drop this floor"), None);
+        assert_eq!(run(Belt::KeystoneCharge, cell(2, 0), drop), None);
     }
 
     #[test]

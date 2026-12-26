@@ -17,9 +17,10 @@ pub(super) fn all() -> impl Iterator<Item = Item> {
     })
 }
 
-/// The pages the campaign has. An item that waits for research is not hinted at.
+/// The pages the campaign has. Nothing hints at an item that waits for
+/// research, or at what only an ally would show us.
 pub(super) fn listed(c: &Campaign) -> impl Iterator<Item = Item> {
-    all().filter(|&item| !matches!(c.supply(item), Supply::Locked(_)))
+    all().filter(|&item| c.knows_of(item) && !matches!(c.supply(item), Supply::Locked(_)))
 }
 
 pub(super) fn drawer(item: Item) -> Drawer {
@@ -161,6 +162,15 @@ pub(super) fn description(item: Item) -> &'static str {
         Item::Belt(_, Belt::WardingChalk) => {
             "Skyward will not say why it works. People can walk straight over it."
         }
+        Item::Belt(_, Belt::CrowdStunner) => {
+            "Pax has never admitted to building it. Whoever holds it stays up, and nobody else does."
+        }
+        Item::Belt(_, Belt::MainsKey) => {
+            "It fits every main in Daymark, which the Conservancy says is impossible. Look for a cable before you turn it."
+        }
+        Item::Belt(_, Belt::KeystoneCharge) => {
+            "Caisson knows where every building wants to break. Be on another floor when this one does."
+        }
         Item::Backpack(Backpack::MedicalPack) => {
             "For anyone hurt and still standing. The injury stays in the report."
         }
@@ -195,6 +205,9 @@ pub(super) fn lines(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
     };
     if item.is_for_friends() {
         lines.push(("Sold to", "Friends of the maker only".into()));
+    }
+    if item.is_secret() {
+        lines.push(("On loan", "One of each, while the alliance lasts".into()));
     }
     lines.extend(stock(c, item));
     lines
@@ -264,6 +277,10 @@ mod tests {
             .filter(|item| !listed(&c).any(|i| i == *item))
             .collect();
         let invented = [Armour::Composite, Armour::SealedSuit, Armour::BulwarkPlate];
+        // Nor does anything say what an ally would lend us.
+        let (secret, waiting): (Vec<Item>, Vec<_>) =
+            waiting.into_iter().partition(|item| item.is_secret());
+        assert_eq!(secret.len(), 3);
         assert_eq!(waiting, invented.map(Item::Armour));
         // One mark for both places: looking at the card reads the page.
         let mut looked = Bookmarks::default();

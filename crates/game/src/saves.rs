@@ -26,6 +26,8 @@ use std::{
 pub const VERSION: u8 = 75;
 /// First version in which a Murmuration can come with a patrol (ADR 0061).
 const MURMURATION: u8 = 75;
+/// First version with the secret technology that allies lend (ADR 0057).
+const SECRETS: u8 = 74;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -111,6 +113,7 @@ fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
         Item::Helmet(_) => HELMETS,
+        _ if item.is_secret() => SECRETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,

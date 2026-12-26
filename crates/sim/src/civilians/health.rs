@@ -67,6 +67,7 @@ impl Civilian {
 
     pub(super) fn can_act(&self, grid: &TileGrid) -> bool {
         self.down().is_none()
+            && !self.dazed
             && self.carrier.is_none()
             && !matches!(
                 grid.surface(self.pos),

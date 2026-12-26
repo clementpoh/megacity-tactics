@@ -253,13 +253,14 @@ impl Campaign {
 
     /// The gear a faction makes and would part with: the cheapest kind the Bureau can run out
     /// of. It offers what it sells to anybody only if it makes nothing better, and never what
-    /// it keeps for friends.
+    /// it keeps for friends and allies.
     pub fn spare(&self, faction: FactionId) -> Option<Item> {
         let spare = Item::all().filter(|&item| {
             let first = !matches!(item, Item::Belt(Pouch::Second, _));
             let maker = makers::patrol_maker(item).and_then(makers::Maker::faction);
             first
                 && !item.is_for_friends()
+                && !item.is_secret()
                 && maker == Some(faction)
                 && self.supply(item) != Supply::Unlimited
         });

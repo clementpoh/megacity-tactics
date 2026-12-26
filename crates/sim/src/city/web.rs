@@ -312,6 +312,10 @@ impl Campaign {
             if item.stock().is_none() || self.owned(item).is_none() {
                 continue;
             }
+            if item.is_secret() {
+                self.lose_loan(item, &gear.parted, events);
+                continue;
+            }
             *self.web.moved.entry(item).or_default() += change;
             let count = change.unsigned_abs();
             events.push(if change < 0 {
@@ -321,6 +325,56 @@ impl Campaign {
             });
             self.recall(item, &gear.parted, events);
         }
+    }
+
+    /// Whether the Bureau has this piece of secret technology now.
+    pub fn on_loan(&self, item: Item) -> bool {
+        item.is_secret() && self.owned(item).is_some_and(|n| n > 0)
+    }
+
+    /// Whether the Bureau has heard of `item`. An ally's secret technology is not mentioned to
+    /// anybody else.
+    pub fn knows_of(&self, item: Item) -> bool {
+        !item.is_secret()
+            || self.on_loan(item)
+            || makers::maker(item)
+                .and_then(makers::Maker::faction)
+                .is_some_and(|owner| self.is_ally(owner))
+    }
+
+    /// Strike `item` off the books. It can be borrowed again.
+    fn give_up_loan(&mut self, item: Item) {
+        self.web.bought.remove(&item.stored());
+    }
+
+    /// A piece on loan did not come back from a mission.
+    fn lose_loan(&mut self, item: Item, parted: &[(SoldierId, Item)], events: &mut Vec<CityEvent>) {
+        let owner = makers::maker(item).and_then(makers::Maker::faction);
+        let Some(owner) = owner.filter(|_| self.on_loan(item)) else {
+            return;
+        };
+        self.give_up_loan(item);
+        self.add_standing(owner, LOST_LOAN_STANDING);
+        events.push(CityEvent::LoanLost {
+            item,
+            standing: LOST_LOAN_STANDING,
+        });
+        self.recall(item, parted, events);
+    }
+
+    /// Hand back whatever `owner` lent.
+    pub(super) fn return_loans(&mut self, owner: FactionId) -> Vec<CityEvent> {
+        let lent: Vec<Item> = Item::all()
+            .filter(|&item| item == item.stored() && self.on_loan(item))
+            .filter(|&item| makers::maker(item).and_then(makers::Maker::faction) == Some(owner))
+            .collect();
+        let mut events = Vec::new();
+        for item in lent {
+            self.give_up_loan(item);
+            events.push(CityEvent::LoanReturned(item));
+            self.recall(item, &[], &mut events);
+        }
+        events
     }
 
     /// Take `item` back from agents until the stores cover everyone who lists it: first from

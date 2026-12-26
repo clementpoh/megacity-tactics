@@ -100,6 +100,8 @@ sheet! {
     GagOrder,
     FlyDrone,
     ChalkDoor,
+    Stun,
+    TurnKey,
 }
 
 impl Icon {

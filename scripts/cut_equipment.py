@@ -52,6 +52,9 @@ ITEMS = [
     ("friends-v2-local.png", 3, 3, 5, 0.8),  # WaterCanister
     ("friends-v2-local.png", 3, 3, 6, 0.86),  # ShapedCharge
     ("friends-v2-local.png", 3, 3, 7, 0.84),  # WardingChalk
+    ("secrets-v1-local.png", 3, 1, 0, 0.88),  # CrowdStunner
+    ("secrets-v1-local.png", 3, 1, 1, 0.88),  # MainsKey
+    ("secrets-v1-local.png", 3, 1, 2, 0.88),  # KeystoneCharge
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
@@ -232,7 +235,7 @@ def heads(size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (20, 34):
+    for empty in (20, 37):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

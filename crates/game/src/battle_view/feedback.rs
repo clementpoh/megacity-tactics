@@ -309,6 +309,8 @@ impl Pending {
                 | Event::Gagged { .. }
                 | Event::Flew { .. }
                 | Event::Chalked { .. }
+                | Event::Stunned { .. }
+                | Event::TurnedKey { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }

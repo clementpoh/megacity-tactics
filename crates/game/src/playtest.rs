@@ -32,6 +32,8 @@ pub(crate) mod checkpoints;
 const VERSION: u8 = 60;
 /// The first version that can field a Murmuration (ADR 0061).
 const MURMURATION: u8 = 60;
+/// The first version with the secret technology that allies lend (ADR 0057).
+const SECRETS: u8 = 59;
 /// The first version that can field a Husk (ADR 0060).
 const HUSK: u8 = 58;
 /// Personal press contact, Veteran slots and AP training.
@@ -1231,6 +1233,40 @@ enum CommandDef {
         #[serde(with = "GridPosDef")]
         at: GridPos,
     },
+    Stun {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    TurnKey {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        #[serde(with = "FlowDef")]
+        flow: sim::grid::Flow,
+    },
+    PlaceKeystone {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        #[serde(with = "StoreyDef")]
+        storey: sim::grid::Storey,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "sim::grid::Flow", rename_all = "snake_case")]
+enum FlowDef {
+    Flood,
+    Drain,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "sim::grid::Storey", rename_all = "snake_case")]
+enum StoreyDef {
+    Above,
+    Below,
 }
 
 /// A belt item is recorded by the fixed name it has in the first slot.
@@ -1979,6 +2015,7 @@ fn read_recording(
                         let items = items.collect::<Option<Vec<_>>>().ok_or_else(invalid)?;
                         if version < OPEN_RANGE && items.iter().any(|i| i.is_open_range())
                             || version < FRIENDS_RANGE && items.iter().any(|i| i.is_for_friends())
+                            || version < SECRETS && items.iter().any(|i| i.is_secret())
                         {
                             return Err(invalid());
                         }
@@ -3102,6 +3139,17 @@ mod targeting_recordings {
             Command::Chalk {
                 unit,
                 at: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Stun { unit },
+            Command::TurnKey {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+                flow: sim::grid::Flow::Drain,
+            },
+            Command::PlaceKeystone {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+                storey: sim::grid::Storey::Below,
             },
             Command::SubdueCivilian {
                 unit,

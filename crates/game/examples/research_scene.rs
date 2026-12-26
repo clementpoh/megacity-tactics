@@ -1,5 +1,5 @@
 //! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, Senate reviews, what a friendly faction offers, a raid on the office, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|allies|raid|battle] [width height scale]
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|senate|friends|allies|loan|raid|battle] [width height scale]
 
 #[path = "support/office.rs"]
 mod office;
@@ -80,8 +80,14 @@ fn befriended() -> (Campaign, Vec<CityEvent>) {
 /// Clean wins for `ally` until it makes its first request, and then until it is one.
 /// Also returns that day's letters.
 fn courted(ally: FactionId, sealed: bool) -> (Campaign, Vec<CityEvent>) {
-    use sim::{city::Errand, disclosure::Filing};
     let (mut c, _) = Campaign::prototype();
+    let news = court(&mut c, ally, sealed);
+    (c, news)
+}
+
+/// The same in a campaign that is already under way.
+fn court(c: &mut Campaign, ally: FactionId, sealed: bool) -> Vec<CityEvent> {
+    use sim::{city::Errand, disclosure::Filing};
     loop {
         let wanted = match c.request(ally).map(|r| r.errand) {
             Some(Errand::TakeCase(at)) => Some(at.building().district()),
@@ -103,14 +109,14 @@ fn courted(ally: FactionId, sealed: bool) -> (Campaign, Vec<CityEvent>) {
         } else {
             c.wait().expect("a quiet night")
         };
-        assert!(c.day() < 60, "nobody asked");
+        assert!(c.day() < 90, "nobody asked");
         if sealed && c.is_ally(ally) || !sealed && c.request(ally).is_some() {
-            return (c, news);
+            return news;
         }
         if sealed && wanted.is_none() && c.request(ally).is_some() {
             let _ = c.grant_request(ally);
             if c.is_ally(ally) {
-                return (c, news);
+                return news;
             }
         }
     }
@@ -303,6 +309,8 @@ enum Step {
     Friends,
     /// Win this faction over, until it asks for something or until it is an ally.
     Court(FactionId, bool),
+    /// Win over one more ally.
+    CourtToo(FactionId),
     /// Jump to a stage of a raid on the office.
     Raid(usize),
     /// Jump to a campaign with this many questions answered.
@@ -457,8 +465,37 @@ fn drive_city(
         Press("Senate of Daymark"),
         Shot("6-rival"),
     ];
+    // Borrow the stunner for the first agent on the roster.
+    let loan = [
+        Court(PAX, true),
+        Key(KeyCode::KeyM),
+        Shot("loan-1-letter"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyB),
+        Press("Factions · 1 ally"),
+        Shot("loan-2-ally"),
+        Key(KeyCode::Escape),
+        CourtToo(sim::prototype_map::WATER_MONOPOLY),
+        Key(KeyCode::ArrowLeft),
+        Key(KeyCode::ArrowRight),
+        Key(KeyCode::KeyE),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::Enter),
+        Shot("loan-3-belt"),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::ArrowDown),
+        Key(KeyCode::ArrowRight),
+        Shot("loan-4-card"),
+        Key(KeyCode::KeyP),
+        Key(KeyCode::Enter),
+        Shot("loan-5-borrowed"),
+    ];
     let steps: &[Step] = match mode.0.as_str() {
         "allies" => &allies,
+        "loan" => &loan,
         "board" => &casework,
         "bureau" => &bureau,
         "senate" => &senate,
@@ -516,6 +553,9 @@ fn drive_city(
             });
             city.campaign = campaign;
             city.report(news);
+        }
+        (0, CourtToo(ally)) => {
+            court(&mut city.campaign, *ally, true);
         }
         (0, Solve(questions)) => city.campaign = detective(*questions),
         (12, Shot(name)) => capture(&mut commands, &out, name),

@@ -5,12 +5,14 @@ use super::*;
 use crate::saves::Pact;
 use sim::city::{
     ALLIED, ALLY_DISCOUNT, Aid, Broken, CityEvent, DRY_DAYS, Errand as Wish, FRIENDLY, Favour,
-    IGNORED_STANDING, LEAVING_STANDING, Parting, REFUSED_STANDING, REQUEST_DAYS, RIVAL_LIMIT,
-    Request, rivals,
+    IGNORED_STANDING, LEAVING_STANDING, LOST_LOAN_STANDING, Parting, REFUSED_STANDING,
+    REQUEST_DAYS, RIVAL_LIMIT, Request, rivals,
 };
+use sim::equipment::Item;
 use sim::factions::TEAMS;
 use sim::grid::FactionId;
 use sim::heat::DistrictId;
+use sim::makers::SECRET_PRICE;
 use sim::sites::{CAISSON, PAX, RESERVE, SENATE, SKYWARD};
 
 /// What the ledger button says, or `None` while no faction has anything to discuss.
@@ -267,6 +269,14 @@ pub(in crate::city) fn news(
             };
             format!("{} is no longer our ally. {why}.", names.name(ally))
         }
+        CityEvent::LoanLost { item, standing } => format!(
+            "{} did not come back. Standing {}.",
+            lent_name(item),
+            signed(standing)
+        ),
+        CityEvent::LoanReturned(item) => {
+            format!("{} has gone back to its owner.", lent_name(item))
+        }
         CityEvent::FavourUsed { favour, saved } => {
             let who = names.name(favour.giver());
             let did = if favour == Favour::BuryStory {
@@ -282,6 +292,22 @@ pub(in crate::city) fn news(
         }
         _ => return None,
     })
+}
+
+/// Who owns a piece of secret technology.
+pub(super) fn lender(item: Item) -> Option<FactionId> {
+    sim::makers::maker(item)?.faction()
+}
+
+/// "The Pax crowd stunner".
+fn lent_name(item: Item) -> String {
+    let made = crate::symbols::made_name(item, sim::makers::maker(item));
+    format!("The {made}")
+}
+
+/// The secret technology that `faction` lends to its allies.
+fn secret(faction: FactionId) -> Option<Item> {
+    Item::all().find(|&item| item.is_secret() && lender(item) == Some(faction))
 }
 
 /// The letter itself, where it says more than the headline.
@@ -315,12 +341,26 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
                     favour_name(favour).to_lowercase()
                 )
             });
+            let shown = secret(faction).map_or_else(String::new, |item| {
+                format!(
+                    " For {SECRET_PRICE} funds we will also lend you a {}. You have never heard of it.",
+                    crate::symbols::item_name(item).to_lowercase()
+                )
+            });
             format!(
-                "The papers are signed and we are allies. {}{favour} {} will have heard by now, and will keep a distance.",
+                "The papers are signed and we are allies. {}{favour}{shown} {} will have heard by now, and will keep a distance.",
                 ally_terms(faction, Voice::Faction),
                 feud(faction)
             )
         }
+        CityEvent::LoanLost { standing, .. } => format!(
+            "We lent you something that does not exist, and now somebody else has it. Our standing changes by {}. You may borrow another at the same price. Take better care of it.",
+            signed(standing)
+        ),
+        CityEvent::LoanReturned(item) => format!(
+            "{} was collected this morning by two people who did not give their names. There is no receipt, and we have been asked not to write one.",
+            lent_name(item)
+        ),
         CityEvent::AllianceEnded { how, .. } => {
             let why = match how {
                 Parting::Cooled => "We no longer recognise the Bureau we signed with.",
@@ -470,11 +510,30 @@ impl Layout {
         if ally {
             heading(p, "OUR ALLY");
             p.spawn(self.label(ally_terms(faction, Voice::Bureau), 15., INK, false));
+            if let Some(item) = secret(faction) {
+                heading(p, "BETWEEN US ONLY");
+                let state = if c.on_loan(item) {
+                    "On loan to us now".to_owned()
+                } else {
+                    format!("{SECRET_PRICE} funds to borrow it, on an agent’s Equipment page")
+                };
+                let line = format!(
+                    "{} · {}\n{state}. It goes back if the alliance ends, and losing it costs {} standing.",
+                    crate::symbols::item_name(item),
+                    super::loadout::effect(c, item),
+                    LOST_LOAN_STANDING.unsigned_abs()
+                );
+                p.spawn(self.label(line, 15., INK, false));
+            }
         } else {
             heading(p, &format!("FRIENDS, FROM {}", signed(FRIENDLY)));
             p.spawn(self.label(research::friend_terms(faction), 15., INK, false));
             heading(p, &format!("ALLIES, FROM {} WHEN THEY ASK", signed(ALLIED)));
             p.spawn(self.label(ally_terms(faction, Voice::Bureau), 15., INK, false));
+            if secret(faction).is_some() {
+                let hint = "They also have something that they only talk about with allies.";
+                p.spawn(self.label(hint, 15., INK, false));
+            }
         }
         if let Some(favour) = Favour::of(faction) {
             if ally {
@@ -506,10 +565,14 @@ impl Layout {
         rule(p);
         p.spawn(self.label(line, 14., SEAL, false));
         if ally {
-            let effects = [
+            let mut effects = vec![
                 format!("Standing {}", signed(LEAVING_STANDING)),
                 "We keep our licences. The favour and the lower prices end".into(),
             ];
+            if let Some(item) = secret(faction).filter(|&item| c.on_loan(item)) {
+                let item = crate::symbols::item_name(item).to_lowercase();
+                effects.push(format!("The {item} goes back"));
+            }
             let leave = Action::Ally(Pact::Leave(faction));
             self.alternative(p, leave, "End the alliance".into(), None, &effects, &[]);
         }

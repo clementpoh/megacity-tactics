@@ -39,6 +39,8 @@ pub const RESTRICTED: [Item; 16] = [
 pub(crate) const RESTRICTED_BEFORE_HELMETS: usize = 15;
 /// Funds for the better item that each faction keeps for its friends (ADR 0058).
 pub const FRIENDS_PRICE: i32 = 30;
+/// Funds for the one secret piece that each ally lends (ADR 0057). Nobody discounts it.
+pub const SECRET_PRICE: i32 = 60;
 /// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
 /// Funds for a cell carbine. Its price includes the licence to charge it.

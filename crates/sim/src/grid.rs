@@ -173,7 +173,8 @@ mod surfaces;
 pub use fixtures::Fixture;
 
 pub use surfaces::{
-    ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS, VENT_STEAM_ROUNDS,
+    ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, Flow, KEY_RADIUS, STEAM_ROUNDS,
+    VENT_STEAM_ROUNDS,
 };
 
 mod blast;
@@ -183,7 +184,7 @@ pub use spills::{
     OIL_BARREL_RADIUS, OIL_FACTOR, OIL_FIRE_ROUNDS, OIL_FIREBALL, OIL_LINE_RADIUS,
 };
 mod collapse;
-pub use collapse::{DECK_HP, Fallen, GLASS_HP, PROP_HP, WOOD_PROP_HP};
+pub use collapse::{DECK_HP, Fallen, GLASS_HP, KEYSTONE_RADIUS, PROP_HP, Storey, WOOD_PROP_HP};
 
 /// What covers a cell's floor (ADR 0010). Timed surfaces carry the rounds they have left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
