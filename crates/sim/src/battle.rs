@@ -417,6 +417,8 @@ pub struct Unit {
     soldier: Option<crate::soldiers::Soldier>,
     hits: u8,
     practice: crate::soldiers::Proficiency,
+    /// Guard hits on enemies and enemy melee misses this mission (ADR 0029).
+    reflexes: u8,
     wounded: bool,
     carrier: Option<UnitId>,
     down: Option<crate::soldiers::Down>,
@@ -460,6 +462,7 @@ impl Unit {
             soldier: None,
             hits: 0,
             practice: crate::soldiers::Proficiency::default(),
+            reflexes: 0,
             wounded: false,
             carrier: None,
             down: None,
@@ -2464,6 +2467,7 @@ impl Battle {
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
             if attacker.side == Side::Enemy && victim.side == Side::Squad && victim.down.is_none() {
+                self.react(target);
                 self.practise(target, Knack::Sidestep);
                 if victim.has_knack(Knack::Sidestep) {
                     self.field_skills.dodge.insert(target);
@@ -2812,6 +2816,9 @@ impl Battle {
             && self.unit(attacker).is_some_and(Unit::kneeling)
         {
             self.practise(attacker, Knack::Steady);
+        }
+        if victim.side == Side::Enemy && landed && matches!(contact, Contact::Direct(None)) {
+            self.react(attacker);
         }
         if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
