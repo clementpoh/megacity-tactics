@@ -77,7 +77,7 @@ impl Battle {
     }
 
     pub(super) fn guide(&mut self, id: UnitId, person: CivilianId, panicked: bool) {
-        if self.lineup.is_some_and(|l| l.tracks_talents()) {
+        if self.tracks_talents() {
             self.civic.guided.insert(person, (id, panicked));
         }
     }
@@ -179,7 +179,7 @@ impl Battle {
         d: Device,
     ) -> Option<Knack> {
         use Device::*;
-        if !self.lineup.is_some_and(|l| l.tracks_talents()) {
+        if !self.tracks_talents() {
             return None;
         }
         match d {
@@ -227,7 +227,7 @@ impl Battle {
         at: GridPos,
         credit: Option<Knack>,
     ) {
-        if !self.lineup.is_some_and(|l| l.tracks_talents()) {
+        if !self.tracks_talents() {
             return;
         }
         if !self.primary_complete() {
