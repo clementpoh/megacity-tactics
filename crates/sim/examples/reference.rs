@@ -94,6 +94,7 @@ fn name(card: Card) -> &'static str {
         Card::Stoker => "Stoker",
         Card::Bulwark => "Bulwark",
         Card::Vatborn => "Vatborn",
+        Card::Borer => "Borer",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -221,6 +222,19 @@ fn words(fact: Fact) -> (&'static str, String) {
         ),
         Fact::WallSlamDamage(n) => ("Victim thrown into a wall", format!("{n} extra damage")),
         Fact::ResistsDisplacement => ("Shoves and throws", "Moves one tile less".into()),
+        Fact::HideStops(n) => ("Hide", format!("Takes {n} off each hit, down to 1")),
+        Fact::HideFailsOffItsFeet => (
+            "Off its feet",
+            "Knocked down or prone, it takes every hit in full".into(),
+        ),
+        Fact::Digs { ap_units, damage } => (
+            "Bite",
+            format!(
+                "{}, {damage} damage to a wall, a prop or the raised floor under it",
+                ap(ap_units)
+            ),
+        ),
+        Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::CarriesCurrent => (
             "Electricity",
             "Turns the whole connected pool into live water".into(),

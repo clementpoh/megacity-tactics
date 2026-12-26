@@ -7,6 +7,7 @@ use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 mod bureau;
 pub(crate) mod caisson;
+mod depths;
 #[cfg(test)]
 mod drops;
 mod factory;
@@ -16,6 +17,8 @@ mod identity;
 pub(crate) use hardware::Detail;
 pub(crate) mod market;
 mod materials;
+#[cfg(test)]
+mod measure;
 pub(crate) mod motion;
 pub(crate) mod orchard;
 mod plants;
@@ -94,6 +97,8 @@ catalogue! {
     BondPress => (reserve::TOP, Chips),
     Typewriter => (reserve::TOP, Timber),
     CustodyBox => (reserve::TOP, Metal),
+    WeddingPress => (depths::BED, Metal),
+    FreightCrate => (depths::LID, Timber),
     ShiftMeter => (wellspring::TOP, Chips),
     SealedReel => (wellspring::FLANGE, Metal),
     WaterGauge => (waterworks::FACE, Metal),
@@ -169,6 +174,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         BondPress => reserve::bonds(&mut m, &mut moving),
         Typewriter => reserve::letters(&mut m, &mut moving),
         CustodyBox => reserve::packets(&mut m, &mut moving),
+        WeddingPress => depths::press(&mut m, &mut moving),
+        FreightCrate => depths::freight(&mut m, &mut moving),
         ShiftMeter => wellspring::meter(&mut m, &mut moving),
         SealedReel => wellspring::reel(&mut m),
         WaterGauge => waterworks::gauge(&mut m, &mut moving),
@@ -1114,6 +1121,12 @@ mod tests {
                             assert_eq!(fitting(), Some(Fitting::Furniture(Typewriter)))
                         }
                         Area::Vault => assert_eq!(fitting(), Some(Fitting::Furniture(CustodyBox))),
+                        Area::Halls => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(WeddingPress)))
+                        }
+                        Area::Excavation => {
+                            assert_eq!(fitting(), Some(Fitting::Furniture(FreightCrate)))
+                        }
                         Area::Control => {
                             assert_eq!(fitting(), Some(Fitting::Furniture(ShiftMeter)))
                         }

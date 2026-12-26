@@ -1,23 +1,14 @@
 //! Pathfinding: scenarios for each movement rule in ADR 0007, and properties that must
 //! hold on any map.
 
+mod support;
 use proptest::prelude::*;
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, PartKind, TileGrid, TileGridBuilder};
 use sim::path::{
     RUBBLE_FACTOR, STEP_COST, corner_blocked, find_path, is_standable, neighbours, reachable,
     step_cost,
 };
-
-fn part(kind: PartKind) -> MapPart {
-    MapPart {
-        kind,
-        material: Material::Concrete,
-        owner: None,
-        value: 10,
-        hp: 5,
-        embedded: None,
-    }
-}
+use support::part;
 
 const fn at(x: u16, y: u16, z: u8) -> GridPos {
     GridPos { x, y, z }

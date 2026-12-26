@@ -32,7 +32,10 @@ fn story(grid: &TileGrid, b: &Battle, unit: sim::turn::UnitId) -> Command {
             _ => None,
         }
     } else if let Some(ward) = b.early_ward() {
-        (!ward.checked).then_some(sim::battle::early_ward::DESK)
+        // The desk transfers custody. Send one agent to the door log
+        // while the rest evacuate, even if the lead cannot reach it.
+        (!ward.checked && unit == sim::turn::UnitId(1) && !b.primary_complete())
+            .then_some(sim::battle::early_ward::ENTRANCE)
     } else {
         b.third_shift()
             .filter(|s| s.roll == Roll::AtClock)
@@ -54,9 +57,13 @@ fn story(grid: &TileGrid, b: &Battle, unit: sim::turn::UnitId) -> Command {
             .and_then(|path| path.steps.first().copied())
             .map(|to| Command::Move { unit, to })
     };
-    order
-        .filter(|&c| b.check(grid, c).is_ok())
-        .unwrap_or(Command::EndTurn)
+    if let Some(c) = order.filter(|&c| b.check(grid, c).is_ok()) {
+        c
+    } else if b.early_ward().is_some() {
+        route::order(grid, b, unit)
+    } else {
+        Command::EndTurn
+    }
 }
 
 struct Memory {

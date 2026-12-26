@@ -60,7 +60,12 @@ impl Before {
         // Record visible creatures before steam or an end-of-turn change in sight.
         let visible_creatures = battle
             .units()
-            .filter(|u| matches!(u.kind(), UnitKind::Stoker(_) | UnitKind::Vatborn))
+            .filter(|u| {
+                matches!(
+                    u.kind(),
+                    UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer
+                )
+            })
             .filter(|u| {
                 battle.units().any(|observer| {
                     observer.side() == Side::Squad
@@ -175,6 +180,7 @@ impl Before {
                 })?,
             ),
             LowerGoods { unit } => (unit, Task::Lower(Load::Goods), self.actor(unit)?.pos()),
+            Reload { unit } => (unit, Task::Reload, self.actor(unit)?.pos()),
             Take { unit, at, .. } => (unit, Task::Lift, at),
             Interact { unit, at } | PlaceCharge { unit, at } => (unit, Task::Switch, at),
             Throw { unit, at } | Toss { unit, at, .. } => (unit, Task::Throw, at),
@@ -288,6 +294,7 @@ impl Pending {
                 | Event::Threw { .. }
                 | Event::Tossed { .. }
                 | Event::Dazzled { .. }
+                | Event::EarsRung { .. }
                 | Event::Hailed { .. }
                 | Event::Reloaded { .. }
                 | Event::Dosed { .. }
@@ -303,6 +310,7 @@ impl Pending {
                 | Event::RaiderLeft { .. }
                 | Event::Slam { .. }
                 | Event::Collapsed { .. }
+                | Event::Dug { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
                 | Event::ArmourHit { .. }
@@ -381,6 +389,7 @@ impl Pending {
                                     | UnitKind::Stoker(_)
                                     | UnitKind::Bulwark
                                     | UnitKind::Vatborn
+                                    | UnitKind::Borer
                             )
                         })
                         .map(|u| {
@@ -424,6 +433,7 @@ impl Pending {
                     }
                     let (to, end) = destination.unwrap_or((position, ShotEnd::Miss(victim.kind())));
                     shot = Some(ShotCue {
+                        sidearm: matches!(action, Command::SidearmShot { .. }),
                         wait_for: reaction.map(|(_, target, _)| target),
                         from: actor.pos(),
                         to,
@@ -438,6 +448,7 @@ impl Pending {
             | Command::ShootPart { unit, .. } => {
                 if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {
                     shot = Some(ShotCue {
+                        sidearm: matches!(action, Command::SidearmShot { .. }),
                         wait_for: reaction.map(|(_, target, _)| target),
                         from: actor.pos(),
                         to,
@@ -450,7 +461,9 @@ impl Pending {
             | Command::Subdue { unit, .. }
             | Command::SubdueCivilian { unit, .. }
             | Command::AttackPart { unit, .. } => match before.actor(unit).map(Unit::kind) {
-                Some(UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn) => {
+                Some(
+                    UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer,
+                ) => {
                     creature = Some(if matches!(action, Command::AttackPart { .. }) {
                         CreatureAction::Breach
                     } else {
@@ -512,6 +525,8 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
     match event {
         // Everyone hears a charge being fixed, and has to know where it is to get clear.
         Event::PlacedCharge { .. } => true,
+        // A Borer is heard before it is seen. That is the warning.
+        Event::Dug { .. } => true,
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
         Event::Collapsed { at, to, .. } => visible.contains(at) || visible.contains(to),
         Event::GasLeak { at }

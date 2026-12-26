@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|range|market|restricted|battle|belt|gadgets|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -15,7 +15,7 @@ use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
 use megacity_tactics::city::{CityLayer, Kit};
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::civilians::{Civilian, CivilianId};
-use sim::equipment::{Armour, Backpack, Belt, Item, Loadout, MainWeapon, Secondary};
+use sim::equipment::{Armour, Backpack, Belt, Helmet, Item, Loadout, MainWeapon, Secondary};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::prototype_map::{prototype_map, prototype_state};
@@ -40,6 +40,7 @@ fn scene(lead: (u16, u16)) -> SimState {
                 armour,
                 belt: [Belt::SteamCanister, Belt::BreachingCharge],
                 backpack: Backpack::None,
+                ..Loadout::default()
             },
         )
     };
@@ -106,6 +107,7 @@ fn gadgets() -> SimState {
         armour: Armour::WatchersCoat,
         belt: [Belt::FlashCanister, Belt::Tonic],
         backpack: Backpack::None,
+        ..Loadout::default()
     };
     let units = vec![
         Unit::with_facing(UnitId(1), Side::Squad, at(8, 13), 10, 20, Facing::East)
@@ -150,6 +152,7 @@ fn friends() -> SimState {
         armour: Armour::Vest,
         belt,
         backpack,
+        ..Loadout::default()
     };
     let units = vec![
         Unit::with_facing(UnitId(1), Side::Squad, lead, 10, 20, Facing::All).with_loadout(kit(
@@ -167,13 +170,58 @@ fn friends() -> SimState {
     SimState::mission(prototype_map(), 3, battle, 0)
 }
 
+/// One agent in each helmet, an enemy close by to hide in steam and people out of sight.
+fn helmets() -> SimState {
+    let agent = |id, (x, y), initiative, helmet| {
+        Unit::with_facing(
+            UnitId(id),
+            Side::Squad,
+            at(x, y),
+            10,
+            initiative,
+            Facing::East,
+        )
+        .with_loadout(Loadout {
+            helmet,
+            ..Loadout::default()
+        })
+    };
+    let units = vec![
+        agent(1, (8, 13), 20, Helmet::ListeningHeadset),
+        agent(2, (8, 14), 19, Helmet::ThermalVisor),
+        agent(3, (7, 12), 18, Helmet::TunnelHelmet),
+        agent(4, (9, 12), 17, Helmet::RangeVisor),
+        agent(5, (7, 14), 16, Helmet::FlashVisor),
+        agent(6, (6, 13), 15, Helmet::Standard).with_loadout(Loadout {
+            secondary: Secondary::Loudhailer,
+            ..Loadout::default()
+        }),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(11, 14), 12, 5, Facing::East),
+    ];
+    let public = sim::civilians::Affiliation::Public;
+    let people = vec![
+        Civilian::new(CivilianId(1), at(9, 10), public),
+        Civilian::new(CivilianId(2), at(10, 9), public),
+    ];
+    let battle = Battle::with_civilians(units, people);
+    SimState::mission(prototype_map(), 3, battle, 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let mode = args.next().unwrap_or_else(|| "city".into());
     let city = matches!(
         mode.as_str(),
-        "city" | "friends" | "packs" | "kits" | "range" | "market" | "restricted"
+        "city"
+            | "friends"
+            | "packs"
+            | "kits"
+            | "daybook"
+            | "range"
+            | "market"
+            | "restricted"
+            | "helmets"
     );
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
@@ -194,12 +242,12 @@ fn main() {
     })
     .add_plugins(BattlePlugin {
         state: match mode.as_str() {
-            "city" | "friends" | "packs" | "kits" | "range" | "market" | "restricted" => {
-                prototype_state()
-            }
+            "city" | "friends" | "packs" | "kits" | "daybook" | "range" | "market"
+            | "restricted" | "helmets" => prototype_state(),
             "gadgets" => gadgets(),
             "friends-battle" => friends(),
             "heal" => hurt(),
+            "helmets-battle" => helmets(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
             _ => scene((8, 13)),
@@ -213,7 +261,14 @@ fn main() {
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
-        if mode == "friends" {
+        if mode == "daybook" {
+            app.add_systems(
+                PreUpdate,
+                drive_daybook
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "friends" {
             app.add_systems(
                 PreUpdate,
                 drive_friends
@@ -224,6 +279,13 @@ fn main() {
             app.add_systems(
                 PreUpdate,
                 drive_kits
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
+            );
+        } else if mode == "helmets" {
+            app.add_systems(
+                PreUpdate,
+                drive_helmets
                     .after(bevy::input::InputSystems)
                     .before(bevy::ui::UiSystems::Focus),
             );
@@ -267,6 +329,13 @@ fn main() {
         app.add_systems(
             PreUpdate,
             drive_heal
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode == "helmets-battle" {
+        app.add_systems(
+            PreUpdate,
+            drive_helmets_battle
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -409,6 +478,98 @@ fn drive_city(
         (KeyP, None),
         (KeyP, None),
         (KeyP, Some("11-no-funds")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The helmet cards, and the agent in three of them.
+fn drive_helmets(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let steps = [
+        (KeyB, None),
+        (ArrowLeft, None),
+        (ArrowRight, None),
+        (KeyE, None),
+        (ArrowDown, None),
+        (ArrowDown, Some("helmets-1-slot")),
+        (Enter, None),
+        (ArrowRight, Some("helmets-2-range")),
+        (KeyP, None),
+        (Enter, Some("helmets-3-worn")),
+        (ArrowRight, None),
+        (KeyP, None),
+        (Enter, Some("helmets-4-tunnel")),
+        (ArrowDown, Some("helmets-5-headset")),
+        (ArrowRight, Some("helmets-6-thermal")),
+        (Escape, None),
+        (ArrowDown, None),
+        (ArrowDown, None),
+        (Enter, Some("helmets-7-belt")),
+    ];
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Each helmet's view, somebody in steam and the footsteps of people out of sight.
+fn drive_helmets_battle(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut sim: ResMut<BattleSim>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    if *frame == 60 + 16 + 8 {
+        sim.send(Command::Throw {
+            unit: UnitId(2),
+            at: at(11, 14),
+        });
+    }
+    // The people behind the pipes leave when they are told to.
+    if *frame == 60 + 16 * 10 + 8 {
+        sim.send(Command::Hail { unit: UnitId(6) });
+    }
+    let steps = [
+        (F24, Some("fight-1-headset")),
+        (Space, None),
+        (F24, None),
+        (F24, Some("fight-2-thermal")),
+        (Space, None),
+        (F24, Some("fight-3-tunnel")),
+        (Space, None),
+        (F24, Some("fight-4-range")),
+        (Space, None),
+        (F24, Some("fight-5-flash")),
+        (Space, None),
+        (Space, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("fight-6-footsteps")),
     ];
     if play(
         *frame,
@@ -853,6 +1014,46 @@ fn drive_gadgets(
     if *frame == 65 {
         mouse.press(MouseButton::Right);
     }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// The Daybook's pages about equipment, from the end of the kit back to the carbine.
+fn drive_daybook(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    time: Res<Time<Real>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    // The map flies in first, in real time.
+    if time.elapsed_secs() < 8. {
+        return;
+    }
+    *frame += 1;
+    // Headquarters, its last room, and the book on the desk there.
+    let mut steps = vec![
+        (KeyB, None),
+        (Enter, None),
+        (ArrowLeft, Some("0-desk")),
+        (Enter, Some("0-open")),
+    ];
+    const PAGES: [&str; 42] = [
+        "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10", "p11", "p12", "p13",
+        "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23", "p24", "p25", "p26",
+        "p27", "p28", "p29", "p30", "p31", "p32", "p33", "p34", "p35", "p36", "p37", "p38", "p39",
+        "p40", "p41", "p42",
+    ];
+    steps.extend(PAGES.map(|page| (ArrowLeft, Some(page))));
     if play(
         *frame,
         &steps,

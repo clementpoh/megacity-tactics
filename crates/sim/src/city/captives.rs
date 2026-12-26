@@ -82,7 +82,7 @@ pub(super) fn ransom_of(kind: UnitKind) -> i32 {
     match kind {
         UnitKind::Standard | UnitKind::Silt => 10,
         UnitKind::Window => 15,
-        UnitKind::Stoker(_) | UnitKind::Vatborn => 20,
+        UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer => 20,
         UnitKind::Bulwark => 30,
     }
 }
@@ -173,14 +173,23 @@ impl Campaign {
     /// Decide what becomes of a captive. It happens at once and cannot be undone.
     pub fn settle_captive(&mut self, id: CaptiveId, fate: Fate) -> Result<(), CityError> {
         self.office_available()?;
+        if !self.fates(id).contains(&fate) {
+            return Err(CityError::NoCaptive);
+        }
+        self.part_with(id, fate, true)
+    }
+
+    /// Give a captive to an ally that asked for it. It does what a sale would, for no money.
+    pub(super) fn surrender(&mut self, id: CaptiveId, to: FactionId) -> Result<(), CityError> {
+        self.part_with(id, Fate::Sell(to), false)
+    }
+
+    fn part_with(&mut self, id: CaptiveId, fate: Fate, paid: bool) -> Result<(), CityError> {
         let index = self
             .captives
             .iter()
             .position(|c| c.id == id)
             .ok_or(CityError::NoCaptive)?;
-        if !self.fates(id).contains(&fate) {
-            return Err(CityError::NoCaptive);
-        }
         let held = self.captives.remove(index);
         self.questions.release(id);
         let (owner_standing, payment) = match fate {
@@ -211,7 +220,9 @@ impl Campaign {
         {
             self.add_standing(owner, owner_standing);
         }
-        self.funding = self.funding.saturating_add(payment);
+        if paid {
+            self.funding = self.funding.saturating_add(payment);
+        }
         if held.sample && fate != Fate::PutDown {
             // Another of its kind in the cells can take its place.
             let same = |c: &&mut Held| {
@@ -291,7 +302,9 @@ impl Campaign {
                 owner: match captive.kind {
                     UnitKind::Standard => employer,
                     UnitKind::Vatborn | UnitKind::Bulwark => Some(BIOTECH_HOUSE),
-                    UnitKind::Silt | UnitKind::Window | UnitKind::Stoker(_) => None,
+                    UnitKind::Silt | UnitKind::Window | UnitKind::Stoker(_) | UnitKind::Borer => {
+                        None
+                    }
                 },
                 crew: plan.crew.filter(|_| captive.kind == UnitKind::Standard),
                 host,

@@ -17,6 +17,7 @@ pub(crate) enum Load {
 pub(crate) enum Task {
     Treat,
     Bandage,
+    Reload,
     Fasten,
     Lift,
     Hoist,
@@ -39,7 +40,7 @@ impl Gesture {
     pub(super) fn seconds(self) -> f32 {
         match self.task {
             Task::Treat | Task::Bandage => 0.84,
-            Task::Fasten => 0.70,
+            Task::Fasten | Task::Reload => 0.70,
             Task::Hoist | Task::Lower(Load::Agent(_) | Load::Civilian(_)) => 0.84,
             Task::Lift | Task::Lower(Load::Goods) => 0.62,
             Task::Switch | Task::Throw => 0.52,
@@ -140,6 +141,7 @@ impl Reach {
                 * match self.task {
                     Task::Throw => -0.14 + 0.49 * ramp((self.t - 0.33) / 0.31),
                     Task::Switch => 0.22,
+                    Task::Reload => 0.20,
                     Task::Bandage => 0.48,
                     Task::Carry => -0.08,
                     _ => 0.,
@@ -151,6 +153,10 @@ impl Reach {
         match self.task {
             Task::Bandage => Vec3::new(0.29, 0.145 + side * 0.032 + pulse * 0.021, side * 0.052),
             Task::Treat => Vec3::new(0.242, 0.068 - 0.023 * pulse, side * 0.041),
+            // Leave the right hand on the socket. The left dips to the
+            // belt, returns to chest height, then blends back to the grip.
+            Task::Reload => Vec3::new(0.075, 0.018, 0.158)
+                .lerp(Vec3::new(0.16, 0.078, 0.012), ramp((t - 0.29) / 0.31)),
             Task::Fasten => Vec3::new(
                 0.239,
                 0.048 + 0.016 * side,
@@ -257,6 +263,9 @@ pub(crate) fn animate(actors: Query<(&Hands, &Stance)>, mut transforms: Query<&m
     for (hands, stance) in &actors {
         let Some(reach) = stance.reach else { continue };
         for arm in &hands.0 {
+            if reach.task == Task::Reload && arm.side < 0. {
+                continue;
+            }
             let Ok([mut top, mut elbow, mut fold]) = transforms.get_many_mut(arm.bones) else {
                 continue;
             };
@@ -286,6 +295,7 @@ mod tests {
         for task in [
             Task::Treat,
             Task::Bandage,
+            Task::Reload,
             Task::Fasten,
             Task::Lift,
             Task::Lower(Load::Goods),

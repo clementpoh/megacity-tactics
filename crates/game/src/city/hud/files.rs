@@ -1,5 +1,6 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+pub(in crate::city) mod allies;
 pub(in crate::city) mod board;
 pub(in crate::city) mod bureau;
 mod captives;
@@ -26,7 +27,7 @@ pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub use kits::Kit;
 pub(in crate::city) use kits::{Desk, give, type_name};
 pub(crate) use loadout::difference;
-pub(in crate::city) use loadout::{Rack, from_ferrymen, step};
+pub(in crate::city) use loadout::{Rack, SLOT_ORDER, from_ferrymen, step};
 pub(in crate::city) use research::Shelf;
 use sim::{battle::Outcome, sites::Area};
 
@@ -280,6 +281,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ReturneesObserved => c.returnees().map_or_else(String::new, |account|
             format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
         ScreeningFiled => returnees::findings(c).join("  "),
+        PatientStabilised(id) => format!(
+            "At 06:42 C{} stayed in bed and asked for breakfast. The link persists. We will maintain therapy in isolation. We filed this account on the case board.\n{}",
+            id.0, board::evidence(sim::boards::Clue::WardAccount).1
+        ),
         BaselineFiled => c.returnees().map_or_else(String::new, |account|
             format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
@@ -312,6 +317,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         LoanRepaid { .. } | LoanMissed { .. } | LenderTrace(_) | LenderProven | LenderSecretOut => {
             lender::letter(event).unwrap_or_default()
         }
+        RequestMade(_) | RequestDone(_) | RequestBroken { .. } | RequestWithdrawn(_)
+        | AllianceMade(_) | AllianceEnded { .. } | FavourUsed { .. } => allies::letter(event, c, names)
+            .or_else(|| allies::news(event, c, names))
+            .unwrap_or_default(),
         SampleRecovered { study, .. } => format!(
             "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
             research::sample(study)
@@ -1392,6 +1401,9 @@ impl Layout {
                     );
                     self.button(p, Action::CaseBoard, "Case board");
                     self.button(p, Action::Staff, "Staff and outposts");
+                    if let Some(notice) = allies::notice(c) {
+                        self.button(p, Action::Factions, notice);
+                    }
                     if let Some(offer) = lender::offer(c) {
                         self.button(p, Action::Lender, offer);
                     }
@@ -1461,6 +1473,7 @@ impl Layout {
             Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
             // The Returnees belong to no office.
             Some(ReturneesObserved) => (("The Returnees · 06:42".into(), None), "RECEIVED"),
+            Some(PatientStabilised(_)) => (desk("The Early Ward · Suppression"), "STABLE"),
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
@@ -1482,6 +1495,13 @@ impl Layout {
             Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),
             Some(FriendMade(faction)) => (house(*faction), "FRIENDLY"),
             Some(FriendLost(faction)) => (house(*faction), "COOLED"),
+            Some(RequestMade(request)) => (house(request.from), "REQUEST"),
+            Some(RequestDone(faction)) => (house(*faction), "SETTLED"),
+            Some(RequestBroken { faction, .. }) => (house(*faction), "NOTED"),
+            Some(RequestWithdrawn(faction)) => (house(*faction), "WITHDRAWN"),
+            Some(AllianceMade(faction)) => (house(*faction), "ALLIED"),
+            Some(AllianceEnded { ally, .. }) => (house(*ally), "ENDED"),
+            Some(FavourUsed { favour, .. }) => (house(favour.giver()), "SETTLED"),
             Some(PatternWithdrawn { maker, .. }) => (house(*maker), "WITHDRAWN"),
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(GraftsKnown { .. }) => (house(sim::prototype_map::BIOTECH_HOUSE), "OBJECTION"),
@@ -1583,6 +1603,11 @@ impl Layout {
                     }
                     if matches!(event, Some(SenateForecast(_) | SenateVote(_))) {
                         self.control(p, Action::Senate, "Senate review", None);
+                    }
+                    if let Some(RequestMade(request)) = event
+                        && c.request(request.from).is_some()
+                    {
+                        self.button(p, Action::Faction(request.from), "Answer");
                     }
                     if matches!(event, Some(RaidersArrived(_))) && c.raid_today().is_some() {
                         self.button(p, Action::File(Building::Office), "Go to the door");

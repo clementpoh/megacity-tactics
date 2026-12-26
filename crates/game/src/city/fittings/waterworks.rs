@@ -291,19 +291,8 @@ fn arch(m: &mut Batch, spring: Vec3) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::check;
     use super::*;
-
-    fn check(mesh: &Mesh, within: impl Fn(Vec3) -> bool) {
-        for p in mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-        {
-            let p = Vec3::from_array(*p);
-            assert!(p.is_finite() && within(p), "{p:?}");
-        }
-    }
 
     #[test]
     fn the_hand_clears_the_face_and_only_low_scenery_survives_the_cut() {

@@ -2,39 +2,13 @@
 //! sight to within SIGHT_RADIUS, on the same level; the squad's view is the union of its
 //! units' views; an enemy targets only squad units it can see.
 
+mod support;
 use sim::battle::{Battle, Side, Unit};
 use sim::enemy_ai::plan_turn;
 use sim::fog::{SIGHT_RADIUS, sees, squad_view};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::GridPos;
 use sim::turn::UnitId;
-
-fn part(kind: PartKind) -> MapPart {
-    MapPart {
-        kind,
-        material: Material::Concrete,
-        owner: None,
-        value: 10,
-        hp: 5,
-        embedded: None,
-    }
-}
-
-fn room(w: u16, d: u16, walls: &[GridPos]) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, d, 2);
-    for y in 0..d {
-        for x in 0..w {
-            b.place(GridPos { x, y, z: 0 }, part(PartKind::Floor));
-        }
-    }
-    for p in walls {
-        b.place(*p, part(PartKind::Wall));
-    }
-    b.build()
-}
-
-const fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::{at, room};
 
 fn unit(id: u16, side: Side, pos: GridPos) -> Unit {
     Unit::new(UnitId(id), side, pos, 10, 5)

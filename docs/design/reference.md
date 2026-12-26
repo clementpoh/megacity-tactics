@@ -94,6 +94,20 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Shoves and throws | Moves one tile less | 1 defeated | 0036.resistance |
 | Collateral when destroyed | 25, House Amarant | Study | 0047.body |
 
+### Borer
+
+[ADR 0059](../decisions/0059-borer.md)
+
+| Fact | Value | On the player's card | Rule |
+| --- | --- | --- | --- |
+| Hit points | 12 | On sight | 0059.hide |
+| Melee attack | 2 AP, 4 damage, 80% from the front, 100% from a flank | 3 defeated | 0035.flank |
+| Bite | 2 AP, 10 damage to a wall, a prop or the raised floor under it | On sight | 0059.dig |
+| Hide | Takes 2 off each hit, down to 1 | On sight | 0059.hide |
+| Off its feet | Knocked down or prone, it takes every hit in full | On sight | 0059.hide |
+| Fire | Does nothing to it | 3 defeated | 0059.fire |
+| Shoves and throws | Moves one tile less | 3 defeated | 0036.resistance |
+
 ## Surfaces and clouds
 
 ### Water

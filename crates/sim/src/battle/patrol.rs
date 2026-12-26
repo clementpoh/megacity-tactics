@@ -56,6 +56,15 @@ impl Unit {
     }
 }
 
+/// The human members of the patrol.
+fn people(units: &mut [(Unit, Ap)]) -> Vec<&mut Unit> {
+    units
+        .iter_mut()
+        .map(|(unit, _)| unit)
+        .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+        .collect()
+}
+
 impl Battle {
     /// The gang or private force on this patrol. Unlike its employer, anyone can see it.
     pub fn crew(&self) -> Option<Crew> {
@@ -170,12 +179,7 @@ impl Battle {
         self.issue = issue;
         let kit = issue.and_then(|i| Some((i.kit()?, i.grade)));
         let gifts = issue.map(|i| i.gifts).unwrap_or_default();
-        let mut people: Vec<&mut Unit> = self
-            .units
-            .iter_mut()
-            .map(|(unit, _)| unit)
-            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
-            .collect();
+        let mut people = people(&mut self.units);
         people.sort_unstable_by_key(|u| std::cmp::Reverse(u.id));
         for (i, unit) in people.into_iter().enumerate() {
             let person = unit.clone();
@@ -206,12 +210,7 @@ impl Battle {
         if turned == 0 {
             return;
         }
-        let mut people: Vec<&mut Unit> = self
-            .units
-            .iter_mut()
-            .map(|(unit, _)| unit)
-            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
-            .collect();
+        let mut people = people(&mut self.units);
         // The seed picks who, so the one with the gun is sometimes among them.
         let Some(first) = seed
             .checked_rem(people.len() as u64)

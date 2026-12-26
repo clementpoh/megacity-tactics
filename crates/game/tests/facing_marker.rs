@@ -2,7 +2,7 @@
 //! of its front arc, as pure data the game draws.
 
 use megacity_tactics::battle_view::facing_arc_cells;
-use sim::fog::Facing;
+use sim::fog::{Arc, Facing};
 use sim::grid::GridPos;
 
 fn at(x: u16, y: u16) -> GridPos {
@@ -12,7 +12,7 @@ fn at(x: u16, y: u16) -> GridPos {
 #[test]
 fn a_facing_unit_marks_five_front_cells_within_its_radius() {
     // Radius 2 around (4,4) facing east: the five arc directions at distance 1 and 2.
-    let cells = facing_arc_cells(at(4, 4), Facing::East, 2);
+    let cells = facing_arc_cells(at(4, 4), Facing::East, Arc::Front, 2);
     assert!(cells.contains(&at(5, 4)), "the cell straight ahead");
     assert!(!cells.contains(&at(3, 4)), "nothing behind");
     assert!(
@@ -24,7 +24,7 @@ fn a_facing_unit_marks_five_front_cells_within_its_radius() {
 
 #[test]
 fn a_unit_with_no_facing_marks_no_arc() {
-    assert!(facing_arc_cells(at(4, 4), Facing::All, 2).is_empty());
+    assert!(facing_arc_cells(at(4, 4), Facing::All, Arc::Front, 2).is_empty());
 }
 
 #[test]
@@ -82,15 +82,28 @@ use megacity_tactics::battle_view::front_region;
 
 #[test]
 fn a_unit_with_no_facing_has_no_front_region() {
-    assert!(front_region(at(4, 4), Facing::All, 3).is_empty());
+    assert!(front_region(at(4, 4), Facing::All, Arc::Front, 3).is_empty());
 }
 
 #[test]
 fn the_front_region_is_the_arc_and_the_units_own_cell() {
     let from = at(6, 6);
-    let region = front_region(from, Facing::East, 3);
-    let arc = facing_arc_cells(from, Facing::East, 3);
+    let region = front_region(from, Facing::East, Arc::Front, 3);
+    let arc = facing_arc_cells(from, Facing::East, Arc::Front, 3);
     assert_eq!(region.len(), arc.len() + 1);
     assert!(region.contains(&(6, 6)), "the region starts at the unit");
     assert!(region.contains(&(9, 6)) && !region.contains(&(5, 6)));
+}
+
+#[test]
+fn the_region_follows_the_helmet() {
+    let cells = |arc, radius| facing_arc_cells(at(12, 12), Facing::North, arc, radius);
+    let ahead = cells(Arc::Ahead, 10);
+    assert!(ahead.contains(&at(12, 2)) && ahead.contains(&at(2, 2)));
+    assert!(
+        !ahead.contains(&at(11, 12)),
+        "a range visor hides the sides"
+    );
+    let round = cells(Arc::All, 5);
+    assert_eq!(round.len(), 11 * 11 - 1, "a tunnel helmet sees behind");
 }

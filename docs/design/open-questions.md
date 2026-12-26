@@ -31,6 +31,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0054 | [The changed worker](../decisions/0054-changed-worker.md) | The four-agent start, scene wording, the finale and whether treatment can restore the worker | Play the new first mission. Check that players notice the habits and can predict them, and that four agents feel like enough. |
 | 0055 | [Collapse and easy breaking](../decisions/0055-collapse-and-easy-breaking.md) | What bears a floor, hit points, falling debris and charges on floors | All playable. Drop a deck on someone and see whether the forecast made it clear. Decide whether the whole office deck in Market hall should hang on one landing. |
 | 0056 | [Raids the Bureau starts](../decisions/0056-raids-the-bureau-starts.md) | Prices, the week on alert, what strongrooms hold, using up proof and the guard rules | Gear and evidence raids are [playable](campaign.md#raids). Check whether a raid is ever worth its price, then decide on seizing a suspect. |
+| 0059 | [Borer](../decisions/0059-borer.md) | All of it: the digging, the hide, how often it turns up | Playable. Check that the sound gives enough warning, that knocking it down feels worth it, and whether to build its study and the Cutting rig next. |
 
 ## Story and design questions
 
@@ -61,7 +62,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Whether to add a real-time tactical mode later. Missions are turn-based for now.
 - [ ] Soldier progression (ADR 0029, proposed): whether three quick reactions a point is the right pace for Reflex, whether three ordinary knacks and one uncanny one feels right with 42 ordinary and eight uncanny options, whether a training project would help late recruits, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
-- [ ] Equipment (ADR 0024, accepted): the proposed [helmet slot](helmets.md), stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
+- [ ] Equipment (ADR 0024, accepted): the [finer helmet rules](helmets.md#choices-claude-made), stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
 - [ ] Test the [withdrawal and recovery design](recovery.md) beyond the [standalone departure trials](campaign.md#standalone-playtests). Can players explain who controls the site and what happens to missing agents?
 
 ### Settled story questions

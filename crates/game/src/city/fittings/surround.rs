@@ -104,7 +104,12 @@ pub(crate) fn show_surround(
         _ if site.building() == sim::sites::Building::Reserve => assets.fittings.finish.clone(),
         Works if site.area() == Area::Tunnels => palette.vault(),
         Civic if site.floor() < 0 => palette.vault(),
-        Works if matches!(site.area(), Area::Control | Area::Substation) => {
+        Works
+            if matches!(
+                site.area(),
+                Area::Control | Area::Substation | Area::Halls | Area::Excavation
+            ) =>
+        {
             assets.fittings.finish.clone()
         }
         Works if site.area() == Area::Reservoir => palette.piece(Skin::Marble),
@@ -206,8 +211,11 @@ pub(crate) fn show_surround(
         },
         -16.46,
     );
-    let car = (!matches!(site.area(), Area::Assembly | Area::Tunnels))
-        .then(|| meshes.add(tram(track, site.floor() < 0, livery(owner))));
+    let car = (!matches!(
+        site.area(),
+        Area::Assembly | Area::Tunnels | Area::Halls | Area::Excavation
+    ))
+    .then(|| meshes.add(tram(track, site.floor() < 0, livery(owner))));
     let lamps = (site.area() == Area::Tunnels).then(|| meshes.add(caisson::shaft::lamps()));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
@@ -230,6 +238,25 @@ pub(crate) fn show_surround(
             i,
             address.wrapping_add(i * 7),
         );
+        // Grazing light across the die faces and the rock seams. The lift
+        // occupies the north wall and already has its own pool of light.
+        if i != 0 && matches!(site.area(), Area::Halls | Area::Excavation) {
+            let n = Some(radial(yaw));
+            for x in [-5.16, 5.16] {
+                commands.spawn((
+                    PointLight {
+                        color: color(0xffbe74),
+                        intensity: 123000.,
+                        range: 5.4,
+                        radius: 0.48,
+                        ..default()
+                    },
+                    Transform::from_translation(transform.transform_point(v(x, 3.06, -12.31))),
+                    Edge(n),
+                    visible(n),
+                ));
+            }
+        }
         if site.area() == Area::Hospital {
             let n = Some(radial(yaw));
             for point in ward::sconces(i == 0) {
@@ -563,7 +590,9 @@ fn edge(
             }
         }
     }
-    if site.area() == Area::Glasshouse {
+    if matches!(site.area(), Area::Halls | Area::Excavation) {
+        depths::corners(high, site.area());
+    } else if site.area() == Area::Glasshouse {
         glasshouse::arcade(high, gate);
     } else if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct
     {
@@ -600,6 +629,9 @@ fn edge(
                 reserve::bay(base, high, lit, p, site.area(), j, quarter);
             } else if matches!(site.area(), Area::Control | Area::Substation) {
                 wellspring::bay(base, high, p, site.area());
+            } else if matches!(site.area(), Area::Halls | Area::Excavation) {
+                depths::bay(base, high, lit, p, site.area(), j);
+                continue;
             } else if matches!(site.area(), Area::Reservoir | Area::Treatment) {
                 waterworks::bay(base, high, p, site.area());
             } else if site.area() == Area::Factory {

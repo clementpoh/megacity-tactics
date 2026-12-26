@@ -198,6 +198,10 @@ pub(in crate::city) fn evidence(clue: Clue) -> (&'static str, &'static str) {
             "Early Ward screening",
             "We found nothing to culture. The trouble began with something that was seen.",
         ),
+        Clue::WardAccount => (
+            "Early Ward interview",
+            "“I could hear the lift go down. It stopped at the last floor. The tapping kept going, further and further down.”",
+        ),
         Clue::RecordsStack => (
             "Repair file, records stack",
             "Works on the city's first plant. “Wellspring to close on completion.” The entries stop halfway down a page.",

@@ -110,6 +110,7 @@ See [civilian harm and transport](../tactical.md#civilian-harm) for costs and de
 - **Statuses** such as burning, prone and marked sit above the pips as the symbols the turn order uses, with the turns left.
 - **Armour** has its own row of small open squares above the health pips, one per point. Spent points go dark.
 - **Civilians** show pips only when they are hurt, burning or down.
+- **Footsteps** that a [listening headset](../helmets.md#on-screen) picks up show as a footprint symbol alone, on the wearer's turn. It is the same for everyone who could have made them.
 
 ### Callouts
 

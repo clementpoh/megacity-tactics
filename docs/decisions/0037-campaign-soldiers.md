@@ -140,7 +140,7 @@ Journal v56 and recording v47 do the same for the eight streetcraft knacks, unde
 
 Journal v63 records whether a dispatch tracks the new catalogue. Recording v51 stores 28 additional counts per agent and five flags per possible pair of seats. Include the new orders, pending deeds and temporary effects in deterministic replay. Preserve earlier attempts on reload and restart, including their original hashes.
 
-Journal v69 records whether a dispatch counts towards Reflex. Recording v56 stores each agent's credit towards the next point. Earlier attempts keep the Reflex their agents started with.
+Journal v71 records whether a dispatch counts towards Reflex. Recording v56 stores each agent's credit towards the next point. Earlier attempts keep the Reflex their agents started with.
 
 Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
 

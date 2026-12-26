@@ -176,6 +176,7 @@ impl Unit {
                 UnitKind::Stoker(super::HeatOrgan::Disabled) => 5,
                 UnitKind::Bulwark => 6,
                 UnitKind::Vatborn => 7,
+                UnitKind::Borer => 8,
             });
         }
         if !legacy {
@@ -318,6 +319,9 @@ impl Battle {
             h.write_u64(cover.occupant.map_or(u64::MAX, |id| u64::from(id.0)));
         }
         self.encode_responders(h);
+        if self.marked {
+            h.write_u64(0x4e414d45);
+        }
         if let Some(team) = self.team {
             h.write_u64(0x43524557);
             h.write_u64(u64::from(team.faction.0));
@@ -374,6 +378,7 @@ impl Battle {
         self.encode_charges(h);
         self.encode_chalk(h);
         self.encode_drones(h);
+        self.encode_ears(h);
         self.encode_salvage(h);
     }
 }

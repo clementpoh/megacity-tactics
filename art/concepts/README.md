@@ -38,6 +38,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Squad](squad-sheet.txt) | [v1](squad-sheet-v1-agy.jpg) | Armour, helmet shapes and dark high collars. v2 repeated the lower row's scale and angle. Check readability with the game camera. |
 | [Window](window-single-eye.txt) | [Portraits](window-single-eye-v1-local.png) · [Lineup](window-single-eye-lineup-v1-local.png) | Witness, Aperture and Hollow. Keep the [original commuter](window-turn-v1-agy.jpg) and reserve the [many-eyed sculpt](../sculta/figures/window-advanced.sculta) for later. |
 | [Silt](silt.txt) | [v1](silt-v1-agy.jpg) | Body shape, side profile and amber slit pupils. Check the S-bend in motion in the game. |
+| [Caisson depths](caisson-depths/README.md) | [Assembly halls](caisson-depths/halls-v1-agy.jpg) · [Tea break brief](caisson-depths/press.txt) · [Survey drift brief](caisson-depths/excavation.txt) | Follow the round brass blanks in the halls and the striped survey staffs at the dig. |
 | [Founders’ Reserve](reserve/README.md) | [Banking hall](reserve/banking-v1-agy.jpg) · [Tomorrow’s post](reserve/offices-v1-agy.jpg) · [The empty deposit](reserve/vault-v1-agy.jpg) | Brass fans, green lamp shades and numbered steel drawers distinguish three stages of a transaction. |
 | [Wellspring](wellspring/README.md) | [Control hall](wellspring/control-v1-agy.jpg) · [Duty meter](wellspring/meter-v1-agy.jpg) · [Substation](wellspring/substation-v1-agy.jpg) | Repeat the desk meter along the gallery wall. Carry the copper from the sealed reel into the underground paving. |
 | [North Intake](waterworks/README.md) | [Reservoir](waterworks/reservoir-v1-agy.jpg) · [Gauge](waterworks/reading-v1-agy.jpg) · [Treatment works](waterworks/treatment-v1-agy.jpg) | Water levels under the arches, a scratched dial and four matching samples. |
@@ -92,7 +93,7 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 
 ## Gangs and private forces
 
-The [five hired groups](armed-groups/README.md) and the Tallymen's lender have prompts and no paintings yet. Start with the line-up.
+The [five hired groups](armed-groups/README.md) have a [line-up](armed-groups/lineup-v1-agy.jpg). The Tallymen's lender has a prompt and no painting yet.
 
 ## Other studies
 

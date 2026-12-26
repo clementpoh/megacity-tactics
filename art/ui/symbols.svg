@@ -191,4 +191,8 @@
     <mask id="Tonic-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.6 4.4H14.4M10.2 4.6V8.4Q7 10 7 13V17.6Q7 19.6 9 19.6H15Q17 19.6 17 17.6V13Q17 10 13.8 8.4V4.6"/><path fill="black" d="M8 13.6H16V18.6H8Z"/></mask>
     <path mask="url(#Tonic-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
   </g>
+  <g id="Footsteps" transform="translate(178 266) scale(1.66666667)">
+    <mask id="Footsteps-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><g fill="black"><g transform="translate(8 14.6) rotate(-8)"><ellipse cx="0" cy="-2.6" rx="2.5" ry="3.7"/><ellipse cx="-.2" cy="4" rx="1.9" ry="2"/></g><g transform="translate(16 9.2) rotate(8)"><ellipse cx="0" cy="-2.6" rx="2.5" ry="3.7"/><ellipse cx="-.2" cy="4" rx="1.9" ry="2"/></g></g></mask>
+    <path mask="url(#Footsteps-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
+  </g>
 </svg>

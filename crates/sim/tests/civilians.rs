@@ -2,12 +2,14 @@
 //! Each test sets up a small map with units and civilians, runs commands, and asserts
 //! what the civilians saw and did.
 
+mod support;
 use proptest::prelude::*;
 use sim::battle::{Battle, BattleError, Command, Side, Unit};
 use sim::civilians::{Affiliation, Awareness, CIVILIAN_STEPS, Civilian, CivilianId, Movement};
 use sim::fog::SIGHT_RADIUS;
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
+use support::{at, citizen, finish_round};
 
 fn part(kind: PartKind) -> MapPart {
     MapPart {
@@ -18,10 +20,6 @@ fn part(kind: PartKind) -> MapPart {
         hp: 5,
         embedded: None,
     }
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
 }
 
 /// A `w` x `d` floor with walls at the given tiles.
@@ -50,10 +48,6 @@ fn horror(id: u16, pos: GridPos, initiative: u8) -> Unit {
     enemy(id, pos, initiative).with_kind(sim::battle::UnitKind::Window)
 }
 
-fn citizen(id: u16, pos: GridPos) -> Civilian {
-    Civilian::new(CivilianId(id), pos, Affiliation::Public)
-}
-
 fn awareness(b: &Battle, id: u16) -> Option<Awareness> {
     b.crowd()
         .present()
@@ -61,14 +55,6 @@ fn awareness(b: &Battle, id: u16) -> Option<Awareness> {
         .chain(b.crowd().evacuated())
         .find(|c| c.id() == CivilianId(id))
         .map(|c| c.awareness())
-}
-
-/// End every remaining turn in the round, so the civilian phase runs once.
-fn finish_round(b: &mut Battle, grid: &mut TileGrid) {
-    let round = b.round_number();
-    while b.round_number() == round {
-        assert_eq!(b.apply(grid, Command::EndTurn), Ok(vec![]));
-    }
 }
 
 #[test]

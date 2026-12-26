@@ -2,45 +2,15 @@
 //! step 1 AP, in quarter-point units so everything stays exact in integers. A diagonal
 //! step between two walls is refused (the corner rule, as ADR 0007 has for sight).
 
+mod support;
 use sim::ap::{AP_CAP, Ap, TURN_AP};
 use sim::battle::{
     ATTACK_DAMAGE, Battle, BattleError, Command, DIAGONAL_STEP_UNITS, MOVE_AP, STRAIGHT_STEP_UNITS,
     Side, Unit,
 };
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::{GridPos, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
-
-fn wall() -> MapPart {
-    MapPart {
-        kind: PartKind::Wall,
-        material: Material::Concrete,
-        owner: None,
-        value: 1,
-        hp: 5,
-        embedded: None,
-    }
-}
-
-fn grid(w: u16, h: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(GridPos { x, y, z: 0 }, floor());
-        }
-    }
-    b.build()
-}
+use support::{at, floor, open as grid, wall};
 
 /// A floor with walls at `walls`.
 fn room_with(w: u16, h: u16, walls: &[GridPos]) -> TileGrid {
@@ -52,10 +22,6 @@ fn room_with(w: u16, h: u16, walls: &[GridPos]) -> TileGrid {
         }
     }
     b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
 }
 
 fn battle(pos: GridPos) -> Battle {

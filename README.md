@@ -224,7 +224,7 @@ After a sighting, one intervening city day passes before [Below — The Third Sh
 
 After filing B42, advance two more days if you kept the roll or three otherwise. Press **B**, then **1**, to open [The Returnees](docs/design/opening-chapter.md#the-returnees) at HQ. Restore Quarters and the Laboratory to commission **Assess exposure**. The report remains on file if you wait.
 
-Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**.
+Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**. An active link opens [Suppression therapy](docs/design/research.md#suppression-therapy) in the same file. After one day in care the patient can give an account. Isolation continues.
 
 **Older saves.** Campaign journals from version 2 onward still load, and upgrade on the first autosave after validation. Version 1 slots need the build that wrote them. The current versions are the `VERSION` constants in [saves.rs](crates/game/src/saves.rs) and [playtest.rs](crates/game/src/playtest.rs). What already happened keeps the rules it was played under: past filings, earlier days and any mission in progress replay unchanged, including after a restart. New missions use the new rules. Journals before version 19 keep the original fixed seed.
 
@@ -523,10 +523,11 @@ Edit the surface patterns and material mapping there, and the base paint in
 Sculta. Texture coordinates follow the mesh through animation. Status colors
 multiply the surface pattern.
 
-The squad shares a navy uniform, ivory armor, a Patrol helmet and a Patrol
-pack. Service numbers 01–04 attach to the vest. Only the status bands
-change color during play. The other helmet and pack designs stay in the
-asset catalog for future loadouts and are not loaded into missions.
+The squad shares a navy uniform and ivory armor. Service numbers 01–06 attach
+to the vest. Only the status bands change color during play. `models/gear.rs`
+lists what each loadout puts on: the helmet sets the shape of the head, and
+the suit or a specialist pack sets the bag. `python3 scripts/build_visors.py`
+builds the visors and mirrors that fit over the helmet shells.
 
 Each agent has a distinct build, breathing pace, glance and lean. The
 animation layer in `crates/game/src/models/motion/stance.rs` keeps those

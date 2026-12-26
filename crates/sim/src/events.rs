@@ -128,6 +128,12 @@ pub enum Event {
         at: GridPos,
         burst: bool,
     },
+    /// A Borer bit into the wall, prop or floor at `at`, or came `through` it. Anyone on the
+    /// map can hear it.
+    Dug {
+        at: GridPos,
+        through: bool,
+    },
     /// An enemy took hold of a member of the public and means to leave with them.
     TookHold {
         unit: UnitId,
@@ -245,6 +251,11 @@ pub enum Event {
     },
     /// A flash canister left `unit` with less to do next turn.
     Dazzled {
+        unit: UnitId,
+    },
+    /// A flash or an explosion rang in the ears of a listening headset's wearer, who has less
+    /// to do next turn.
+    EarsRung {
         unit: UnitId,
     },
     /// A loudhailer sent `people` to an exit.

@@ -32,7 +32,7 @@ impl Room {
         match self {
             Self::Quarters => 50,
             Self::Workshop => 70,
-            Self::Laboratory => 90,
+            Self::Laboratory => 60,
             Self::Containment => 110,
         }
     }
@@ -267,6 +267,17 @@ impl Headquarters {
     }
     pub(crate) fn start(&mut self, order: Order, day: u64) {
         self.work = Some((order, day.saturating_add(self.days(order))));
+    }
+    /// Whether more hands would finish the job sooner.
+    pub(crate) fn can_hurry(&self, day: u64) -> bool {
+        self.work
+            .is_some_and(|(_, end)| end > day.saturating_add(1))
+    }
+    /// Finish the job under way overnight.
+    pub(crate) fn hurry(&mut self, day: u64) {
+        if let Some((_, end)) = &mut self.work {
+            *end = (*end).min(day.saturating_add(1));
+        }
     }
     pub(crate) fn advance(&mut self, day: u64) -> Option<Order> {
         let (order, end) = self.work?;

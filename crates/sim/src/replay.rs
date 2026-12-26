@@ -278,6 +278,29 @@ impl SimState {
         }
     }
 
+    pub(crate) fn shut_mains(&mut self) {
+        self.grid.shut_mains();
+        if let Some(b) = &mut self.battle {
+            b.drive_out_silt();
+        }
+    }
+    pub(crate) fn send_home(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.send_home();
+        }
+    }
+    /// Who and what an ally sends once everyone else is in place (ADR 0057).
+    pub(crate) fn reinforce(&mut self, aid: crate::city::Aid) {
+        if let Some(b) = &mut self.battle {
+            if aid.marked {
+                b.mark_windows();
+            }
+            if aid.officers {
+                b.post_officers(&self.grid);
+            }
+        }
+    }
+
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         self.deploy_as(lineup, false);
     }
@@ -396,6 +419,12 @@ impl SimState {
         }
     }
 
+    pub(crate) fn field_borer(&mut self) {
+        if let Some(battle) = &mut self.battle {
+            battle.field_borer();
+        }
+    }
+
     pub(crate) fn prepare(
         &mut self,
         conditions: Option<crate::pressure::Conditions>,
@@ -457,6 +486,7 @@ impl SimState {
         battle.scout(&state.grid, None);
         battle.observe_organ(&state.grid);
         battle.record_sightings(&state.grid);
+        battle.put_on_headsets();
         state.battle = Some(battle);
         state.district_heat = district_heat;
         // A district already past the threshold has the press waiting: no travel.

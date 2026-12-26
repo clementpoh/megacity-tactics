@@ -25,17 +25,26 @@ pub(super) struct Day {
     pub evictions: usize,
     pub upkeep: i32,
     pub standing: i32,
+    // Available cash when the crew can start the original lab. Blank on other days.
+    lab_budget: Option<i32>,
 }
 
 impl Day {
-    pub fn columns(&self, c: &Campaign) -> String {
+    pub fn columns(&self, c: &Campaign, mode: Mode) -> String {
         let boards = Board::ALL.into_iter().filter(|&b| c.revealed(b)).count();
         let projects = Project::ALL
             .into_iter()
             .filter(|&p| c.researched(p))
             .count();
+        let ward = c.opening_file().and_then(|file| file.ward);
+        let stable = c.linked_patient().is_some_and(|id| {
+            c.patient_care(id)
+                == Some(sim::city::PatientCare::Isolation(
+                    sim::city::Suppression::Stable,
+                ))
+        });
         format!(
-            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             c.staff().len(),
             c.leases().count(),
             self.trades,
@@ -49,12 +58,22 @@ impl Day {
             self.evictions,
             self.upkeep,
             self.standing,
-            usize::from(matches!(c.screening(), Research::Complete(_)))
+            usize::from(matches!(c.screening(), Research::Complete(_))),
+            usize::from(ward.is_some()),
+            usize::from(ward.is_some_and(|r| r.ward.checked)),
+            usize::from(ward.is_some_and(|r| r.ward.transfer)),
+            ward.map_or(0, |r| r.recovered()),
+            usize::from(stable),
+            usize::from(c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open),
+            Room::Laboratory.price(),
+            usize::from(mode == Mode::LabFirst),
+            self.lab_budget
+                .map_or_else(String::new, |cash| cash.to_string()),
         )
     }
 }
 
-pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
+pub(super) fn office(c: &mut Campaign, day: &mut Day, mode: Mode) -> Result<(), String> {
     if c.raid_today().is_some() {
         if c.roster().lineup(c.day()).is_some() {
             return Ok(());
@@ -124,10 +143,23 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
         }
     }
     super::recruit(c)?;
-    let reserve = RECRUIT_COST;
+    // Replacements still come first. Protect the lab price from optional
+    // spending until construction starts, then release the reserve.
+    let reserve = |c: &Campaign| {
+        if mode == Mode::LabFirst
+            && matches!(
+                c.headquarters().status(Room::Laboratory, c.day()),
+                RoomStatus::Available | RoomStatus::Sealed(_)
+            )
+        {
+            RECRUIT_COST.max(Room::Laboratory.price())
+        } else {
+            RECRUIT_COST
+        }
+    };
     if c.staff().is_empty() {
         let p = Profession::Scientist;
-        if c.can_employ(p).is_ok() && c.funding() >= reserve + p.fee() {
+        if c.can_employ(p).is_ok() && c.funding() >= reserve(c) + p.fee() {
             accepted(c.employ(p))?;
         }
     }
@@ -143,11 +175,16 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
                 c.headquarters().status(r, c.day()),
                 RoomStatus::Available | RoomStatus::Wrecked
             )
-        }) && c.funding() >= c.headquarters().price(Order::Restore(room))
-        {
-            accepted(c.restore(room))?;
+        }) {
+            if room == Room::Laboratory && !c.headquarters().wrecked(room) {
+                day.lab_budget = Some(c.funding());
+            }
+            if c.funding() >= c.headquarters().price(Order::Restore(room)) {
+                accepted(c.restore(room))?;
+            }
         }
     }
+    let reserve = reserve(c);
     super::studies(c)?;
     if matches!(c.assessment(), Research::Complete(_))
         && matches!(c.screening(), Research::Recovered(_))
@@ -155,6 +192,9 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
         && c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open
     {
         accepted(c.screen_patients())?;
+    }
+    if c.can_suppress_link().is_ok() {
+        accepted(c.suppress_link())?;
     }
     for p in [Project::Signals, Project::Composites]
         .into_iter()

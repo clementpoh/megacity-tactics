@@ -104,11 +104,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
 }
 
 pub(crate) fn squad_sees(grid: &TileGrid, battle: &Battle, cell: GridPos) -> bool {
-    battle.units().any(|unit| {
-        unit.side() == Side::Squad
-            && unit.down().is_none()
-            && sim::fog::sees_from_facing(grid, unit.pos(), cell, unit.facing())
-    })
+    sim::fog::squad_view(grid, battle).contains(&cell)
 }
 
 /// Carrying someone takes both hands, except for a Bearer with a sidearm.

@@ -16,8 +16,10 @@ mod standing;
 pub use files::{Bookmarks, Kit};
 pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
-pub(super) use files::{board, bureau, lender, live_finding, raid, research, senate, sharing};
+pub(super) use files::{Rack, SLOT_ORDER, Shelf, Topic, adjacent_topic, from_ferrymen, step};
+pub(super) use files::{
+    allies, board, bureau, lender, live_finding, raid, research, senate, sharing,
+};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Goal, Incident},
@@ -150,6 +152,8 @@ pub(super) enum OfficePage {
     Captives(usize),
     Statements(usize),
     Lender,
+    /// Where the Bureau stands with one faction.
+    Factions(sim::grid::FactionId),
     Memorial(usize),
     Inspectors,
     Senate,
@@ -274,12 +278,17 @@ pub(super) enum Action {
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Question(sim::city::CaptiveId),
     Statements,
+    /// The page about whichever faction matters most today.
+    Factions,
+    Faction(sim::grid::FactionId),
+    Ally(crate::saves::Pact),
     Lender,
     Borrow,
     Repay,
     Expose(sim::city::LenderVerdict),
     UseStatement(sim::city::StatementId, sim::city::StatementUse),
     Returnees,
+    SuppressLink,
     ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
@@ -465,7 +474,7 @@ impl Layout {
             Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
             Action::Senate => Some(self.keys.key(Bind::Two).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
-            Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
+            Action::SuppressLink | Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -1702,6 +1711,10 @@ pub(super) fn show_city(
         }
         if let OfficePage::Statements(index) = selection.office {
             ui.statements(&mut commands, &city.campaign, &names, index);
+            return;
+        }
+        if let OfficePage::Factions(faction) = selection.office {
+            ui.factions(&mut commands, &city, &names, faction);
             return;
         }
         if selection.office == OfficePage::Lender {

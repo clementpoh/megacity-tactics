@@ -40,3 +40,9 @@ no-backpack               -            stock -  price -   range -        pattern
 medical-pack              Amarant      stock 2  price 30  range -        pattern -            invention -
 jammer                    Panorama     stock 2  price 30  range -        pattern -            invention -
 spotter-drone             Panorama     stock 0  price 30  range friends  pattern -            invention -
+standard-helmet           Greaves      stock -  price -   range -        pattern -            invention -
+range-visor               Greaves      stock 0  price 15  range open     pattern -            invention -
+tunnel-helmet             Caisson      stock 0  price 15  range open     pattern -            invention -
+flash-visor               Pax          stock 0  price 15  range open     pattern -            invention -
+listening-headset         Panorama     stock 0  price 15  range open     pattern -            invention -
+thermal-visor             Wellspring   stock 0  price 30  range friends  pattern -            invention -

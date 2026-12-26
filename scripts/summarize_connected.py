@@ -25,6 +25,10 @@ def read(files):
                 raise ValueError(f"expected opening and 60 days for {seed} {policy}")
     if len(runs) != 3 * len(seeds):
         raise ValueError("unexpected policy")
+    settings = {(row.get("lab_price"), row.get("lab_first"))
+                for run in runs.values() for row in run.values()}
+    if len(settings) != 1:
+        raise ValueError("summarize each laboratory price and saving strategy separately")
     return runs
 
 
@@ -45,6 +49,23 @@ def summary(runs):
                   "ever", {key: sum(any(int(r[i][key]) for i in range(day+1)) for r in group)
                            for key in ("staff", "leases", "captures", "defences", "trades", "screened")})
         rows = [r[i] for r in runs.values() for i in range(day+1)]
+        if "lab_open" in rows[0]:
+            print("lab price", rows[0]["lab_price"], "save for lab", rows[0]["lab_first"],
+                  "open by day 10", sum(any(int(r[i]["lab_open"]) for i in range(11))
+                                        for r in runs.values()),
+                  "open by day", day, sum(any(int(r[i]["lab_open"]) for i in range(day+1))
+                                          for r in runs.values()),
+                  "staffed", sum(any(int(r[i]["lab_open"]) and int(r[i]["staff"])
+                                     for i in range(day+1)) for r in runs.values()))
+        if "stabilised" in rows[0]:
+            print("stabilised", sum(int(r[day]["stabilised"]) for r in runs.values()))
+        if "ward" in rows[0]:
+            wards = [next(r[i] for i in range(day+1) if int(r[i]["ward"]))
+                     for r in runs.values() if int(r[day]["ward"])]
+            print("ward", len(wards), "wins", sum(r["result"] == "win" for r in wards),
+                  "forced closures", sum(r["result"].startswith("withdraw") for r in wards),
+                  {key: sum(int(r[key]) for r in wards)
+                   for key in ("door", "transferred", "patients")})
         print("events", {key: sum(int(row[key]) for row in rows) for key in
                          ("questions", "statements", "issued", "attacks", "defences", "yielded",
                           "evictions", "board_standing", "offers", "volunteer", "ignored")})

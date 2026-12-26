@@ -1311,6 +1311,71 @@ fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
 }
 
 #[test]
+fn agents_wear_the_helmet_they_carry_and_change_it_in_the_field() {
+    use sim::equipment::{Helmet, Item, Loadout};
+    let agent = |id: u16, helmet| {
+        let kit = Loadout {
+            helmet,
+            ..Loadout::default()
+        };
+        Unit::new(UnitId(id), Side::Squad, at(1, id), 10, 10 - id as u8).with_loadout(kit)
+    };
+    let striker = Unit::new(UnitId(6), Side::Enemy, at(3, 1), 10, 30);
+    let victim = Unit::new(UnitId(7), Side::Squad, at(2, 1), 1, 1).with_loadout(Loadout {
+        helmet: Helmet::RangeVisor,
+        ..Loadout::default()
+    });
+    let units = vec![
+        agent(1, Helmet::TunnelHelmet),
+        agent(2, Helmet::RangeVisor),
+        agent(3, Helmet::ListeningHeadset),
+        agent(4, Helmet::FlashVisor),
+        agent(5, Helmet::ThermalVisor),
+        striker,
+        victim,
+    ];
+    let mut start = SimState::mission(arena(), 1, Battle::new(units).with_salvage(), 0);
+    for command in [
+        Command::Attack {
+            unit: UnitId(6),
+            target: UnitId(7),
+        },
+        Command::EndTurn,
+    ] {
+        sim::replay::apply(&mut start, &sim::replay::Command::Battle(command)).unwrap();
+    }
+    assert_eq!(start.battle().unwrap().active(), Some(UnitId(1)));
+    let mut app = app_with_models(start);
+    app.update();
+    for (id, part) in [
+        (1, "mirror_left"),
+        (1, "ember_brim"),
+        (2, "chin_panel"),
+        (3, "iris_crest"),
+        (4, "mirrored_visor"),
+        (5, "lens"),
+        (5, "stripe"),
+    ] {
+        let figure = marker(&mut app, UnitId(id));
+        let head = wait_for_descendant(&mut app, figure, "helmet_socket");
+        wait_for_descendant(&mut app, head, part);
+    }
+    // Somebody else's helmet, put down beside the first agent.
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Take {
+            unit: UnitId(1),
+            at: at(2, 1),
+            item: Item::Helmet(Helmet::RangeVisor),
+        });
+    app.update();
+    let figure = marker(&mut app, UnitId(1));
+    let head = wait_for_descendant(&mut app, figure, "helmet_socket");
+    wait_for_descendant(&mut app, head, "chin_panel");
+    assert!(named_descendant(&mut app, head, "ember_brim").is_none());
+}
+
+#[test]
 fn an_evacuating_civilian_recolors_its_existing_figure() {
     let mut grid = TileGridBuilder::new(14, 1, 1);
     for x in 0..14 {
@@ -2189,8 +2254,9 @@ fn creature_breach_and_vent_reveal_rubble_and_steam_at_contact() {
     assert!(app.world().get::<Transform>(cage).unwrap().scale.x < 1.03);
 }
 
-fn creature_kinds() -> [UnitKind; 2] {
+fn creature_kinds() -> [UnitKind; 3] {
     [
+        UnitKind::Borer,
         UnitKind::Bulwark,
         UnitKind::Stoker(sim::battle::HeatOrgan::Exposed),
     ]
@@ -2250,9 +2316,11 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
     let id = UnitId(10);
     for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
+        // One blow has to be enough, and the Borer's hide stops part of it.
+        let hp = if kind == UnitKind::Borer { 2 } else { 4 };
         let mut app = app_with_models(state(vec![
             Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
-            Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East).with_kind(kind),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), hp, 1, Facing::East).with_kind(kind),
         ]));
         app.update();
         let root = marker(&mut app, id);
@@ -2487,4 +2555,123 @@ fn a_hurt_agent_guards_their_side_until_restart_without_moving_the_marker() {
     app.update();
     assert_eq!(pose(&app, guard), Transform::IDENTITY);
     assert_eq!(finish(&app), clean);
+}
+
+#[test]
+fn reloading_spends_the_visible_cell_without_replacing_the_skeleton() {
+    use sim::equipment::{Armour, Backpack, Belt, Loadout, MainWeapon, Secondary};
+    let (unit, target) = (UnitId(1), UnitId(2));
+    let mut app = app_with_models(state(vec![
+        Unit::with_facing(unit, Side::Squad, at(1, 1), 10, 9, Facing::East).with_loadout(Loadout {
+            main: MainWeapon::CellCarbine,
+            secondary: Secondary::Pistol,
+            armour: Armour::SealedSuit,
+            belt: [Belt::SpareCell, Belt::None],
+            backpack: Backpack::SpotterDrone,
+            ..default()
+        }),
+        Unit::new(target, Side::Enemy, at(4, 1), 10, 5),
+    ]));
+    app.update();
+    let root = marker(&mut app, unit);
+    for name in [
+        "Belt item",
+        "Spotter eye",
+        "Pressure collar",
+        "Cell jacket",
+        "Sidearm enamel",
+    ] {
+        wait_for_descendant(&mut app, root, name);
+    }
+    let arm = wait_for_descendant(&mut app, root, "forearm_L");
+    let send = |app: &mut App, cmd| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(cmd);
+        assert_eq!(sim.refusal(), None);
+    };
+    send(&mut app, Command::Shoot { unit, target });
+    for _ in 0..42 {
+        app.update();
+    }
+    let cell = wait_for_descendant(&mut app, root, "Fresh cell");
+    let parent = app.world().get::<ChildOf>(cell).unwrap().parent();
+    let held = |app: &App| *app.world().get::<Visibility>(parent).unwrap();
+    assert_eq!(held(&app), Visibility::Hidden);
+    send(&mut app, Command::Reload { unit });
+    for _ in 0..16 {
+        app.update();
+    }
+    assert_eq!(held(&app), Visibility::Inherited);
+    for _ in 0..24 {
+        app.update();
+    }
+    assert_eq!(held(&app), Visibility::Hidden);
+    assert_eq!(marker(&mut app, unit), root);
+    assert_eq!(named_descendant(&mut app, root, "forearm_L"), Some(arm));
+    assert_eq!(named_descendant(&mut app, root, "Belt item"), None);
+    assert!(named_descendant(&mut app, root, "Cell jacket").is_some());
+}
+
+#[test]
+fn field_staff_wear_their_employers_work_clothes() {
+    let staff = [sim::sites::PAX, sim::sites::RESERVE, sim::sites::CAISSON]
+        .into_iter()
+        .zip(1u16..)
+        .map(|(f, i)| Civilian::new(CivilianId(i), at(i, 2), Affiliation::Faction(f)))
+        .collect();
+    let battle = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 10),
+            Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
+        ],
+        staff,
+    );
+    let mut app = app_with_models(SimState::mission(arena(), 1, battle, 0));
+    app.update();
+    let world = app.world_mut();
+    let people: Vec<_> = world
+        .query::<(Entity, &CivilianMarker)>()
+        .iter(world)
+        .map(|(e, c)| (e, c.0.0))
+        .collect();
+    assert_eq!(people.len(), 3);
+    for (root, id) in people {
+        wait_for_descendant(
+            &mut app,
+            root,
+            ["Headset", "Office seal", "Work helmet"][id as usize - 1],
+        );
+    }
+}
+
+#[test]
+fn the_sidearm_appears_only_for_its_own_shot() {
+    use sim::equipment::{Loadout, Secondary};
+    let (unit, target) = (UnitId(1), UnitId(2));
+    let kit = Loadout {
+        secondary: Secondary::SedativePistol,
+        ..default()
+    };
+    let mut app = app_with_models(state(vec![
+        Unit::with_facing(unit, Side::Squad, at(1, 1), 10, 9, Facing::East).with_loadout(kit),
+        Unit::new(target, Side::Enemy, at(3, 1), 10, 5),
+    ]));
+    app.update();
+    let root = marker(&mut app, unit);
+    let accent = wait_for_descendant(&mut app, root, "Sidearm enamel");
+    let hand = app.world().get::<ChildOf>(accent).unwrap().parent();
+    let held = |app: &App| *app.world().get::<Visibility>(hand).unwrap();
+    assert_eq!(held(&app), Visibility::Hidden);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::SidearmShot { unit, target });
+    assert_eq!(app.world().resource::<BattleSim>().refusal(), None);
+    for _ in 0..14 {
+        app.update();
+    }
+    assert_eq!(held(&app), Visibility::Inherited);
+    for _ in 0..32 {
+        app.update();
+    }
+    assert_eq!(held(&app), Visibility::Hidden);
 }

@@ -95,7 +95,9 @@ pub(super) fn bind(
     materials: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
 ) {
     let root = event.entity;
-    let Ok(ActorLook(Actor::Stoker | Actor::Bulwark | Actor::Vatborn, _)) = actors.get(root) else {
+    let Ok(ActorLook(Actor::Stoker | Actor::Bulwark | Actor::Vatborn | Actor::Borer, _)) =
+        actors.get(root)
+    else {
         return;
     };
     let mut parts = HashMap::new();

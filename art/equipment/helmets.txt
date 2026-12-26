@@ -1,0 +1,19 @@
+Use: item pictures for an equipment screen in a tactical game. Each helmet is cut out and shown on its own at about 130 pixels wide, and again over the head of a standing figure at about 55 pixels wide.
+
+Request: a sheet of exactly six separate helmets, one per cell of an even grid of three columns and two rows. Image 1 shows the agents who wear them: paint every helmet in that style and from the same straight front view. Image 2 is a rough layout with the right helmets in the right cells: keep its order, its position in each cell and its size, and paint each one properly.
+
+Subject, top row from left to right:
+1. The standard helmet from Image 1: sky blue shell, one ivory stripe over the crown, pale blue visor.
+2. A range visor: slate blue shell with a raised central ridge, a narrow dark green visor slit and heavy cheek guards that close off the sides.
+3. A tunnel helmet: like a miner's hard hat, with a broad sky blue brim, two ivory ridges, an ivory band, a dark blue visor and one small square mirror hanging under each side of the brim.
+
+Subject, bottom row from left to right:
+4. A flash visor: the standard helmet with a large mirrored plate over the visor and a small brass hinge on each side.
+5. A listening headset: ivory shell with a sky blue crest and peak, a slim dark visor, a large round sky blue disc over each ear and one thin aerial on the right.
+6. A thermal visor: the standard helmet with a blind dark faceplate and a single round amber lens in the middle.
+
+Style: clean painted game illustration, dark navy outline, soft cel shading, light from the upper left.
+
+Background: flat pure magenta (#FF00FF) in every cell and between them, with no shadow, gradient or floor. Nothing touches the edge of its cell.
+
+Avoid: text, numbers, logos, faces, necks, bodies, extra helmets.
