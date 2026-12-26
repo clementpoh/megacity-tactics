@@ -58,10 +58,10 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 ## Pictures
 
-Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) other than the carbine use their equipment picture. A test fails if one is missing, shared or unused.
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) without a painting use their equipment picture. Thirteen items have a painting. A test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
-- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. A test tracks any future screenshot stand-ins.
+- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. Twelve more items use the [equipment paintings](../../../art/equipment/README.md#daybook-pages). A test tracks any future screenshot stand-ins.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears
