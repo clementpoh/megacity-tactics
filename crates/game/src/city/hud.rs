@@ -16,7 +16,7 @@ mod standing;
 pub use files::{Bookmarks, Kit};
 pub(super) use files::{Desk, give, type_name};
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
-pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, from_ferrymen, step};
+pub(super) use files::{Rack, SLOT_ORDER, Shelf, Topic, adjacent_topic, from_ferrymen, step};
 pub(super) use files::{
     allies, board, bureau, lender, live_finding, raid, research, senate, sharing,
 };

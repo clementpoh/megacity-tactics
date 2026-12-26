@@ -112,8 +112,7 @@ pub(super) fn watch_field(
         .iter()
         .copied()
         .filter(|&p| {
-            grid.get(p).is_some_and(|part| !part.blocks())
-                && ranged::sight(grid, watcher, p).is_ok()
+            grid.get(p).is_some_and(|part| !part.blocks()) && ranged::guards(grid, watcher, p)
         })
         .collect();
     Overlay {
@@ -164,6 +163,7 @@ fn aim_line(
                 }
                 AimError::TooClose => "Too close · a heavy gun cannot fire beside itself".into(),
                 AimError::Facing => "Outside facing · turn toward the target".into(),
+                AimError::Cold => "Unseen · a thermal visor does not show Silt".into(),
                 AimError::Unarmed if agent.charge() == Some(0) => "The cell is empty".into(),
                 AimError::Unarmed => "No ranged attack".into(),
                 AimError::Blocked(block) => {
@@ -466,7 +466,11 @@ pub(super) fn target(
         practice.push_str(&format!("   Kneeling +{}", parts.kneeling));
     }
     if ranged::sight_with(grid, agent, to, hover.mode).is_err() {
-        practice.push_str("   Linked sights");
+        practice.push_str(if agent.feels_heat(grid, to) {
+            "   Thermal visor"
+        } else {
+            "   Linked sights"
+        });
     }
     if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
         risk.push('\n');
@@ -1231,7 +1235,7 @@ impl WalkCache {
             let covered: Vec<_> = steps
                 .iter()
                 .copied()
-                .filter(|&p| ranged::sight(grid, guard, p).is_ok())
+                .filter(|&p| ranged::guards(grid, guard, p))
                 .collect();
             if !covered.is_empty() {
                 names.push(format!("E{}", guard.id().0));
@@ -1295,9 +1299,7 @@ impl WalkCache {
             .visible
             .iter()
             .copied()
-            .filter(|&p| {
-                grid.get(p).is_some() && sim::fog::sees_from_facing(grid, cell, p, agent.facing())
-            })
+            .filter(|&p| grid.get(p).is_some() && agent.sees_cell_from(grid, cell, p))
             .collect();
         overlay.people = battle
             .crowd()

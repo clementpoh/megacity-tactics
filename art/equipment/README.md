@@ -13,11 +13,12 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [Cell carbine and field stim](cells-v1-agy.jpg) | The cyan cell and the green injector · [brief](cells.txt) |
 | [The open range](range-v1-agy.jpg) | The [nine items that every faction sells](../../docs/design/gear-range.md): shotgun, hammer, loudhailer, coat, foam, flash, decoy, spare cell and tonic. [Brief](range.txt) and [layout reference](range-v1-local.svg) |
 | [For friends](friends-v1-local.png) | Stand-ins for the [nine items sold to friends only](../../docs/design/gear-range.md#the-nine-for-friends-in-play): heavy gun, riot shield, sedative pistol, gag order, gas and water canisters, shaped charge, warding chalk and spotter drone. Drawn as [vectors](friends-v1-local.svg), not painted |
+| [Helmets](helmets-v1-local.png) | Stand-ins for the [six helmets](../../docs/design/helmets.md), after their models. Drawn as [vectors](helmets-v1-local.svg), not painted. The same pictures go over the figure's head, so each keeps its place in its cell |
 | [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
 | [Figures](figures-carbine-v1-agy.jpg) · [correction brief](figures-carbine.txt) · [with the rifle](figures-rifle-v1-agy.jpg) | The agent in each armour, in two poses. The script paints the bare arms as sleeves, because one figure stands for every agent, and dyes the sealed suit green to stand in for the Watcher's coat |
 
-`python3 scripts/cut_equipment.py` (Pillow and NumPy) removes the magenta and writes `equipment.png`, `equipment-small.png` and `figure.png` in `crates/game/assets/ui`.
+`python3 scripts/cut_equipment.py` (Pillow and NumPy) removes the magenta and writes `equipment.png`, `equipment-small.png`, `figure.png` and `helmets.png` in `crates/game/assets/ui`.
 
 **To add an item:** paint it on flat magenta with [the kit sheet](kit-v1-agy.jpg) as the style reference, add it to `ITEMS` in the script and to `Gear` in `crates/game/src/symbols.rs` in the same order, and run the script. New armour or a new main weapon also needs its figures. A test fails if an item has no picture.
 
@@ -33,4 +34,6 @@ A square painting for an item's page in the [Daybook](../../docs/design/interfac
 
 ## Still to paint
 
-The nine [items for friends](friends.txt) use vector stand-ins. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+The nine [items for friends](friends.txt) and the six [helmets](helmets.txt) use vector stand-ins. The full-length preview still shares the carbine row with the cell carbine, shotgun and heavy gun. The Watcher's coat borrows a green version of the sealed suit. These need dedicated figures. Keep the [first sheet](figures-v1-agy.jpg) as the reference for the corrected row.
+
+After painting the helmets, check `HEAD` in the script so that every one still covers the helmet on the figure.

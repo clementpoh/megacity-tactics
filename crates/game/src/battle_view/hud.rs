@@ -18,7 +18,7 @@ use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
-use sim::equipment::Backpack;
+use sim::equipment::{Backpack, Helmet};
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
@@ -425,6 +425,21 @@ pub(super) fn name_states(
         } else {
             Visibility::Hidden
         });
+    }
+}
+
+/// What the agent's helmet does now, where that differs from a standard one. The action bar
+/// leaves no room for its name.
+fn helmet_state(battle: &Battle, unit: &sim::battle::Unit) -> Option<(String, Color)> {
+    let helmet = unit.helmet();
+    if battle.has_ringing_ears(unit.id()) {
+        Some(("Ears ringing".into(), GOLD))
+    } else if battle.is_drowned_out(unit.id()) {
+        Some(("Drowned out".into(), GOLD))
+    } else if helmet == Helmet::ListeningHeadset {
+        Some(("Listening".into(), WHITE))
+    } else {
+        (helmet != Helmet::Standard).then(|| (format!("Sees {}", helmet.sight()), WHITE))
     }
 }
 
@@ -1735,6 +1750,9 @@ impl Layout<'_> {
                         if let Some(shots) = unit.charge() {
                             let tint = if shots > 0 { WHITE } else { GOLD };
                             p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                        }
+                        if let Some((state, tint)) = helmet_state(battle, unit) {
+                            p.spawn(f.label(state, 13., tint, true));
                         }
                         match unit.backpack() {
                             Backpack::MedicalPack => {

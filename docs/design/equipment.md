@@ -85,11 +85,11 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
-| Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle, Greaves shotgun |
-| Pax Mutual | Pax stun baton | Pax suppressed pistol, Pax flash canister. A Pax cell carbine costs 30 |
-| Caisson Syndicate | Caisson knife | Caisson plate, Caisson breaching hammer. A Caisson breaching charge costs 30 |
+| Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest, Greaves standard helmet | Greaves marksman rifle, Greaves shotgun, Greaves range visor |
+| Pax Mutual | Pax stun baton | Pax suppressed pistol, Pax flash canister, Pax flash visor. A Pax cell carbine costs 30 |
+| Caisson Syndicate | Caisson knife | Caisson plate, Caisson breaching hammer, Caisson tunnel helmet. A Caisson breaching charge costs 30 |
 | House Amarant | | Amarant tonic. An Amarant field stim or medical pack costs 30 |
-| Panorama | | Panorama decoy speaker. A Panorama jammer costs 30 |
+| Panorama | | Panorama decoy speaker, Panorama listening headset. A Panorama jammer costs 30 |
 | Watershed Conservancy | | Conservancy foam canister. Its sealed suit is for friends only |
 | Senate | | Senate loudhailer |
 | Wellspring Authority | | Wellspring spare cell |
@@ -104,7 +104,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
 
-**Friends can buy more.** Each faction sells [one better item](gear-range.md#the-nine-for-friends-in-play) at 30 funds, 24 at the friendly price, only while its standing is +6 or above.
+**Friends can buy more.** Each faction sells [one better item](gear-range.md#the-nine-for-friends-in-play) at 30 funds, and Wellspring a [thermal visor](helmets.md) as well, 24 at the friendly price, only while its standing is +6 or above.
 
 ## The equipment screen
 
@@ -114,7 +114,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 
 | Part | What it shows |
 | --- | --- |
-| **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
+| **Agent** | A full figure in the middle, wearing the chosen helmet and armour and holding the chosen main weapon. Left and right change agent |
 | **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline |
 | **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
 | **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise. A slot with more than two rows of cards leaves the description to this line when the window is lower than 900 pixels |
@@ -129,7 +129,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
 
-**Saved kits.** Playable since 2026-12-25. A kit is a name for what is in all six slots. The details are Claude's choices, open to review.
+**Saved kits.** Playable since 2026-12-25. A kit is a name for what is in all seven slots. The details are Claude's choices, open to review.
 
 - **K opens the kits** from the equipment screen. Up and down choose one, Enter gives it to the agent on the sheet, and left and right change agent, so a squad can be dressed without leaving the list.
 - **The last row saves what this agent carries.** Type a name and press Enter. A name already in use replaces that kit, which is also how to update one.
@@ -137,7 +137,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **X deletes a kit,** and asks for a second press.
 - **Six kits fit,** with names of up to 18 letters. They belong to one campaign, because what the Bureau can issue does too.
 
-**Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent wears the blue helmet with the visor down, with their portrait beside their name.
+**Still open:** whether Clement keeps this art style, and whether the figure should show the agent's own face. Today every agent has the visor down, with their portrait beside their name.
 
 ## Principles
 
@@ -148,9 +148,9 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 
 ## In the fight
 
-**Six slots per soldier**
+**Seven slots per soldier**
 
-Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete. On 2026-12-17 he added a backpack slot for equipment. On 2026-12-25 he agreed to a [helmet slot](helmets.md), which is still a draft.
+Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete. On 2026-12-17 he added a backpack slot for equipment. On 2026-12-25 he agreed to a [helmet slot](helmets.md).
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
@@ -159,6 +159,7 @@ Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a 
 | Armour | One armour | Ablative points and a move cost (below) |
 | Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
 | Backpack | One piece of equipment | Something a soldier wears rather than throws: a jetpack, a field medical pack, a cell pack, a jammer, a cordon kit. Not a bag of extra items. |
+| Helmet | One helmet | Changes how far, how wide or what its wearer senses, and never adds armour ([Helmets](helmets.md)). |
 
 There is no weight table. Bulk is a property of a few items, and it is paid in steps: see [Bulk](#bulk) below.
 
