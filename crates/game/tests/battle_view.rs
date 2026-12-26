@@ -1156,9 +1156,20 @@ fn assert_on_shoulder(app: &mut App, medic: Entity, patient: Entity) {
 
 #[test]
 fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
-    use sim::equipment::{Loadout, Secondary};
-    let (unit, civilian) = (UnitId(1), CivilianId(1));
+    let id = CivilianId(1);
     let origin = at(2, 3);
+    for person in [
+        Civilian::new(id, origin, Affiliation::Public),
+        Civilian::new(id, origin, Affiliation::Faction(sim::sites::CAISSON)),
+        Civilian::press(id, origin),
+    ] {
+        check_civilian_rescue(person);
+    }
+}
+
+fn check_civilian_rescue(person: Civilian) {
+    use sim::equipment::{Loadout, Secondary};
+    let (unit, civilian) = (UnitId(1), person.id());
     let mut start = SimState::mission(
         arena(),
         1,
@@ -1171,7 +1182,7 @@ fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
                 }),
                 Unit::new(UnitId(11), Side::Enemy, at(5, 5), 10, 1),
             ],
-            vec![Civilian::new(civilian, origin, Affiliation::Public)],
+            vec![person],
         ),
         0,
     );
@@ -1201,6 +1212,7 @@ fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
         sim.send(command);
         assert_eq!(sim.refusal(), None);
     };
+    assert_curled_on_floor(&mut app, patient);
     let grip = RescueGrip::bind(&mut app, medic, patient);
     send(&mut app, Command::CarryCivilian { unit, civilian });
     for _ in 0..50 {
@@ -1220,9 +1232,43 @@ fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
         app.update();
         grip.check(&app);
     }
+    assert_curled_on_floor(&mut app, patient);
     let body = app.world().get::<Transform>(patient).unwrap();
     assert!(body.translation.xz().distance(cell_centre(to).xz()) < 0.15);
     assert!(body.translation.y < cell_centre(to).y);
+}
+
+// Tipping a standing figure onto its side also lowers the root. Check
+// the rendered joints, including after the shoulder pose has blended out.
+fn assert_curled_on_floor(app: &mut App, patient: Entity) {
+    let joints = [
+        "thigh_L",
+        "shin_L",
+        "foot_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "pelvis",
+        "chest",
+        "head",
+        "forearm_L",
+        "forearm_R",
+    ]
+    .map(|name| wait_for_descendant(app, patient, name));
+    let [lh, lk, lf, rh, rk, rf, hip, chest, head, left, right] =
+        joints.map(|e| app.world().get::<GlobalTransform>(e).unwrap().translation());
+    let lower = (lk - lh).angle_between(lf - lk);
+    let upper = (rk - rh).angle_between(rf - rk);
+    assert!(
+        lower > 0.5 && upper > lower + 0.25,
+        "knee flexion {lower}, {upper}"
+    );
+    assert!(lf.distance(rf) > 0.18, "shoes overlap");
+    assert!(left.distance(right) > 0.13, "elbows tucked together");
+    assert!(
+        head.y < hip.y && left.y < chest.y,
+        "head and lower arm should settle"
+    );
 }
 
 #[test]
