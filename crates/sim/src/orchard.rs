@@ -93,7 +93,7 @@ impl Search {
                 && u.down().is_none()
                 && match silt {
                     Some(target) => u.sees_unit(grid, target),
-                    None => crate::fog::sees_from_facing(grid, u.pos(), POOL, u.facing()),
+                    None => u.sees_cell(grid, POOL),
                 }
         });
     }

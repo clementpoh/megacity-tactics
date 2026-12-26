@@ -2,7 +2,7 @@
 //! only, turning costs AP, and a unit with no facing keeps all-round sight.
 
 use sim::battle::{Battle, BattleError, Command, Side, Unit};
-use sim::fog::{Facing, sees_from_facing};
+use sim::fog::{Arc, Facing, sees_from_facing};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
 
@@ -240,7 +240,7 @@ fn a_front_attack_uses_the_base_hit_chance() {
     // The squad attacks an enemy from its front; the enemy faces the squad.
     let att = at(4, 4);
     let tgt = at(5, 4);
-    let chance = hit_chance(att, tgt, Facing::West);
+    let chance = hit_chance(att, tgt, Facing::West, Arc::Front);
     assert_eq!(
         chance,
         sim::battle::BASE_HIT_CHANCE,
@@ -254,7 +254,7 @@ fn a_flank_attack_adds_the_flank_bonus_capped_at_100() {
     // The squad attacks from behind: the target faces east, the attacker is west of it.
     let att = at(4, 4);
     let tgt = at(5, 4);
-    let flank = hit_chance(att, tgt, Facing::East);
+    let flank = hit_chance(att, tgt, Facing::East, Arc::Front);
     assert_eq!(
         flank,
         (BASE_HIT_CHANCE + FLANK_HIT_BONUS).min(100),
@@ -266,7 +266,7 @@ fn a_flank_attack_adds_the_flank_bonus_capped_at_100() {
 fn the_flank_bonus_is_capped_so_no_chance_exceeds_100() {
     // Whatever the base, the flank never takes a chance past 100. This holds for any base.
     use sim::battle::hit_chance;
-    let flank = hit_chance(at(4, 4), at(5, 4), Facing::East);
+    let flank = hit_chance(at(4, 4), at(5, 4), Facing::East, Arc::Front);
     assert!(flank <= 100, "a chance above 100 is meaningless: {flank}");
 }
 
@@ -274,7 +274,7 @@ fn the_flank_bonus_is_capped_so_no_chance_exceeds_100() {
 fn a_unit_with_no_facing_takes_no_flank_bonus() {
     use sim::battle::{BASE_HIT_CHANCE, hit_chance};
     // A unit with All has no front, so every attack on it is a front attack.
-    let chance = hit_chance(at(4, 4), at(5, 4), Facing::All);
+    let chance = hit_chance(at(4, 4), at(5, 4), Facing::All, Arc::Front);
     assert_eq!(chance, BASE_HIT_CHANCE);
 }
 
