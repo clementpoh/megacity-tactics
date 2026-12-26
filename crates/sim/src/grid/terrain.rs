@@ -80,6 +80,8 @@ pub(super) struct Terrain {
     pub before: BTreeMap<GridPos, (Material, u16)>,
     /// Oil, gas leaks and foam are in play (`spills`).
     pub spills: bool,
+    /// The Conservancy has shut the mains, so a broken one runs dry (ADR 0057).
+    pub mains_off: bool,
     /// Leaking gas lines and containers, with the rounds of gas they have left.
     pub leaks: BTreeMap<GridPos, u8>,
     /// Lit gas that has yet to go off. Always empty between commands.
@@ -216,6 +218,7 @@ impl TileGrid {
         let mut view = self.observed_terrain(visible.iter().copied());
         match view.fixture(at) {
             Some(Fixture::Device(Device::Drain)) => view.drain(at),
+            Some(Fixture::Device(Device::Hydrant)) if view.mains_off() => return Vec::new(),
             Some(Fixture::Device(Device::Hydrant)) => view.flood(at, HYDRANT_FLOOD_RADIUS),
             Some(Fixture::Device(Device::Sprinkler(q))) => {
                 view.sprinkle(q);

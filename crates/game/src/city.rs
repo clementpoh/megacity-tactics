@@ -40,7 +40,7 @@ use sim::sites::Building;
 use crate::battle_view::{BattlePaused, BattleSim};
 use crate::fog::FogMemory;
 use crate::results::{FactionNames, MissionResults};
-use crate::saves::Deal;
+use crate::saves::{Deal, Pact};
 
 /// The campaign, what happened last, and whether the city map is up.
 #[derive(Resource, Clone, Debug)]
@@ -545,6 +545,12 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if let Some(Action::Faction(faction)) = click {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Factions(faction);
+        city.refusal = None;
+        return;
+    }
     if let Some(Action::Catalogue(topic)) = click {
         selection.screen = Screen::Office;
         selection.office = OfficePage::Catalogue(topic);
@@ -678,6 +684,7 @@ fn city_keys(
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
                     | OfficePage::Lender
+                    | OfficePage::Factions(_)
                     | OfficePage::Returnees
                     | OfficePage::Senate
                     | OfficePage::Inspectors
@@ -828,6 +835,20 @@ fn city_keys(
                 city.refusal = None;
                 return;
             }
+            if click == Some(Action::Factions) {
+                selection.office = hud::allies::opening(&city.campaign);
+                city.refusal = None;
+                return;
+            }
+            if let Some(Action::Ally(pact)) = click {
+                city.refusal = city.agree(pact).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.pact(pact);
+                }
+                return;
+            }
             if click == Some(Action::Lender) {
                 selection.office = OfficePage::Lender;
                 city.refusal = None;
@@ -963,6 +984,7 @@ fn city_keys(
                     | OfficePage::Sharing(..)
                     | OfficePage::Lender
                     | OfficePage::Outposts) => page,
+                    OfficePage::Factions(faction) => hud::allies::adjacent(faction, next),
                     OfficePage::Staff(page) => {
                         let count = city.campaign.staff().len();
                         let pages = count.div_ceil(hud::bureau::STAFF_PAGE).max(1);
@@ -1309,6 +1331,13 @@ impl CityLayer {
             _ => 2,
         });
         self.news = events;
+    }
+
+    /// Settle something with a faction. Its letters join today's.
+    pub(crate) fn agree(&mut self, pact: Pact) -> Result<(), CityError> {
+        let news = pact.carry_out(&mut self.campaign)?;
+        self.news.extend(news);
+        Ok(())
     }
 
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
@@ -1768,6 +1797,13 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         | CityEvent::LenderTrace(_)
         | CityEvent::LenderProven
         | CityEvent::LenderSecretOut => hud::lender::news(e).unwrap_or_default(),
+        CityEvent::RequestMade(_)
+        | CityEvent::RequestDone(_)
+        | CityEvent::RequestBroken { .. }
+        | CityEvent::RequestWithdrawn(_)
+        | CityEvent::AllianceMade(_)
+        | CityEvent::AllianceEnded { .. }
+        | CityEvent::FavourUsed { .. } => hud::allies::news(e, c, names).unwrap_or_default(),
         CityEvent::SupportSettled { support, saved } => match support {
             Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
             Support::SourceProtection => {
@@ -1855,6 +1891,10 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoVerdict => "there is nothing to decide about Evenhand",
         CityError::NoStatement => "that is not open for this statement",
         CityError::InvalidCustody => "check the recovered specimen decision",
+        CityError::NotAllied => "only an ally would do that",
+        CityError::FavourOwed => "we owe them a favour first",
+        CityError::NoUse => "there is nothing for it to help with",
+        CityError::NoRequest => "they are not asking for that",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NotInvented => "the engineers cannot make that yet",
         CityError::NotFit => "only for an agent who is fit for duty and has none yet",
@@ -1969,6 +2009,7 @@ mod tests {
     }
 
     /// Press a button on the map, past any night still playing.
+    #[track_caller]
     fn click(app: &mut App, action: Action) {
         skip_night(app);
         press(app, action);
@@ -1977,6 +2018,7 @@ mod tests {
         }
     }
 
+    #[track_caller]
     fn press(app: &mut App, action: Action) {
         let world = app.world_mut();
         let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
@@ -4200,6 +4242,92 @@ mod tests {
         let again = campaign(&load());
         assert_eq!(again, campaign(&app));
         assert_eq!(again.supply(rifle), Supply::Unlimited);
+    }
+
+    #[test]
+    fn the_factions_page_answers_a_request_calls_a_favour_and_ends_an_alliance() {
+        use sim::{
+            battle::Outcome,
+            city::{ALLIED, Errand as Wish, Favour, LEAVING_STANDING},
+            soldiers::{Lineup, Service},
+        };
+        // Clean wins for the Reserve, until it asks for something and gets it.
+        let (mut c, _) = Campaign::prototype();
+        let ally = sim::sites::RESERVE;
+        let win = |c: &mut Campaign| {
+            let wanted = c.request(ally).and_then(|r| match r.errand {
+                Wish::TakeCase(at) => Some(at.building().district()),
+                _ => None,
+            });
+            let first = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+            let Some(ward) = wanted.or_else(|| first().map(|d| d.id)) else {
+                return c.wait().map(drop);
+            };
+            let plan = c.launch(ward)?;
+            let start = c.start_operation(plan);
+            let mut report = sim::results::mission_report(&start, plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.standing.faction = ally;
+            report.standing.from_outcome = 10;
+            report.field = None;
+            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                .map(|agent| Service::returned(agent, 0, false))
+                .collect();
+            c.debrief(&report).map(drop)
+        };
+        while c.request(ally).is_none() {
+            assert!(c.day() < 30);
+            win(&mut c).unwrap();
+        }
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = city_app();
+        let asked = CityEvent::RequestMade(c.request(ally).unwrap());
+        let mut city = app.world_mut().resource_mut::<CityLayer>();
+        city.campaign = c.clone();
+        city.report(vec![asked]);
+        // The letter leads straight to the page, and so does the ledger.
+        click(&mut app, Action::Mail);
+        click(&mut app, Action::Faction(ally));
+        assert!(
+            hud_text(&mut app)
+                .iter()
+                .any(|t| t == "THEY WOULD BE OUR ALLY")
+        );
+        click(&mut app, Action::Back);
+        click(&mut app, Action::Factions);
+        let page = hud_text(&mut app);
+        assert!(
+            page.iter().any(|t| t == "THEY WOULD BE OUR ALLY"),
+            "{page:?}"
+        );
+        click(&mut app, Action::Ally(Pact::Refuse(ally)));
+        assert_eq!(campaign(&app).request(ally), None);
+        assert!(campaign(&app).standing(ally) >= ALLIED);
+        let news = app.world().resource::<CityLayer>().news.last().copied();
+        assert!(matches!(news, Some(CityEvent::RequestBroken { .. })));
+
+        while !c.is_ally(ally) {
+            assert!(c.day() < 60);
+            if c.grant_request(ally).is_err() {
+                win(&mut c).unwrap();
+            }
+        }
+        app.world_mut().resource_mut::<CityLayer>().campaign = c;
+        app.update();
+        assert!(hud_text(&mut app).iter().any(|t| t == "OUR ALLY"));
+        click(
+            &mut app,
+            Action::Ally(Pact::Favour(Favour::SettleBill, None)),
+        );
+        let c = campaign(&app);
+        assert!(c.owes(ally) && c.favour_ready(Favour::SettleBill));
+        let page = hud_text(&mut app);
+        let owed = "We owe them one before we can ask again.";
+        assert!(page.iter().any(|t| t == owed), "{page:?}");
+        click(&mut app, Action::Ally(Pact::Leave(ally)));
+        let left = campaign(&app);
+        assert!(!left.is_ally(ally));
+        assert_eq!(left.standing(ally), c.standing(ally) + LEAVING_STANDING);
     }
 
     #[test]

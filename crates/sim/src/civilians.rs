@@ -493,6 +493,10 @@ impl Crowd {
             .retain(|c| !crate::factions::CREW.contains(&c.id()));
     }
 
+    pub(crate) fn keep_only(&mut self, stays: impl Fn(&Civilian) -> bool) {
+        self.present.retain(stays);
+    }
+
     /// Civilians still on the map, in id order.
     pub fn present(&self) -> &[Civilian] {
         &self.present
