@@ -684,6 +684,15 @@ pub(super) fn toss(
             ));
             overlay.sound(at, Noise::Crash);
         }
+        Belt::DaylightLamp => {
+            overlay.field.extend(lamp_area(grid, at));
+            text.push_str(&format!(
+                "\nShows everyone within {} tiles for {} rounds, through walls\nNot a line of fire · +{} spread in this district",
+                sim::battle::LAMP_RADIUS,
+                sim::battle::LAMP_ROUNDS,
+                sim::battle::LAMP_SPREAD
+            ));
+        }
         _ => {
             let radius = sim::battle::DECOY_RADIUS;
             let hears = |u: &&Unit| {
@@ -832,6 +841,50 @@ pub(super) fn stun(
         "\nKnocks down everyone within {radius} tiles but you · nobody is hurt · not horrors\nIn area · enemies {} · squad {} · civilians {people}",
         of(Side::Enemy),
         of(Side::Squad)
+    ));
+}
+
+/// Every tile that a daylight lamp at `at` shows, hidden ones too, so that the outline gives
+/// nothing away.
+pub(super) fn lamp_area(grid: &TileGrid, at: GridPos) -> Vec<GridPos> {
+    around(grid, at, sim::battle::LAMP_RADIUS)
+}
+
+fn around(grid: &TileGrid, at: GridPos, radius: u16) -> Vec<GridPos> {
+    let (wide, deep, _) = grid.dims();
+    let xs = at.x.saturating_sub(radius)..=(at.x + radius).min(wide - 1);
+    xs.flat_map(|x| {
+        let ys = at.y.saturating_sub(radius)..=(at.y + radius).min(deep - 1);
+        ys.map(move |y| GridPos { x, y, z: at.z })
+    })
+    .collect()
+}
+
+/// Where the litany reaches on its carrier's level.
+pub(super) fn litany_area(grid: &TileGrid, from: GridPos) -> Vec<GridPos> {
+    around(grid, from, sim::battle::LITANY_RADIUS)
+}
+
+/// Which horrors in sight the litany would hold back.
+pub(super) fn litany(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    from: GridPos,
+    text: &mut String,
+) {
+    let Some(battle) = sim.battle() else { return };
+    overlay.field.extend(litany_area(sim.state().grid(), from));
+    let held = battle
+        .units()
+        .filter(|u| u.side() == Side::Enemy && u.kind().is_horror() && u.down().is_none())
+        .filter(|u| u.cells().any(|p| memory.visible.contains(&p)))
+        .filter(|u| sim::battle::in_litany(from, u))
+        .count();
+    text.push_str(&format!(
+        "\nHorrors within {} tiles leave the squad alone until this agent’s next turn\nIn sight · {held} · any you attack stop listening · +{} spread in this district",
+        sim::battle::LITANY_RADIUS,
+        sim::battle::LITANY_SPREAD
     ));
 }
 

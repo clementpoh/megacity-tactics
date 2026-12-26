@@ -307,6 +307,27 @@ pub enum Event {
         unit: UnitId,
         at: GridPos,
     },
+    /// An agent locked or unlocked the door at `at` from a distance.
+    Sealed {
+        unit: UnitId,
+        at: GridPos,
+        latch: crate::grid::Latch,
+    },
+    /// An agent put a stand-in at `at`.
+    Projected {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// `attacker` shot or swung at `owner`'s stand-in, and it went straight through.
+    StruckStandIn {
+        attacker: UnitId,
+        owner: UnitId,
+        at: GridPos,
+    },
+    /// An agent started the litany.
+    PlayedLitany {
+        unit: UnitId,
+    },
     /// An agent set off a crowd stunner. Whoever fell is reported as usual.
     Stunned {
         unit: UnitId,

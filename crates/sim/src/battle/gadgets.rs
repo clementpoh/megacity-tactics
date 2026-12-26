@@ -45,6 +45,7 @@ impl Battle {
                 | Belt::DecoySpeaker
                 | Belt::GasCanister
                 | Belt::WaterCanister
+                | Belt::DaylightLamp
         ) {
             return Err(BattleError::Unavailable);
         }
@@ -61,6 +62,7 @@ impl Battle {
                 grid.flood(at, WATER_CANISTER_RADIUS);
                 self.douse(&grid.foam_reach(at, WATER_CANISTER_RADIUS));
             }
+            Belt::DaylightLamp => self.light_lamp(at),
             Belt::FlashCanister => {
                 for seen in self.flashed(grid, id, at) {
                     self.set_watch(seen, 0);

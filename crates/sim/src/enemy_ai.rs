@@ -95,6 +95,8 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     let Some(me_id) = battle.active() else {
         return plan;
     };
+    let belief = battle.as_believed_by(me_id);
+    let battle = belief.as_ref().unwrap_or(battle);
     let me = battle.unit(me_id);
     if me.is_some_and(|u| u.footprint() == crate::battle::Footprint::Square) {
         return breaker::plan(grid, battle, me_id, large::route);
@@ -344,7 +346,8 @@ fn visible_enemies<'a>(
         u.side().hostile_to(me_side)
             && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
-            && !observer.is_some_and(|actor| ferry::ignores(battle, actor, u))
+            && !observer
+                .is_some_and(|actor| ferry::ignores(battle, actor, u) || battle.is_lulled(actor))
             && observer.is_some_and(|actor| {
                 actor.sees_unit(grid, u) || crate::windows::window_notices(grid, battle, u)
             })

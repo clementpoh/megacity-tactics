@@ -374,7 +374,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 59);
+    assert_eq!(header["version"], 61);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -787,7 +787,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 59);
+    assert_eq!(old["version"], 61);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1192,7 +1192,7 @@ fn a_heavy_gunner_and_a_gas_canister_replay_from_the_recording() {
     assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
     let text = std::fs::read_to_string(&recording).unwrap();
     // Version 51 had no items for friends, and nothing counted towards Reflex.
-    let old = text.replacen(r#""version":59"#, r#""version":51"#, 1);
+    let old = text.replacen(r#""version":61"#, r#""version":51"#, 1);
     let old = old.replacen(r#""reflexes":[0,0,0,0],"#, "", 1);
     assert_eq!(old.len() + r#""reflexes":[0,0,0,0],"#.len(), text.len());
     std::fs::write(&recording, old).unwrap();

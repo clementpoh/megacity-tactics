@@ -23,9 +23,11 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 74;
+pub const VERSION: u8 = 76;
 /// First version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 74;
+/// First version with the seal, the lamp, the stand-in projector and the litany.
+const MORE_SECRETS: u8 = 76;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -106,12 +108,25 @@ const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
+/// The three secrets that allies lent first. The others came later.
+pub(crate) fn is_first_secret(item: sim::equipment::Item) -> bool {
+    use sim::equipment::{Belt, Item};
+    let Item::Belt(_, belt) = item else {
+        return false;
+    };
+    matches!(
+        belt,
+        Belt::CrowdStunner | Belt::MainsKey | Belt::KeystoneCharge
+    )
+}
+
 /// The first version whose journals can name `item`. Add a line here with each new range.
 fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
         Item::Helmet(_) => HELMETS,
-        _ if item.is_secret() => SECRETS,
+        _ if is_first_secret(item) => SECRETS,
+        _ if item.is_secret() => MORE_SECRETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,

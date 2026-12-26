@@ -102,6 +102,9 @@ sheet! {
     ChalkDoor,
     Stun,
     TurnKey,
+    Seal,
+    Project,
+    Litany,
 }
 
 impl Icon {

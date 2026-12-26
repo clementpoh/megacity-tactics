@@ -435,6 +435,10 @@ fn pouch(item: Belt) -> Option<(Finish, Vec3)> {
         CrowdStunner => (Ember, tube),
         MainsKey => (Brass, vial),
         KeystoneCharge => (Porcelain, case),
+        MasterSeal => (Jade, case),
+        DaylightLamp => (Midnight, tube),
+        StandInProjector => (Glass, vial),
+        Litany => (Plum, vial),
     })
 }
 

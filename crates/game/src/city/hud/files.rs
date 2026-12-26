@@ -299,6 +299,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             "{} did not come back. We have struck it from the inventory, and research or the next mission is the only way to replace it.",
             crate::results::counted(item, count)
         ),
+        SecretSpread { amount, .. } => format!(
+            "Our friends' equipment did what they promised. Since then the neighbours have slept badly, and they all describe the same dream. Spread there is up by {amount}."
+        ),
         ChalkSpread { amount, .. } => format!(
             "The doorways our agents warded held. By morning the marks had come up on other doors in the street, and nobody had drawn them. Spread there is up by {amount}."
         ),
@@ -1397,7 +1400,9 @@ impl Layout {
                 "LOST",
             ),
             Some(LoanReturned(_)) => (desk("Bureau stores"), "RETURNED"),
-            Some(ChalkSpread { .. }) => (desk("Field intelligence"), "WARNING"),
+            Some(ChalkSpread { .. } | SecretSpread { .. }) => {
+                (desk("Field intelligence"), "WARNING")
+            }
             Some(GearRecovered { .. }) => (desk("Bureau stores"), "RECEIVED"),
             Some(Reissued { .. }) => (desk("Bureau stores"), "ISSUED"),
             Some(TeamSent(order)) => (house(order.faction), "DEPLOYED"),

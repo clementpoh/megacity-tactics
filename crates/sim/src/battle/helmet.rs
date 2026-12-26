@@ -108,9 +108,7 @@ impl Battle {
                 !agents().any(|u| u.occupies(at))
                     && agents().any(|u| u.feels_heat(grid, at))
                     && !agents().any(|u| u.sees_cell(grid, at))
-                    && !self
-                        .drones()
-                        .any(|(_, from)| crate::fog::sees(grid, from, at))
+                    && !self.sees_remotely(grid, at)
             })
             .collect()
     }

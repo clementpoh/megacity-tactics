@@ -311,6 +311,30 @@ impl Item {
                     targeting::keystone(&mut aim.overlay, sim, memory, at, storey, &mut text);
                     aim.text = Some(text);
                 }
+                Command::Seal { at, .. } if self.enabled => {
+                    if g.latch(at) == Some(sim::grid::Latch::Unlock) {
+                        aim.overlay.opens.insert(at);
+                        aim.text = Some(format!("{} · Opens it from here", self.title()));
+                    } else {
+                        aim.overlay.closes.insert(at);
+                        aim.text = Some(format!(
+                            "{} · Shuts and holds until somebody breaks it\nFor everyone, your squad too",
+                            self.title()
+                        ));
+                    }
+                }
+                Command::Project { at, .. } if self.enabled => {
+                    aim.landing = Some(at);
+                    aim.text = Some(format!(
+                        "{} · People who see it take it for this agent\nUntil this agent’s next turn · Horrors are not fooled",
+                        self.title()
+                    ));
+                }
+                Command::PlayLitany { .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::litany(&mut aim.overlay, sim, memory, actor.pos(), &mut text);
+                    aim.text = Some(text);
+                }
                 Command::Stim { target, .. } => {
                     aim.text = Some(format!(
                         "{} · {} · up at once at {} HP\nUsed up · Still needs days to recover",
@@ -495,6 +519,12 @@ impl Item {
                     }
                     (Command::Chalk { .. }, BattleError::Unavailable) => {
                         "This doorway has just been marked."
+                    }
+                    (Command::Seal { .. }, BattleError::Blocked) => {
+                        "This agent cannot see that door from here."
+                    }
+                    (Command::Project { .. }, BattleError::Blocked) => {
+                        "This agent cannot see that tile from here."
                     }
                     (Command::Fly { .. }, BattleError::Unavailable) => {
                         "The drone is already there."
@@ -821,6 +851,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
                 sim::equipment::Belt::FlashCanister => "Throw flash canister",
                 sim::equipment::Belt::GasCanister => "Throw gas canister",
                 sim::equipment::Belt::WaterCanister => "Throw water canister",
+                sim::equipment::Belt::DaylightLamp => "Throw daylight lamp",
                 _ => "Throw decoy speaker",
             },
             sim::battle::THROW_AP * UNITS_PER_AP,
@@ -873,6 +904,26 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
                 sim::grid::Flow::Drain => "Drain this area",
             },
             sim::battle::KEY_AP * UNITS_PER_AP,
+        ),
+        Command::Seal { at, .. } => (
+            Icon::Seal,
+            match (g.latch(at), g.device(at)) {
+                (Some(sim::grid::Latch::Unlock), Some(_)) => "Unlock door",
+                (Some(sim::grid::Latch::Unlock), None) => "Unlock shutter",
+                (_, Some(_)) => "Lock door",
+                (_, None) => "Lock shutter",
+            },
+            sim::battle::SEAL_AP * UNITS_PER_AP,
+        ),
+        Command::Project { .. } => (
+            Icon::Project,
+            "Project stand-in here",
+            sim::battle::PROJECT_AP * UNITS_PER_AP,
+        ),
+        Command::PlayLitany { .. } => (
+            Icon::Litany,
+            "Play the litany",
+            sim::battle::LITANY_AP * UNITS_PER_AP,
         ),
         Command::PlaceKeystone { storey, .. } => (
             Icon::PlaceCharge,
@@ -1154,6 +1205,7 @@ pub(super) fn choices(
         }
         if fixture.is_some()
             && !matches!(device, Some(Device::Cart | Device::Barrel | Device::Locked))
+            && !g.sealed(at)
         {
             add(Command::Interact { unit, at });
         }
@@ -1343,6 +1395,20 @@ pub(super) fn choices(
             if (near || at == from) && actor.holds(Belt::WardingChalk) && g.is_doorway(at) {
                 items.push(item(sim, memory, actor, Command::Chalk { unit, at }));
             }
+            if actor.holds(Belt::MasterSeal) && g.latch(at).is_some() {
+                items.push(item(sim, memory, actor, Command::Seal { unit, at }));
+            }
+            if actor.holds(Belt::StandInProjector) && at != from {
+                let project = Command::Project { unit, at };
+                if !matches!(
+                    b.check(g, project),
+                    Err(BattleError::NotTargetable
+                        | BattleError::Occupied
+                        | BattleError::OutOfRange)
+                ) {
+                    items.push(item(sim, memory, actor, project));
+                }
+            }
             if near
                 && actor.holds(Belt::GagOrder)
                 && let Some(c) = person.filter(|c| c.can_be_gagged())
@@ -1359,6 +1425,7 @@ pub(super) fn choices(
                 Belt::GasCanister,
                 Belt::FlashCanister,
                 Belt::DecoySpeaker,
+                Belt::DaylightLamp,
             ];
             let tosses = kinds
                 .into_iter()
@@ -1377,6 +1444,7 @@ pub(super) fn choices(
                     ),
                     (actor.holds(Belt::Tonic), Command::Dose { unit }),
                     (actor.holds(Belt::CrowdStunner), Command::Stun { unit }),
+                    (actor.holds(Belt::Litany), Command::PlayLitany { unit }),
                 ];
                 let orders = orders.into_iter().filter(|(held, _)| *held);
                 items.extend(orders.map(|(_, cmd)| item(sim, memory, actor, cmd)));
@@ -1429,6 +1497,7 @@ pub(super) fn choices(
             Some(Fixture::Console { .. }) => "Console",
             Some(Fixture::Lift) => "Lift",
             Some(Fixture::Vent) => "Steam vent",
+            Some(Fixture::Device(Device::Door)) if g.sealed(at) => "Sealed door",
             Some(Fixture::Device(Device::Door)) => "Door",
             Some(Fixture::Device(Device::Locked)) => "Locked door",
             Some(Fixture::Device(Device::Keypad(_))) => "Keypad",
@@ -1989,6 +2058,7 @@ mod tests {
         // A corridor with a floor above it that hangs on one pillar, and a water main.
         let pillar = GridPos { x: 1, y: 0, z: 0 };
         let main = GridPos { x: 0, y: 0, z: 0 };
+        let door = GridPos { x: 7, y: 0, z: 0 };
         let mut map = TileGridBuilder::new(8, 2, 2);
         for x in 0..8 {
             map.place(cell(x, 0), part(PartKind::Floor));
@@ -2007,6 +2077,8 @@ mod tests {
             ..part(PartKind::Wall)
         };
         map.place(main, main_part);
+        map.place(door, part(PartKind::Wall));
+        map.device(door, sim::grid::Device::Door);
         let map = map.build();
         let run = |belt, at, label: &str| {
             let agent = Unit::with_facing(UnitId(1), Side::Squad, cell(1, 0), 10, 9, Facing::All);
@@ -2021,7 +2093,7 @@ mod tests {
             for z in 0..2 {
                 memory.visible.extend((0..8).map(|x| cell(x, z)));
             }
-            memory.visible.extend([pillar, main]);
+            memory.visible.extend([pillar, main, door]);
             let names = crate::results::prototype_faction_names();
             let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard)?;
             let item = menu.items.into_iter().find(|i| i.name == label)?;
@@ -2046,6 +2118,27 @@ mod tests {
         // The ground does not fall, and the open floor holds nothing up.
         assert_eq!(run(Belt::KeystoneCharge, pillar, "Drop this floor"), None);
         assert_eq!(run(Belt::KeystoneCharge, cell(2, 0), drop), None);
+        let words = |belt, at, label, words: &str| {
+            let (enabled, text, _) = run(belt, at, label).expect(label);
+            assert!(enabled && text.contains(words), "{words} in {text}");
+        };
+        let far = cell(6, 0);
+        let throw = "Throw daylight lamp";
+        words(Belt::DaylightLamp, far, throw, "through walls");
+        let stand = "Project stand-in here";
+        words(Belt::StandInProjector, far, stand, "Horrors are not fooled");
+        assert_eq!(run(Belt::StandInProjector, cell(3, 0), stand), None);
+        assert_eq!(run(Belt::StandInProjector, pillar, stand), None);
+        let play = "Play the litany";
+        words(Belt::Litany, cell(1, 0), play, "In sight · 0");
+        assert_eq!(run(Belt::Litany, far, play), None);
+        words(
+            Belt::MasterSeal,
+            door,
+            "Lock door",
+            "until somebody breaks it",
+        );
+        assert_eq!(run(Belt::MasterSeal, far, "Lock door"), None);
     }
 
     #[test]

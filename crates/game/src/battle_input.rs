@@ -85,6 +85,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         use sim::grid::{Device, Fixture};
         return match fixture {
             Fixture::Device(Device::Cart | Device::Barrel | Device::Locked) => None,
+            _ if grid.sealed(cell) => None,
             _ => Some(Command::Interact {
                 unit: me.id(),
                 at: cell,
