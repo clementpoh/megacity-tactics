@@ -593,3 +593,25 @@ fn anatomist_needs_a_functioning_exposed_organ_and_legacy_attempts_keep_old_deed
         assert_eq!([progress.count(Deadeye), progress.count(Anatomist)], deeds);
     }
 }
+
+#[test]
+fn one_away_checks_each_slot_pool_independently() {
+    let mut progress = Knacks::default();
+    for k in [Medic, WaterReader, HeatSense] {
+        for _ in 1..k.threshold() {
+            progress.record(k);
+        }
+        assert!(progress.one_away(k));
+    }
+    for k in [Usher, Sentinel, PressLiaison] {
+        for _ in 0..k.threshold() {
+            progress.record(k);
+        }
+    }
+    assert!(!progress.one_away(Medic));
+    assert!(progress.one_away(WaterReader));
+    progress.record(HeatSense);
+    assert!(!progress.one_away(HeatSense));
+    assert!(!progress.one_away(WaterReader));
+    assert!(Knack::PAIRS.iter().all(|&k| !progress.one_away(k)));
+}

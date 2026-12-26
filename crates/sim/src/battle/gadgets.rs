@@ -186,7 +186,7 @@ impl Battle {
     /// at work already.
     pub(super) fn dose(&mut self, e: &mut ActionEffects, id: UnitId) -> Result<(), BattleError> {
         let (_, ap) = self.belt_actor(id, Belt::Tonic, 0)?;
-        let more = ap.gain(DOSE_AP * UNITS_PER_AP);
+        let more = ap.gain_for(DOSE_AP * UNITS_PER_AP, self.endurance(id));
         if self.has_status(id, Status::Tonic) || more.units() - ap.units() < DOSE_AP * UNITS_PER_AP
         {
             return Err(BattleError::Unavailable);

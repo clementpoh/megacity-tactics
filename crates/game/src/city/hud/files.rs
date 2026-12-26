@@ -6,6 +6,7 @@ pub(in crate::city) mod bureau;
 mod captives;
 mod catalogue;
 mod directory;
+pub(in crate::city) mod discovery;
 mod foray;
 pub(in crate::city) mod kits;
 mod laboratory;
@@ -679,6 +680,7 @@ impl Layout {
                 self.knack_profiles(p, roster, listed, partner);
                 return;
             }
+            self.hint_link(p, roster);
             if let Some(file) = c.opening_file() {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
@@ -772,7 +774,7 @@ impl Layout {
                 rule(p);
             }
             if let Some(candidate) = roster.candidate(c.day()) {
-                self.offer(p, c, candidate.id, true);
+                self.offer(p, c, candidate, true);
             }
             if c.aid_due(){p.spawn(self.label("Next victory payment owed to the Senate.",14.,CORAL,true));}
             // Keep the case and recruitment controls in view on small windows.
@@ -794,7 +796,7 @@ impl Layout {
         listed: &[sim::soldiers::Knack],
         partner: Option<sim::soldiers::SoldierId>,
     ) {
-        use sim::soldiers::{KNACK_CAP, Knack};
+        use sim::soldiers::KNACK_CAP;
         let short = self.size.y < 620.;
         let compact = self.size.x < 1200.;
         let name_width = if compact { 130. } else { 177. };
@@ -816,9 +818,9 @@ impl Layout {
                     id.name()
                 )
             } else if listed.iter().any(|k| k.uncanny()) {
-                format!("Each keeps the first {KNACK_CAP}, plus one uncanny knack.")
+                format!("{KNACK_CAP} ordinary + 1 uncanny. A second uncanny slot opens after {} returns.", sim::city::VETERAN_RETURNS)
             } else {
-                format!("Each agent keeps the first {KNACK_CAP} earned at debrief.")
+                format!("Each agent keeps the first {KNACK_CAP}, including any from prior work.")
             },
             14.,
             INK,
@@ -839,10 +841,12 @@ impl Layout {
                     p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
-                        match s.knacks.uncanny() {
-                            0 => format!("{} / {KNACK_CAP}", s.knacks.earned()),
-                            n => format!("{} / {KNACK_CAP} + {n}", s.knacks.earned()),
-                        },
+                        format!(
+                            "{}/{KNACK_CAP} + {}/{}",
+                            s.knacks.earned(),
+                            s.knacks.uncanny(),
+                            s.knacks.uncanny_cap()
+                        ),
                         13.,
                         GREEN,
                         false,
@@ -867,6 +871,14 @@ impl Layout {
                 });
                 for member in roster.members() {
                     let progress = member.soldier.knacks;
+                    let near = partner.map_or_else(
+                        || progress.one_away(k),
+                        |id| {
+                            id != member.soldier.id
+                                && roster.joint_progress(id, member.soldier.id, k) + 1
+                                    == k.threshold()
+                        },
+                    );
                     let (label, color, filled) = if let Some(id) = partner {
                         let other = member.soldier.id;
                         let n = roster.joint_progress(id, other, k);
@@ -903,74 +915,20 @@ impl Layout {
                                 border_radius: BorderRadius::all(px(4)),
                                 ..default()
                             },
-                            BackgroundColor(if filled { GREEN } else { Color::NONE }),
-                            children![self.label(label, 14., color, filled)],
+                            BackgroundColor(if filled {
+                                GREEN
+                            } else if near {
+                                GOLD
+                            } else {
+                                Color::NONE
+                            }),
+                            children![self.label(label, 14., color, filled || near)],
                         ));
                     });
                 }
             });
-            let description = match k {
-                Knack::Catfoot => "Courier runs · No extra cost for doors or rubble.",
-                Knack::Slipstream => {
-                    "Follow through watched doors · Step behind a colleague for free."
-                }
-                Knack::Sidestep => "Melee dodges · Step aside for free after a miss.",
-                Knack::FiremansLift => "Agents carried out · Step onto a patient and lift them.",
-                Knack::Relay => "Civilians carried out · Pass a patient to a colleague.",
-                Knack::SecondPairOfHands => "Assisted saves · Give 1 AP to a neighbour.",
-                Knack::LastOneOut => "Last to leave · Take a downed colleague out beside you.",
-                Knack::StayWithMe => "Last-minute saves · Pause bleeding beside you.",
-                Knack::Plumber => "Floods drained · Seal a burst water main.",
-                Knack::LiveWire => "Power isolated · Restore a circuit at a nearby fitting.",
-                Knack::Doorman => "Doors shut across sight · Close the door behind you.",
-                Knack::FurnitureMover => "Cover moved · Pull a cart and step back.",
-                Knack::Locksmith => "Routes unlocked · Open a lock over two turns.",
-                Knack::Improviser => "Controls used on jobs · Use a ruined control once.",
-                Knack::FamiliarFace => "Evacuations · Have a frightened bystander follow you.",
-                Knack::TrafficWarden => "Exits used · Choose the exit on a civilian’s order.",
-                Knack::SteadyVoice => "Panicked evacuees · Calm nearby bystanders.",
-                Knack::FollowThrough => "Shove impacts · Step into the vacated space.",
-                Knack::Wrestler => "Captives restrained · Hold a foe in place until released.",
-                Knack::Counterweight => "Displacements · Brace beside a wall against a push.",
-                Knack::Opportunist => "Flanking hits · React when a foe steps out of reach.",
-                Knack::WaterReader => "Silt seen · Read last round’s ripples.",
-                Knack::ColdReader => "Windows turning · See which known Windows will turn.",
-                Knack::HeatSense => "Stokers seen · Trace a Stoker through its steam.",
-                Knack::Matador => "Haymakers evaded · Take a free step into an opening.",
-                Knack::Undertow => "Silt stranded · See a route back to water.",
-                Knack::BadFeeling => "Close encounters · Sense an unseen presence nearby.",
-                Knack::DejaVu => "Witness echoes · Recognise traces of a past sighting.",
-                Knack::Leapfrog => "Steps under Guard · Walk through your partner’s tile.",
-                Knack::OldRoutine => "Missions together · Exchange turns before acting.",
-                Knack::IOweYou => "Mutual saves · Opt in to step towards a fallen partner.",
-                Knack::DoubleAct => "Joint restraints · Restrain a foe held by your partner.",
-                Knack::WithoutAWord => "Infiltrations won · Have your partner work a control.",
-
-                Knack::Quickdraw => "Quick hits · First Quick each turn costs 0.5 AP less.",
-                Knack::Sentinel => "Guard hits · React twice on one Guard order.",
-                Knack::Medic => "Stabilisations · Revive patients immediately at 1 HP.",
-                Knack::Usher => "Evacuations · One order also directs nearby civilians.",
-                Knack::Spotter => "Spotting assists · New contacts give allies +10% to hit.",
-                Knack::Deadeye => "Aimed hits · Halve the cover penalty when aiming.",
-                Knack::Anatomist => "Aimed organ hits · Standard disables exposed organs.",
-                Knack::Breacher => "Charges set off · They spare anyone beside them.",
-                Knack::QuietHands => "Enemies restrained · One baton hit fells the unaware.",
-                Knack::Knifework => "Knife hits · The knife gets past armour.",
-                Knack::Bouncer => "Enemies shoved · Your shove also leaves them prone.",
-                Knack::Steady => "Hits while kneeling · Kneel and stand for 0 AP.",
-                Knack::Bearer => "People carried out · Use your secondary while carrying.",
-                Knack::Breakfall => "Falls survived · Land one storey lighter and keep your feet.",
-                Knack::BorrowedEyes => {
-                    "Watched by a Window · While one watches, glimpse its friends."
-                }
-                Knack::AfterYou => "Delay, then advance the task · Choose who you act after.",
-                Knack::Guardian => "Saves in enemy sight · Swap places with a colleague.",
-                Knack::Judo => "Shoves into things · Shove sideways as well.",
-                Knack::LoadBearer => "Collapses seen · See what holds up each floor.",
-                Knack::Discretion => "Horrors nobody saw · Send civilians into shelter.",
-                Knack::Scrambler => "Deliberate drops · Climb up a floor without stairs.",
-                Knack::PressLiaison => "Press kept safe · A news crew follows you for a round.",
-            };
+            let (milestone, effect) = discovery::description(k);
+            let description = format!("{milestone} · {effect}");
             p.spawn(self.label(description, 14., GREEN, false));
         }
     }

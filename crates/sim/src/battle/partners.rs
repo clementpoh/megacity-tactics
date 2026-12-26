@@ -212,12 +212,13 @@ impl Battle {
         to: GridPos,
         cost: u16,
     ) -> Result<(), BattleError> {
-        let (u, ap) = self
+        let left = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, left);
+        let (u, _) = self
             .units
             .iter_mut()
             .find(|(u, _)| u.id == id)
             .ok_or(BattleError::UnknownUnit)?;
-        *ap = ap.spend(cost).ok_or(BattleError::NotEnoughAp)?;
         u.clear_kneel();
         u.pos = to;
         self.follow_passengers(id, to);

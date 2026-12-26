@@ -688,6 +688,7 @@ fn city_keys(
                     | OfficePage::Senate
                     | OfficePage::Inspectors
                     | OfficePage::Memorial(_)
+                    | OfficePage::OneAway(_)
                     | OfficePage::Catalogue(_)
                     | OfficePage::Person(_),
                 ) => selection.office = OfficePage::Roster,
@@ -956,6 +957,14 @@ fn city_keys(
                 city.refusal = None;
                 return;
             }
+            if click == Some(Action::OneAway)
+                || (selection.office == OfficePage::Roster
+                    && pressed(Bind::Three)
+                    && hud::discovery::available(city.campaign.roster()))
+            {
+                selection.office = OfficePage::OneAway(0);
+                return;
+            }
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
                 return;
@@ -991,6 +1000,10 @@ fn city_keys(
                     }
                     OfficePage::Research(shelf) => {
                         OfficePage::Research(shelf.other(&city.campaign).unwrap_or(shelf))
+                    }
+                    OfficePage::OneAway(page) => {
+                        let pages = hud::discovery::pages(city.campaign.roster());
+                        OfficePage::OneAway((page + if next { 1 } else { pages - 1 }) % pages)
                     }
                     OfficePage::Memorial(page) => {
                         let pages = city
@@ -2320,6 +2333,134 @@ mod tests {
     }
 
     #[test]
+    fn one_away_groups_agents_and_partners_without_filing_again() {
+        use sim::{
+            battle::{Battle, Side, Unit},
+            civilians::{Civilian, CivilianId},
+            grid::{GridPos, TileGridBuilder},
+            replay::SimState,
+            turn::UnitId,
+        };
+        let mut app = city_app();
+        click(&mut app, Action::Office);
+        let world = app.world_mut();
+        assert!(
+            !world
+                .query::<&Action>()
+                .iter(world)
+                .any(|&a| a == Action::OneAway)
+        );
+
+        // Four returns together, twice with a news crew. Use the same service
+        // records that the field report supplies, without running enemy turns.
+        let mut c = Campaign::prototype().0;
+        for day in 0..4 {
+            let district = c
+                .districts()
+                .iter()
+                .find(|d| c.incident(d.id).is_some())
+                .unwrap()
+                .id;
+            let plan = c.launch(district).unwrap();
+            let lineup = plan.lineup.unwrap();
+            let at = |x| GridPos { x, y: 1, z: 0 };
+            let mut agents: Vec<_> = (1..=lineup.members().count() as u16)
+                .map(|i| Unit::new(UnitId(i), Side::Squad, at(i), 10, 80 - 10 * i as u8))
+                .collect();
+            agents.push(Unit::new(
+                UnitId(10),
+                Side::Enemy,
+                GridPos { x: 2, y: 2, z: 0 },
+                1,
+                1,
+            ));
+            let crew = if day < 2 {
+                vec![Civilian::press(CivilianId(1), at(0))]
+            } else {
+                Vec::new()
+            };
+            let mut battle = Battle::with_civilians(agents, crew).with_lineup(lineup);
+            let mut grid = TileGridBuilder::new(8, 3, 1).build();
+            battle
+                .apply(&mut grid, sim::battle::Command::EndTurn)
+                .unwrap();
+            battle
+                .apply(
+                    &mut grid,
+                    sim::battle::Command::Attack {
+                        unit: UnitId(2),
+                        target: UnitId(10),
+                    },
+                )
+                .unwrap();
+            let state = SimState::mission(grid, 1, battle, 0);
+            let mut report = sim::results::mission_report(&state, plan.context);
+            report.field = None;
+            c.debrief(&report).unwrap();
+        }
+        app.world_mut().resource_mut::<CityLayer>().campaign = c.clone();
+        app.update();
+        click(&mut app, Action::OneAway);
+        let world = app.world_mut();
+        let labels: Vec<_> = world
+            .query::<&Text>()
+            .iter(world)
+            .map(|t| t.as_str())
+            .collect();
+        assert!(
+            labels.contains(&"Next  ·  End a turn beside a reporter. Win with the crew unharmed.")
+        );
+        assert!(labels.contains(&"Next  ·  Return from one more mission together."));
+        assert_eq!(
+            labels
+                .iter()
+                .filter(|t| t.starts_with("Press Liaison   2/3"))
+                .count(),
+            1
+        );
+        assert_eq!(
+            labels
+                .iter()
+                .filter(|t| t.starts_with("Old Routine   4/5"))
+                .count(),
+            1
+        );
+        assert!(labels.contains(&"Reward  ·  Exchange turns before acting."));
+        let members = c.roster().members();
+        for (i, a) in members.iter().enumerate() {
+            for b in &members[i + 1..] {
+                let pair = format!("{} + {}", a.soldier.id.name(), b.soldier.id.name());
+                assert_eq!(labels.iter().filter(|t| t.contains(&pair)).count(), 1);
+            }
+        }
+        assert!(
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .any(|n| n.as_str() == "Press Liaison")
+        );
+        click(&mut app, Action::Roster);
+        assert_eq!(
+            app.world().resource::<Selection>().office,
+            OfficePage::Roster
+        );
+        for (key, page) in [
+            (KeyCode::Digit3, OfficePage::OneAway(0)),
+            (KeyCode::Escape, OfficePage::Roster),
+        ] {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(key);
+            app.update();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset_all();
+            assert_eq!(app.world().resource::<Selection>().office, page);
+        }
+        assert_eq!(app.world().resource::<CityLayer>().campaign, c);
+    }
+
+    #[test]
     fn knack_profiles_show_progress_without_changing_the_campaign() {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
@@ -2387,6 +2528,74 @@ mod tests {
                 .any(|a| *a == Action::Recruit)
         );
         assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+    }
+
+    #[test]
+    fn a_late_hire_keeps_the_previewed_knack_and_older_appointments_stay_green() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("late.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        // Start with a real journal so every city schedule has its normal boundary.
+        drop(load());
+        let mut journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let day = sim::soldiers::EXPERIENCED_RECRUIT_DAY;
+        journal["version"] = 66.into();
+        journal["history"] = serde_json::json!(vec!["Wait"; day as usize - 1]);
+        journal["raids_from"] = (day + 1).into();
+        std::fs::write(&path, journal.to_string()).unwrap();
+        let mut app = load();
+        let c = &app.world().resource::<CityLayer>().campaign;
+        assert_eq!(c.day(), day);
+        let s = c.roster().candidate(c.day()).unwrap();
+        let k = sim::soldiers::Knack::ALL
+            .into_iter()
+            .find(|&k| s.knacks.has(k))
+            .unwrap();
+        click(&mut app, Action::Office);
+        for file in [false, true] {
+            if file {
+                click(&mut app, Action::Personnel(s.id));
+            }
+            let world = app.world_mut();
+            assert!(
+                world
+                    .query::<&Text>()
+                    .iter(world)
+                    .any(|t| t.contains(k.name()))
+            );
+        }
+        click(&mut app, Action::Recruit);
+        let last = |app: &App| {
+            app.world()
+                .resource::<CityLayer>()
+                .campaign
+                .roster()
+                .members()
+                .last()
+                .unwrap()
+                .soldier
+        };
+        assert_eq!(last(&app), s);
+        assert_eq!(last(&load()), s);
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        old["version"] = 66.into();
+        old["history"].as_array_mut().unwrap().last_mut().unwrap()["Appoint"]
+            .as_object_mut()
+            .unwrap()
+            .remove("career_knack");
+        std::fs::write(&path, old.to_string()).unwrap();
+        for _ in 0..2 {
+            let prior = last(&load());
+            assert_eq!(prior.id, s.id);
+            assert_eq!(prior.knacks, sim::soldiers::Knacks::default());
+        }
     }
 
     #[test]

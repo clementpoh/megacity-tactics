@@ -15,7 +15,7 @@ use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
 use crate::symbols::Symbols;
 use bevy::prelude::*;
-use sim::ap::{AP_CAP, UNITS_PER_AP};
+use sim::ap::UNITS_PER_AP;
 use sim::battle::{Battle, Outcome, Side};
 use sim::city::Goal;
 use sim::equipment::{Backpack, Helmet};
@@ -1822,7 +1822,11 @@ impl Layout<'_> {
                     })
                     .with_children(|p| {
                         p.spawn(f.label(
-                            format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
+                            format!(
+                                "{} / {} AP",
+                                f32::from(ap) / f32::from(UNITS_PER_AP),
+                                unit.endurance().cap()
+                            ),
                             if t { 15. } else { 18. },
                             WHITE,
                             true,
@@ -1838,13 +1842,14 @@ impl Layout<'_> {
                         }
                     });
                     p.spawn(row(3.)).with_children(|p| {
-                        for i in 0..AP_CAP {
+                        let cap = unit.endurance().cap();
+                        for i in 0..cap {
                             let unspent = ap
                                 .saturating_sub(u16::from(i) * UNITS_PER_AP)
                                 .min(UNITS_PER_AP);
                             p.spawn((
                                 Node {
-                                    width: px(if t { 13 } else { 19 }),
+                                    width: px((if t { 96. } else { 132. }) / f32::from(cap) - 3.),
                                     height: px(8),
                                     border_radius: BorderRadius::all(px(2)),
                                     ..default()

@@ -169,7 +169,7 @@ Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civili
 
 ## Mission results
 
-**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
+**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
 
 ## Tooltips
 

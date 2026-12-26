@@ -595,7 +595,7 @@ impl Article {
             Self::ActionPoints => vec![
                 (
                     "Each turn",
-                    format!("{TURN_AP} AP on top of what is left, up to {AP_CAP}"),
+                    format!("+{TURN_AP} AP up to {AP_CAP}. Fully trained Veterans get +5 up to 8."),
                 ),
                 (
                     "One tile",

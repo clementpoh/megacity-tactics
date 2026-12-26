@@ -2,7 +2,7 @@
 //! no second list of unlocked abilities to get out of sync.
 /// Ordinary knacks an agent keeps. They are never swapped.
 pub const KNACK_CAP: usize = 3;
-/// The separate slot for something the horror taught them.
+/// Starting uncanny capacity. Veterans gain one more slot.
 pub const UNCANNY_CAP: usize = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -325,21 +325,35 @@ impl Knack {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Knacks([u8; Knack::ALL.len()]);
+pub struct Knacks {
+    counts: [u8; Knack::ALL.len()],
+    pub(crate) veteran: bool,
+}
 
 impl Default for Knacks {
     fn default() -> Self {
-        Self([0; Knack::ALL.len()])
+        Self {
+            counts: [0; Knack::ALL.len()],
+            veteran: false,
+        }
     }
 }
 impl Knacks {
     /// Counts in `Knack::ALL` order. A shorter list leaves the rest at zero.
     pub fn checked<const N: usize>(counts: [u8; N]) -> Option<Self> {
+        Self::checked_for_service(counts, false)
+    }
+
+    /// Standalone recordings carry the deployment's eligibility without a casebook.
+    pub fn checked_for_service<const N: usize>(counts: [u8; N], veteran: bool) -> Option<Self> {
         let mut all = [0; Knack::ALL.len()];
         all.get_mut(..N)?.copy_from_slice(&counts);
-        let progress = Self(all);
+        let progress = Self {
+            counts: all,
+            veteran,
+        };
         (progress.earned() <= KNACK_CAP
-            && progress.uncanny() <= UNCANNY_CAP
+            && progress.uncanny() <= progress.uncanny_cap()
             && Knack::ALL
                 .into_iter()
                 .all(|k| progress.count(k) <= if k.shared() { 0 } else { k.threshold() }))
@@ -347,7 +361,7 @@ impl Knacks {
     }
 
     pub fn count(self, k: Knack) -> u8 {
-        self.0[k as usize]
+        self.counts[k as usize]
     }
 
     pub fn has(self, k: Knack) -> bool {
@@ -357,6 +371,10 @@ impl Knacks {
     /// Ordinary knacks earned.
     pub fn earned(self) -> usize {
         self.held(false)
+    }
+
+    pub fn uncanny_cap(self) -> usize {
+        UNCANNY_CAP + usize::from(self.veteran)
     }
 
     /// Uncanny knacks earned.
@@ -376,17 +394,23 @@ impl Knacks {
         if k.shared() {
             false
         } else if k.uncanny() {
-            self.uncanny() < UNCANNY_CAP
+            self.uncanny() < self.uncanny_cap()
         } else {
             self.earned() < KNACK_CAP
         }
+    }
+
+    /// A final deed can still unlock this individual knack. Do not advertise
+    /// stored partial credit after another knack has taken the last slot.
+    pub fn one_away(self, k: Knack) -> bool {
+        self.count(k) + 1 == k.threshold() && self.has_room(k)
     }
 
     // Process in deed order so two milestones competing for the last
     // slot cannot be decided by display order at debrief.
     pub(crate) fn record(&mut self, k: Knack) {
         if !self.has(k) && self.has_room(k) {
-            self.0[k as usize] += 1;
+            self.counts[k as usize] += 1;
         }
     }
 }

@@ -1,6 +1,6 @@
 # The first fifteen days
 
-[Design guide](../README.md) · [Campaign](../campaign.md) · [Ordinary campaign comparison](campaign-balance.md) · [Results](campaign-results.md#connected-campaign-on-2026-12-23)
+[Design guide](../README.md) · [Knack trials](knacks.md) · [Campaign](../campaign.md) · [Ordinary campaign comparison](campaign-balance.md) · [Results](campaign-results.md#connected-campaign-on-2026-12-23)
 
 Run the connected campaign from the search after the lift. The introduction itself is covered by the [game walkthrough](../../../crates/game/tests/morning_shift.rs). Day 0 in the CSV means the opening report. Day 1 means the first city day, ending on the morning of day 2.
 

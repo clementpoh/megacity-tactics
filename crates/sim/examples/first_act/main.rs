@@ -1,5 +1,6 @@
 //! New Campaign through the first fifteen days. Each CSV row is a settled day.
 //! Long missions continue to the extended deadline and then withdraw.
+mod knacks;
 mod management;
 #[path = "../campaign_balance/orders.rs"]
 mod orders;
@@ -192,6 +193,7 @@ enum Mode {
     City,
     LabFirst,
     PublishIfShort,
+    Knacks { loud: bool },
 }
 
 fn trial(
@@ -238,6 +240,7 @@ fn trial(
         let mut offers = 0;
         let mut inspection = 0;
         let mut breach = 0;
+        let mut returns = Vec::new();
         let events = if let Some(plan) = mission {
             site = plan.location.key();
             breach = i32::from(plan.graft == Some(sim::city::Graft::Bulwark));
@@ -256,7 +259,7 @@ fn trial(
                 plan,
                 next.start_operation(plan),
                 orders::Strategy {
-                    loud: false,
+                    loud: mode == Mode::Knacks { loud: true },
                     first_out: false,
                     continuous: true,
                     capture: integrated && plan.raid.is_none(),
@@ -296,7 +299,11 @@ fn trial(
                 (false, true) => "win",
                 (false, false) => "loss",
             };
-            accepted(next.file_report(&report, filing, choice))?
+            let events = accepted(next.file_report(&report, filing, choice))?;
+            if matches!(mode, Mode::Knacks { .. }) {
+                returns = report.soldiers;
+            }
+            events
         } else {
             accepted(next.wait())?
         };
@@ -330,6 +337,12 @@ fn trial(
             return Err(format!("settlement mismatch day {day}"));
         }
         c = next;
+        if let Mode::Knacks { loud } = mode {
+            let style = if loud { "loud" } else { "discreet" };
+            let prefix = format!("{seed},{style},{day},{result}");
+            knacks::record(&prefix, c.roster(), &returns, &mut emit);
+            continue;
+        }
         let stances = |s| {
             c.standings()
                 .filter(|&(_, n)| invitation(n) == Some(s))
@@ -413,8 +426,7 @@ fn header(integrated: bool) -> String {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage =
-        "first_act [seed count] [days] [first seed] [--city|--lab-first|--publish-if-short]";
+    let usage = "first_act [seed count] [days] [first seed] [--knacks|--city|--lab-first|--publish-if-short]";
     let count = args
         .next()
         .map_or(Ok(1), |n| n.parse::<u64>())
@@ -428,6 +440,7 @@ fn main() -> Result<(), String> {
         .map_or(Ok(1), |n| n.parse::<u64>())
         .map_err(|_| usage)?;
     let mode = match args.next().as_deref() {
+        Some("--knacks") => Mode::Knacks { loud: false },
         Some("--city") => Mode::City,
         Some("--lab-first") => Mode::LabFirst,
         Some("--publish-if-short") => Mode::PublishIfShort,
@@ -438,8 +451,26 @@ fn main() -> Result<(), String> {
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
+    let seeds = start..=start.checked_add(count - 1).ok_or(usage)?;
+    if matches!(mode, Mode::Knacks { .. }) {
+        println!("{}", knacks::header());
+        for seed in seeds {
+            for loud in [false, true] {
+                trial(
+                    seed,
+                    days,
+                    Policy::Allies,
+                    SpecimenChoice::Retain,
+                    Mode::Knacks { loud },
+                    |row| println!("{row}"),
+                )
+                .map_err(|e| format!("seed {seed} loud={loud}: {e}"))?;
+            }
+        }
+        return Ok(());
+    }
     println!("{}", header(integrated));
-    for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
+    for seed in seeds {
         for (policy, custody) in Route::ALL
             .into_iter()
             .map(Policy::Fixed)
@@ -519,6 +550,43 @@ mod tests {
             c.headquarters().status(Room::Quarters, c.day()),
             RoomStatus::Open
         );
+        Ok(())
+    }
+
+    #[test]
+    fn knack_snapshots_follow_service_numbers_through_settlement() -> Result<(), String> {
+        use sim::soldiers::Knack;
+        let mut rows = Vec::new();
+        trial(
+            1,
+            5,
+            Policy::Allies,
+            SpecimenChoice::Retain,
+            Mode::Knacks { loud: false },
+            |row| rows.push(row),
+        )?;
+        let header = knacks::header();
+        let columns: Vec<_> = header.split(',').collect();
+        assert_eq!(columns.len(), 9 + Knack::ALL.len());
+        let routine = columns
+            .iter()
+            .position(|&c| c == "pair/Old Routine/5")
+            .unwrap();
+        let mut seen = std::collections::BTreeSet::new();
+        for row in &rows {
+            let cells: Vec<_> = row.split(',').collect();
+            assert_eq!(cells.len(), columns.len());
+            let day = cells[2].parse::<u32>().unwrap();
+            let id = cells[4].parse::<u64>().unwrap();
+            let other = cells[5].parse::<u64>().unwrap();
+            assert!(seen.insert((day, id, other)));
+            if other != 0 {
+                assert!(id < other);
+                assert_eq!(cells[6], "1");
+            }
+        }
+        assert!((0..=5).all(|d| seen.iter().any(|&(day, _, _)| day == d)));
+        assert!(rows.iter().any(|r| r.split(',').nth(routine) == Some("5")));
         Ok(())
     }
 

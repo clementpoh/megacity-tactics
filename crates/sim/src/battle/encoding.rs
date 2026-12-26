@@ -36,6 +36,9 @@ fn encode_knacks(
     lineup: crate::soldiers::Lineup,
 ) {
     use crate::soldiers::Knack;
+    if lineup.tracks_veterans() {
+        h.write_u64(progress.uncanny_cap() as u64);
+    }
     for k in Knack::ALL {
         if lineup.counts(k) {
             h.write_u64(u64::from(progress.count(k)));
@@ -82,6 +85,11 @@ impl Unit {
                 for id in &self.evacuation_orders {
                     h.write_u64(u64::from(id.0));
                 }
+            }
+            if lineup.is_some_and(|l| l.tracks_veterans()) {
+                h.write_u64(u64::from(self.contacted_press));
+                h.write_u64(u64::from(self.turn_spending));
+                h.write_u64(u64::from(self.trained_endurance));
             }
             h.write_u64(u64::from(self.hits));
             if self.practice != crate::soldiers::Proficiency::default() {
@@ -277,7 +285,9 @@ impl Battle {
                     h.write_u64(mask.into());
                 }
             }
-            h.write_u64(if lineup.tracks_reflexes() {
+            h.write_u64(if lineup.tracks_veterans() {
+                0x524f5341
+            } else if lineup.tracks_reflexes() {
                 0x524f5339
             } else if lineup.tracks_talents() {
                 0x524f5338
@@ -307,6 +317,9 @@ impl Battle {
                         | (u64::from(s.reflex) << 8)
                         | (u64::from(s.reflex_credit) << 16),
                 );
+                if lineup.tracks_veterans() {
+                    h.write_u64(u64::from(s.endurance.returns()));
+                }
                 if lineup.tracks_proficiency() {
                     encode_proficiency(h, s.proficiency);
                 }

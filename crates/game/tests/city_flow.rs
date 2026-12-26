@@ -3312,6 +3312,45 @@ fn a_named_kit_is_typed_saved_and_given_to_another_agent() {
 }
 
 #[test]
+fn a_v71_dispatch_keeps_team_press_credit_and_fixed_ap_after_resave() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("growth.json");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let mut game = load();
+    let campaign = &city(&game).campaign;
+    let i = campaign
+        .districts()
+        .iter()
+        .position(|d| campaign.clone().launch(d.id).is_ok())
+        .unwrap();
+    tap(&mut game, KEYS[i]);
+    let mut plan = city(&game).campaign.mission().unwrap();
+    assert!(plan.lineup.unwrap().tracks_veterans());
+    plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_veterans);
+    assert!(plan.lineup.unwrap().tracks_reflexes());
+    let hash = state_hash(&city(&game).campaign.start_operation(plan));
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    old["version"] = 71.into();
+    old["active"]["start_hash"] = hash.into();
+    old["active"]["hash"] = hash.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    for _ in 0..2 {
+        let restored = load();
+        assert_eq!(city(&restored).campaign.mission(), Some(plan));
+        let upgraded: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(upgraded["version"], VERSION);
+        assert_eq!(upgraded["active"]["legacy_growth"], true);
+    }
+}
+
+#[test]
 fn a_v62_dispatch_keeps_streetcraft_without_new_abilities_on_reload() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("v62.json");
@@ -3546,12 +3585,12 @@ fn a_v69_dispatch_meets_no_borer() {
 }
 
 #[test]
-fn a_v71_dispatch_meets_no_husk() {
+fn a_v72_dispatch_meets_no_husk() {
     use sim::battle::UnitKind::Husk;
     fn picked(plan: &mut sim::city::MissionPlan) -> &mut bool {
         &mut plan.husk
     }
-    old_dispatch_meets_none(71, "husk", sim::city::HUSK_DAY, picked, |k| {
+    old_dispatch_meets_none(72, "husk", sim::city::HUSK_DAY, picked, |k| {
         matches!(k, Husk(_))
     });
 }
