@@ -51,6 +51,7 @@ impl Milestone {
             CityEvent::LenderProven => Self::LenderProven,
             CityEvent::MissionDebriefed { .. }
             | CityEvent::ScreeningFiled
+            | CityEvent::PatientStabilised(_)
             | CityEvent::PatrolsEquipped(_)
             | CityEvent::RaidWarning(_)
             | CityEvent::RaidCalledOff

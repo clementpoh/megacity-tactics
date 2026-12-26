@@ -8,11 +8,12 @@ use sim::{
     catalogue::{Card, Entry, Fact, Learned, Line, Subject},
     city::Milestone,
     crews::Crew,
-    equipment::Item,
+    equipment::{Item, MainWeapon},
     ranged::ShotMode,
 };
 
 mod articles;
+mod gear;
 mod hired;
 use articles::Article;
 
@@ -23,12 +24,17 @@ pub(in crate::city) enum Topic {
     Card(Card),
     Article(Article),
     Crew(Crew),
+    /// An item, from the first pouch if it goes on the belt.
+    Item(Item),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Drawer {
     Creatures,
     Field,
+    Weapons,
+    Armour,
+    Belt,
     Bureau,
     Factions,
     Hired,
@@ -36,9 +42,12 @@ enum Drawer {
 }
 
 impl Drawer {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 9] = [
         Self::Creatures,
         Self::Field,
+        Self::Weapons,
+        Self::Armour,
+        Self::Belt,
         Self::Bureau,
         Self::Factions,
         Self::Hired,
@@ -49,6 +58,9 @@ impl Drawer {
         match self {
             Self::Creatures => "Creatures",
             Self::Field => "Field manual",
+            Self::Weapons => "Weapons",
+            Self::Armour => "Armour and packs",
+            Self::Belt => "Belt",
             Self::Bureau => "The Bureau",
             Self::Factions => "Factions",
             Self::Hired => "Hired hands",
@@ -84,8 +96,10 @@ fn pages(c: &Campaign) -> Vec<Page> {
         let text = 1 + entry.lines.len();
         (Topic::Card(entry.card), text, entry.file.is_none())
     });
+    let gear = gear::listed(c).map(|item| (Topic::Item(item), 1, item.invention().is_none()));
     let mut pages: Vec<_> = articles
         .chain(cards)
+        .chain(gear)
         .map(|(topic, text, issued)| Page {
             topic,
             revision: text + usize::from(topic.heard(c).is_some()),
@@ -111,7 +125,7 @@ fn gear_page(item: Item) -> String {
 impl Bookmarks {
     pub(in crate::city) fn read(&mut self, c: &Campaign, topic: Topic) {
         if let Some(page) = pages(c).iter().find(|page| page.topic == topic) {
-            self.0.insert(topic.picture().into(), page.revision);
+            self.0.insert(topic.key(), page.revision);
         }
     }
 
@@ -127,7 +141,7 @@ impl Bookmarks {
     }
 
     fn is_news(&self, page: &Page) -> bool {
-        let read = self.0.get(page.topic.picture()).copied();
+        let read = self.0.get(&page.topic.key()).copied();
         page.revision > read.unwrap_or(page.issued)
     }
 
@@ -162,8 +176,10 @@ impl Topic {
             Self::Crew(_) => Drawer::Hired,
             Self::Card(card) => match card.subject() {
                 Subject::Creature => Drawer::Creatures,
-                Subject::Weapon | Subject::Surface => Drawer::Field,
+                Subject::Weapon => Drawer::Weapons,
+                Subject::Surface => Drawer::Field,
             },
+            Self::Item(item) => gear::drawer(item),
         }
     }
 
@@ -172,15 +188,38 @@ impl Topic {
             Self::Article(article) => article.name(),
             Self::Crew(crew) => hired::name(crew),
             Self::Card(card) => name(card),
+            Self::Item(item) => super::loadout::name(item),
+        }
+    }
+
+    /// The item on the page, which lends it the picture from the equipment screen if it has
+    /// no painting of its own.
+    fn item(self) -> Option<Item> {
+        match self {
+            Self::Card(Card::Carbine) => Some(Item::Main(MainWeapon::Carbine)),
+            Self::Item(item) => Some(item),
+            Self::Card(_) | Self::Article(_) | Self::Crew(_) => None,
         }
     }
 
     /// The file in `assets/catalogue`, cut by `scripts/crop_catalogue.py`.
-    fn picture(self) -> &'static str {
+    fn picture(self) -> Option<&'static str> {
         match self {
-            Self::Article(article) => article.picture(),
-            Self::Crew(crew) => crew.key(),
-            Self::Card(card) => picture(card),
+            Self::Article(article) => Some(article.picture()),
+            Self::Crew(crew) => Some(crew.key()),
+            Self::Card(card) => Some(picture(card)),
+            Self::Item(_) => None,
+        }
+    }
+
+    /// The page's name in the save. It must never change. An item shares its mark with its
+    /// card on the equipment screen, so it is new in both places or in neither.
+    fn key(self) -> String {
+        match self {
+            Self::Article(article) => article.picture().into(),
+            Self::Crew(crew) => crew.key().into(),
+            Self::Card(card) => picture(card).into(),
+            Self::Item(item) => gear_page(item),
         }
     }
 
@@ -189,6 +228,7 @@ impl Topic {
             Self::Article(article) => article.accounts(),
             Self::Crew(crew) => Some(hired::accounts(crew)),
             Self::Card(card) => accounts(card),
+            Self::Item(_) => None,
         }
     }
 
@@ -197,6 +237,7 @@ impl Topic {
             Self::Article(article) => article.later(),
             Self::Crew(crew) => Some((Milestone::Talked(crew), hired::noticed(crew))),
             Self::Card(card) => later(card),
+            Self::Item(_) => None,
         }
     }
 
@@ -205,7 +246,7 @@ impl Topic {
         match self {
             Self::Article(article) => article.waits_for(),
             Self::Crew(crew) => Some(Milestone::Met(crew)),
-            Self::Card(_) => None,
+            Self::Card(_) | Self::Item(_) => None,
         }
     }
 
@@ -214,6 +255,7 @@ impl Topic {
         match self {
             Self::Article(article) => Some(article.text()),
             Self::Crew(crew) => Some(hired::text(crew)),
+            Self::Item(item) => Some(gear::description(item)),
             Self::Card(_) => None,
         }
     }
@@ -222,7 +264,8 @@ impl Topic {
         match self {
             Self::Article(article) => article.facts(c),
             Self::Crew(crew) => hired::facts(crew, c),
-            Self::Card(_) => vec![],
+            Self::Card(_) => self.item().map(|i| gear::stock(c, i)).unwrap_or_default(),
+            Self::Item(item) => gear::lines(c, item),
         }
     }
 
@@ -576,7 +619,7 @@ impl Layout {
             row_gap: px(if self.small { 2. } else { 5. }),
             ..row(6.)
         };
-        self.wide_sheet(commands, 900., |p| {
+        self.wide_sheet(commands, 1040., |p| {
             p.spawn(Node {
                 justify_content: JustifyContent::SpaceBetween,
                 ..row(6.)
@@ -622,9 +665,11 @@ impl Layout {
                 })
                 .with_children(|p| {
                     p.spawn(row(8.)).with_children(|p| {
-                        if let Topic::Article(article) = topic
-                            && let Some(crest) = article.faction().and_then(|(f, _)| Crest::of(f))
-                        {
+                        let faction = match topic {
+                            Topic::Article(article) => article.faction().map(|(f, _)| f),
+                            _ => topic.item().and_then(|i| c.maker(i)?.faction()),
+                        };
+                        if let Some(crest) = faction.and_then(Crest::of) {
                             let size = if self.small { 28. } else { 40. };
                             p.spawn(self.symbols.crest(crest, size));
                         }
@@ -640,29 +685,37 @@ impl Layout {
                     if let Some(text) = topic.text() {
                         p.spawn(self.label(text, 17., INK, false));
                     }
-                    for (label, value) in topic.facts(c) {
-                        self.fact(p, label, value);
-                    }
                     if let Topic::Card(card) = topic
                         && let Some(entry) = c.catalogue().iter().find(|e| e.card == card)
                     {
                         self.card(p, entry);
                     }
+                    for (label, value) in topic.facts(c) {
+                        self.fact(p, label, value);
+                    }
                     self.accounts(p, topic, c);
                 });
-                if let Some(server) = &self.pictures {
-                    let side = px(if self.small { 200. } else { 320. });
-                    p.spawn((
-                        ImageNode::new(server.load(format!("catalogue/{}.png", topic.picture()))),
-                        Node {
-                            width: side,
-                            height: side,
-                            flex_shrink: 0.,
-                            border: UiRect::all(px(2)),
-                            ..default()
-                        },
-                        BorderColor::all(RULE),
-                    ));
+                let side = if self.small { 200. } else { 320. };
+                let square = Node {
+                    width: px(side),
+                    height: px(side),
+                    flex_shrink: 0.,
+                    border: UiRect::all(px(2)),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                };
+                if let Some(picture) = topic.picture() {
+                    if let Some(server) = &self.pictures {
+                        p.spawn((
+                            ImageNode::new(server.load(format!("catalogue/{picture}.png"))),
+                            square,
+                            BorderColor::all(RULE),
+                        ));
+                    }
+                } else if let Some(item) = topic.item() {
+                    p.spawn((square, BorderColor::all(RULE), BackgroundColor(CARD)))
+                        .with_child(self.symbols.gear(item, side * 0.85));
                 }
             });
         });
@@ -811,9 +864,10 @@ mod tests {
 
     fn every_topic() -> impl Iterator<Item = Topic> {
         let cards = Card::ALL.iter().map(|&c| Topic::Card(c));
-        let crews = Crew::ALL.into_iter().map(Topic::Crew);
-        let articles = Article::ALL.iter().map(|&a| Topic::Article(a));
-        cards.chain(articles).chain(crews)
+        cards
+            .chain(Article::ALL.iter().map(|&a| Topic::Article(a)))
+            .chain(Crew::ALL.into_iter().map(Topic::Crew))
+            .chain(gear::all().map(Topic::Item))
     }
 
     #[test]
@@ -821,7 +875,12 @@ mod tests {
         let dir = crate::asset_root().join("catalogue");
         let mut used = std::collections::BTreeSet::new();
         for topic in every_topic() {
-            let file = format!("{}.png", topic.picture());
+            let Some(picture) = topic.picture() else {
+                // The equipment sheet has its own test.
+                assert!(topic.item().is_some(), "{}", topic.name());
+                continue;
+            };
+            let file = format!("{picture}.png");
             let bytes = std::fs::read(dir.join(&file)).expect(&file);
             assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "{file}");
             assert_eq!(bytes[16..20], bytes[20..24], "{file} is not square");
@@ -926,7 +985,10 @@ mod tests {
         }
         let waiting = Article::ALL.iter().filter(|a| a.waits_for().is_some());
         let issued = Article::ALL.len() - waiting.count();
-        assert_eq!(seen.len(), c.catalogue().len() + issued);
+        assert_eq!(
+            seen.len(),
+            c.catalogue().len() + issued + gear::listed(&c).count()
+        );
         assert!(seen.iter().all(|t| t.drawer() != Drawer::Creatures));
     }
 

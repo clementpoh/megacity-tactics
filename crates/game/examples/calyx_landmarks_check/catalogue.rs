@@ -115,9 +115,10 @@ fn veteran() -> Campaign {
     c
 }
 
-/// Eleven cards, five hired groups and every article but the returned, six frames
+/// Eleven cards, five hired groups, thirty-five items at most and every article but the
+/// returned, six frames
 /// each.
-const END: usize = 114 + 6 * 48 + 5;
+const END: usize = 114 + 6 * 83 + 5;
 
 pub fn drive(
     mut frame: Local<usize>,

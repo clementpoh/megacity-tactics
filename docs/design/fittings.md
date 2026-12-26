@@ -270,6 +270,25 @@ cargo run --example calyx_landmarks_check -- /tmp/post 1440 810 offices
 cargo run --example calyx_landmarks_check -- /tmp/custody 1440 810 vault
 ```
 
+### Caisson depths visual study
+
+The [assembly halls and excavation](../../art/concepts/caisson-depths/README.md) flank the [maintenance tunnels](#caisson-visual-study) in the Foundation Cut. The [entrance desks](../../crates/game/src/city/fittings/depths.rs) each occupy one cell. Fog memory stops the die and delivery tag. Both leave with their parent when the desk breaks.
+
+| Location | Front | Service | At the lift |
+| --- | --- | --- | --- |
+| Assembly halls | North transept, B18–B16 | Choir stairs, B21–B19 | Brass blanks run along green enamel set into a steel floor. A press keeps stamping beside a mug of tea. |
+| Excavation site | Lift junction, B42–B38 | Survey drift, B46–B43 | Survey ticks cross rust-coloured concrete. A red seal holds down the cord on the crate. The label points down. |
+
+Beyond the grid, [galleries](../../crates/game/src/city/fittings/depths/galleries.rs) of presses give way to exposed rock and suspended cages. The near side cuts away with its lamps, leaving a plinth or a low retaining wall. The pool at the centre of the excavation remains water.
+
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) captures deployment, the reverse angle and Page Up with normal fog. The halls start at frames 0000 and 0010, the dig at 0020 and 0030. The [detail cameras](../../crates/game/examples/calyx_landmarks_check/works.rs) show each front desk intact and then broken on a display copy. Append `-line` to either detail mode for an 11-second tracking shot at 30 fps.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/depths 1440 810 depths-live
+cargo run --example calyx_landmarks_check -- /tmp/halls 1440 810 halls
+cargo run --example calyx_landmarks_check -- /tmp/excavation 1440 810 excavation
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -325,6 +344,8 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | BondPress | 0.9650 | 0.5350 | Chips |
 | Typewriter | 0.9890 | 0.5350 | Timber |
 | CustodyBox | 0.9965 | 0.5350 | Metal |
+| WeddingPress | 0.9610 | 0.4640 | Metal |
+| FreightCrate | 0.9500 | 0.7170 | Timber |
 | ShiftMeter | 0.9540 | 0.5380 | Chips |
 | SealedReel | 0.8660 | 0.8190 | Metal |
 | WaterGauge | 0.7500 | 0.6740 | Metal |

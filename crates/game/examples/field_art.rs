@@ -1,5 +1,5 @@
 //! Compare the six numbered uniforms from both sides at gameplay scale.
-//! cargo run --example field_art -- <output-directory> [rescue|walk|civilian] [--reverse] [--frames]
+//! cargo run --example field_art -- <output-directory> [rescue|walk|civilian|reload|contact|staff] [--reverse|--profile] [--frames]
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
@@ -21,13 +21,16 @@ use sim::turn::UnitId;
 struct Out {
     prefix: String,
     scene: Scene,
-    reverse: bool,
+    yaw: f32,
     frames: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Scene {
     Uniforms,
+    Reload,
+    Contact,
+    Staff,
     Rescue,
     Walk,
     Civilian,
@@ -35,14 +38,93 @@ enum Scene {
 
 const PATIENT: CivilianId = CivilianId(1);
 
+fn showcase(mode: Scene) -> SimState {
+    use sim::equipment::{Belt, MainWeapon};
+    use sim::{prototype_map::*, sites::*};
+    let at = |x, y| GridPos { x, y, z: 0 };
+    let unit = UnitId(1);
+    let target = UnitId(2);
+    let lead = Unit::with_facing(unit, Side::Squad, at(11, 12), 10, 20, Facing::South)
+        .with_loadout(Loadout {
+            main: MainWeapon::CellCarbine,
+            belt: [Belt::SpareCell, Belt::None],
+            secondary: if mode == Scene::Contact {
+                Secondary::Knife
+            } else {
+                Secondary::SedativePistol
+            },
+            ..default()
+        });
+    if mode == Scene::Staff {
+        let staff = [
+            POWER_UTILITY,
+            CAISSON,
+            WATER_MONOPOLY,
+            SENATE,
+            RESERVE,
+            SKYWARD,
+            PAX,
+            BIOTECH_HOUSE,
+            PANORAMA,
+        ]
+        .into_iter()
+        .zip(0u16..)
+        .map(|(f, i)| {
+            Civilian::new(
+                CivilianId(i + 1),
+                at(11 + i / 3, 13 + i % 3),
+                Affiliation::Faction(f),
+            )
+        })
+        .collect();
+        let battle = Battle::with_civilians(
+            vec![lead, Unit::new(target, Side::Enemy, at(17, 13), 10, 1)],
+            staff,
+        );
+        return SimState::mission(prototype_map(), 3, battle, 0);
+    }
+    let close = mode == Scene::Contact;
+    let other = Unit::with_facing(
+        target,
+        Side::Enemy,
+        at(11, if close { 13 } else { 14 }),
+        if close { 1 } else { 10 },
+        1,
+        Facing::North,
+    );
+    let battle = Battle::new(vec![lead, other]);
+    let order = if close {
+        Command::Attack { unit, target }
+    } else {
+        Command::Shoot { unit, target }
+    };
+    (1..100)
+        .find_map(|seed| {
+            let start = SimState::mission(prototype_map(), seed, battle.clone(), 0);
+            let events = sim::events::apply_with_events(
+                &mut start.clone(),
+                &sim::replay::Command::Battle(order),
+            )
+            .ok()?;
+            events
+                .iter()
+                .any(|e| matches!(e, sim::events::Event::Hit { .. }))
+                .then_some(start)
+        })
+        .expect("a seed for contact")
+}
+
 fn scene(mode: Scene) -> SimState {
+    if matches!(mode, Scene::Contact | Scene::Reload | Scene::Staff) {
+        return showcase(mode);
+    }
     let rescue = mode != Scene::Uniforms;
     use Armour::{BulwarkPlate, Plate, SealedSuit, Vest, WatchersCoat};
     let mut units = Vec::new();
     for (i, (armour, backpack)) in [
         (Vest, Backpack::MedicalPack),
         (Armour::None, Backpack::None),
-        (SealedSuit, Backpack::None),
+        (SealedSuit, Backpack::SpotterDrone),
         (Plate, Backpack::Jammer),
         (BulwarkPlate, Backpack::None),
         (WatchersCoat, Backpack::None),
@@ -67,7 +149,29 @@ fn scene(mode: Scene) -> SimState {
             .with_loadout(Loadout {
                 armour,
                 backpack,
-                ..Default::default()
+                main: {
+                    use sim::equipment::MainWeapon::*;
+                    [
+                        Carbine,
+                        MarksmanRifle,
+                        CellCarbine,
+                        Shotgun,
+                        HeavyGun,
+                        Carbine,
+                    ][i]
+                },
+                secondary: [
+                    Secondary::Knife,
+                    Secondary::Baton,
+                    Secondary::Pistol,
+                    Secondary::Hammer,
+                    Secondary::RiotShield,
+                    Secondary::Loudhailer,
+                ][i],
+                belt: [
+                    sim::equipment::Belt::SteamCanister,
+                    sim::equipment::Belt::None,
+                ],
             }),
         );
     }
@@ -121,13 +225,22 @@ fn main() {
         .find(|a| !a.starts_with("--"))
         .map_or("uniforms", String::as_str);
     let scenario = match mode {
+        "reload" => Scene::Reload,
+        "contact" => Scene::Contact,
+        "staff" => Scene::Staff,
         "walk" => Scene::Walk,
         "rescue" => Scene::Rescue,
         "uniforms" => Scene::Uniforms,
         "civilian" => Scene::Civilian,
         _ => panic!("unknown field art scene {mode}"),
     };
-    let reverse = options.iter().any(|a| a == "--reverse");
+    let (angle, yaw) = if options.iter().any(|a| a == "--profile") {
+        ("-profile", -std::f32::consts::FRAC_PI_2)
+    } else if options.iter().any(|a| a == "--reverse") {
+        ("-reverse", 0.)
+    } else {
+        ("", std::f32::consts::PI)
+    };
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
@@ -148,9 +261,9 @@ fn main() {
             std::time::Duration::from_secs_f64(1. / 60.),
         ))
         .insert_resource(Out {
-            prefix: format!("{out}/{mode}{}", if reverse { "-reverse" } else { "" }),
+            prefix: format!("{out}/{mode}{angle}"),
             scene: scenario,
-            reverse,
+            yaw,
             frames: options.iter().any(|a| a == "--frames"),
         })
         .add_systems(PreUpdate, drive.after(bevy::input::InputSystems))
@@ -194,12 +307,20 @@ fn drive(
         61 => camera.rig.zoom(-20.),
         90 => capture("2-near"),
         91 => {
-            if !out.reverse {
-                camera.rig.rotate(std::f32::consts::PI);
-            }
+            camera.rig.rotate(out.yaw);
             camera.rig.zoom(1.);
         }
         120 => capture("3-front"),
+        121 if out.scene == Scene::Reload => send(Command::Shoot { unit, target }),
+        121 if out.scene == Scene::Contact => send(Command::Attack { unit, target }),
+        184 if out.scene == Scene::Reload => send(Command::Reload { unit }),
+        143 if out.scene == Scene::Reload => capture("4-shot"),
+        145 if out.scene == Scene::Contact => capture("4-contact"),
+        205 if out.scene == Scene::Reload => capture("5-reload"),
+        300 => {
+            exit.write(AppExit::Success);
+        }
+        _ if matches!(out.scene, Scene::Staff | Scene::Reload | Scene::Contact) => {}
         121 if out.scene == Scene::Civilian => send(Command::CarryCivilian {
             unit,
             civilian: PATIENT,
@@ -238,9 +359,7 @@ fn drive(
         }),
         260 if rescue => capture("7-lower"),
         290 if rescue => capture("8-rest"),
-        300 => {
-            exit.write(AppExit::Success);
-        }
+
         _ => {}
     }
 }

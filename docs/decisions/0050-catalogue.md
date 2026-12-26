@@ -31,7 +31,7 @@ Option 3.
 - **Players know it as the Daybook.** Clement picked the name on 2026-12-23. It echoes Daymark and suits pages dated by the day they arrived. Code and design pages keep the word Catalogue.
 - **The campaign adds pages.** Agreed by Clement, 2026-12-23. The first time a kind of event happens, it can add an article or a third quote that disagrees with the first two. The campaign derives those dates from replayed commands, like the sightings. Which pages the player has read is not a command, so the save keeps it beside the history.
 - **People may be wrong on a page, the page may not.** Quotes carry a name and can contradict each other ([ADR 0051](0051-unexplained-horror.md)). Everything unsigned is true under the current rules.
-- **Every page has its own picture,** cut from the picked concept art where there is any and from the game where there is none.
+- **Every page has its own picture,** cut from the picked concept art where there is any and from the game where there is none. Since 2026-12-25 every item of equipment has a page too, and it shows the item's equipment picture until the item has a painting of its own, as the carbine does.
 - **The player sees only earned cards,** under the [rules for when a card appears](../design/interface/catalogue.md#when-a-card-appears).
 
 ## Consequences

@@ -17,7 +17,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has six drawers: creatures, the field manual, the Bureau, factions, hired hands and the city. The creature and hired hands drawers stay out of sight until there is a page in them. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has nine drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions, hired hands and the city. The creature and hired hands drawers stay out of sight until there is a page in them. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -37,7 +37,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 | Drawer | Articles | Live line |
 | --- | --- | --- |
-| Field manual | Action points · Shooting and cover · Bystanders (beside the carbine and hazard cards) | None |
+| Field manual | Action points · Shooting and cover · Bystanders (beside the hazard cards) | None |
 | The Bureau | Assurance · Agents and wounds · Contracts · Filing a report · Standing · Heat, secrecy and spread | Funds and secrecy today |
 | Factions | All nine, each with its crest | Standing with the Bureau, and whether they ask it in |
 | The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
@@ -48,9 +48,19 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 - **Prose has no digits,** like the cards. Numbers sit in the lines below it, built from the constants the rules use.
 - **Accounts disagree.** Many pages end with two short quotes from named people who do not agree, following [Accounts that disagree](../narrative/story.md#accounts-that-disagree). The page never says which to believe. They are only about people, places and what a creature is. None is about a rule, a number or how to fight something. The quotes are drafts for Clement to review.
 
+## Equipment
+
+**Built 2026-12-25.** Every item has a page, 35 in all, in three drawers: 13 weapons, 9 pieces of armour and packs, and 13 things for the belt.
+
+- **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle. The carbine is the exception: it has its own painting. Squares for nine more items [are painted](../../../art/equipment/README.md#daybook-pages) but not used, because the rest have none.
+- **The page says what the equipment screen says:** the same numbers, less the lines where it is no different from ordinary issue, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
+- **An item that waits for research has no page** and is not hinted at. When it arrives it is marked as new, here and on its equipment card, and looking at either one clears both marks. If the Bureau loses its only captured suit before it can make one, the page goes with the card.
+- **Items sold only to friends have a page from day one,** as they do a card, and it says so.
+- **Empty slots have no page.**
+
 ## Pictures
 
-Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, and a test fails if one is missing, shared or unused.
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, except that [items](#equipment) other than the carbine use their equipment picture. A test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
 - The five hired groups use stills of their models, and Evenhand its flyer, until they are [painted](../../../art/concepts/armed-groups/README.md).

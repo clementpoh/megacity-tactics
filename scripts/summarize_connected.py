@@ -45,6 +45,15 @@ def summary(runs):
                   "ever", {key: sum(any(int(r[i][key]) for i in range(day+1)) for r in group)
                            for key in ("staff", "leases", "captures", "defences", "trades", "screened")})
         rows = [r[i] for r in runs.values() for i in range(day+1)]
+        if "stabilised" in rows[0]:
+            print("stabilised", sum(int(r[day]["stabilised"]) for r in runs.values()))
+        if "ward" in rows[0]:
+            wards = [next(r[i] for i in range(day+1) if int(r[i]["ward"]))
+                     for r in runs.values() if int(r[day]["ward"])]
+            print("ward", len(wards), "wins", sum(r["result"] == "win" for r in wards),
+                  "forced closures", sum(r["result"].startswith("withdraw") for r in wards),
+                  {key: sum(int(r[key]) for r in wards)
+                   for key in ("door", "transferred", "patients")})
         print("events", {key: sum(int(row[key]) for row in rows) for key in
                          ("questions", "statements", "issued", "attacks", "defences", "yielded",
                           "evictions", "board_standing", "offers", "volunteer", "ignored")})

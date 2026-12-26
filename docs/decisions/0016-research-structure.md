@@ -92,7 +92,7 @@ Considered: grafts as a piece of armour, which any agent could put on and take o
 Clement agreed to build the boards. [Case boards](../design/research.md#case-boards) describes play. This record left these points open, and the choices are open to review:
 
 - **Five questions to a board, one board at a time.** The next act's board stays out of sight until the current one is finished. Evidence for it can arrive early and waits with the rest.
-- **Winning an Investigation brings home a document and winning a Rescue brings home somebody's account.** Each bears on a question that nothing on file can answer yet, so no clue is wasted. Finished creature studies, the live Stoker finding, the Early Ward screening and the records stack under headquarters count too.
+- **Winning an Investigation brings home a document and winning a Rescue brings home somebody's account.** Each bears on a question that nothing on file can answer yet, so no clue is wasted. Finished creature studies, the live Stoker finding, the Early Ward screening and interview, and the records stack under headquarters count too.
 - **The evidence office checks one link a day, free of charge.** No room has to be restored. A pair that failed cannot be tried again.
 - **A false lead costs 1 lab exposure and 5 spread** in the district the evidence came from. The spread is the price that matters today, because exposure has no effect of its own yet.
 - **Every 30th day the post brings a missing document.** This stands in for the calendar anchors, which are not built.
@@ -140,3 +140,7 @@ Use the existing lab costs and one-day schedule for the [first exposure assessme
 ## Diagnostic screening
 
 Require both the baseline and living evacuees for [civilian screening](../design/research.md#diagnostic-screening). Charge one laboratory order for the group in Terrace ward. Add one day to the usual one day for a missing door log and one for hospital records. Retain access under either custodian. For the prototype rotate trauma, exposure and active link across the three patient IDs using the campaign seed. The lab reports only on people evacuated and only once the order completes. Screening establishes care needs without explaining the phenomenon or deciding allegiance.
+
+## Early Ward interview
+
+[Suppression therapy](0039-founding-squad-and-recovery.md#civilian-care) is care by the custodian. It needs no separate laboratory work and adds no spread or research exposure. Once stable, the patient can give an account of the sound below the lift. File that account separately from the screening report with the same district of origin. It can answer the Wellspring board’s question about sound through the usual link test. Keep the other routes to that answer open.

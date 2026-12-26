@@ -286,6 +286,16 @@ pub(crate) fn bind(
         };
         officer.then_some(b.protection()?.tier)
     });
+    let staff = responder
+        .map(|(f, _)| f)
+        .or_else(|| {
+            let person = sim.as_ref()?.start().battle()?.crowd().get(marker.0)?;
+            match person.affiliation() {
+                sim::civilians::Affiliation::Public => None,
+                sim::civilians::Affiliation::Faction(f) => Some(f),
+            }
+        })
+        .and_then(workwear);
     let orchard = sim.is_some_and(|s| s.is_orchard());
     let supervisor = orchard && marker.2.staff;
     if orchard && !marker.2.staff {
@@ -398,11 +408,12 @@ pub(crate) fn bind(
             "lips" => lip_tint(p.skin),
             "hair" if !name.ends_with("_eye") && !name.ends_with("_lid") => p.hair,
             "uniform" if marshal.is_some() => 0x18374d,
-            "uniform" if responder.is_some() => 0x61355b,
             "trousers" if responder.is_some() => 0x322337,
             "trousers" if marshal.is_some() => 0x122838,
             "uniform" if supervisor => 0xc88930,
             "trousers" if supervisor => 0x95632e,
+            "uniform" if let Some((_, coat, _)) = staff => coat,
+            "trousers" if staff.is_some() => 0x273742,
             "uniform" if !marker.2.staff => p.coat,
             "trousers" if !marker.2.staff => p.pants,
             _ => continue,
@@ -500,6 +511,115 @@ pub(crate) fn bind(
             straight,
         );
     }
+    if let Some((trade, coat, trim)) = staff
+        && !supervisor
+        && marshal.is_none()
+    {
+        match trade {
+            Trade::Service => {
+                add(
+                    face,
+                    "Work helmet",
+                    &oval,
+                    trim,
+                    v(0., 0.142, 0.),
+                    v(0.078, 0.05, 0.073),
+                    straight,
+                );
+                add(
+                    face,
+                    "Helmet rim",
+                    &disc,
+                    trim,
+                    v(0.008, 0.124, 0.),
+                    v(0.096, 0.008, 0.085),
+                    straight,
+                );
+                for side in [-0.04, 0.04] {
+                    add(
+                        chest,
+                        "Safety stripe",
+                        &oval,
+                        trim,
+                        v(0.047, -0.006, side),
+                        v(0.019, 0.085, 0.011),
+                        straight,
+                    );
+                }
+            }
+            Trade::Office => {
+                add(
+                    chest,
+                    "High collar",
+                    &disc,
+                    trim,
+                    v(0., 0.079, 0.),
+                    v(0.074, 0.022, 0.074),
+                    straight,
+                );
+                add(
+                    chest,
+                    "Sash",
+                    &oval,
+                    trim,
+                    v(0.055, 0.002, 0.),
+                    v(0.012, 0.108, 0.021),
+                    Quat::from_rotation_x(0.79),
+                );
+                add(
+                    chest,
+                    "Office seal",
+                    &disc,
+                    coat,
+                    v(0.066, 0.036, 0.034),
+                    v(0.017, 0.009, 0.017),
+                    Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+                );
+            }
+            Trade::Field => {
+                add(
+                    face,
+                    "Visor",
+                    &oval,
+                    trim,
+                    v(0.052, 0.113, 0.),
+                    v(0.064, 0.008, 0.074),
+                    straight,
+                );
+                for side in [-0.069, 0.069] {
+                    add(
+                        face,
+                        "Headset",
+                        &oval,
+                        coat,
+                        v(0., 0.071, side),
+                        v(0.034, 0.037, 0.018),
+                        straight,
+                    );
+                    add(
+                        face,
+                        "Headset ring",
+                        &ring,
+                        trim,
+                        v(0., 0.071, side * 1.22),
+                        v(0.023, 0.023, 0.023),
+                        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                    );
+                }
+            }
+        }
+    }
+    if !marker.2.staff && matches!(p.style, Hair::Waves | Hair::Bob) {
+        add(
+            face,
+            "Headband",
+            &disc,
+            p.coat,
+            v(-0.004, 0.114, 0.),
+            v(0.068, 0.008, 0.064),
+            straight,
+        );
+    }
     if matches!(p.style, Hair::Brim) {
         add(
             face,
@@ -529,4 +649,32 @@ pub(crate) fn bind(
             straight,
         );
     }
+}
+
+/// Public work clothes. Never branch on what a person will become.
+#[derive(Clone, Copy)]
+pub(super) enum Trade {
+    Service,
+    Office,
+    Field,
+}
+
+pub(super) fn workwear(id: sim::grid::FactionId) -> Option<(Trade, u32, u32)> {
+    use Trade::*;
+    use sim::{
+        prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
+        sites::*,
+    };
+    Some(match id {
+        WATER_MONOPOLY => (Service, 0x286476, 0xabe1ec),
+        POWER_UTILITY => (Service, 0x465769, 0xf4c053),
+        CAISSON => (Service, 0x80432a, 0xe69235),
+        PAX => (Field, 0x18374d, 0xe6ba67),
+        BIOTECH_HOUSE => (Field, 0x61355b, 0xe8e1d5),
+        PANORAMA => (Field, 0x286269, 0x4fe3da),
+        SENATE => (Office, 0x9b4248, 0xf5e6bf),
+        RESERVE => (Office, 0x352735, 0xe5ae5d),
+        SKYWARD => (Office, 0x526e96, 0xf1eee1),
+        _ => return None,
+    })
 }

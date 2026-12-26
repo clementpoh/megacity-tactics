@@ -131,25 +131,43 @@ impl Bystander {
         let pulse =
             |center: f32, width: f32| (1. - ((cycle - center) / width).powi(2)).max(0.).powi(2);
         let yaw = c.home().and_then(|_| stall_yaw(grid, c.pos()));
-        let inspect = if yaw.is_some() { pulse(0.34, 0.27) } else { 0. };
-        let glance = 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15);
-        Idle {
+        let mut idle = Idle {
             yaw,
-            duck: 0.,
-            crouch: 0.,
-            inspect,
-            glance,
-            gesture: if yaw.is_some() {
-                0.63 * pulse(0.4, 0.16)
-            } else {
-                0.19 * pulse(0.64, 0.2)
-            },
-            bend: if yaw.is_some() {
-                0.54 * pulse(0.36, 0.17)
-            } else {
-                0.
-            },
+            glance: 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15),
+            gesture: 0.19 * pulse(0.64, 0.2),
+            ..default()
+        };
+        if yaw.is_some() {
+            idle.inspect = pulse(0.34, 0.27);
+            idle.gesture = 0.63 * pulse(0.4, 0.16);
+            idle.bend = 0.54 * pulse(0.36, 0.17);
+        } else if let sim::civilians::Affiliation::Faction(id) = c.affiliation()
+            && let Some((trade, ..)) = crate::models::people::workwear(id)
+        {
+            use crate::models::people::Trade;
+            let beat = pulse(0.55, 0.2);
+            match trade {
+                // Look down and reach out to check the work.
+                Trade::Service => {
+                    idle.inspect = beat;
+                    idle.gesture += 0.83 * beat;
+                    idle.bend = 0.32 * pulse(0.61, 0.14);
+                }
+                // Acknowledgement followed by a small nod.
+                Trade::Office => {
+                    idle.gesture += 0.30 * beat;
+                    idle.bend = 0.77 * beat;
+                    idle.inspect = 0.56 * pulse(0.66, 0.09);
+                }
+                // Pause and listen, then look across the crowd.
+                Trade::Field => {
+                    idle.glance += 0.44 * pulse(0.62, 0.14);
+                    idle.gesture += 0.57 * beat;
+                    idle.bend = 1.58 * beat;
+                }
+            }
         }
+        idle
     }
 
     pub(super) fn pose(
@@ -240,4 +258,27 @@ fn stall_yaw(grid: &TileGrid, from: GridPos) -> Option<f32> {
         }
     }
     nearest
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        civilians::Affiliation,
+        sites::{CAISSON, PAX, RESERVE},
+    };
+
+    #[test]
+    fn the_same_public_id_gestures_differently_at_work() {
+        let grid = sim::prototype_map::prototype_map();
+        let pose = |job| {
+            let person = Civilian::new(CivilianId(1), GridPos { x: 11, y: 12, z: 0 }, job);
+            Bystander::idle(&person, &grid, (0.55 - 0.382) * (8.2 + 0.61))
+        };
+        let [service, office, field] =
+            [CAISSON, RESERVE, PAX].map(|id| pose(Affiliation::Faction(id)));
+        assert!(service.inspect > 0.9 && service.gesture > office.gesture);
+        assert!(field.bend > office.bend && office.bend > service.bend);
+        assert_eq!(pose(Affiliation::Public).bend, 0.);
+    }
 }

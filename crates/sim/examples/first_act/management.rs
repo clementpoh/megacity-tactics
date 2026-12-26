@@ -34,8 +34,15 @@ impl Day {
             .into_iter()
             .filter(|&p| c.researched(p))
             .count();
+        let ward = c.opening_file().and_then(|file| file.ward);
+        let stable = c.linked_patient().is_some_and(|id| {
+            c.patient_care(id)
+                == Some(sim::city::PatientCare::Isolation(
+                    sim::city::Suppression::Stable,
+                ))
+        });
         format!(
-            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{boards},{projects},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             c.staff().len(),
             c.leases().count(),
             self.trades,
@@ -49,7 +56,12 @@ impl Day {
             self.evictions,
             self.upkeep,
             self.standing,
-            usize::from(matches!(c.screening(), Research::Complete(_)))
+            usize::from(matches!(c.screening(), Research::Complete(_))),
+            usize::from(ward.is_some()),
+            usize::from(ward.is_some_and(|r| r.ward.checked)),
+            usize::from(ward.is_some_and(|r| r.ward.transfer)),
+            ward.map_or(0, |r| r.recovered()),
+            usize::from(stable),
         )
     }
 }
@@ -155,6 +167,9 @@ pub(super) fn office(c: &mut Campaign, day: &mut Day) -> Result<(), String> {
         && c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open
     {
         accepted(c.screen_patients())?;
+    }
+    if c.can_suppress_link().is_ok() {
+        accepted(c.suppress_link())?;
     }
     for p in [Project::Signals, Project::Composites]
         .into_iter()
