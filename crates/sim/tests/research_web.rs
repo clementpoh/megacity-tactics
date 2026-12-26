@@ -4,6 +4,7 @@
 // The helpers below fail the test loudly, like the tests that call them.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+mod support;
 use proptest::prelude::*;
 use sim::{
     battle::{
@@ -39,6 +40,7 @@ use sim::{
     turn::UnitId,
 };
 use std::collections::BTreeMap;
+use support::at;
 
 const AGENT: UnitId = UnitId(1);
 const SCOUT: UnitId = UnitId(2);
@@ -595,10 +597,6 @@ fn a_dispatch_carries_what_the_squad_was_taught() {
 }
 
 // In the field.
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 fn part(kind: PartKind, system: Option<EmbeddedSystem>) -> MapPart {
     MapPart {

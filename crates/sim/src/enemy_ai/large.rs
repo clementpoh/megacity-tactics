@@ -1,60 +1,12 @@
 //! Search over the anchor of a square body, not paths for four independent feet.
 use super::*;
 use crate::battle::{ATTACK_DAMAGE, Footprint::Square};
-use crate::turn::UnitId;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
-pub(super) fn plan(grid: &TileGrid, battle: &Battle, id: UnitId) -> Vec<Command> {
-    let mut work = battle.clone();
-    let mut board = grid.clone();
-    let mut orders = vec![];
-    let round = work.round_number();
-    while work.same_turn(round, id) && work.outcome().is_none() {
-        let Some(actor) = work.unit(id) else { break };
-        let seen = nearest_enemy(&board, &work, id, actor.side());
-        let goal = seen.or_else(|| work.lead(id));
-        let order = if let Some(target) = adjacent_enemy(&board, &work, id, actor.side()) {
-            Command::Attack { unit: id, target }
-        } else if let Some(at) = goal {
-            if actor
-                .cells()
-                .any(|p| p == at || in_melee_reach(&board, p, at))
-            {
-                // A remembered cell never permits an attack.
-                break;
-            }
-            let Some(cmd) = route(&board, &work, actor, at, true) else {
-                break;
-            };
-            cmd
-        } else {
-            let Some(cmd) = work
-                .patrol_of(id)
-                .and_then(|patrol| patrol.target())
-                .and_then(|at| route(&board, &work, actor, at, false))
-            else {
-                break;
-            };
-            cmd
-        };
-        if work.apply(&mut board, order).is_err() {
-            break;
-        }
-        orders.push(order);
-        if goal.is_none() || matches!(order, Command::Attack { .. }) {
-            break;
-        }
-    }
-    if work.same_turn(round, id) && work.outcome().is_none() {
-        orders.push(Command::EndTurn);
-    }
-    orders
-}
-
 // Lexicographic costs prefer any open route before damaging property. Only return
 // the first action. Re-plan after each change, including partial wall damage.
-fn route(
+pub(super) fn route(
     grid: &TileGrid,
     battle: &Battle,
     actor: &Unit,

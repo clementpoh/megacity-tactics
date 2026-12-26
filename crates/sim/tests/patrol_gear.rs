@@ -2,6 +2,7 @@
 //! gun they carried (ADR 0021, 0022).
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+mod support;
 use sim::{
     battle::{Battle, Command, Side, Unit, UnitKind},
     city::{Campaign, CityEvent, MissionPlan},
@@ -9,7 +10,7 @@ use sim::{
     enemy_ai::plan_turn,
     equipment::Armour,
     fog::Facing,
-    grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder},
+    grid::{FactionId, MapPart, Material, PartKind, TileGrid, TileGridBuilder},
     issue::{FULL_DAY, Gifts, Grade, HOUSE_DAY, Issue, Kit},
     pressure::{Conditions, FLOODED, INFILTRATED, MAX_LEVEL},
     prototype_map::{BIOTECH_HOUSE, POWER_UTILITY},
@@ -19,13 +20,10 @@ use sim::{
     turn::UnitId,
     windows::{WINDOW_AIM_PENALTY, WINDOW_HP},
 };
+use support::at;
 
 const FOE: UnitId = UnitId(1);
 const AGENT: UnitId = UnitId(2);
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// An open floor with one crate at (4, 4), the only cover on it.
 fn crated() -> TileGrid {

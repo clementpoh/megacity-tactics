@@ -1,6 +1,7 @@
 //! Window scenarios (ADR 0021, provisional): a hidden Window turns into an enemy after
 //! it first witnesses a horror, and what a Window sees, every enemy knows.
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit, UnitKind};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Nature};
 use sim::enemy_ai::plan_turn;
@@ -8,10 +9,7 @@ use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder}
 use sim::replay::{SimState, state_hash};
 use sim::turn::UnitId;
 use sim::windows::{WINDOW_HP, WINDOW_UNIT_BASE};
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
+use support::{at, unit};
 
 fn part(kind: PartKind) -> MapPart {
     MapPart {
@@ -36,10 +34,6 @@ fn map(w: u16, d: u16, walls: &[GridPos]) -> TileGrid {
         b.place(*p, part(PartKind::Wall));
     }
     b.build()
-}
-
-fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
-    Unit::new(UnitId(id), side, pos, 10, initiative)
 }
 
 fn window(id: u16, pos: GridPos) -> Civilian {

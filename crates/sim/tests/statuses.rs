@@ -1,19 +1,10 @@
 //! Scenario tests for statuses (ADR 0009, provisional): burning and knocked down.
 
+mod support;
 use sim::battle::{Battle, BattleError, Command, Side, Status, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
+use sim::grid::{GridPos, TileGridBuilder};
 use sim::turn::UnitId;
-
-fn floor() -> MapPart {
-    MapPart {
-        kind: PartKind::Floor,
-        material: Material::Concrete,
-        owner: None,
-        value: 0,
-        hp: 1,
-        embedded: None,
-    }
-}
+use support::{at, floor, unit};
 
 fn arena() -> sim::grid::TileGrid {
     let mut b = TileGridBuilder::new(5, 1, 1);
@@ -21,14 +12,6 @@ fn arena() -> sim::grid::TileGrid {
         b.place(GridPos { x, y: 0, z: 0 }, floor());
     }
     b.build()
-}
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
-    Unit::new(UnitId(id), side, pos, 10, initiative)
 }
 
 #[test]

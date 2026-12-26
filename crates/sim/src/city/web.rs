@@ -515,6 +515,7 @@ impl Campaign {
             self.web.smuggled = self.smuggling_week();
         }
         self.deliver(item, price);
+        self.mark(Milestone::Met(Crew::Ferrymen));
         Ok(())
     }
 

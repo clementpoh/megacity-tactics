@@ -90,6 +90,10 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::GasLeak { at } => (Over::Cell(at), "Gas leak", Tone::Hazard, Note),
         Event::Sprinkler { at } => (Over::Cell(at), "Foam", Tone::Help, Note),
         Event::Collapsed { to, .. } => (Over::Cell(to), "Collapsed", Tone::Hazard, Note),
+        Event::Dug { at, through } => {
+            let word = if through { "Dug through" } else { "Digging" };
+            (Over::Cell(at), word, Tone::Hazard, Note)
+        }
         Event::Slam { at, .. } => (Over::Cell(at), "Slammed", Tone::Harm, Note),
         Event::Displaced { from, to, .. } if from.z != to.z => {
             (Over::Cell(to), "Fell", Tone::Harm, Note)
@@ -203,11 +207,9 @@ pub(super) fn collect(
     out.extend(hazards(&before.grid, state.grid(), &seen));
     // A break is the bigger news on a cell that also took the shot.
     let wrecked: BTreeSet<GridPos> = out.iter().map(|c| c.at).collect();
-    out.extend(
-        unit_stamps(before, events, &seen)
-            .into_iter()
-            .filter(|c| !wrecked.contains(&c.at) || !matches!(c.word, "Hit cover" | "Stray")),
-    );
+    out.extend(unit_stamps(before, events, &seen).into_iter().filter(|c| {
+        !wrecked.contains(&c.at) || !matches!(c.word, "Hit cover" | "Stray" | "Dug through")
+    }));
     out.extend(people(before, battle, &seen));
     out
 }
@@ -256,7 +258,9 @@ fn unit_stamps(before: &Before, events: &[Event], seen: &impl Fn(GridPos) -> boo
                 None => continue,
             },
         };
-        if !seen(at) && !unit.is_some_and(squad) {
+        // The sound of digging says where it is, whoever can see it.
+        let heard = matches!(event, Event::Dug { .. });
+        if !seen(at) && !heard && !unit.is_some_and(squad) {
             continue;
         }
         // One stamp speaks for a whole deck.
@@ -812,5 +816,22 @@ mod tests {
         for word in ["Miss", "Killed", "Panic"] {
             assert!(kinds.contains(word), "nothing to check: {kinds:?}");
         }
+    }
+
+    /// Everyone on the map can hear a Borer, so its bites are marked even out of sight.
+    #[test]
+    fn digging_is_stamped_out_of_sight() {
+        let sim = game(floor(&[]), vec![]);
+        let before = Before::capture(sim.battle(), sim.state().grid(), Command::EndTurn);
+        let heard = |through| {
+            let events = [Event::Dug {
+                at: at(8, 4),
+                through,
+            }];
+            let stamps = unit_stamps(&before, &events, &|_| false);
+            stamps.iter().map(|c| (c.word, c.at)).collect::<Vec<_>>()
+        };
+        assert_eq!(heard(false), [("Digging", at(8, 4))]);
+        assert_eq!(heard(true), [("Dug through", at(8, 4))]);
     }
 }

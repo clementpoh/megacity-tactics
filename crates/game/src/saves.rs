@@ -23,9 +23,13 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 71;
+pub const VERSION: u8 = 72;
 /// First version with the secret technology that allies lend (ADR 0057).
-const SECRETS: u8 = 71;
+const SECRETS: u8 = 72;
+/// First version in which a Borer can come with a patrol (ADR 0059).
+const BORER: u8 = 70;
+/// Older laboratory work orders keep their original price on every replay.
+const LAB_PRICE: u8 = 69;
 /// First version with helmets to choose (ADR 0024).
 const HELMETS: u8 = 68;
 /// First version with alliances (ADR 0057).
@@ -165,6 +169,9 @@ struct Attempt {
     /// Whether the Old Garrison brought a breaching charge. Since v62.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// Whether a Borer took the place of one of the patrol. Since v68.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    borer: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -212,6 +219,7 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
+            borer: plan.borer,
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
@@ -267,6 +275,9 @@ impl Attempt {
         }
         if self.breach && (version < BREACH || !self.named) {
             return Err(invalid("inconsistent charge rules"));
+        }
+        if self.borer && (version < BORER || !self.named) {
+            return Err(invalid("inconsistent Borer rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -392,12 +403,20 @@ impl Attempt {
                 .recall_breach()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.borer {
+            plan
+        } else {
+            city.campaign
+                .recall_borer()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
             || plan.breach != self.breach
+            || plan.borer != self.borer
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
@@ -687,6 +706,9 @@ enum Decision {
     LegacyWait,
     Wait,
     Restore(String),
+    LegacyLab {
+        depth: Option<u8>,
+    },
     Dig,
     Build {
         depth: u8,
@@ -925,6 +947,19 @@ impl Journal {
             }
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
+            }
+            if self.version < LAB_PRICE {
+                match action {
+                    Decision::Restore(name) if name == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab { depth: None };
+                    }
+                    Decision::Build { depth, room } if room == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab {
+                            depth: Some(*depth),
+                        };
+                    }
+                    _ => {}
+                }
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
@@ -1169,6 +1204,15 @@ impl Journal {
                 Decision::Wait => {
                     let news = city.campaign.wait();
                     city.report(news.map_err(|_| invalid("invalid wait"))?);
+                    continue;
+                }
+                Decision::LegacyLab { depth } => {
+                    if depth.is_some() && self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    city.campaign
+                        .replay_legacy_lab(*depth)
+                        .map_err(|_| invalid("invalid laboratory work order"))?;
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -1681,6 +1725,47 @@ fn autosave(
 mod tests {
     use super::*;
     use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
+
+    #[test]
+    fn laboratory_orders_keep_the_price_paid_across_upgrades() {
+        for (version, upgrade_before_bay, house, bay) in [
+            (66, false, 90, 90),
+            (66, true, 90, 60),
+            (67, false, 90, 90),
+            (67, true, 90, 60),
+            (68, false, 90, 90),
+            (68, true, 90, 60),
+            (VERSION, false, 60, 60),
+        ] {
+            let mut journal = fresh(false, PROTOTYPE_SEED);
+            journal.version = version;
+            journal.history.extend([
+                Decision::Restore(Room::Quarters.name().into()),
+                Decision::Wait,
+                Decision::Restore(Room::Laboratory.name().into()),
+            ]);
+            if upgrade_before_bay {
+                assert_eq!(
+                    journal.restore().unwrap().campaign.funding(),
+                    200 - 50 + 10 - house
+                );
+            }
+            // Finish the room, dig a level and wait until either price is affordable.
+            journal
+                .history
+                .extend([Decision::Wait, Decision::Wait, Decision::Dig]);
+            journal.history.extend((0..6).map(|_| Decision::Wait));
+            journal.history.push(Decision::Build {
+                depth: 1,
+                room: Room::Laboratory.name().into(),
+            });
+            let expected = 200 + 9 * 10 - 50 - house - 60 - bay;
+            assert_eq!(journal.restore().unwrap().campaign.funding(), expected);
+            let mut loaded: Journal =
+                serde_json::from_slice(&serde_json::to_vec(&journal).unwrap()).unwrap();
+            assert_eq!(loaded.restore().unwrap().campaign.funding(), expected);
+        }
+    }
 
     /// Before the shutters were solid, Sera could walk through the dead lift.
     /// A campaign saved after doing that must still load.

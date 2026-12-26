@@ -2,36 +2,14 @@
 //! mission's scrutiny, once per round however many shots. Melee is quiet and adds nothing,
 //! and a refused shot was never fired.
 
+mod support;
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::grid::GridPos;
 use sim::ranged::CARBINE;
 use sim::replay::{Command as ReplayCommand, SimState, apply_with_roll};
 use sim::scrutiny::GUNFIRE_ROUND;
 use sim::turn::UnitId;
-
-fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
-
-fn open(w: u16, h: u16) -> TileGrid {
-    let mut b = TileGridBuilder::new(w, h, 1);
-    for y in 0..h {
-        for x in 0..w {
-            b.place(
-                at(x, y),
-                MapPart {
-                    kind: PartKind::Floor,
-                    material: Material::Concrete,
-                    owner: None,
-                    value: 0,
-                    hp: 1,
-                    embedded: None,
-                },
-            );
-        }
-    }
-    b.build()
-}
+use support::{at, open};
 
 /// A squad shooter (acts first) and an enemy, both armed.
 fn duel(from: GridPos, to: GridPos) -> SimState {

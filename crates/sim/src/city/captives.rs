@@ -82,7 +82,7 @@ pub(super) fn ransom_of(kind: UnitKind) -> i32 {
     match kind {
         UnitKind::Standard | UnitKind::Silt => 10,
         UnitKind::Window => 15,
-        UnitKind::Stoker(_) | UnitKind::Vatborn => 20,
+        UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer => 20,
         UnitKind::Bulwark => 30,
     }
 }
@@ -302,7 +302,9 @@ impl Campaign {
                 owner: match captive.kind {
                     UnitKind::Standard => employer,
                     UnitKind::Vatborn | UnitKind::Bulwark => Some(BIOTECH_HOUSE),
-                    UnitKind::Silt | UnitKind::Window | UnitKind::Stoker(_) => None,
+                    UnitKind::Silt | UnitKind::Window | UnitKind::Stoker(_) | UnitKind::Borer => {
+                        None
+                    }
                 },
                 crew: plan.crew.filter(|_| captive.kind == UnitKind::Standard),
                 host,

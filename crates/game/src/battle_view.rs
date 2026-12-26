@@ -1023,6 +1023,7 @@ pub fn sync_units(
                     UnitKind::Window if !revealing => walk.advance_window(time.delta_secs()),
                     UnitKind::Window => {}
                     UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
+                    UnitKind::Borer => walk.advance(0.62 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
                     UnitKind::Standard | UnitKind::Stoker(_) => walk.advance(time.delta_secs()),
                 }
@@ -3170,6 +3171,7 @@ fn unit_actor(unit: &sim::battle::Unit) -> Actor {
         (UnitKind::Stoker(_), _) => Actor::Stoker,
         (UnitKind::Bulwark, _) => Actor::Bulwark,
         (UnitKind::Vatborn, _) => Actor::Vatborn,
+        (UnitKind::Borer, _) => Actor::Borer,
         (UnitKind::Silt, _) => Actor::Silt,
         (UnitKind::Window, _) => Actor::Window,
         (UnitKind::Standard, Side::Squad) => Actor::Squad,
