@@ -2579,10 +2579,13 @@ mod tests {
         }
         // A version 36 save is rebuilt from this mission, and its squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        city.campaign.recall_spread().unwrap();
-        city.campaign.recall_goods().unwrap();
-        city.campaign.recall_breach().unwrap();
-        let plan = city.campaign.recall_fieldcraft().unwrap();
+        city.campaign.play_without(sim::city::Rule::Spread).unwrap();
+        city.campaign.play_without(sim::city::Rule::Goods).unwrap();
+        city.campaign.play_without(sim::city::Rule::Breach).unwrap();
+        let plan = city
+            .campaign
+            .play_without(sim::city::Rule::Fieldcraft)
+            .unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.launch_campaign(plan, &packed);
@@ -2821,10 +2824,13 @@ mod tests {
         click(&mut app, Action::Launch(2));
         // The version 42 journal below repeats this mission, whose squad began in a block.
         let mut city = app.world_mut().resource_mut::<CityLayer>();
-        city.campaign.recall_spread().unwrap();
-        city.campaign.recall_goods().unwrap();
-        city.campaign.recall_breach().unwrap();
-        let plan = city.campaign.recall_fieldcraft().unwrap();
+        city.campaign.play_without(sim::city::Rule::Spread).unwrap();
+        city.campaign.play_without(sim::city::Rule::Goods).unwrap();
+        city.campaign.play_without(sim::city::Rule::Breach).unwrap();
+        let plan = city
+            .campaign
+            .play_without(sim::city::Rule::Fieldcraft)
+            .unwrap();
         let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.record_to(records.clone());

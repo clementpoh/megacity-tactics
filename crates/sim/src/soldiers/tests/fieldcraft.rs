@@ -451,7 +451,7 @@ fn attempts_from_before_these_knacks_never_credit_them() {
     // A campaign can put its current mission back to the older rule before it starts.
     let (mut c, _) = Campaign::prototype();
     assert!(launch(&mut c).lineup.unwrap().tracks_fieldcraft());
-    let plan = c.recall_fieldcraft().unwrap();
+    let plan = c.play_without(crate::city::Rule::Fieldcraft).unwrap();
     assert!(!plan.lineup.unwrap().tracks_fieldcraft());
     assert!(plan.lineup.unwrap().tracks_specialists());
 }
