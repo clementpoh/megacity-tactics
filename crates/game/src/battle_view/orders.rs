@@ -88,7 +88,8 @@ pub(super) fn belt_order(
         | Belt::WaterCanister
         | Belt::GasCanister
         | Belt::FlashCanister
-        | Belt::DecoySpeaker => Command::Toss {
+        | Belt::DecoySpeaker
+        | Belt::DaylightLamp => Command::Toss {
             unit,
             at: cell,
             item,
@@ -162,6 +163,19 @@ pub(super) fn belt_order(
                 (true, true) => return None,
                 (false, false) => above,
             }
+        }
+        Belt::MasterSeal => Command::Seal { unit, at: cell },
+        Belt::StandInProjector => {
+            if cell == actor.pos() {
+                return None;
+            }
+            Command::Project { unit, at: cell }
+        }
+        Belt::Litany => {
+            if cell != actor.pos() {
+                return None;
+            }
+            Command::PlayLitany { unit }
         }
         Belt::None => return None,
     };
