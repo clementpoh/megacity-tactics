@@ -96,6 +96,7 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
     list.push(("The Early Ward", Scenario::EarlyWard));
     list.push(("Borer", Scenario::Study(Study::Borer)));
     list.push(("Husk", Scenario::Study(Study::Husk)));
+    list.push(("Murmuration", Scenario::Study(Study::Murmuration)));
     list.extend(playtest::sections().map(|(name, _)| (name, Scenario::Section(name))));
     list
 }

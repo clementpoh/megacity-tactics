@@ -17,6 +17,7 @@ pub(crate) enum Actor {
     Borer,
     Husk,
     HuskShell,
+    Murmuration,
     Stoker,
     Window,
     Public,
@@ -42,7 +43,7 @@ pub(crate) fn has_creature_rig(kind: sim::battle::UnitKind) -> bool {
 }
 
 impl Actor {
-    pub(crate) const ALL: [Self; 13] = [
+    pub(crate) const ALL: [Self; 14] = [
         Self::Squad,
         Self::Enemy,
         Self::Silt,
@@ -51,6 +52,7 @@ impl Actor {
         Self::Borer,
         Self::Husk,
         Self::HuskShell,
+        Self::Murmuration,
         Self::Stoker,
         Self::Window,
         Self::Public,
@@ -72,6 +74,7 @@ impl Actor {
             Self::Borer => "borer",
             Self::Husk => "husk",
             Self::HuskShell => "husk-shell",
+            Self::Murmuration => "murmuration",
             Self::Stoker => "stoker",
             Self::Window => "window",
             Self::Public => "public",

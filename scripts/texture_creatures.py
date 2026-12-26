@@ -92,6 +92,7 @@ SURFACES = {
     "basalt": stone, "split slate": stone, "clinker": stone, "heat organ": membrane,
     "crust": stone, "rubble": stone, "clay": graft, "alloy": ivory,
     "hide": pelt, "bone": ivory, "horn": ivory,
+    "cream plumage": ivory, "teal plumage": ivory, "ochre plumage": ivory,
 }
 
 

@@ -76,7 +76,7 @@ impl Unit {
     pub(super) fn floor_status(&self, grid: &TileGrid) -> Option<Status> {
         self.cells()
             .filter_map(|p| Battle::surface_status(grid, p))
-            .filter(|&s| s != Status::KnockedDown || !self.is_insulated())
+            .filter(|&s| s != Status::KnockedDown || !(self.is_insulated() || self.flies()))
             .max_by_key(|s| *s == Status::KnockedDown)
     }
 }

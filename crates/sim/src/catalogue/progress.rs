@@ -17,7 +17,12 @@ impl Card {
     pub fn experience(self) -> u32 {
         match self {
             Self::Bulwark | Self::Vatborn => RARE_EXPERIENCE,
-            Self::Silt | Self::Window | Self::Stoker | Self::Borer | Self::Husk => EXPERIENCE,
+            Self::Silt
+            | Self::Window
+            | Self::Stoker
+            | Self::Borer
+            | Self::Husk
+            | Self::Murmuration => EXPERIENCE,
             // Issued cards have nothing left to learn.
             Self::Carbine
             | Self::Water

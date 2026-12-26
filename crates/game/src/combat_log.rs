@@ -339,6 +339,8 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             "{} drying out · {remaining} dry turn left",
             tag(units, *unit)
         ),
+        Event::Swooped { unit, .. } => format!("{} flies over", tag(units, *unit)),
+        Event::Scattered { unit } => format!("Fire scatters {}", tag(units, *unit)),
         Event::WalksOn { unit } => format!(
             "{} keeps walking · only fire or live water stops it",
             tag(units, *unit)
@@ -461,12 +463,16 @@ impl CombatLog {
                 }
                 continue;
             }
-            if let Event::Killed { unit } = event
-                && events[..i].last()
-                    == Some(&Event::Drying {
-                        unit: *unit,
+            // These lines already say that the unit is gone.
+            if let Event::Killed { unit } = *event
+                && let Some(
+                    &(Event::Drying {
+                        unit: gone,
                         remaining: 0,
-                    })
+                    }
+                    | Event::Scattered { unit: gone }),
+                ) = events[..i].last()
+                && gone == unit
             {
                 continue;
             }

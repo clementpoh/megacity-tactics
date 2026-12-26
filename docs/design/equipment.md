@@ -250,7 +250,7 @@ So a cover-up mission favours the suppressed pistol, the rifle and the knife, an
 
 **The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. The medical pack and the jammer are [playable](#what-you-can-play), chosen by Clement on 2026-12-25. The rest are later, each needing its own rule when built:
 
-- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is not covered by movement today (ADR 0007), and Murmurations need flying too (enemies.md), so the two could share one rule for leaving the ground (Murmurations also pass walls; a jetpack would not). Burns Wellspring charge, so it is rationed in the Dimming.
+- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is built for Murmurations only (ADR 0061), and they also pass walls, which a jetpack would not. Burns Wellspring charge, so it is rationed in the Dimming.
 - **Hover pack:** drone-style propellers that hold the wearer in the air, where the jetpack is for jumping. Clement's idea (2026-12-25), wanted eventually. Its maker, cost and rules are open. It needs the same rule for leaving the ground.
 - **Field medical pack** (Amarant, playable): heal an adjacent unit, a few uses per mission.
 - **Cell pack** (Pax energy kit): recharge one energy magazine in the field.

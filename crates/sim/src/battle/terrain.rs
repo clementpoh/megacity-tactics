@@ -27,9 +27,14 @@ impl Unit {
         self
     }
 
+    /// Whether anything can shove this unit or knock it off its feet.
+    fn can_be_thrown(&self) -> bool {
+        self.footprint == Footprint::Single && self.kind != UnitKind::Silt && !self.flies()
+    }
+
     /// Natural weight and armour grant the same single level of resistance.
     pub fn knockback_distance(&self, force: u16) -> u16 {
-        if self.footprint != Footprint::Single || self.kind == UnitKind::Silt {
+        if !self.can_be_thrown() {
             return 0;
         }
         force.saturating_sub(u16::from(
@@ -230,11 +235,7 @@ impl Battle {
     }
     fn movable(&self, at: GridPos) -> bool {
         self.units().any(|u| {
-            u.pos == at
-                && u.footprint == Footprint::Single
-                && u.kind != UnitKind::Silt
-                && u.down.is_none()
-                && !self.is_knocked_down(u.id)
+            u.pos == at && u.can_be_thrown() && u.down.is_none() && !self.is_knocked_down(u.id)
         }) || self
             .crowd
             .present()
@@ -248,9 +249,10 @@ impl Battle {
     }
 
     pub(super) fn lay_prone(&mut self, e: &mut ActionEffects, id: UnitId) {
-        if self.unit(id).is_some_and(|u| {
-            u.down.is_none() && u.footprint == Footprint::Single && u.kind != UnitKind::Silt
-        }) && !self.is_knocked_down(id)
+        if self
+            .unit(id)
+            .is_some_and(|u| u.down.is_none() && u.can_be_thrown())
+            && !self.is_knocked_down(id)
             && !self.has_status(id, Status::Prone)
         {
             self.drop_agent(id);

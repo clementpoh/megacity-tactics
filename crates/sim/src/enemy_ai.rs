@@ -41,7 +41,9 @@
 //! 14. A Borer bites through a wall or the floor under it when that is quicker than walking
 //!     round (`digger`, ADR 0059).
 //! 15. The shell of a Husk takes the shortest way, through fire and live water (ADR 0060).
-//! 16. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 16. A Murmuration flies over walls and floors to the nearest agent, and keeps away from
+//!     fire (`flock`, ADR 0061).
+//! 17. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -49,6 +51,7 @@ mod breaker;
 mod collector;
 mod digger;
 mod ferry;
+mod flock;
 mod guards;
 mod gunner;
 mod large;
@@ -103,6 +106,9 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     }
     if me.is_some_and(|u| u.kind() == UnitKind::Borer) {
         return breaker::plan(grid, battle, me_id, digger::route);
+    }
+    if me.is_some_and(Unit::flies) {
+        return flock::plan(grid, battle, me_id);
     }
     let mut work = battle.clone();
     // `apply` takes the grid mutably (a part attack damages it). The plan never attacks

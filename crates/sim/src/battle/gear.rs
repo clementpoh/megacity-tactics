@@ -106,7 +106,9 @@ impl Unit {
     }
 
     pub fn melee_damage(&self) -> u16 {
-        if self.unarmed() {
+        if let Some(damage) = self.pecks() {
+            damage
+        } else if self.unarmed() {
             UNARMED_DAMAGE
         } else {
             ATTACK_DAMAGE

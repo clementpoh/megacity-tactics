@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 61;
+const VERSION: u8 = 63;
+/// The first version that can field a Murmuration (ADR 0061).
+const MURMURATION: u8 = 63;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 60;
 /// The first version with the secret technology that allies lend (ADR 0057).
@@ -115,6 +117,7 @@ pub enum Study {
     Vatborn,
     Borer,
     Husk,
+    Murmuration,
     Orchard,
     OrchardSearch,
     Founders,
@@ -122,13 +125,14 @@ pub enum Study {
 }
 
 impl Study {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
         Self::Vatborn,
         Self::Borer,
         Self::Husk,
+        Self::Murmuration,
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
@@ -144,6 +148,7 @@ impl Study {
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Borer => sim::battle::borer_study(),
             Self::Husk => sim::battle::husk_study(),
+            Self::Murmuration => sim::battle::murmuration_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
@@ -176,6 +181,7 @@ impl Study {
             (Self::Vatborn, _) => "vatborn",
             (Self::Borer, _) => "borer",
             (Self::Husk, _) => "husk",
+            (Self::Murmuration, _) => "murmuration",
             (Self::Stoker | Self::LargeStoker, _) => "stoker",
         }
     }
@@ -192,6 +198,7 @@ impl Study {
             "vatborn" => (Self::Vatborn, Party::Four),
             "borer" => (Self::Borer, Party::Four),
             "husk" => (Self::Husk, Party::Four),
+            "murmuration" => (Self::Murmuration, Party::Four),
             "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
             "stoker" => (Self::Stoker, Party::Four),
             _ => return None,
@@ -205,6 +212,7 @@ impl Study {
             Self::Vatborn => sim::battle::VATBORN_SEED,
             Self::Borer => sim::battle::BORER_SEED,
             Self::Husk => sim::battle::HUSK_SEED,
+            Self::Murmuration => sim::battle::MURMURATION_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -554,6 +562,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         breach: false,
         borer: false,
         husk: false,
+        murmuration: false,
         aid: Default::default(),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -741,6 +750,9 @@ struct Header {
     /// The same for a Husk (ADR 0060). Since v57.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     husk: bool,
+    /// The same for a Murmuration (ADR 0061). Since v63.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    murmuration: bool,
     /// What allies arranged (ADR 0057), by name. Since v53.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     aid: Vec<Arranged>,
@@ -1159,6 +1171,12 @@ enum CommandDef {
         #[serde(with = "GridPosDef")]
         to: GridPos,
     },
+    Swoop {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
     Shelter {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -1348,6 +1366,7 @@ impl Recorder {
             breach: false,
             borer: false,
             husk: false,
+            murmuration: false,
             aid: Vec::new(),
             east_ward: false,
             trial: None,
@@ -1399,6 +1418,7 @@ impl Recorder {
             breach: mission.breach,
             borer: mission.borer,
             husk: mission.husk,
+            murmuration: mission.murmuration,
             aid: Arranged::list(mission.aid),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
@@ -1661,6 +1681,7 @@ fn read_recording(
         breach,
         borer,
         husk,
+        murmuration,
         aid,
         east_ward,
         trial,
@@ -1860,6 +1881,7 @@ fn read_recording(
         || (breach && (version < BREACH || crew != Some(sim::crews::Crew::OldGarrison)))
         || (borer && (version < BORER || crew.is_none()))
         || (husk && (version < HUSK || crew.is_none() || borer))
+        || (murmuration && (version < MURMURATION || crew.is_none() || borer || husk))
         || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
@@ -1891,6 +1913,7 @@ fn read_recording(
             || (kind == Study::Office && version < OFFICE_RAID)
             || (kind == Study::Borer && version < BORER)
             || (kind == Study::Husk && version < HUSK)
+            || (kind == Study::Murmuration && version < MURMURATION)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
@@ -1902,6 +1925,7 @@ fn read_recording(
             || breach
             || borer
             || husk
+            || murmuration
             || !aid.is_empty()
             || task.is_some()
             || team.is_some()
@@ -2168,6 +2192,7 @@ fn read_recording(
             breach,
             borer,
             husk,
+            murmuration,
             aid: Arranged::aid(&aid),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
@@ -2370,6 +2395,7 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("breach");
         header.as_object_mut().unwrap().remove("borer");
         header.as_object_mut().unwrap().remove("husk");
+        header.as_object_mut().unwrap().remove("murmuration");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
@@ -2377,6 +2403,7 @@ mod targeting_recordings {
             breach: false,
             borer: false,
             husk: false,
+            murmuration: false,
             lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
@@ -2692,6 +2719,7 @@ mod targeting_recordings {
         third.as_object_mut().unwrap().remove("breach");
         third.as_object_mut().unwrap().remove("borer");
         third.as_object_mut().unwrap().remove("husk");
+        third.as_object_mut().unwrap().remove("murmuration");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
@@ -2702,6 +2730,7 @@ mod targeting_recordings {
         lost.as_object_mut().unwrap().remove("breach");
         lost.as_object_mut().unwrap().remove("borer");
         lost.as_object_mut().unwrap().remove("husk");
+        lost.as_object_mut().unwrap().remove("murmuration");
         lost.as_object_mut().unwrap().remove("fieldcraft");
         for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();
@@ -3117,6 +3146,10 @@ mod targeting_recordings {
                 to: sim::prototype_map::WATER_MAIN_AT,
             },
             Command::Climb {
+                unit,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
+            Command::Swoop {
                 unit,
                 to: sim::prototype_map::WATER_MAIN_AT,
             },

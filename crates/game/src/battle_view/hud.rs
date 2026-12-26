@@ -1327,7 +1327,7 @@ impl Layout<'_> {
                     use sim::battle::{HeatOrgan, UnitKind};
                     // How to fight a creature stops mattering once it is down.
                     for u in battle.units().filter(|u| u.down().is_none()) {
-                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_))
+                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_) | UnitKind::Murmuration)
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
                                     && a.down().is_none()
@@ -1345,6 +1345,16 @@ impl Layout<'_> {
                                 };
                                 p.spawn(f.label(state, 14., colour, true));
                                 p.spawn(f.label("Live water or a fall puts it down. Fire does nothing.", 14., WHITE, false));
+                                continue;
+                            }
+                            if u.flies() {
+                                let title = if sim.location().is_none() { "MURMURATION   /   Field study" } else { "MURMURATION   /   Contact" };
+                                p.spawn(f.label(title, 16., GOLD, true));
+                                p.spawn(f.label("Flies over walls and between floors", 14., CORAL, true));
+                                let birds = u.hp();
+                                let damage = u.melee_damage();
+                                p.spawn(f.label(format!("{birds} birds · {damage} damage"), 14., WHITE, true));
+                                p.spawn(f.label("Each hit takes one bird, and fewer birds do less. They keep away from fire, and it scatters them.", 14., WHITE, false));
                                 continue;
                             }
                             if matches!(u.kind(), UnitKind::Husk(_)) {

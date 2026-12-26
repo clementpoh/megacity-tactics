@@ -91,6 +91,8 @@ impl Battle {
             .collect();
         for id in falling {
             let Some(unit) = self.unit(id) else { continue };
+            // Birds follow the floor down without falling.
+            let flies = unit.flies();
             let (from, large, down) = (
                 unit.pos,
                 unit.footprint == Footprint::Square,
@@ -103,6 +105,14 @@ impl Battle {
             else {
                 continue;
             };
+            if flies {
+                land = Landing {
+                    levels: 0,
+                    effective_levels: 0,
+                    damage: 0,
+                    ..land
+                };
+            }
             if large {
                 let fits = |p: GridPos| {
                     Footprint::Square

@@ -309,6 +309,7 @@ fn later(card: Card) -> Option<(Milestone, Account)> {
         Card::Bulwark
         | Card::Borer
         | Card::Husk
+        | Card::Murmuration
         | Card::Carbine
         | Card::Water
         | Card::LiveWater
@@ -330,6 +331,7 @@ fn picture(card: Card) -> &'static str {
         Card::Vatborn => "vatborn",
         Card::Borer => "borer",
         Card::Husk => "husk",
+        Card::Murmuration => "murmuration",
         Card::Water => "water",
         Card::LiveWater => "live-water",
         Card::Fire => "fire",
@@ -383,6 +385,16 @@ fn accounts(card: Card) -> Option<[Account; 2]> {
                 "Nobody was supervising it when it took the lift.",
             ),
         ]),
+        Card::Murmuration => Some([
+            said(
+                "Parks and Terraces notice",
+                "The ornamental flock is being retrained. Visitors are asked not to carry seed.",
+            ),
+            said(
+                "Gardener, upper terrace",
+                "I have fed those birds for nine years. They all turned their heads at the same moment.",
+            ),
+        ]),
         Card::Husk => Some([
             said(
                 "Skyward Combine",
@@ -424,6 +436,7 @@ fn name(card: Card) -> &'static str {
         Card::Vatborn => "Vatborn",
         Card::Borer => "Borer",
         Card::Husk => "Husk",
+        Card::Murmuration => "Murmuration",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -455,6 +468,9 @@ fn description(card: Card) -> &'static str {
         }
         Card::Vatborn => {
             "Broad shoulders and heavier arms. It came straight for us and did not hesitate."
+        }
+        Card::Murmuration => {
+            "The garden city's own birds, crested and well fed. They came over the wall as if one thing had thrown them."
         }
         Card::Husk => {
             "Some kind of grazing animal, long starved. We shot it, and it fell, and then it got up lighter than before."
@@ -547,6 +563,36 @@ fn words(fact: Fact) -> (&'static str, String) {
         Fact::HideFailsOffItsFeet => (
             "Off its feet",
             "Every hit lands in full. Live water or a fall puts it down".into(),
+        ),
+        Fact::FliesOverWalls {
+            ap_units,
+            tiles,
+            level,
+        } => (
+            "Flight",
+            format!(
+                "{} to any clear tile within {tiles}, over walls and between floors. A level counts as {level} tiles",
+                ap(ap_units)
+            ),
+        ),
+        Fact::OneBirdPerHit => (
+            "Each hit",
+            "Takes one bird, however hard it is. A shotgun or a blast takes more".into(),
+        ),
+        Fact::WeakensWithLosses => (
+            "Fewer birds",
+            "Do less. Half the birds left, rounded up, is its damage".into(),
+        ),
+        Fact::ScatteredByFire => ("Fire", "Scatters the whole flock".into()),
+        Fact::KeepsFromFire(tiles) => (
+            "Near a fire",
+            format!(
+                "It never lands within {tiles} tiles of one. Standing beside a fire keeps it off"
+            ),
+        ),
+        Fact::OffTheGround => (
+            "In the air",
+            "Water, live water, shoves and falls do nothing to it".into(),
         ),
         Fact::WalksOn => (
             "Killed",

@@ -11,9 +11,10 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
 | Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. The [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) follows in the Glasshouse from day 10. |
+| Campaign cases from day 5 | One ordinary case in four, never one with a Borer or a Husk, has a [Murmuration](#within) on the patrol. Walls do not keep it out. |
 | Campaign cases from day 8 | One ordinary case in four has a [Borer](#below) on the patrol. Listen for the digging. |
 | Campaign cases from day 12 | One ordinary case in four, never one with a Borer, has a [Husk](#outside) on the patrol. Killing it is only half the job. |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md), the [Vatborn](../decisions/0047-vatborn.md), the [Borer](../decisions/0059-borer.md) and the [Husk](../decisions/0060-husk.md). |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md), the [Vatborn](../decisions/0047-vatborn.md), the [Borer](../decisions/0059-borer.md), the [Husk](../decisions/0060-husk.md) and the [Murmuration](../decisions/0061-murmuration.md). |
 
 ## Shape of the roster
 
@@ -40,7 +41,8 @@ There is no alien army and no invasion plan. The Bureau's working account is tha
 | Stoker | From 10 spread in a district, in Combat and Investigation | Built |
 | Borer | From day 8, in one ordinary case out of four | Built |
 | Husk | From day 12, in one ordinary case out of four | Built |
-| Afterimages, Murmurations | Act 1 | Draft |
+| Murmuration | From day 5, in one ordinary case out of four | Built |
+| Afterimages | Act 1 | Draft |
 | Seep | Act 2 | Draft |
 | Keelworm | Act 2 set piece | Draft |
 | Folds, the Regard | Act 3 | Draft |
@@ -73,6 +75,7 @@ Each study ends with one observation that the Bureau's account cannot hold. It i
 | Bulwark | The plates have growth rings. There are more rings than the Glasshouse has years. |
 | Borer | Every tunnel we followed back begins at a wall, with solid ground behind it. |
 | Husk | The stomach is packed with grass. Nothing has grown out there since before the city. |
+| Murmuration | The birds are ringed. The rings are numbered in the order they will die. |
 
 ## Within
 
@@ -92,8 +95,14 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - Evidence: corrupted Panorama footage.
 
 **Murmurations.** Flocks of the garden city's ornamental birds, turned.
-- Fast, many, one hit kills. They fly, so walls do not stop them and they reach every level, which tests the vertical camera.
-- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack. Evidence: the lead bird.
+The [rules](../decisions/0061-murmuration.md) are built and await review.
+
+- A flock is five birds on one tile. They fly over walls and closed doors, and up or down to other floors.
+- Every hit takes one bird, however hard it lands. Several light shots are better than one heavy one, and a shotgun or a blast takes more than one.
+- Fewer birds do less damage, from 3 with a full flock down to 1.
+- They never land near a fire. Set their tile alight and the whole flock scatters at once.
+- Try it with `cargo run -- --section murmuration`.
+- Not built: the cover story of an animal attack, the lead bird as evidence, and the [Flight harness](research.md) it leads to.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
 - The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. The campaign uses the same creature in the Isolation Wing.
@@ -226,7 +235,7 @@ Each needs its own ADR before it is built:
 - **Windows share live sight** with all enemies under ADR 0021. Standard enemies can communicate a recent position locally under [ADR 0038](../decisions/0038-campaign-pressure.md). They still need current sight to attack.
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
-- **Flying** (Murmurations) is not covered by ADR 0007's movement. A jetpack in the agency's backpack slot (ADR 0024) would need the same rule.
+- **Flying** is built for Murmurations under [ADR 0061](../decisions/0061-murmuration.md). A jetpack in the agency's backpack slot (ADR 0024) would still need its own rule, since it does not pass walls.
 - **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
 - **Amphibious movement** is built under [ADR 0020](../decisions/0020-silt-water-only-movement.md). Silt prefer water, can crawl between pools and die in live water. Spawning is still proposed.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.

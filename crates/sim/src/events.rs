@@ -100,6 +100,15 @@ pub enum Event {
         unit: UnitId,
         to: GridPos,
     },
+    /// A Murmuration flew to `to` (ADR 0061).
+    Swooped {
+        unit: UnitId,
+        to: GridPos,
+    },
+    /// Fire broke up a Murmuration.
+    Scattered {
+        unit: UnitId,
+    },
     /// The civilian at `at` was told to take shelter (Discretion).
     Sheltering {
         unit: UnitId,
