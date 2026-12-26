@@ -1,6 +1,6 @@
 # 0022: Enemy gear and how the agency procures gear
 
-- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, the rest proposed
+- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, signature items agreed 2026-12-26 and not built, the rest proposed
 - Date: 2026-12-13
 
 ## Context
@@ -59,3 +59,12 @@ Clement chose on 2026-12-24 that a captured sealed suit is shown as the Conserva
 Not built: licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
 
 **House Amarant is a seller since 2026-12-24.** It sells the field stim, and Pax Mutual sells the cell carbine, at 30 funds each. Both refuse at the same standing as the other makers. Muscle grafts cost standing with Amarant ([ADR 0016](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology)), so a Bureau that uses them may lose its source of stims unless it can make its own.
+
+## Amendment (2026-12-26): signature items
+
+Clement asked for one signature item for each faction's patrols and agreed to [the draft](../design/patrol-gear.md) on 2026-12-26. Not built yet. The numbers are placeholders.
+
+- **From `FULL_DAY` (14) a patrol brings one item from its employer,** on top of the kit above. The page lists the nine items.
+- **Still one gun on a patrol.** The cell carbine and shotgun replace the gunman's gun. Anything else goes to somebody without a gun, after the gang's own errand.
+- **One patrol in four carries another employer's item,** so gear stays a clue to the client and never proof. An owner's own guards always carry their own.
+- **Each step is measured in the scripted campaigns.** An item that raises late defeats by more than 3 points is weakened or dropped.
