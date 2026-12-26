@@ -947,6 +947,8 @@ pub fn sync_units(
                         playback.generation == sim.generation && playback.holds_target(marker.0)
                     }))
             {
+                // Its body is already on file, and must not get a second marker.
+                seen.insert(marker.0);
                 // Silt can die in the same command that moves it onto live water.
                 if let (Some(mut walk), Some(pending)) = (walk, steps.remove(&marker.0))
                     && let Some(&destination) = pending.destinations.last()
