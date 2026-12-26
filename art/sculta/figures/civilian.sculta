@@ -267,19 +267,23 @@ def spectacles() = frame(rim(-1) | add(rim(1)) | add(temple_arm(-1)) | add(templ
     | add(sweep(ring_profile(0,0,0.0009,0.0010,8),bezier([
         (-0.0058,-0.0478,0.3640),(-0.0025,-0.0525,0.3665),(0.0025,-0.0525,0.3665),(0.0058,-0.0478,0.3640)],segs=8)))
     | smooth(60) | move(0,0,-head_drop))
-# One broad, loose turn around the collar with both ends falling in front.
-def wool(mesh) = mesh | mat("scarf wool",color=(0.88,0.74,0.50),roughness=0.95)
-def tail(x,z,lean) = loft([
-    (z,oval(x+lean,-0.0640,0.0135,0.0030)),(z+0.004,oval(x+lean,-0.0645,0.0150,0.0040)),
-    (0.195,oval(x+lean*0.6,-0.0620,0.0140,0.0046)),(0.222,oval(x+lean*0.2,-0.0580,0.0120,0.0056)),
-    (0.243,oval(x,-0.0500,0.0100,0.0070))
-]) | subsurf(levels=1) | smooth(70)
+# A folded station shawl with an offset knot. Lift the hem at the
+# shoulders so the sleeve can swing through. Keep it on the same joint
+# and in the same mesh when the commuter turns.
+def wool(mesh) = mesh | mat("scarf wool",color=(1,0.92,0.70),roughness=0.91)
+def drape(x,z,w) = loft([
+    (z,oval(x,-0.068,w*0.78,0.004)),
+    (z+0.009,oval(x,-0.068,w,0.005)),
+    (0.174,oval(x*0.85,-0.066,w,0.006)),
+    (0.214,oval(x*0.63+0.010,-0.065,w*0.84,0.007)),
+    (0.245,oval(0.032,-0.056,0.014,0.008))
+],segs=16) | smooth(62)
 def wound_scarf() = wool(loft([
-    (0.240,oval(0,0.004,0.0480,0.0470)),(0.243,oval(0,0.003,0.0570,0.0555)),
-    (0.250,oval(0,0.002,0.0600,0.0585)),(0.257,oval(0,0.003,0.0570,0.0550)),
-    (0.260,oval(0,0.004,0.0530,0.0510)),(0.264,oval(0,0.004,0.0545,0.0520)),
-    (0.271,oval(0,0.005,0.0520,0.0495)),(0.276,oval(0,0.006,0.0455,0.0435)),
-    (0.277,oval(0,0.007,0.0380,0.0365))
-]) | rot(5,0,0) | move(0,0.020,0.001) | smooth(62)
-    | add(tail(-0.010,0.150,-0.006)) | add(tail(0.009,0.170,0.007))
-    | add(ell(0,-0.0520,0.2450,0.0150,0.0100,0.0125)))
+    (0.207,oval(0,0.006,0.091,0.073)),(0.214,oval(0,0.008,0.108,0.079)),
+    (0.233,oval(0,0.009,0.102,0.077)),(0.248,oval(0,0.009,0.094,0.072)),
+    (0.252,oval(0,0.010,0.081,0.066)),(0.256,oval(0,0.010,0.083,0.070)),
+    (0.268,oval(0,0.010,0.070,0.064)),(0.279,oval(0,0.009,0.055,0.055)),
+    (0.281,oval(0,0.008,0.034,0.035))
+],segs=26) | move(0,0,-0.245) | rot(-7,6,0) | move(0,0,0.245) | smooth(48)
+    | add(drape(-0.019,0.099,0.024)) | add(drape(0.048,0.143,0.018))
+    | add(ell(0.033,-0.060,0.234,0.026,0.019,0.021)))

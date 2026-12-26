@@ -166,3 +166,7 @@ Design for ordinary laptops. Reuse meshes and materials, bake small detail and k
 - When a design decision changes, update the relevant file in `docs/design/` in the same change, and add or amend a record in `docs/decisions/`.
 - **Changing a number is not a decision.** A tunable value (a named constant such as a radius, a duration, a cost, a threshold or a rate) can change without a new or amended ADR. Change the constant, update the test that pins it, and update the number in the ADR that states it, if any. An ADR is needed only when a rule changes: what the game does, what is allowed, or what a number means. The records say their numbers are placeholders, so a number's value is not what they decide.
 - Bevy's API changes between minor versions. Check the installed version's docs and examples rather than relying on memory of older APIs.
+
+## Character art
+
+Follow the [cast review](docs/design/art-direction.md#reviewing-people-and-creatures). Save a baseline with `scripts/review-art.sh cast --out playtests/art/cast-before`. Compare the same deployment, close views, motion and crowded window timings after editing. Check the public wardrobe before and after a Window turns.

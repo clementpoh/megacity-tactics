@@ -1,5 +1,8 @@
 //! Compare the six numbered uniforms from both sides at gameplay scale.
 //! cargo run --example field_art -- <output-directory> [rescue|walk|civilian|reload|contact|staff] [--reverse|--profile] [--frames]
+//! For the cast review use `cast` with orchard, witness, aperture or hollow.
+#[path = "field_art/cast.rs"]
+mod cast;
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
@@ -221,6 +224,10 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
     let options: Vec<_> = args.collect();
+    if options.first().is_some_and(|a| a == "cast") {
+        cast::run(out, &options[1..]);
+        return;
+    }
     let mode = options
         .iter()
         .find(|a| !a.starts_with("--"))

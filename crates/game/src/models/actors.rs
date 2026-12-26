@@ -138,11 +138,26 @@ pub(crate) enum Finish {
 
 type Finishes = HashMap<(AssetId<StandardMaterial>, Finish), Handle<StandardMaterial>>;
 
+/// Asymmetry survives the overhead view. Keep identity paint off the
+/// status bands, equipment and service number, even after a change of seat.
+fn personal_enamel(id: sim::soldiers::SoldierId, part: &str) -> Option<u32> {
+    use sim::soldiers::{CASS, IMANI, REN, SERA, TOMAS, VALE};
+    match (id, part) {
+        (SERA, "left_plate" | "left_bracer") => Some(0x21658b),
+        (TOMAS, "right_plate" | "right_shin") => Some(0xb95528),
+        (IMANI, "left_plate" | "right_plate") => Some(0x854967),
+        (REN, "left_bracer" | "right_bracer") => Some(0x427b83),
+        (CASS, "right_plate" | "right_bracer") => Some(0x268263),
+        (VALE, "left_bracer" | "right_shin") => Some(0x557bac),
+        _ => None,
+    }
+}
+
 /// Match every mesh with this material name. Sculta can emit several materials of the same name.
 pub(crate) fn bind_actor_finishes(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
-    actors: Query<&ActorLook>,
+    actors: Query<(&ActorLook, Option<&crate::battle_view::FieldDress>)>,
     children: Query<&Children>,
     parts: Query<(
         &GltfMaterialName,
@@ -152,7 +167,9 @@ pub(crate) fn bind_actor_finishes(
     names: Query<&Name>,
 ) {
     let actor = event.entity;
-    let Ok(look) = actors.get(actor) else { return };
+    let Ok((look, dress)) = actors.get(actor) else {
+        return;
+    };
     for entity in children.iter_descendants(actor) {
         let Ok((name, material, parent)) = parts.get(entity) else {
             continue;
@@ -171,6 +188,9 @@ pub(crate) fn bind_actor_finishes(
             let Ok(mesh) = names.get(parent.parent()) else {
                 continue;
             };
+            if let Some(paint) = dress.and_then(|d| personal_enamel(d.identity, mesh.as_str())) {
+                commands.entity(entity).insert(super::people::Dye(paint));
+            }
             SurfaceFinish::Wear(match mesh.as_str() {
                 "left_sleeve" | "left_plate" | "left_shin" => 0.01,
                 "chest" | "outer_coat" => 0.45,
