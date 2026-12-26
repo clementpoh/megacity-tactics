@@ -690,9 +690,17 @@ fn attempts_from_before_the_third_set_never_credit_it() {
     assert_ne!(state_hash(&old), state_hash(&new));
     let (mut c, _) = Campaign::prototype();
     assert!(launch(&mut c).lineup.unwrap().tracks_streetcraft());
-    let lineup = c.recall_streetcraft().unwrap().lineup.unwrap();
+    let lineup = c
+        .play_without(crate::city::Rule::Streetcraft)
+        .unwrap()
+        .lineup
+        .unwrap();
     assert!(!lineup.tracks_streetcraft());
     assert!(lineup.tracks_fieldcraft());
-    let lineup = c.recall_fieldcraft().unwrap().lineup.unwrap();
+    let lineup = c
+        .play_without(crate::city::Rule::Fieldcraft)
+        .unwrap()
+        .lineup
+        .unwrap();
     assert!(!lineup.tracks_fieldcraft() && lineup.tracks_specialists());
 }

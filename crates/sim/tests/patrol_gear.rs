@@ -199,7 +199,7 @@ fn a_dispatch_without_an_issue_keeps_the_old_patrol() {
         .find(|&d| c.incident(d).is_some_and(|i| i.graft.is_none()))
         .unwrap();
     let current = c.launch(district).unwrap();
-    let recalled = c.recall_issue().unwrap();
+    let recalled = c.play_without(sim::city::Rule::Issue).unwrap();
     assert!(current.issue.is_some());
     assert_eq!(recalled.issue, None);
     assert_eq!(c.mission(), Some(recalled));

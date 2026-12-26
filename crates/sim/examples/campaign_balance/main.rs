@@ -619,13 +619,19 @@ fn simulate(
             }
             .map_err(|e| format!("{e:?}"))?;
             let plan = if variant.pre_issue() {
-                attempt.recall_issue().map_err(|e| format!("{e:?}"))?;
-                attempt.recall_salvage().map_err(|e| format!("{e:?}"))?
+                attempt
+                    .play_without(sim::city::Rule::Issue)
+                    .map_err(|e| format!("{e:?}"))?;
+                attempt
+                    .play_without(sim::city::Rule::Salvage)
+                    .map_err(|e| format!("{e:?}"))?
             } else {
                 plan
             };
             let plan = if variant.pre_spread() {
-                attempt.recall_spread().map_err(|e| format!("{e:?}"))?
+                attempt
+                    .play_without(sim::city::Rule::Spread)
+                    .map_err(|e| format!("{e:?}"))?
             } else {
                 plan
             };

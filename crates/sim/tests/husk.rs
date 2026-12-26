@@ -37,7 +37,9 @@ fn husks_join_ordinary_patrols_from_day_twelve() {
                 }
                 // The rest of the patrol is the one the case would have had.
                 if plan.husk {
-                    let without = trial.start_operation(trial.clone().recall_husk().unwrap());
+                    let without = trial.start_operation(
+                        trial.clone().play_without(sim::city::Rule::Husk).unwrap(),
+                    );
                     let count = |s: &sim::replay::SimState| s.battle().unwrap().units().count();
                     assert_eq!(count(&start), count(&without));
                 }

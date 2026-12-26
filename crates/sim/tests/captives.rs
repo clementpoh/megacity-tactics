@@ -274,10 +274,10 @@ fn a_group_pays_for_its_own_and_its_client_owes_nothing() {
 fn a_mission_recalled_to_the_old_rules_keeps_an_open_employer() {
     let (mut c, _) = Campaign::prototype();
     c.launch(open(&c)).unwrap();
-    let named = c.recall_goods().unwrap();
+    let named = c.play_without(sim::city::Rule::Goods).unwrap();
     assert!(named.crew.is_some());
     assert_eq!(named.start().battle().unwrap().crew(), named.crew);
-    let plan = c.recall_crew().unwrap();
+    let plan = c.play_without(sim::city::Rule::Crew).unwrap();
     assert_eq!(
         plan,
         MissionPlan {
