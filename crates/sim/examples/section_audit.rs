@@ -44,6 +44,7 @@ fn main() -> Result<(), String> {
                 goods: false,
                 breach: false,
                 borer: false,
+                husk: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

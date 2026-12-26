@@ -63,7 +63,7 @@ impl Before {
             .filter(|u| {
                 matches!(
                     u.kind(),
-                    UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer
+                    UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_)
                 )
             })
             .filter(|u| {
@@ -289,6 +289,7 @@ impl Pending {
                 }
                 Event::Drying { .. }
                 | Event::Vented { .. }
+                | Event::WalksOn { .. }
                 | Event::GasLeak { .. }
                 | Event::Sprinkler { .. }
                 | Event::Threw { .. }
@@ -390,6 +391,7 @@ impl Pending {
                                     | UnitKind::Bulwark
                                     | UnitKind::Vatborn
                                     | UnitKind::Borer
+                                    | UnitKind::Husk(_)
                             )
                         })
                         .map(|u| {
@@ -462,7 +464,11 @@ impl Pending {
             | Command::SubdueCivilian { unit, .. }
             | Command::AttackPart { unit, .. } => match before.actor(unit).map(Unit::kind) {
                 Some(
-                    UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer,
+                    UnitKind::Bulwark
+                    | UnitKind::Stoker(_)
+                    | UnitKind::Vatborn
+                    | UnitKind::Borer
+                    | UnitKind::Husk(_),
                 ) => {
                     creature = Some(if matches!(action, Command::AttackPart { .. }) {
                         CreatureAction::Breach
@@ -552,6 +558,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Woke { unit }
         | Event::KnockedOut { unit }
         | Event::Killed { unit }
+        | Event::WalksOn { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
         | Event::Knelt { unit }

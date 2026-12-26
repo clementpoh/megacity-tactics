@@ -31,7 +31,7 @@ fn order(grid: &TileGrid, b: &Battle, id: UnitId, policy: Policy) -> Command {
     };
     let shot = b
         .units()
-        .filter(|u| u.side() == Side::Enemy && u.down().is_none())
+        .filter(|u| u.side() == Side::Enemy && !u.is_shell() && u.down().is_none())
         .map(|u| (u.hp(), u.id()))
         .filter_map(|(hp, target)| {
             let shot = Command::Shoot { unit: id, target };

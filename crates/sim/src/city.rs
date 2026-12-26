@@ -194,6 +194,9 @@ pub const BREACH_DAY: u64 = 10;
 /// has it (ADR 0059).
 pub const BORER_DAY: u64 = 8;
 pub const BORER_ODDS: u64 = 4;
+/// The same for a Husk (ADR 0060). A case never has both.
+pub const HUSK_DAY: u64 = 12;
+pub const HUSK_ODDS: u64 = 4;
 
 /// The two Amarant incidents share a district and a single progression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -287,6 +290,8 @@ pub struct MissionPlan {
     /// Whether a Borer takes one of the patrol's places (ADR 0059). False for a scripted
     /// case, or a dispatch from before this rule.
     pub borer: bool,
+    /// The same for a Husk (ADR 0060).
+    pub husk: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -755,6 +760,9 @@ impl MissionPlan {
         }
         if self.borer {
             state.field_borer();
+        }
+        if self.husk {
+            state.field_husk();
         }
         state.prepare(
             self.conditions,
@@ -1360,6 +1368,7 @@ impl Campaign {
             },
             breach: false,
             borer: false,
+            husk: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1394,19 +1403,31 @@ impl Campaign {
         plan.goods = plan.raid.is_none() && plan.crew.is_some_and(Crew::fetches_goods);
         plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
         plan.borer = self.meets_borer(plan);
+        plan.husk = self.meets_husk(plan);
         self.mission = Some(plan);
         Ok(plan)
     }
 
-    /// An ordinary case, late enough, with no other creature in the patrol's place.
-    fn meets_borer(&self, plan: MissionPlan) -> bool {
+    /// An ordinary case with no other creature in the patrol's place.
+    fn has_room_for_a_creature(plan: MissionPlan) -> bool {
         !plan.is_scripted()
             && plan.stoker.is_none()
             && plan.raid.is_none()
             && plan.context.stance.raid().is_none()
             && plan.conditions.is_some()
+    }
+
+    fn meets_borer(&self, plan: MissionPlan) -> bool {
+        Self::has_room_for_a_creature(plan)
             && self.day() >= BORER_DAY
             && (plan.seed >> 8).is_multiple_of(BORER_ODDS)
+    }
+
+    fn meets_husk(&self, plan: MissionPlan) -> bool {
+        Self::has_room_for_a_creature(plan)
+            && !plan.borer
+            && self.day() >= HUSK_DAY
+            && (plan.seed >> 16).is_multiple_of(HUSK_ODDS)
     }
 
     /// Scripted cases and the earliest rules keep their own enemies.
@@ -1478,6 +1499,13 @@ impl Campaign {
     pub fn recall_borer(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.borer = false;
+        Ok(*plan)
+    }
+
+    /// The same for journals through v72, which never met a Husk.
+    pub fn recall_husk(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.husk = false;
         Ok(*plan)
     }
 
@@ -2165,6 +2193,7 @@ impl crate::battle::trial::TrialKind {
             aid: Aid::default(),
             breach: false,
             borer: false,
+            husk: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

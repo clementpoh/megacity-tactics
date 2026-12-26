@@ -571,7 +571,8 @@ pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPre
     if !watcher.watching() || mover.down().is_some() || !watcher.side().hostile_to(mover.side()) {
         return None;
     }
-    if crowds(watcher, mover, ShotMode::Standard) {
+    // Nobody wastes a Guard shot on something that a shot cannot stop.
+    if mover.is_shell() || crowds(watcher, mover, ShotMode::Standard) {
         return None;
     }
     let at = target_cell(grid, watcher, mover);

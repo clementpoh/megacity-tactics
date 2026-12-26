@@ -59,6 +59,9 @@ impl Battle {
             {
                 cost *= crate::silt::DRY_FACTOR;
             }
+            if actor.is_shell() {
+                cost *= super::SHELL_FACTOR;
+            }
         }
         Some(cost * self.load_factor(unit))
     }

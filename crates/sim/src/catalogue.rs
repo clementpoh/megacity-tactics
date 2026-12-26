@@ -8,9 +8,9 @@
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
     ATTACK_AP, ATTACK_DAMAGE, BASE_HIT_CHANCE, BORER_HP, BULWARK_HP, BULWARK_VALUE, BURN_DAMAGE,
-    BURN_TURNS, DIG_DAMAGE, FLANK_HIT_BONUS, HAYMAKER_TILES, HIDE, KNOCKDOWN_TURNS,
-    ORGAN_OBSERVERS, PUNCH_TILES, SLAM_DAMAGE, STOKER_HP, STOKER_REGEN, UnitKind, VATBORN_HP,
-    VATBORN_VALUE, VENT_INTERVAL,
+    BURN_TURNS, DIG_DAMAGE, FLANK_HIT_BONUS, HAYMAKER_TILES, HIDE, HUSK_HP, KNOCKDOWN_TURNS,
+    ORGAN_OBSERVERS, PUNCH_TILES, SHELL_FACTOR, SLAM_DAMAGE, STOKER_HP, STOKER_REGEN, UnitKind,
+    VATBORN_HP, VATBORN_VALUE, VENT_INTERVAL,
 };
 use crate::grid::{
     Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, FOAM_ROUNDS, GAS_FLASH, GAS_ROUNDS,
@@ -47,6 +47,7 @@ cards! {
     Bulwark,
     Vatborn,
     Borer,
+    Husk,
     Water,
     LiveWater,
     Fire,
@@ -129,6 +130,14 @@ pub enum Fact {
     },
     DoesNotBurn,
     HideFailsOffItsFeet,
+
+    /// Killed, it gets up as a shell that no hit can hurt.
+    WalksOn,
+    ShellPace(u16),
+    ShellBreaks,
+    ShellWalksIntoHazards,
+    /// The mission does not wait for a shell.
+    ShellNotCounted,
 
     CarriesCurrent,
     BoilsToSteam,
@@ -221,6 +230,7 @@ impl Card {
             UnitKind::Bulwark => Some(Self::Bulwark),
             UnitKind::Vatborn => Some(Self::Vatborn),
             UnitKind::Borer => Some(Self::Borer),
+            UnitKind::Husk(_) => Some(Self::Husk),
         }
     }
 
@@ -249,7 +259,8 @@ impl Card {
             | Self::Stoker
             | Self::Bulwark
             | Self::Vatborn
-            | Self::Borer => Subject::Creature,
+            | Self::Borer
+            | Self::Husk => Subject::Creature,
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -270,6 +281,7 @@ impl Card {
             Self::Bulwark => "0046",
             Self::Vatborn => "0047",
             Self::Borer => "0059",
+            Self::Husk => "0060",
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -377,6 +389,15 @@ impl Card {
                 line(Sight, "0059.hide", HideFailsOffItsFeet),
                 line(Experience, "0059.fire", DoesNotBurn),
                 line(Experience, "0036.resistance", ResistsDisplacement),
+            ],
+            Self::Husk => vec![
+                line(Sight, "0060.shell", Hp(HUSK_HP)),
+                melee(),
+                line(Sight, "0060.shell", WalksOn),
+                line(Sight, "0060.shell", ShellPace(SHELL_FACTOR)),
+                line(Sight, "0060.count", ShellNotCounted),
+                line(Sight, "0060.break", ShellBreaks),
+                line(Experience, "0060.path", ShellWalksIntoHazards),
             ],
             Self::Water => vec![
                 line(Issued, "0010.water", CarriesCurrent),
