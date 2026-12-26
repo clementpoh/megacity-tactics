@@ -14,24 +14,33 @@
 | --- | --- | --- | --- | ---: | ---: | --- |
 | S3 | Lean composites | Day one | | 30 | 2 | 3 composite vests: 4 armour points against the vest's 3 |
 | S4 | Signals | Day one | | 20 | 2 | New cases wait one day longer |
+| S5 | Home-made charges | Day one | | 30 | 2 | [Charges of the Bureau's own](#home-made-charges) for every belt |
 | S6 | Training doctrine | Day one | | 20 | 2 | Below half a stat's cap, Aim credit and Toughness count double |
 | C1 | Carbine pattern | Day one | Workshop | 40 | 3 | Marksman rifles for everyone |
 | C2 | Quiet rounds | C1 | Workshop | 40 | 3 | Suppressed pistols for everyone |
 | C3 | Plate pattern | Day one | Workshop | 50 | 3 | Plate for everyone |
 | C4 | Cell pattern | First Pax cell carbine, bought or captured | Workshop | 40 | 3 | Cell carbines for everyone |
 | C8 | Field stims | First Amarant field stim, bought or captured | Workshop | 40 | 3 | Field stims for every belt |
+| C9 | Sedative darts | C8 | Workshop | 40 | 3 | Sedative pistols for everyone |
+| C10 | Drone pattern | First Panorama spotter drone, bought or captured | Workshop | 40 | 3 | Spotter drones for every backpack |
 | U1 | Window autopsy | First Window | Laboratory | 10 | 1 | A Window in the crowd is marked once an agent can see it |
 | U5 | Silt sample | First Silt | Laboratory | 10 | 1 | Flooded cells where Silt wait are marked, wherever they are |
+| U7 | Gut stone | First Borer | Laboratory | 10 | 1 | A Borer on its feet is marked through any number of walls |
+| U10 | Husk tissue | First Husk | Laboratory | 10 | 1 | The tiles a shell in sight will walk next are marked |
+| U11 | Flock dissection | First Murmuration | Laboratory | 10 | 1 | An Aimed shot that hits scatters the whole flock |
 | U12 | Plate graft | First Bulwark | Laboratory | 10 | 1 | An Aimed shot does full damage through the front plates |
 | H2 | Linked sights | S4 + U1 | Laboratory | 60 | 4 | A chosen shot can use a teammate's view |
 | H9 | Sealed suit | S3 + U5 | Laboratory | 60 | 4 | 2 suits: 4 armour points, and live water does not knock the wearer down |
 | H11 | Bulwark plate | C3 + U12 | Laboratory | 60 | 4 | 2 suits: 6 armour points and plate's hold against shoves, without its slower steps |
 | H4 | Heat cell | C4 + [Heat organ study](#heat-organ-study) (U8) | Laboratory | 60 | 4 | Cell carbines never run out of shots |
+| H5 | Cutting rig | S5 + U7 | Laboratory | 60 | 4 | 2 [rigs](#cutting-rig) that open a wall without a blast |
 | H6 | Muscle grafts | C8 + [Vatborn tissue](#vatborn-tissue) (U3) | Laboratory | 60 | 4 | An operation for any agent. [Details](#muscle-grafts) |
+| H8 | Last stand | C9 + U10 | Laboratory | 60 | 4 | 2 [doses](#last-stand) that keep a fallen agent fighting for two turns |
+| H10 | Flight harness | C10 + U11 | Laboratory | 60 | 4 | 2 [harnesses](#flight-harness) for leaping over things |
 
-- **The research sheet has two pages:** gear and training, and creatures. Each names how much is waiting on the other.
+- **The research sheet has three pages:** gear and training, creatures, and new technology. Each names how much is waiting on the next.
 - **The engineers finish one project at a time.** Creature studies run beside them. A leased [outpost](campaign.md#staff-and-outposts) can add a second bench.
-- **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate. C4 and C8 appear once it has had the item, even if it was lost since. A maker that has turned hostile refuses to sell, so keeping a Vatborn's body against House Amarant's claim can put its field stim out of reach until relations recover.
+- **C1 and C3 are open on day one** because the Bureau already owns a rifle and a suit of plate. C4, C8 and C10 appear once it has had the item, even if it was lost since. A maker that has turned hostile refuses to sell, so keeping a Vatborn's body against House Amarant's claim can put its field stim out of reach until relations recover.
 - **The first body opens the study.** Kill or capture the creature and win the mission. A Bulwark leaves plate fragments even where House Amarant claims the body.
 - **A captive can be the only sample.** Letting the only one go before its study is finished ends the study. Another captive of the same kind takes its place.
 - **Studies and new technology have the laboratory's usual price:** 1 lab exposure and up to 5 spread in the district the sample came from.
@@ -39,6 +48,24 @@
 - **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
 
 Every creature in the game now has a study and a technology. The Bureau can [raid for evidence](campaign.md#raids). The archive is still sealed. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
+
+### Home-made charges
+
+**Playable.** Clement asked on 2026-12-26 for the studies of the Borer, the Husk and the Murmuration and the gear they lead to. This project and the next three sections come from that. The effects come from the web below. Every number and limit is Claude's choice, open to review, and [ADR 0016](../decisions/0016-research-structure.md#implementation-note-2026-12-26-the-borer-the-husk-and-the-murmuration) lists the reasons.
+
+A home-made charge is placed like Caisson's, for 1 AP on a wall or prop beside the agent, and goes off at the start of their next turn. It does the same 20 damage to what it is fixed to. The rest is less controlled: 6 damage to walls and props and 4 to anyone within 2 tiles, where Caisson's reaches 1. There is no limit on how many the squad can carry. The Breacher [knack](knacks.md) still shapes it.
+
+### Cutting rig
+
+**Playable.** A backpack. For 2 AP it opens the wall, door or prop beside the wearer completely, or a raised floor beside or under them. There is no blast, so nobody beside it is hurt and nothing beside it breaks. It is heard only close by. It can be used every turn, and the owner is billed for each part as usual. Founding-era alloy doors are not in the game yet, so it opens none.
+
+### Last stand
+
+**Playable.** A belt item that works by itself. When its wearer drops to 0 HP they stay up at 0 HP and take two more turns of their own. Then they go down and bleed like anyone else. Further hits do not put them down sooner. A medical pack can heal them before that, and then they stay up. Each dose works once and is used up.
+
+### Flight harness
+
+**Playable.** A backpack with 3 leaps a mission. A leap costs 2 AP and lands on any free floor tile within 4 steps, on the same level or one up or down where there is open air. It crosses gaps, water, fire, props and people, but never a wall, a closed door or a floor. The take-off is loud, and an enemy on Guard can shoot at the wearer as they land. A kneeling agent, or one carrying somebody, cannot leap.
 
 ### Muscle grafts
 
@@ -66,7 +93,7 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 **Where evidence comes from**
 
 - **Win an Investigation** to recover a document, or **a Rescue** to hear somebody's account. Each one bears on a question that nothing on file can answer yet, starting with the current board.
-- **Finished studies** count: Window autopsy, Silt sample, Plate graft, the heat organ, Vatborn tissue and the Early Ward screening. A stabilised patient can also give an [interview](#suppression-therapy).
+- **Finished studies** count: Window autopsy, Silt sample, Plate graft, Gut stone, Husk tissue, the heat organ, Vatborn tissue and the Early Ward screening. A stabilised patient can also give an [interview](#suppression-therapy).
 - **Watching a live Stoker** ([live specimens](#live-specimens)) answers a question about the power draw in act 2.
 - **The records stack** below headquarters answers a question in act 2, once dug.
 - **The post** brings a document the current board lacks every 30th day, so a board can always be finished.
@@ -152,7 +179,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 18 are playable: U3, U8 and the sixteen under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening) and [suppression therapy](#suppression-therapy) are available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, 27 are playable: U3, U8 and the twenty-five under [What you can research](#what-you-can-research). The separate [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening) and [suppression therapy](#suppression-therapy) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
@@ -190,7 +217,7 @@ Open on day one. Human tech, so they cost only time and money.
 | S2 | Cordon and crowd kit | Smoke canisters, barriers and loudhailers that cut witnesses |
 | S3 | Lean composites | The agency's own armour, using less mine metal: no outside supply needed, but weaker than plate |
 | S4 | Signals | Earlier incident warnings from Pax and Panorama traffic |
-| S5 | Home-built charges | Breaching charges without Caisson supply, with a bigger, less controlled blast |
+| S5 | Home-made charges | Breaching charges without Caisson supply, with a bigger, less controlled blast |
 | S6 | Training doctrine | Green soldiers learn faster: below half a stat's cap, each qualifying deed counts double (ADR 0029, [soldiers.md](soldiers.md)) |
 
 ## The archive (4)
@@ -236,11 +263,11 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
 | U5 | Silt sample | The first Silt killed | Flooded cells where Silt are waiting show on the map |
 | U6 | Seep sample | A contained Seep sample | Seep shows on the map along mains and conduits |
-| U7 | Gut stone (not built, though the Borer is) | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
+| U7 | Gut stone | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
 | U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
-| U10 | Husk tissue (not built, though the Husk is) | Husk tissue | What the founders saw outside: a clue to the third revelation |
-| U11 | Flock dissection (not built, though the Murmuration is) | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
+| U10 | Husk tissue | Husk tissue | What the founders saw outside: a clue to the third revelation |
+| U11 | Flock dissection | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
 | U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
 | U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
 | U14 | The Regard debrief | The account of a soldier it looked at | Its next sweep is shown a round ahead |
@@ -258,7 +285,7 @@ One finished conventional, starting or archive parent plus one finished unknown 
 | H2 | Linked sights | S4 Signals + U1 Window autopsy | A soldier can shoot at any enemy a teammate sees, if the shot itself is clear |
 | H3 | Living wiring | C10 Spotter drone + U6 Seep sample | Work doors, valves and lifts from a distance, along the pipes and cables that join them |
 | H4 | Heat cell | C4 Cell carbine + U8 Heat organ | The agency's own power cell; ends the Wellspring dependency |
-| H5 | Cutting rig | S5 Home-built charges + U7 Gut stone | Cuts through a wall or floor with no blast. Opens founding-era alloy doors in the Veil facility |
+| H5 | Cutting rig | S5 Home-made charges + U7 Gut stone | Cuts through a wall or floor with no blast. Opens founding-era alloy doors in the Veil facility |
 | H6 | Muscle grafts | C8 Field stims + U3 Vatborn tissue | A soldier carries one bulky item with no movement cost and shoves a tile further, with exposure; Amarant is furious |
 | H7 | Paired doors | S1 Forensics + U9 Fold survey | Two placed anchors. Walk through one, come out of the other |
 | H8 | Last stand | C9 Sedative darts + U10 Husk tissue | A soldier at zero HP fights on for two turns before going down |

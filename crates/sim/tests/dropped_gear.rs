@@ -23,7 +23,7 @@ fn abandoned(recall: bool) -> (Campaign, MissionPlan, Vec<CityEvent>) {
     let mut plan = c.launch_with_squad(district, &[agent]).unwrap();
     assert!(plan.salvage);
     if recall {
-        plan = c.recall_salvage().unwrap();
+        plan = c.play_without(sim::city::Rule::Salvage).unwrap();
     }
     let mut state = c.start_operation(plan);
     while state.battle().unwrap().outcome().is_none() {

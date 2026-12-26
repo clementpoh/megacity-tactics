@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 82;
+const VARIANTS: usize = 85;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -114,6 +114,9 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::PlayedLitany { .. } => (79, "PlayedLitany"),
         Event::Swooped { .. } => (80, "Swooped"),
         Event::Scattered { .. } => (81, "Scattered"),
+        Event::Leapt { .. } => (82, "Leapt"),
+        Event::Cut { .. } => (83, "Cut"),
+        Event::Stands { .. } => (84, "Stands"),
     }
 }
 
@@ -184,7 +187,19 @@ fn samples() -> Vec<Event> {
             unit: e,
             to: at(2, 2),
         },
-        Event::Scattered { unit: e },
+        Event::Scattered {
+            unit: e,
+            cause: sim::events::Scatter::Fire,
+        },
+        Event::Leapt {
+            unit: s,
+            to: at(1, 0),
+        },
+        Event::Cut {
+            unit: s,
+            at: at(1, 0),
+        },
+        Event::Stands { unit: s },
         Event::GasLeak { at: at(1, 2) },
         Event::Sprinkler { at: at(1, 2) },
         Event::Slam {
@@ -479,7 +494,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::KnockedOut { unit }
         | Event::Woke { unit }
         | Event::Drying { unit, .. }
-        | Event::Scattered { unit }
+        | Event::Scattered { unit, .. }
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
@@ -596,7 +611,7 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
             shown[k] = true;
             next = k + 1;
             // The final drying cue and a scattered flock's also report the death.
-            if let Event::Drying { unit, remaining: 0 } | Event::Scattered { unit } = raw[k]
+            if let Event::Drying { unit, remaining: 0 } | Event::Scattered { unit, .. } = raw[k]
                 && raw.get(next) == Some(&Event::Killed { unit })
             {
                 shown[next] = true;

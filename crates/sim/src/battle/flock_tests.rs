@@ -169,7 +169,10 @@ fn fire_scatters_it_and_keeps_it_away() {
     );
     let events = hit(&mut state, Command::Ignite { unit: FLOCK });
     assert!(
-        events.contains(&Event::Scattered { unit: FLOCK }),
+        events.contains(&Event::Scattered {
+            unit: FLOCK,
+            cause: crate::events::Scatter::Fire
+        }),
         "{events:?}"
     );
     assert!(unit(&state, FLOCK).is_none());

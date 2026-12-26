@@ -105,6 +105,8 @@ sheet! {
     Seal,
     Project,
     Litany,
+    Cut,
+    Leap,
 }
 
 impl Icon {

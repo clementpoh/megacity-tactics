@@ -102,6 +102,7 @@ impl Battle {
             | Command::Extract { unit }
             | Command::Drop { unit, .. }
             | Command::Climb { unit, .. }
+            | Command::Leap { unit, .. }
             | Command::PullCivilian { unit, .. }
             | Command::Talent {
                 unit,

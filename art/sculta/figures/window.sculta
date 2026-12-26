@@ -57,7 +57,42 @@ group("window_cast/window_body/window_head/aperture", ["cheeks","split","lip_top
 group("window_cast/window_body/window_head/hollow", ["shell_face","void_lining"])
 group("window_cast/window_body/window_head/window_eye", ["globe"])
 group("window_cast/window_body", ["left_collar","right_collar","shirt","zipper","pocket","pocket_flap","hip","jacket","neck","satchel","satchel_flap","satchel_clasp","strap","scarf"])
-group("window_cast/window_body/window_arm_left", ["left_sleeve","left_palm","left_index","left_middle","left_ring","left_pinky","left_thumb"])
+# A rounded elbow lets the commuter keep hold of the strap through the snap.
+del("left_sleeve")
+left_sleeve = cloth(loft([
+    (0.035,ring_profile(-0.126,0.003,0.007,0.009,16)),
+    (0.043,ring_profile(-0.126,0.004,0.022,0.024,16)),
+    (0.058,ring_profile(-0.126,0.004,0.027,0.029,16)),
+    (0.063,ring_profile(-0.126,0.005,0.028,0.030,16)),
+    (0.071,ring_profile(-0.125,0.006,0.029,0.031,16)),
+    (0.082,ring_profile(-0.124,0.006,0.027,0.028,16)),
+    (0.106,ring_profile(-0.121,0.003,0.030,0.033,16)),
+    (0.134,ring_profile(-0.116,0.003,0.034,0.038,16)),
+    (0.158,ring_profile(-0.112,0.007,0.033,0.036,16)),
+    (0.181,ring_profile(-0.109,0.010,0.037,0.042,16)),
+    (0.204,ring_profile(-0.104,0.011,0.040,0.046,16)),
+    (0.223,ring_profile(-0.096,0.011,0.038,0.042,16)),
+    (0.239,ring_profile(-0.084,0.011,0.032,0.035,16)),
+    (0.249,ring_profile(-0.069,0.011,0.021,0.024,16)),
+    (0.251,ring_profile(-0.062,0.011,0.012,0.015,16))
+],segs=14) | subsurf(levels=1) | smooth(70))
+left_cuff = cloth(loft([
+    (-0.063,ring_profile(-0.104,-0.034,0.017,0.019,16)),
+    (-0.058,ring_profile(-0.105,-0.033,0.021,0.022,16)),
+    (-0.047,ring_profile(-0.107,-0.030,0.021,0.023,16)),
+    (-0.043,ring_profile(-0.108,-0.028,0.019,0.021,16)),
+    (-0.030,ring_profile(-0.111,-0.024,0.023,0.025,16)),
+    (0.001,ring_profile(-0.119,-0.012,0.027,0.030,16)),
+    (0.022,ring_profile(-0.124,-0.006,0.031,0.035,16)),
+    (0.036,ring_profile(-0.126,-0.002,0.030,0.033,16)),
+    (0.050,ring_profile(-0.126,0.001,0.027,0.028,16)),
+    (0.058,ring_profile(-0.126,0.004,0.027,0.029,16)),
+    (0.063,ring_profile(-0.126,0.005,0.028,0.030,16)),
+    (0.078,ring_profile(-0.125,0.005,0.025,0.026,16)),
+    (0.090,ring_profile(-0.125,0.005,0.009,0.010,16))
+],segs=14) | subsurf(levels=1) | smooth(70))
+group("window_cast/window_body/window_arm_left", ["left_sleeve"])
+group("window_cast/window_body/window_arm_left/window_elbow", ["left_cuff","left_palm","left_index","left_middle","left_ring","left_pinky","left_thumb"])
 group("window_cast/window_body/window_arm_right", ["right_sleeve","right_palm","right_index","right_middle","right_ring","right_pinky","right_thumb"])
 group("window_cast/window_leg_left", ["left_leg","left_shoe","left_sole"])
 group("window_cast/window_leg_right", ["right_leg","right_shoe","right_sole"])

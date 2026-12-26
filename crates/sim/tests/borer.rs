@@ -33,7 +33,9 @@ fn borers_join_ordinary_patrols_from_day_eight() {
                 }
                 // The rest of the patrol is the one the case would have had.
                 if plan.borer {
-                    let without = trial.start_operation(trial.clone().recall_borer().unwrap());
+                    let without = trial.start_operation(
+                        trial.clone().play_without(sim::city::Rule::Borer).unwrap(),
+                    );
                     let count = |s: &sim::replay::SimState| s.battle().unwrap().units().count();
                     assert_eq!(count(&start), count(&without));
                 }

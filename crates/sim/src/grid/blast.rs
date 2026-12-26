@@ -31,6 +31,19 @@ impl TileGrid {
         out
     }
 
+    /// Cut straight through the part at `source`, however strong it is. Whatever it releases or
+    /// holds up still follows.
+    pub fn cut(&mut self, source: GridPos) -> Damage {
+        let through = BlastProfile {
+            radius: 0,
+            source_damage: u16::MAX,
+            area_damage: 0,
+            unit_damage: 0,
+            fire: false,
+        };
+        self.breach(source, through)
+    }
+
     /// A charge stuck to a wall, a prop or a raised floor hits it first.
     fn strike_source(&mut self, source: GridPos, profile: BlastProfile, out: &mut Damage) {
         let Some(origin) = self.index(source) else {

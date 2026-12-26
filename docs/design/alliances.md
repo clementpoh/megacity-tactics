@@ -38,7 +38,7 @@ What friends give today stays: they always invite you, forgive more damage and a
 - **Favours for one case go with the squad.** They are lost if the case expires first. They can't be used on the story cases or in the Amarant breaches, which are set up by hand.
 - **The limit works both ways.** Raiding a faction already at −20 costs no more standing.
 
-The Wellspring and Panorama have no offer of their own yet. Theirs are [items for friends](gear-range.md#the-nine-for-friends-in-play): the gas canister and the spotter drone.
+The Wellspring has no offer of its own yet. Its gift is an [item for friends](gear-range.md#the-nine-for-friends-in-play): the gas canister. House Amarant licenses the sedative pistol and Panorama the spotter drone, beside the [projects](research.md#what-you-can-research) that would work them out.
 
 ## Friendly
 
@@ -53,7 +53,7 @@ The Wellspring and Panorama have no offer of their own yet. Theirs are [items fo
 | University annex, deposit and weekly rent | 40, 12 | 32, 10 | 24, 8 |
 | Caisson workshop, deposit and weekly rent | 30, 10 | 24, 8 | 18, 6 |
 | Amarant clinic, deposit and weekly rent | 30, 8 | 24, 7 | 18, 5 |
-| Licence for a gun or stim pattern | none | 20 | free |
+| Licence for a gun, stim or drone pattern | none | 20 | free |
 | Licence for the plate pattern | none | 25 | free |
 
 ## Becoming allies

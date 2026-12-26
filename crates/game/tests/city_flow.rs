@@ -70,10 +70,10 @@ const KEYS: [KeyCode; 4] = [
 /// that what is played from here can stand in for an older journal.
 fn repack(game: &App, path: &std::path::Path) {
     let mut campaign = city(game).campaign.clone();
-    campaign.recall_spread().unwrap();
-    campaign.recall_goods().unwrap();
-    campaign.recall_breach().unwrap();
-    let plan = campaign.recall_fieldcraft().unwrap();
+    campaign.play_without(sim::city::Rule::Spread).unwrap();
+    campaign.play_without(sim::city::Rule::Goods).unwrap();
+    campaign.play_without(sim::city::Rule::Breach).unwrap();
+    let plan = campaign.play_without(sim::city::Rule::Fieldcraft).unwrap();
     let hash = state_hash(&campaign.start_operation(plan));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
@@ -375,7 +375,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 64);
+    assert_eq!(header["version"], 65);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -789,7 +789,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 64);
+    assert_eq!(old["version"], 65);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");

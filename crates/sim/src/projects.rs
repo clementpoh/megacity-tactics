@@ -1,7 +1,7 @@
 //! The playable part of the research web (ADR 0016, `docs/design/research.md`): what each
 //! project costs, what opens it and what it unlocks. `city/web.rs` runs them in a campaign.
 use crate::battle::UnitKind;
-use crate::equipment::{Belt, Item, MainWeapon, Pouch};
+use crate::equipment::{Backpack, Belt, Item, MainWeapon, Pouch};
 use crate::headquarters::Room;
 
 /// Extra days a new case waits once Signals is finished.
@@ -29,6 +29,15 @@ pub enum Project {
     FieldStims,
     HeatCell,
     MuscleGrafts,
+    HomeCharges,
+    SedativeDarts,
+    SpotterDrone,
+    GutStone,
+    HuskTissue,
+    FlockDissection,
+    CuttingRig,
+    LastStand,
+    FlightHarness,
 }
 
 /// A creature study with its own case file (`city::Research`), outside the web's list.
@@ -70,7 +79,7 @@ impl Track {
 }
 
 impl Project {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 25] = [
         Self::Composites,
         Self::Signals,
         Self::Training,
@@ -87,6 +96,15 @@ impl Project {
         Self::FieldStims,
         Self::HeatCell,
         Self::MuscleGrafts,
+        Self::HomeCharges,
+        Self::SedativeDarts,
+        Self::SpotterDrone,
+        Self::GutStone,
+        Self::HuskTissue,
+        Self::FlockDissection,
+        Self::CuttingRig,
+        Self::LastStand,
+        Self::FlightHarness,
     ];
 
     /// The number in `docs/design/research.md`. Also the name used in campaign journals
@@ -109,6 +127,15 @@ impl Project {
             Self::FieldStims => "C8",
             Self::HeatCell => "H4",
             Self::MuscleGrafts => "H6",
+            Self::HomeCharges => "S5",
+            Self::SedativeDarts => "C9",
+            Self::SpotterDrone => "C10",
+            Self::GutStone => "U7",
+            Self::HuskTissue => "U10",
+            Self::FlockDissection => "U11",
+            Self::CuttingRig => "H5",
+            Self::LastStand => "H8",
+            Self::FlightHarness => "H10",
         }
     }
 
@@ -118,18 +145,30 @@ impl Project {
 
     pub fn track(self) -> Track {
         match self {
-            Self::Composites | Self::Signals | Self::Training => Track::Starting,
+            Self::Composites | Self::Signals | Self::Training | Self::HomeCharges => {
+                Track::Starting
+            }
             Self::GunPattern
             | Self::QuietRounds
             | Self::PlatePattern
             | Self::CellCarbine
-            | Self::FieldStims => Track::Conventional,
-            Self::WindowAutopsy | Self::SiltSample | Self::PlateGraft => Track::Unknown,
+            | Self::FieldStims
+            | Self::SedativeDarts
+            | Self::SpotterDrone => Track::Conventional,
+            Self::WindowAutopsy
+            | Self::SiltSample
+            | Self::PlateGraft
+            | Self::GutStone
+            | Self::HuskTissue
+            | Self::FlockDissection => Track::Unknown,
             Self::LinkedSights
             | Self::SealedSuit
             | Self::BulwarkPlate
             | Self::HeatCell
-            | Self::MuscleGrafts => Track::Hybrid,
+            | Self::MuscleGrafts
+            | Self::CuttingRig
+            | Self::LastStand
+            | Self::FlightHarness => Track::Hybrid,
         }
     }
 
@@ -141,7 +180,10 @@ impl Project {
             Self::SealedSuit => &[Self::Composites, Self::SiltSample],
             Self::BulwarkPlate => &[Self::PlatePattern, Self::PlateGraft],
             Self::HeatCell => &[Self::CellCarbine],
-            Self::MuscleGrafts => &[Self::FieldStims],
+            Self::MuscleGrafts | Self::SedativeDarts => &[Self::FieldStims],
+            Self::CuttingRig => &[Self::HomeCharges, Self::GutStone],
+            Self::LastStand => &[Self::SedativeDarts, Self::HuskTissue],
+            Self::FlightHarness => &[Self::SpotterDrone, Self::FlockDissection],
             _ => &[],
         }
     }
@@ -161,6 +203,7 @@ impl Project {
         match self {
             Self::CellCarbine => Some(Item::Main(MainWeapon::CellCarbine)),
             Self::FieldStims => Some(Item::Belt(Pouch::First, Belt::FieldStim)),
+            Self::SpotterDrone => Some(Item::Backpack(Backpack::SpotterDrone)),
             _ => None,
         }
     }
@@ -172,27 +215,38 @@ impl Project {
             UnitKind::Window => Some(Self::WindowAutopsy),
             UnitKind::Silt => Some(Self::SiltSample),
             UnitKind::Bulwark => Some(Self::PlateGraft),
-            UnitKind::Standard
-            | UnitKind::Stoker(_)
-            | UnitKind::Vatborn
-            | UnitKind::Borer
-            | UnitKind::Husk(_)
-            | UnitKind::Murmuration => None,
+            UnitKind::Borer => Some(Self::GutStone),
+            UnitKind::Husk(_) => Some(Self::HuskTissue),
+            UnitKind::Murmuration => Some(Self::FlockDissection),
+            UnitKind::Standard | UnitKind::Stoker(_) | UnitKind::Vatborn => None,
         }
     }
 
     pub fn cost(self) -> i32 {
         match self {
             Self::Signals | Self::Training => 20,
-            Self::Composites => 30,
-            Self::GunPattern | Self::QuietRounds | Self::CellCarbine | Self::FieldStims => 40,
+            Self::Composites | Self::HomeCharges => 30,
+            Self::GunPattern
+            | Self::QuietRounds
+            | Self::CellCarbine
+            | Self::FieldStims
+            | Self::SedativeDarts
+            | Self::SpotterDrone => 40,
             Self::PlatePattern => 50,
-            Self::WindowAutopsy | Self::SiltSample | Self::PlateGraft => crate::city::STUDY_COST,
+            Self::WindowAutopsy
+            | Self::SiltSample
+            | Self::PlateGraft
+            | Self::GutStone
+            | Self::HuskTissue
+            | Self::FlockDissection => crate::city::STUDY_COST,
             Self::LinkedSights
             | Self::SealedSuit
             | Self::BulwarkPlate
             | Self::HeatCell
-            | Self::MuscleGrafts => 60,
+            | Self::MuscleGrafts
+            | Self::CuttingRig
+            | Self::LastStand
+            | Self::FlightHarness => 60,
         }
     }
 
@@ -215,6 +269,9 @@ impl Project {
                 | Self::PlateGraft
                 | Self::LinkedSights
                 | Self::HeatCell
+                | Self::GutStone
+                | Self::HuskTissue
+                | Self::FlockDissection
         )
     }
 }

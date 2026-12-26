@@ -44,6 +44,53 @@ impl Battle {
             .collect()
     }
 
+    /// Where Borers on their feet are, behind any wall (research U7).
+    pub fn borer_digs(&self) -> Vec<GridPos> {
+        if !self.taught(Project::GutStone) {
+            return Vec::new();
+        }
+        self.units()
+            .filter(|u| u.kind == UnitKind::Borer && u.down.is_none())
+            .map(Unit::pos)
+            .collect()
+    }
+
+    /// The steps that each shell in the squad's sight will take on its next turn, if nothing
+    /// changes before then (research U10).
+    pub fn shell_steps(&self, grid: &TileGrid) -> Vec<GridPos> {
+        if !self.taught(Project::HuskTissue) {
+            return Vec::new();
+        }
+        let watched = |shell: &Unit| {
+            self.units()
+                .any(|u| u.side == Side::Squad && u.down.is_none() && u.sees_cell(grid, shell.pos))
+        };
+        let shells = self.units().filter(|u| u.is_shell() && watched(u));
+        shells
+            .flat_map(|shell| {
+                let orders = crate::enemy_ai::plan_turn(grid, &self.on_turn_of(shell));
+                orders.into_iter().filter_map(|order| match order {
+                    Command::Move { to, .. } => Some(to),
+                    _ => None,
+                })
+            })
+            .collect()
+    }
+
+    /// The same battle at the start of `unit`'s next turn.
+    fn on_turn_of(&self, unit: &Unit) -> Self {
+        let mut next = self.clone();
+        if next.active() != Some(unit.id) {
+            next.round = Round::new([Entry {
+                unit: unit.id,
+                initiative: unit.initiative,
+            }]);
+            let ap = next.ap_of(unit.id);
+            next.start_pool(unit.id, ap.begin_turn_for(next.endurance(unit.id)));
+        }
+        next
+    }
+
     /// Flooded cells where Silt wait, wherever they are on the map (research U5).
     pub fn silt_pools(&self, grid: &TileGrid) -> Vec<GridPos> {
         if !self.taught(Project::SiltSample) {

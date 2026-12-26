@@ -2,9 +2,9 @@
 //! A project that nothing has opened yet is not listed.
 use super::*;
 use sim::{
-    battle::GRAFTED_SHOVE_TILES,
+    battle::{GRAFTED_SHOVE_TILES, LEAP_RANGE, STAND_TURNS},
     city::{CityError, Knowledge, LICENCE_STANDING, ProjectStatus},
-    equipment::{Armour, Item},
+    equipment::{Armour, Backpack, Belt, Item, Pouch},
     headquarters::Room,
     projects::{GRAFT_STANDING, Project, SIGNALS_DAYS, Track},
 };
@@ -27,16 +27,26 @@ pub(in crate::city) fn name(project: Project) -> &'static str {
         Project::FieldStims => "Field stims",
         Project::HeatCell => "Heat cell",
         Project::MuscleGrafts => "Muscle grafts",
+        Project::HomeCharges => "Home-made charges",
+        Project::SedativeDarts => "Sedative darts",
+        Project::SpotterDrone => "Drone pattern",
+        Project::GutStone => "Gut stone",
+        Project::HuskTissue => "Husk tissue",
+        Project::FlockDissection => "Flock dissection",
+        Project::CuttingRig => "Cutting rig",
+        Project::LastStand => "Last stand",
+        Project::FlightHarness => "Flight harness",
     }
 }
 
 /// What finishing it gives, in one line.
 pub(in crate::city) fn gives(project: Project) -> String {
+    let made = |item: Item| match item.stock() {
+        Some(n) => format!("{n} made"),
+        None => "Made to order".into(),
+    };
     let armour = |a: Armour, extra: &str| {
-        let made = match Item::Armour(a).stock() {
-            Some(n) => format!("{n} made"),
-            None => "Made to order".into(),
-        };
+        let made = made(Item::Armour(a));
         format!("Stops the first {} damage{extra} · {made}", a.points())
     };
     match project {
@@ -55,25 +65,49 @@ pub(in crate::city) fn gives(project: Project) -> String {
         Project::CellCarbine => "A cell carbine for anyone who wants one".into(),
         Project::FieldStims => "Field stims for every belt".into(),
         Project::HeatCell => "Cell carbines never run out of shots".into(),
+        Project::HomeCharges => "Charges of our own for every belt, with a wider blast".into(),
+        Project::SedativeDarts => "A sedative pistol for anyone who wants one".into(),
+        Project::SpotterDrone => "A spotter drone for anyone who wants one".into(),
+        Project::GutStone => "Marks a Borer through any number of walls".into(),
+        Project::HuskTissue => "Marks the tiles a Husk’s shell will walk next".into(),
+        Project::FlockDissection => "An Aimed shot that hits scatters a whole Murmuration".into(),
+        Project::CuttingRig => {
+            format!(
+                "Cut through a wall or floor beside you, with no blast · {}",
+                made(Item::Backpack(Backpack::CuttingRig))
+            )
+        }
+        Project::LastStand => format!(
+            "At 0 HP an agent fights on for {STAND_TURNS} turns · {}",
+            made(Item::Belt(Pouch::First, Belt::LastStand))
+        ),
+        Project::FlightHarness => format!(
+            "Leap {LEAP_RANGE} tiles, over gaps or up a floor · {}",
+            made(Item::Backpack(Backpack::FlightHarness))
+        ),
         Project::MuscleGrafts => format!(
             "Operate on an agent: plate and a carried person no longer slow them, and they shove {GRAFTED_SHOVE_TILES} tiles · House Amarant {GRAFT_STANDING}"
         ),
     }
 }
 
-/// The two pages of the research sheet. Every project at once is taller than the window.
+/// The pages of the research sheet. Every project at once is taller than the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::city) enum Shelf {
     #[default]
     Gear,
     Creatures,
+    Technology,
 }
 
 impl Shelf {
-    fn tracks(self) -> [Track; 2] {
+    const ALL: [Self; 3] = [Self::Gear, Self::Creatures, Self::Technology];
+
+    fn tracks(self) -> &'static [Track] {
         match self {
-            Self::Gear => [Track::Starting, Track::Conventional],
-            Self::Creatures => [Track::Unknown, Track::Hybrid],
+            Self::Gear => &[Track::Starting, Track::Conventional],
+            Self::Creatures => &[Track::Unknown],
+            Self::Technology => &[Track::Hybrid],
         }
     }
 
@@ -84,13 +118,12 @@ impl Shelf {
         })
     }
 
-    /// The page to turn to, once something has opened a project on it.
-    pub(in crate::city) fn other(self, c: &Campaign) -> Option<Self> {
-        let other = match self {
-            Self::Gear => Self::Creatures,
-            Self::Creatures => Self::Gear,
-        };
-        other.listed(c).next().map(|_| other)
+    /// The page to turn to: the next one that something has opened a project on.
+    pub(in crate::city) fn next(self, c: &Campaign) -> Option<Self> {
+        let pages = Self::ALL.into_iter().cycle().skip(self as usize + 1);
+        pages
+            .take(Self::ALL.len() - 1)
+            .find(|page| page.listed(c).next().is_some())
     }
 
     /// The button that turns to this page, and how much is waiting there.
@@ -98,6 +131,7 @@ impl Shelf {
         let title = match self {
             Self::Gear => "Gear and training",
             Self::Creatures => "Creatures",
+            Self::Technology => "New technology",
         };
         match self
             .listed(c)
@@ -124,6 +158,9 @@ pub(super) fn sample(study: Project) -> &'static str {
         Project::WindowAutopsy => "a Window's body",
         Project::SiltSample => "a sample of Silt",
         Project::PlateGraft => "a fragment of a Bulwark's plate",
+        Project::GutStone => "the stone from a Borer's gut",
+        Project::HuskTissue => "a Husk's body",
+        Project::FlockDissection => "birds from a Murmuration",
         _ => "a sample",
     }
 }
@@ -201,11 +238,11 @@ impl Layout {
                     INK,
                     true,
                 ));
-                if let Some(other) = shelf.other(c) {
-                    self.button(p, Action::Next, other.label(c));
+                if let Some(next) = shelf.next(c) {
+                    self.button(p, Action::Next, next.label(c));
                 }
             });
-            for track in shelf.tracks() {
+            for &track in shelf.tracks() {
                 let listed: Vec<_> = shelf.listed(c).filter(|p| p.track() == track).collect();
                 if listed.is_empty() {
                     continue;
@@ -352,7 +389,7 @@ pub(in crate::city) fn friend_terms(faction: sim::grid::FactionId) -> String {
             off("its gear and workshop")
         ),
         BIOTECH_HOUSE => format!(
-            "{}, and a licence for its field stims.",
+            "{}, and licences for its field stims and sedative pistol.",
             off("its gear and clinic")
         ),
         WATER_MONOPOLY => "It will sell us the sealed suit its own crews wear.".into(),
@@ -360,7 +397,7 @@ pub(in crate::city) fn friend_terms(faction: sim::grid::FactionId) -> String {
             "Its watchers’ notes halve the cost of creature studies and spare the laboratory."
                 .into()
         }
-        PANORAMA => format!("{}.", off("its gear")),
+        PANORAMA => format!("{}, and a licence for its spotter drone.", off("its gear")),
         _ => "It will always ask for us, and forgive more damage.".into(),
     }
 }

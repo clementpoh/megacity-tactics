@@ -143,10 +143,12 @@ impl Clue {
     }
 
     /// Evidence that the campaign's other files already hold. Nothing here is stored twice.
-    pub const FILED: [Self; 9] = [
+    pub const FILED: [Self; 11] = [
         Self::Study(Project::WindowAutopsy),
         Self::Study(Project::SiltSample),
         Self::Study(Project::PlateGraft),
+        Self::Study(Project::GutStone),
+        Self::Study(Project::HuskTissue),
         Self::HeatOrgan,
         Self::LiveStoker,
         Self::VatbornTissue,
@@ -164,6 +166,8 @@ impl Clue {
             Self::Study(Project::PlateGraft) | Self::HeatOrgan | Self::VatbornTissue => {
                 Thread::Hunger
             }
+            Self::Study(Project::GutStone) => Thread::Shaft,
+            Self::Study(Project::HuskTissue) => Thread::Sequence,
             Self::LiveStoker => Thread::Demand,
             Self::WardAccount => Thread::Sound,
             Self::RecordsStack => Thread::Term,

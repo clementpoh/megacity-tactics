@@ -84,6 +84,7 @@ sheet! {
         Dazzled,
         Tonic,
         Footsteps,
+        Digging,
     }
 }
 
@@ -179,10 +180,14 @@ sheet! {
         DaylightLamp,
         StandInProjector,
         Litany,
+        HomeCharge,
+        LastStand,
         EmptyBackpack,
         MedicalPack,
         Jammer,
         SpotterDrone,
+        CuttingRig,
+        FlightHarness,
         StandardHelmet,
         RangeVisor,
         TunnelHelmet,
@@ -237,10 +242,14 @@ impl From<Item> for Gear {
             Item::Belt(_, Belt::DaylightLamp) => Self::DaylightLamp,
             Item::Belt(_, Belt::StandInProjector) => Self::StandInProjector,
             Item::Belt(_, Belt::Litany) => Self::Litany,
+            Item::Belt(_, Belt::HomeCharge) => Self::HomeCharge,
+            Item::Belt(_, Belt::LastStand) => Self::LastStand,
             Item::Backpack(Backpack::None) => Self::EmptyBackpack,
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
             Item::Backpack(Backpack::SpotterDrone) => Self::SpotterDrone,
+            Item::Backpack(Backpack::CuttingRig) => Self::CuttingRig,
+            Item::Backpack(Backpack::FlightHarness) => Self::FlightHarness,
             Item::Helmet(Helmet::Standard) => Self::StandardHelmet,
             Item::Helmet(Helmet::RangeVisor) => Self::RangeVisor,
             Item::Helmet(Helmet::TunnelHelmet) => Self::TunnelHelmet,
@@ -424,6 +433,8 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Backpack(Backpack::MedicalPack) => "Medical pack",
         Item::Backpack(Backpack::Jammer) => "Jammer",
         Item::Backpack(Backpack::SpotterDrone) => "Spotter drone",
+        Item::Backpack(Backpack::CuttingRig) => "Cutting rig",
+        Item::Backpack(Backpack::FlightHarness) => "Flight harness",
         Item::Helmet(Helmet::Standard) => "Standard helmet",
         Item::Helmet(Helmet::RangeVisor) => "Range visor",
         Item::Helmet(Helmet::TunnelHelmet) => "Tunnel helmet",
@@ -456,6 +467,8 @@ pub(crate) fn belt_name(item: Belt) -> &'static str {
         Belt::DaylightLamp => "Daylight lamp",
         Belt::StandInProjector => "Stand-in projector",
         Belt::Litany => "Litany",
+        Belt::HomeCharge => "Home-made charge",
+        Belt::LastStand => "Last stand",
     }
 }
 
@@ -728,12 +741,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 2548),
+                UVec2::new(1040, 2744),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 676),
+                UVec2::new(272, 728),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));

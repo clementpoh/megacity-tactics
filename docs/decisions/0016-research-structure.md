@@ -123,6 +123,24 @@ A faction's knowledge does not move it toward an ending yet, because endings are
 
 Alternatives: letting every faction buy every finding would pay up to nine times. Fixed interests for each faction would give each one more character, but would need nine lists to balance before anyone has played it.
 
+## Implementation note (2026-12-26): the Borer, the Husk and the Murmuration
+
+Clement asked for the three studies and the gear they lead to. [What you can research](../design/research.md#what-you-can-research) describes play. The web gave each project one line, so these choices fill the gaps and are open to review:
+
+- **Three projects come first.** Each technology needs a human project that was not built: Home-made charges (S5), Sedative darts (C9) and the Drone pattern (C10). S5 opens on day one. C9 follows Field stims. C10 waits for the first Panorama drone, as C4 waits for the first cell carbine.
+- **Gut stone marks a Borer through walls.** The squad already hears it digging, so the study turns a sound into a place. A Borer that is knocked out is not marked.
+- **Husk tissue marks the shell's next steps.** Nothing the squad carries hurts a shell. Knowing its path is what lets them lead it into fire or live water. The marks come from the same plan that the shell then follows.
+- **Flock dissection rewards an Aimed shot.** Instead of a separate lead bird to click on, an Aimed shot that hits finds it, and the whole flock scatters. Other shots still take one bird.
+- **Gut stone and Husk tissue are evidence** on the act 2 and act 3 boards. The flock's is not, because no question on a board concerns it.
+- **The Cutting rig has no limit on uses.** It costs a backpack, 2 AP and a turn beside the wall. Being quiet is its point: a charge is cheaper but everybody hears it.
+- **Last stand works by itself.** Choosing when to use it would mean pausing an enemy's turn. The turn in which the agent falls is not one of the two. Nothing cuts it short, since the web promises two turns, and it always ends in going down unless somebody heals them.
+- **The Flight harness is a leap, not flight.** It has 3 uses, and it lands within 4 steps and one level. Guard shoots at the landing rather than the flight, as the squad's own Guard does with a Murmuration.
+- **Two of each are made,** like the other suits and devices from this track.
+
+The Replacement Veil source (H15) needs the archive and is not built. Neither are live findings for the three creatures, or the founding-era doors that the rig should open.
+
+Alternatives: charging the rig with a few cuts a mission would have made it a second belt of charges. Letting the harness hover would make walls and floors matter less for the rest of the game.
+
 ## Phase 4C.2 — heat organ study
 
 The [first project](../design/research.md#heat-organ-study) tests whether paying for knowledge changes the next encounter. A successful [Stoker case](0040-tactical-targeting.md) supplies one sample automatically. Keep the first source district. Further samples never replace the original or restart work. A defeat, a restarted attempt and the standalone arena grant no sample.

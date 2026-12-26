@@ -31,6 +31,16 @@ impl Unit {
         (self.kind == UnitKind::Murmuration).then(|| self.hp.div_ceil(2))
     }
 
+    /// Whether this shot picks out the bird that steers the flock, and scatters the rest
+    /// (research U11).
+    pub fn leads_flock(&self, shooter: &Unit, mode: crate::ranged::ShotMode) -> bool {
+        self.flies()
+            && mode == crate::ranged::ShotMode::Aimed
+            && shooter
+                .briefing
+                .has(crate::projects::Project::FlockDissection)
+    }
+
     /// Whether fire has reached this flock.
     pub fn scatters(&self, grid: &TileGrid) -> bool {
         self.flies()

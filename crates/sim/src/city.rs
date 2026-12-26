@@ -38,6 +38,8 @@ pub use bureau::Bench;
 mod allies;
 pub use allies::*;
 mod captives;
+mod history;
+pub use history::Rule;
 mod foray;
 mod friends;
 pub use captives::*;
@@ -1206,26 +1208,6 @@ impl Campaign {
         self.equip_patrol()
     }
 
-    /// Journals through v30 recorded a chosen squad with the standard issue.
-    pub fn launch_pre_loadouts(
-        &mut self,
-        district: DistrictId,
-        ids: &[crate::soldiers::SoldierId],
-    ) -> Result<MissionPlan, CityError> {
-        let chosen = self.roster.selected(self.day(), ids);
-        self.launch_current(district, |_| chosen.map(Lineup::pre_loadouts))
-    }
-
-    /// Journals through v34 recorded a chosen squad with empty belts.
-    pub fn launch_pre_belts(
-        &mut self,
-        district: DistrictId,
-        ids: &[crate::soldiers::SoldierId],
-    ) -> Result<MissionPlan, CityError> {
-        let chosen = self.roster.selected(self.day(), ids);
-        self.launch_current(district, |_| chosen.map(Lineup::pre_belts))
-    }
-
     fn launch_current(
         &mut self,
         district: DistrictId,
@@ -1237,70 +1219,6 @@ impl Campaign {
             self.mission = Some(plan);
         }
         Ok(plan)
-    }
-
-    /// Unselected v13 and v14 dispatches could include a large Stoker, but only four agents.
-    pub fn launch_pre_selection(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.launch_current(district, |l| l.pre_selection().pre_fieldcraft())
-    }
-
-    /// Recorded dispatches through v12 keep the original single-cell patrol.
-    pub fn launch_pre_large(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(
-            district,
-            |l| l.pre_selection().pre_fieldcraft(),
-            true,
-            self.stoker_intel(district),
-        )
-    }
-
-    /// v10 fielded Stokers without specialist milestones.
-    pub fn launch_pre_specialists(
-        &mut self,
-        district: DistrictId,
-    ) -> Result<MissionPlan, CityError> {
-        self.dispatch(
-            district,
-            |l| l.pre_selection().pre_specialists(),
-            true,
-            self.stoker_intel(district),
-        )
-    }
-
-    /// Campaign v9 and earlier never fielded a Stoker.
-    pub fn launch_pre_research(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(
-            district,
-            |l| l.pre_selection().pre_specialists(),
-            true,
-            None,
-        )
-    }
-    /// Campaign v8 tracked the original four knacks only.
-    pub fn launch_pre_spotting(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_selection().pre_spotting(), true, None)
-    }
-    /// Campaign v7 has pressure and proficiency, but no knack milestones.
-    pub fn launch_pre_knacks(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_selection().pre_knacks(), true, None)
-    }
-
-    /// Restore staffed campaign v6 attempts without adding investigation or pressure.
-    pub fn launch_pre_pressure(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_selection().pre_knacks(), false, None)
-    }
-
-    /// Staffed attempts from campaign v5 predate mode-specific growth.
-    pub fn launch_pre_proficiency(
-        &mut self,
-        district: DistrictId,
-    ) -> Result<MissionPlan, CityError> {
-        self.dispatch(
-            district,
-            |l| l.pre_selection().pre_proficiency(),
-            false,
-            None,
-        )
     }
 
     fn dispatch(
@@ -1487,138 +1405,6 @@ impl Campaign {
             grade: Grade::on(self.day()),
             gifts: self.gifts_to(employer),
         })
-    }
-
-    /// Return the current mission to the patrols of journals through v34, which every
-    /// employer equipped alike. Call it before the mission starts.
-    pub fn recall_issue(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.issue = None;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the anonymous patrols of journals through v40, whose
-    /// captives could go straight back to whoever hired them. Call it before it starts.
-    pub fn recall_crew(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.crew = None;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the rules of journals through v38, where nobody dropped
-    /// anything and the stores got everything back. Call it before the mission starts.
-    pub fn recall_salvage(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.salvage = false;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the packed starting block of journals through v45.
-    /// Call it before the mission starts.
-    pub fn recall_spread(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.spread = false;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the Ferrymen of journals through v57, who fought like
-    /// anyone else. Call it before the mission starts.
-    pub fn recall_goods(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.goods = false;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the Old Garrison of journals through v61, who fought
-    /// like anyone else. Call it before the mission starts.
-    pub fn recall_breach(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.breach = false;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the patrols of journals through v67, which never met a
-    /// Borer. Call it before the mission starts.
-    pub fn recall_borer(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.borer = false;
-        Ok(*plan)
-    }
-
-    /// The same for journals through v72, which never met a Husk.
-    pub fn recall_husk(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.husk = false;
-        Ok(*plan)
-    }
-
-    /// The same for journals through v74, which never met a Murmuration.
-    pub fn recall_murmuration(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.murmuration = false;
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the seven knacks that journals through v51 counted.
-    /// Call it before the mission starts.
-    pub fn recall_fieldcraft(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_fieldcraft().ok_or(CityError::WrongSquad)?);
-        }
-        Ok(*plan)
-    }
-
-    /// Preserve the original uncanny deeds for dispatches through journal v74.
-    pub fn recall_uncanny_deeds(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        plan.lineup = plan.lineup.map(crate::soldiers::Lineup::pre_uncanny_deeds);
-        Ok(*plan)
-    }
-
-    /// Retain fixed action points for attempts recorded through journal v71.
-    pub fn recall_veterans(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_veterans().ok_or(CityError::WrongSquad)?);
-        }
-        Ok(*plan)
-    }
-
-    /// Return the current mission to the fixed Reflex of journals through v70. Call it before
-    /// the mission starts.
-    pub fn recall_reflexes(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_reflexes().ok_or(CityError::WrongSquad)?);
-        }
-        Ok(*plan)
-    }
-
-    pub fn recall_talents(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_talents().ok_or(CityError::WrongSquad)?);
-        }
-        Ok(*plan)
-    }
-    /// Return the current mission to the fourteen knacks that journals v52 to v55 counted.
-    /// Call it before the mission starts.
-    pub fn recall_streetcraft(&mut self) -> Result<MissionPlan, CityError> {
-        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
-        if let Some(lineup) = plan.lineup {
-            plan.lineup = Some(lineup.pre_streetcraft().ok_or(CityError::WrongSquad)?);
-        }
-        Ok(*plan)
-    }
-
-    /// Pre-roster journals used an anonymous squad, including for unfinished attempts.
-    pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        let mut plan = self.launch_pre_pressure(district)?;
-        plan.lineup = None;
-        plan.response = ResponseRules::Original;
-        self.mission = Some(plan);
-        Ok(plan)
     }
 
     /// The mission is over: carry its report into the city. Its heat goes to the

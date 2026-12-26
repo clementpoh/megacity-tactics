@@ -78,7 +78,9 @@ fn a_quicker_agent_takes_the_front_whatever_their_seat() {
     assert_ne!(front, at(plan, 3));
 
     // Missions recorded before this rule keep the packed block.
-    let old = campaign.recall_spread().expect("under way");
+    let old = campaign
+        .play_without(sim::city::Rule::Spread)
+        .expect("under way");
     let lead = at(old, 1);
     assert_eq!(
         at(old, 2),

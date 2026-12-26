@@ -190,7 +190,15 @@ def export(path, generator, materials, parts, external=None):
         group("torso")
         group("head")
         group("torso").append(groups["head"])
+    # Only the joint moves. Bake feathers, teeth and scales of the same
+    # finish together, so one bird doesn't cost a mesh entity per feather.
+    batches = {}
+    # Keep the leading part's name. In particular the Husk swaps its
+    # barrel for sheet1 when it rises, although both use the hide finish.
     for owner, name, material, faces in parts:
+        _, batch = batches.setdefault((owner, material), (name, []))
+        batch.extend(faces)
+    for (owner, material), (name, faces) in batches.items():
         points, normals, index = weld(faces)
         attributes = {"POSITION": accessor(points, "<3f", "VEC3", 5126, True),
                       "NORMAL": accessor(normals, "<3f", "VEC3", 5126)}

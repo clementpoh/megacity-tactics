@@ -258,19 +258,36 @@ impl Item {
                         sim::battle::DOSE_AP
                     ));
                 }
-                Command::PlaceCharge { at, .. } if self.enabled => {
+                Command::PlaceCharge { at, .. } | Command::PlaceHomeCharge { at, .. }
+                    if self.enabled =>
+                {
                     let mut text = self.title();
-                    let shaped = actor.has_knack(Knack::Breacher);
-                    if shaped {
+                    let blast = targeting::charge_blast(actor, cmd);
+                    if blast.is_none() {
                         aim.knacks.push(Knack::Breacher);
                     }
-                    targeting::charge(&mut aim.overlay, sim, memory, at, shaped, &mut text);
+                    targeting::charge(&mut aim.overlay, sim, memory, at, blast, &mut text);
                     aim.text = Some(text);
                 }
                 Command::PlaceShaped { at, .. } if self.enabled => {
                     let mut text = self.title();
-                    targeting::charge(&mut aim.overlay, sim, memory, at, true, &mut text);
+                    targeting::charge(&mut aim.overlay, sim, memory, at, None, &mut text);
                     aim.text = Some(text);
+                }
+                Command::Cut { at, .. } if self.enabled => {
+                    let mut text = self.title();
+                    targeting::cut(&mut aim.overlay, sim, memory, at, &mut text);
+                    aim.text = Some(text);
+                }
+                Command::Leap { to, .. } if self.enabled => {
+                    aim.landing = Some(to);
+                    aim.overlay.sound(actor.pos(), sim::civilians::Noise::Crash);
+                    let left = actor.pack_uses().saturating_sub(1);
+                    let leaps = if left == 1 { "leap" } else { "leaps" };
+                    aim.text = Some(format!(
+                        "{} · {left} {leaps} left after this\nEnemies on guard can shoot as you land · Take-off is loud",
+                        self.title()
+                    ));
                 }
                 Command::Gag { civilian, .. } if self.enabled => {
                     aim.text = Some(format!(
@@ -877,6 +894,21 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             "Place shaped charge",
             sim::battle::PLACE_AP * UNITS_PER_AP,
         ),
+        Command::PlaceHomeCharge { .. } => (
+            Icon::PlaceCharge,
+            "Place home-made charge",
+            sim::battle::PLACE_AP * UNITS_PER_AP,
+        ),
+        Command::Cut { .. } => (Icon::Cut, "Cut through", sim::battle::CUT_AP * UNITS_PER_AP),
+        Command::Leap { to, .. } => (
+            Icon::Leap,
+            match to.z.cmp(&actor.pos().z) {
+                std::cmp::Ordering::Greater => "Leap up here",
+                std::cmp::Ordering::Equal => "Leap here",
+                std::cmp::Ordering::Less => "Leap down here",
+            },
+            sim::battle::LEAP_AP * UNITS_PER_AP,
+        ),
         Command::Gag { .. } => (
             Icon::GagOrder,
             "Serve gag order",
@@ -1373,6 +1405,16 @@ pub(super) fn choices(
                 let place = Command::PlaceShaped { unit, at };
                 items.push(item(sim, memory, actor, place));
             }
+            if (wall || floor) && actor.holds(Belt::HomeCharge) {
+                let place = Command::PlaceHomeCharge { unit, at };
+                items.push(item(sim, memory, actor, place));
+            }
+            if (wall || floor) && actor.backpack() == sim::equipment::Backpack::CuttingRig {
+                items.push(item(sim, memory, actor, Command::Cut { unit, at }));
+            }
+            if b.leap_reach(g, unit).contains(&at) {
+                items.push(item(sim, memory, actor, Command::Leap { unit, to: at }));
+            }
             if near && actor.holds(Belt::KeystoneCharge) {
                 use sim::grid::Storey;
                 let orders = [Storey::Above, Storey::Below]
@@ -1468,7 +1510,7 @@ pub(super) fn choices(
                     });
                 items.extend(stims.map(|cmd| item(sim, memory, actor, cmd)));
             }
-            if actor.pack_uses() > 0 {
+            if actor.backpack() == sim::equipment::Backpack::MedicalPack && actor.pack_uses() > 0 {
                 let agents = b.units().filter(|u| u.pos() == at).map(|u| Command::Heal {
                     unit,
                     target: u.id(),
@@ -2043,6 +2085,72 @@ mod tests {
         let dart = |armour| run(Belt::None, false, armour, cell(4, 0), Icon::Sidearm);
         says(dart(bare), "asleep for 3 turns");
         says(dart(Armour::Vest), "armour stops the dart");
+    }
+
+    #[test]
+    fn the_menu_says_what_the_bureaus_own_inventions_would_do() {
+        use sim::equipment::{Backpack, Belt, Loadout};
+        let part = |kind| MapPart {
+            kind,
+            material: Material::Concrete,
+            hp: 20,
+            owner: None,
+            value: 0,
+            embedded: None,
+        };
+        // A room with a wall beside the agent and a gallery along the far side of it.
+        let wall = GridPos { x: 1, y: 0, z: 0 };
+        let mut map = TileGridBuilder::new(8, 2, 2);
+        for x in 0..8 {
+            map.place(cell(x, 0), part(PartKind::Floor));
+        }
+        for x in 3..8 {
+            map.place(cell(x, 1), part(PartKind::Floor));
+        }
+        map.place(wall, part(PartKind::Wall));
+        let map = map.build();
+        let run = |belt, backpack, at, label: &str| {
+            let agent = Unit::with_facing(UnitId(1), Side::Squad, cell(1, 0), 10, 9, Facing::All);
+            let agent = agent.with_loadout(Loadout {
+                belt: [belt, Belt::None],
+                backpack,
+                ..Loadout::default()
+            });
+            let enemy = Unit::with_facing(UnitId(2), Side::Enemy, cell(7, 0), 8, 1, Facing::West);
+            let battle = Battle::new(vec![agent, enemy]);
+            let sim = BattleSim::new(SimState::mission(map.clone(), 0, battle, 0));
+            let mut memory = FogMemory::default();
+            memory.visible.extend(map.iter().map(|(p, _)| p));
+            let names = crate::results::prototype_faction_names();
+            let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard)?;
+            let item = menu.items.into_iter().find(|i| i.name == label)?;
+            let mut aim = ShotHover::default();
+            item.preview(&sim, &memory, &names, &mut aim);
+            Some((item.enabled, aim.text.unwrap(), aim.landing))
+        };
+        let says = |shown: Option<(bool, String, Option<GridPos>)>, words: &str| {
+            let (enabled, text, landing) = shown.expect(words);
+            assert!(enabled && text.contains(words), "{words} in {text}");
+            landing
+        };
+        let (bare, rig) = (Backpack::None, Backpack::CuttingRig);
+        let place = "Place home-made charge";
+        says(run(Belt::HomeCharge, bare, wall, place), "within 2 tiles");
+        assert_eq!(run(Belt::HomeCharge, bare, cell(2, 0), place), None);
+        let cut = "Cut through";
+        says(
+            run(Belt::None, rig, wall, cut),
+            "through the wall · no blast",
+        );
+        assert_eq!(run(Belt::None, rig, cell(2, 0), cut), None);
+        assert_eq!(run(Belt::None, bare, wall, cut), None);
+        let harness = Backpack::FlightHarness;
+        let up = cell(3, 1);
+        let leap = run(Belt::None, harness, up, "Leap up here");
+        assert_eq!(says(leap, "2 leaps left after this"), Some(up));
+        says(run(Belt::None, harness, cell(4, 0), "Leap here"), "loud");
+        assert_eq!(run(Belt::None, harness, cell(6, 0), "Leap here"), None);
+        assert_eq!(run(Belt::None, harness, wall, "Leap here"), None);
     }
 
     #[test]

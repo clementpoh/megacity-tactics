@@ -2166,11 +2166,13 @@ struct ReachCache {
     supports: streetcraft::SupportCache,
 }
 
-/// Where the charges will reach, worked out once for each change to the battle.
+/// Where the charges will reach and the shells will walk, worked out once for each change to
+/// the battle.
 #[derive(Default)]
 struct ChargeCache {
     revision: Option<(u64, u64)>,
     area: BTreeSet<GridPos>,
+    steps: Vec<GridPos>,
 }
 
 const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
@@ -2299,8 +2301,12 @@ fn draw_highlights(
         charged.area = battle
             .charges()
             .iter()
-            .flat_map(|c| targeting::charge_area(grid, &memory, c.at, c.shaped))
+            .flat_map(|c| {
+                let blast = (!c.shaped).then(|| c.blast());
+                targeting::charge_area(grid, &memory, c.at, blast)
+            })
             .collect();
+        charged.steps = battle.shell_steps(grid);
     }
     let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
     for &p in &charged.area {
@@ -2313,6 +2319,13 @@ fn draw_highlights(
         let wash = CHARGE.with_alpha(0.22);
         paint.tiles.region(&area, y, 0.5, wash, wash);
         paint.marks.dashes(&area, y, 2, 0.06, CHARGE);
+    }
+    // Where a studied shell will walk (research U10).
+    for &p in &charged.steps {
+        if view.as_ref().is_none_or(|v| v.0.shows(p.z)) && !cut.hides(p) {
+            draw_cell(storey, paint, p, hud::CORAL);
+            targeting::brackets(&mut paint.marks, storey, p, hud::CORAL);
+        }
     }
     // A committed swing marks a cell throughout the responding turn.
     for u in battle.units() {
@@ -2993,7 +3006,9 @@ fn start_figure_player(
             &mut commands,
             entity,
             dress.map(|d| d.identity),
-            marker.filter(|_| look.0 == Actor::Enemy).map(|m| m.0),
+            marker
+                .filter(|_| look.0 == Actor::Enemy)
+                .map(|m| (m.0, sim.as_ref().and_then(|s| s.battle()?.crew()))),
             &children,
             &names,
         );
@@ -3953,10 +3968,15 @@ fn mouse_click(
             let mut text = aim.text.take().unwrap_or_default();
             targeting::steam(&mut aim.overlay, &sim, &memory, at, &mut text);
             aim.text = Some(text);
-        } else if let Command::PlaceCharge { at, .. } | Command::PlaceShaped { at, .. } = order {
+        } else if let Command::PlaceCharge { at, .. }
+        | Command::PlaceHomeCharge { at, .. }
+        | Command::PlaceShaped { at, .. } = order
+        {
             let mut text = aim.text.take().unwrap_or_default();
-            let shaped = matches!(order, Command::PlaceShaped { .. });
-            targeting::charge(&mut aim.overlay, &sim, &memory, at, shaped, &mut text);
+            let blast = battle
+                .unit(unit)
+                .and_then(|actor| targeting::charge_blast(actor, order));
+            targeting::charge(&mut aim.overlay, &sim, &memory, at, blast, &mut text);
             aim.text = Some(text);
         } else if let Command::Stun { .. } = order {
             if let Some(bearer) = battle.unit(unit) {

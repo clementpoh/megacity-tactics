@@ -1851,6 +1851,9 @@ impl Layout<'_> {
                             let tint = if left > 0 { WHITE } else { MUTED };
                             p.spawn(f.label(format!("Armour {left}"), 13., tint, true));
                         }
+                        if let Some(turns) = unit.last_stand() {
+                            p.spawn(f.label(format!("Last stand {turns}"), 13., CORAL, true));
+                        }
                         if let Some(shots) = unit.charge() {
                             let tint = if shots > 0 { WHITE } else { GOLD };
                             let cell = unit.weapon().is_some_and(|w| w.electric);
@@ -1876,6 +1879,14 @@ impl Layout<'_> {
                                     ("Drone broken", MUTED)
                                 };
                                 p.spawn(f.label(state, 13., tint, true));
+                            }
+                            Backpack::FlightHarness => {
+                                let uses = unit.pack_uses();
+                                let tint = if uses > 0 { WHITE } else { MUTED };
+                                p.spawn(f.label(format!("Harness {uses}"), 13., tint, true));
+                            }
+                            Backpack::CuttingRig => {
+                                p.spawn(f.label("Cutting rig", 13., WHITE, true));
                             }
                             Backpack::None => {}
                         }

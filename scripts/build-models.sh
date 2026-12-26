@@ -170,6 +170,11 @@ civilians() {
 
 creatures() {
     window
+    figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
+    python3 scripts/texture_figures.py "$staging/silt.glb"
+    python3 scripts/model_borer.py "$staging/borer.glb"
+    python3 scripts/model_husk.py "$staging"
+    python3 scripts/model_murmuration.py "$staging"
 
     local name
     for name in bulwark stoker vatborn; do
@@ -189,9 +194,10 @@ if [[ "${1:-}" == --cast ]]; then
     mv "$staging"/{squad.glb,squad-worn.png,public.glb,window.glb} crates/game/assets/models/
     exit 0
 fi
+gray='0.35 0.43 0.45'
 if [[ "${1:-}" == --creatures ]]; then
     creatures
-    mv "$staging"/*.glb crates/game/assets/models/
+    mv "$staging"/*.{glb,png} crates/game/assets/models/
     exit 0
 fi
 if [[ "${1:-}" == --kits ]]; then
@@ -214,7 +220,6 @@ if [[ "${1:-}" == --civilians || "${1:-}" == --civilian-rigs ]]; then
     exit 0
 fi
 
-gray='0.35 0.43 0.45'
 teal='0.27 0.55 0.51'
 blue='0.28 0.62 0.78'
 amber='0.89 0.71 0.28'
@@ -271,13 +276,12 @@ fi
 
 squad
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
-figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 civilians
 squad_kits
 gear carbine
 creatures
 
 # UVs use the exported bind-pose positions. Keep the maps inside each figure.
-python3 scripts/texture_figures.py "$staging"/{squad,enemy,silt,public,staff,press}.glb
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,public,staff,press}.glb
 
 mv "$staging"/*.{glb,png} crates/game/assets/models/

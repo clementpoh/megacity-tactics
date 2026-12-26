@@ -195,4 +195,8 @@
     <mask id="Footsteps-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><g fill="black"><g transform="translate(8 14.6) rotate(-8)"><ellipse cx="0" cy="-2.6" rx="2.5" ry="3.7"/><ellipse cx="-.2" cy="4" rx="1.9" ry="2"/></g><g transform="translate(16 9.2) rotate(8)"><ellipse cx="0" cy="-2.6" rx="2.5" ry="3.7"/><ellipse cx="-.2" cy="4" rx="1.9" ry="2"/></g></g></mask>
     <path mask="url(#Footsteps-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
   </g>
+  <g id="Digging" transform="translate(222 266) scale(1.66666667)">
+    <mask id="Digging-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="black" stroke-width="2"/><path fill="black" d="M9.7 5.2H14.3L12 9.8ZM9.7 18.8H14.3L12 14.2ZM5.2 9.7V14.3L9.8 12ZM18.8 9.7V14.3L14.2 12Z"/></mask>
+    <path mask="url(#Digging-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
+  </g>
 </svg>

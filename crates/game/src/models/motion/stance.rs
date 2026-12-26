@@ -7,8 +7,7 @@ use super::{
     CRUISE_SPEED, WalkMotion,
     hands::{Gesture, Reach, Task},
 };
-use sim::soldiers::SoldierId;
-use sim::turn::UnitId;
+use sim::{crews::Crew, soldiers::SoldierId, turn::UnitId};
 
 /// Measurements in the rig's local axes. The equipment and its colors are
 /// independent of the person wearing it.
@@ -46,12 +45,42 @@ impl AgentProfile {
     };
 
     /// Build only. A gunman's bearing never hints at who has turned.
-    fn for_gunman(id: UnitId) -> Self {
+    fn for_gunman(id: UnitId, crew: Option<Crew>) -> Self {
         let (height, breadth) = GUNMEN[usize::from(id.0) % GUNMEN.len()];
+        let profile = Self::patrol(crew);
+        // Keep individual variation within the shared rig's tested envelope.
+        let mix = if crew.is_some() { 0.55 } else { 0. };
+        Self {
+            height: height + mix * (profile.height - height),
+            breadth: breadth + mix * (profile.breadth - breadth),
+            ..profile
+        }
+    }
+
+    // Same dimensions as the squad. The breath clock changes, but the
+    // distance-driven foot cycle and time of contact stay with the rig.
+    fn patrol(crew: Option<Crew>) -> Self {
+        use Crew::*;
+        let [height, breadth, tempo, sway, pitch, glance, drive] = match crew {
+            // A collector stands back and takes a long look.
+            Some(Tallymen) => [1.048, 0.95, 0.84, 0.062, -0.062, 0.37, 0.07],
+            // Lean forward against the weight of the hose.
+            Some(Sumpers) => [0.955, 1.08, 1.08, -0.084, 0.212, -0.19, 0.22],
+            // Rock from one hip to the other beneath the load.
+            Some(Ferrymen) => [1.008, 1.058, 0.91, 0.155, 0.095, 0.24, 0.16],
+            // Short checks over the shoulder with almost no body sway.
+            Some(QuietHours) => [0.97, 0.922, 1.18, -0.019, 0.121, -0.43, 0.18],
+            Some(OldGarrison) => [1.061, 1.074, 0.78, 0.025, -0.022, 0.14, 0.09],
+            None => [1., 1., 1., -0.047, 0.075, 0.21, 0.12],
+        };
         Self {
             height,
             breadth,
-            ..Self::PLAIN
+            tempo,
+            sway,
+            pitch,
+            glance,
+            drive,
         }
     }
 
@@ -210,7 +239,7 @@ impl Stance {
         commands: &mut Commands,
         actor: Entity,
         agent: Option<SoldierId>,
-        gunman: Option<UnitId>,
+        gunman: Option<(UnitId, Option<Crew>)>,
         children: &Query<&Children>,
         names: &Query<&Name>,
     ) {
@@ -219,7 +248,7 @@ impl Stance {
         };
         let profile = agent
             .map(AgentProfile::for_agent)
-            .or_else(|| gunman.map(AgentProfile::for_gunman))
+            .or_else(|| gunman.map(|(id, crew)| AgentProfile::for_gunman(id, crew)))
             .unwrap_or(AgentProfile::PLAIN);
         // Scale the render skeleton about the soles. The logical marker,
         // camera focus and floor position must stay on the original cell.
@@ -586,8 +615,22 @@ fn effort(pose: super::CombatPose, t: f32) -> (f32, f32, f32) {
 
 #[cfg(test)]
 mod effort_tests {
-    use super::effort;
+    use super::{AgentProfile, Crew, effort};
     use crate::models::motion::{CONTACT_SECONDS, CombatPose::*, FIRE_SECONDS};
+
+    #[test]
+    fn patrols_have_distinct_builds_and_breathing_cycles() {
+        let profiles = Crew::ALL.map(|crew| AgentProfile::patrol(Some(crew)));
+        for (i, profile) in profiles.iter().enumerate() {
+            for other in profiles[..i].iter().chain([&AgentProfile::patrol(None)]) {
+                assert_ne!(profile.tempo, other.tempo);
+                assert_ne!(
+                    (profile.height, profile.breadth),
+                    (other.height, other.breadth)
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_step_peaks_at_contact_and_the_jolt_follows_the_flash() {
@@ -602,26 +645,27 @@ mod effort_tests {
         assert!(effort(Hit, 0.06).0 > 0.2 && effort(Hit, 0.19).0 < 0.);
     }
 }
-
 #[cfg(test)]
 mod build_tests {
-    use super::{AgentProfile, GUNMEN};
+    use super::{AgentProfile, Crew, GUNMEN};
     use sim::turn::UnitId;
 
     #[test]
     fn neighbouring_gunmen_differ_in_build_and_in_nothing_else() {
-        let of = |id| AgentProfile::for_gunman(UnitId(id));
-        for id in 0..40 {
-            let p = of(id);
-            for other in (id + 1)..id + GUNMEN.len() as u16 {
-                let o = of(other);
-                assert_ne!((p.height, p.breadth), (o.height, o.breadth));
+        for crew in Crew::ALL.map(Some).into_iter().chain([None]) {
+            let of = |id| AgentProfile::for_gunman(UnitId(id), crew);
+            for id in 0..40 {
+                let p = of(id);
+                for other in (id + 1)..id + GUNMEN.len() as u16 {
+                    let o = of(other);
+                    assert_ne!((p.height, p.breadth), (o.height, o.breadth));
+                }
+                // Within the range of the agents, so doors, hats and held guns still fit.
+                assert!((0.945..=1.076).contains(&p.height));
+                assert!((0.87..=1.08).contains(&p.breadth));
+                let habits = |p: AgentProfile| [p.tempo, p.sway, p.pitch, p.glance, p.drive];
+                assert_eq!(habits(p), habits(AgentProfile::patrol(crew)));
             }
-            // Within the range of the agents, so doors, hats and held guns still fit.
-            assert!((0.945..=1.076).contains(&p.height));
-            assert!((0.87..=1.08).contains(&p.breadth));
-            let habits = [p.sway, p.pitch, p.glance, p.drive];
-            assert_eq!((p.tempo, habits), (1., [0.; 4]));
         }
     }
 }

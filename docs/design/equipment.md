@@ -35,6 +35,8 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Watcher's coat | Stops the first 2 damage. Horrors notice the wearer 2 tiles later | None. 15 funding each |
 | Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
 | | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
+| | Home-made charge | Placed like a breaching charge. 20 damage to the part, 6 to walls and 4 to people within 2 tiles | Unlimited, after [Home-made charges](research.md#home-made-charges) |
+| | Last stand | Works by itself at 0 HP: two more turns, then down | 2, after [Last stand](research.md#last-stand) |
 | | Field stim | Used on a downed agent beside you for 1 AP. They get up at once with 4 HP | None. 30 funding each |
 | | Foam canister | Thrown like steam. Puts out fire within 1 step, and people who are burning | None. 15 funding each |
 | | Flash canister | Thrown like steam. Whoever sees it loses their Guard and 2 AP from their next turn, your squad too | None. 15 funding each |
@@ -56,6 +58,8 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
 | | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | Any hit breaks it for the mission. 30 funding each, friends only |
+| | Cutting rig | 2 AP: opens a wall, door or prop beside you, or a raised floor, without a blast | 2, after [Cutting rig](research.md#cutting-rig) |
+| | Flight harness | 2 AP: leap up to 4 steps and one level, three times a mission | 2, after [Flight harness](research.md#flight-harness) |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
@@ -102,7 +106,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 | Senate | | Senate loudhailer |
 | Wellspring Authority | | Wellspring spare cell |
 | Skyward | | Skyward watcher's coat |
-| The Bureau's own workshop | Bureau steam canister | Not for sale: composite vest, sealed suit and Bulwark plate, once researched |
+| The Bureau's own workshop | Bureau steam canister | Not for sale: composite vest, sealed suit, Bulwark plate, home-made charge, Last stand, cutting rig and flight harness, once researched |
 
 - **The maker is the seller.** Each item has one make, so there are no rival versions to compare.
 - **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
@@ -249,9 +253,10 @@ What the table says:
 
 So a cover-up mission favours the suppressed pistol, the rifle and the knife, and a mission where no one is watching favours the heavy gun.
 
-**The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. The medical pack and the jammer are [playable](#what-you-can-play), chosen by Clement on 2026-12-25. The rest are later, each needing its own rule when built:
+**The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. The medical pack and the jammer are [playable](#what-you-can-play), chosen by Clement on 2026-12-25. The spotter drone, flight harness and cutting rig followed. The rest are later, each needing its own rule when built:
 
-- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is built for Murmurations only (ADR 0061), and they also pass walls, which a jetpack would not. Burns Wellspring charge, so it is rationed in the Dimming.
+- **Jetpack** (own workshop, playable as the [flight harness](research.md#flight-harness)): leap up or down a level, or across a gap, for AP. It does not pass walls. Not built: burning Wellspring charge, so that the Dimming rations it.
+- **Cutting rig** (own workshop, playable): [open a wall without a blast](research.md#cutting-rig).
 - **Hover pack:** drone-style propellers that hold the wearer in the air, where the jetpack is for jumping. Clement's idea (2026-12-25), wanted eventually. Its maker, cost and rules are open. It needs the same rule for leaving the ground.
 - **Field medical pack** (Amarant, playable): heal an adjacent unit, a few uses per mission.
 - **Cell pack** (Pax energy kit): recharge one energy magazine in the field.

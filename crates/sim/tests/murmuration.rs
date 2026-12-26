@@ -38,8 +38,12 @@ fn flocks_join_ordinary_patrols_from_day_five() {
                 }
                 // The rest of the patrol is the one the case would have had.
                 if plan.murmuration {
-                    let without =
-                        trial.start_operation(trial.clone().recall_murmuration().unwrap());
+                    let without = trial.start_operation(
+                        trial
+                            .clone()
+                            .play_without(sim::city::Rule::Murmuration)
+                            .unwrap(),
+                    );
                     let count = |s: &sim::replay::SimState| s.battle().unwrap().units().count();
                     assert_eq!(count(&start), count(&without));
                 }
