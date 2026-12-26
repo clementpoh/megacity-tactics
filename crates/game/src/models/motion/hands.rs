@@ -1,8 +1,9 @@
 //! Short, interruptible gestures on the shared rig. The authored stride and
 //! shoulders drive the reach. Elbows solve in the same space as rig-figure.py.
-use super::{CombatPlayback, Stance, rig};
+use super::{CombatPlayback, Stance, UnitFall, passenger::PassengerRig, rig};
 use crate::battle_view::UnitMarker;
 use bevy::prelude::*;
+use bevy::transform::helper::TransformHelper;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::{grid::GridPos, turn::UnitId};
 
@@ -52,7 +53,13 @@ impl Gesture {
 impl CombatPlayback {
     pub(crate) fn lowering(&self, load: Load) -> Option<(UnitId, f32)> {
         let (g, t) = self.active_gesture()?;
-        (g.task == Task::Lower(load)).then_some((g.unit, lift(t)))
+        (g.task == Task::Lower(load)).then_some((
+            g.unit,
+            match load {
+                Load::Goods => lift(t),
+                _ => 1. - lift(1. - t),
+            },
+        ))
     }
 
     pub(crate) fn gesture(&self, id: UnitId) -> Option<(Gesture, f32)> {
@@ -93,16 +100,22 @@ impl Reach {
             weight: match task {
                 Task::Shoulder | Task::Carry => 1.,
                 Task::Hoist => ramp(t / 0.26),
-                Task::Lower(Load::Agent(_) | Load::Civilian(_)) => ramp((1. - t) / 0.28),
+                Task::Lower(Load::Agent(_) | Load::Civilian(_)) => ramp((1. - t) / 0.26),
                 _ => ramp(t / 0.26) * ramp((1. - t) / 0.28),
             },
         }
+    }
+    fn rescue(self) -> bool {
+        matches!(
+            self.task,
+            Task::Hoist | Task::Shoulder | Task::Lower(Load::Agent(_) | Load::Civilian(_))
+        )
     }
     fn supported(self) -> f32 {
         match self.task {
             Task::Shoulder => 1.,
             Task::Hoist => lift(self.t),
-            Task::Lower(Load::Agent(_) | Load::Civilian(_)) => 1. - lift(self.t),
+            Task::Lower(Load::Agent(_) | Load::Civilian(_)) => lift(1. - self.t),
             _ => 0.,
         }
     }
@@ -135,7 +148,7 @@ impl Reach {
         }
     }
     pub fn lean(self) -> f32 {
-        0.79 * self.crouch()
+        (if self.rescue() { 1.35 } else { 0.79 }) * self.crouch()
             + 0.17 * self.supported()
             + self.weight
                 * match self.task {
@@ -259,10 +272,76 @@ fn joint(reach: Vec3, a: f32, b: f32, side: f32) -> (Vec3, Vec3) {
     (elbow, axis * length - elbow)
 }
 
-pub(crate) fn animate(actors: Query<(&Hands, &Stance)>, mut transforms: Query<&mut Transform>) {
-    for (hands, stance) in &actors {
+struct Contact {
+    step: Vec3,
+    targets: [Vec3; 2],
+}
+
+impl Hands {
+    // The stance has already set the pivots for this frame. Correct the
+    // approach on the render skeleton, leaving the logical marker on its tile.
+    fn contact(
+        &self,
+        stance: &Stance,
+        reach: Reach,
+        patient: &PassengerRig,
+        parents: &Query<&ChildOf>,
+        transforms: &TransformHelper,
+    ) -> Option<Contact> {
+        let global = |e| transforms.compute_global_transform(e).ok();
+        let [left_arm, right_arm] = self.0.each_ref().map(|arm| arm.bones[0]);
+        let body = global(parents.get(left_arm).ok()?.parent())?.affine();
+        let root = global(parents.get(stance.hips()).ok()?.parent())?.affine();
+        let amount = reach.supported();
+        let [mut left, mut right] = patient.grips(transforms, amount)?;
+
+        // Keep both shoulders near the load until it rolls onto the left
+        // shoulder. A fixed step falls short on diagonals and during turns.
+        let shoulders = global(left_arm)?
+            .translation()
+            .midpoint(global(right_arm)?.translation());
+        let forward = root.transform_vector3(Vec3::X).normalize();
+        let approach = reach.weight * (1. - ramp((amount - 0.48) / 0.52));
+        let step = (left.midpoint(right) - shoulders - 0.12 * forward).with_y(0.) * approach;
+        let side = root.transform_vector3(Vec3::Z) * (0.034 * approach);
+        left += side;
+        right += Vec3::Y * (0.046 * approach) - side;
+
+        // Apply the same step to the hand targets in reverse. The arm solver
+        // works in body space, while the hips translate in the rig's axes.
+        let local = body.inverse();
+        Some(Contact {
+            step: root.inverse().transform_vector3(step),
+            targets: [left, right].map(|p| local.transform_point3(p - step)),
+        })
+    }
+}
+
+pub(crate) fn animate(
+    actors: Query<(&UnitMarker, &Hands, &Stance)>,
+    patients: Query<(&PassengerRig, &UnitFall)>,
+    parents: Query<&ChildOf>,
+    mut pose: ParamSet<(TransformHelper, Query<&mut Transform>)>,
+) {
+    for (marker, hands, stance) in &actors {
         let Some(reach) = stance.reach else { continue };
-        for arm in &hands.0 {
+        let contact = if reach.rescue() {
+            patients
+                .iter()
+                .find(|(_, fall)| fall.passenger.is_some_and(|d| d.carrier == marker.0))
+                .and_then(|(patient, _)| {
+                    hands.contact(stance, reach, patient, &parents, &pose.p0())
+                })
+        } else {
+            None
+        };
+        let mut transforms = pose.p1();
+        if let Some(grip) = &contact
+            && let Ok(mut hips) = transforms.get_mut(stance.hips())
+        {
+            hips.translation += grip.step;
+        }
+        for (i, arm) in hands.0.iter().enumerate() {
             if reach.task == Task::Reload && arm.side < 0. {
                 continue;
             }
@@ -270,17 +349,33 @@ pub(crate) fn animate(actors: Query<(&Hands, &Stance)>, mut transforms: Query<&m
                 continue;
             };
             let [a, b] = arm.bind;
-            let current = elbow.translation + elbow.rotation * b.inverse() * arm.lower;
-            let target = current.lerp(reach.goal(arm.side), reach.weight);
+            // Palm centre in the shared forearm's local coordinates.
+            let lower_arm = if contact.is_some() {
+                b * Vec3::new(0.03593, 0.13558, 0.025 * arm.side)
+            } else {
+                arm.lower
+            };
+            let current = elbow.translation + elbow.rotation * b.inverse() * lower_arm;
+            let mut goal = reach.goal(arm.side);
+            if let Some(grip) = &contact {
+                // The right hand lets go once the shoulder takes the weight.
+                let release = if i == 0 {
+                    0.
+                } else {
+                    ramp((reach.supported() - 0.45) / 0.45)
+                };
+                goal = grip.targets[i].lerp(goal, release);
+            }
+            let target = current.lerp(goal, reach.weight);
             let (upper, lower) = joint(
                 target - top.translation,
                 arm.upper.length(),
-                arm.lower.length(),
+                lower_arm.length(),
                 arm.side,
             );
             top.rotation = Quat::from_rotation_arc(arm.upper.normalize(), upper.normalize()) * a;
             elbow.translation = top.translation + upper;
-            elbow.rotation = Quat::from_rotation_arc(arm.lower.normalize(), lower.normalize()) * b;
+            elbow.rotation = Quat::from_rotation_arc(lower_arm.normalize(), lower.normalize()) * b;
             fold.translation = elbow.translation;
             fold.rotation = (top.rotation * a.inverse() * b).slerp(elbow.rotation, 0.5);
         }
@@ -290,6 +385,21 @@ pub(crate) fn animate(actors: Query<(&Hands, &Stance)>, mut transforms: Query<&m
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn set_down_reverses_the_lift_and_releases_only_at_floor_level() {
+        for tick in 0..=100 {
+            let t = tick as f32 / 100.;
+            let up = Reach::new(Task::Hoist, t, true);
+            let down = Reach::new(Task::Lower(Load::Agent(UnitId(1))), 1. - t, true);
+            assert!((up.supported() - down.supported()).abs() < 1e-5);
+            assert!((up.weight - down.weight).abs() < 1e-5);
+            if up.supported() > 0. {
+                assert_eq!(up.weight, 1.);
+                assert_eq!(down.weight, 1.);
+            }
+        }
+    }
+
     #[test]
     fn both_arms_keep_length_while_reaching_and_releasing() {
         for task in [

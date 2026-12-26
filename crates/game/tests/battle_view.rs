@@ -1021,12 +1021,16 @@ fn check_turn(id: UnitId) {
 
 #[test]
 fn the_same_patient_rises_onto_the_shoulder_and_returns_to_the_floor() {
-    let (unit, target, other) = (UnitId(1), UnitId(2), UnitId(11));
-    let to = at(2, 3);
+    check_shoulder(at(2, 3), UnitId(1));
+    check_shoulder(at(3, 3), UnitId(5));
+}
+
+fn check_shoulder(to: GridPos, unit: UnitId) {
+    let (target, other) = (UnitId(2), UnitId(11));
     let mut start = state(vec![
         Unit::new(unit, Side::Squad, at(2, 2), 10, 20),
         Unit::new(target, Side::Squad, to, 1, 10),
-        Unit::new(other, Side::Enemy, at(1, 3), 10, 30),
+        Unit::new(other, Side::Enemy, at(to.x - 1, 3), 10, 30),
     ])
     .with_extraction(None);
     for order in [
@@ -1045,24 +1049,88 @@ fn the_same_patient_rises_onto_the_shoulder_and_returns_to_the_floor() {
     wait_for_descendant(&mut app, patient, "service_number");
     wait_for_descendant(&mut app, medic, "forearm_L");
     let position = |app: &App, e| app.world().get::<Transform>(e).unwrap().translation;
-    let play = |app: &mut App, order| {
+    let play = |app: &mut App, order, grip: Option<&RescueGrip>| {
         let mut sim = app.world_mut().resource_mut::<BattleSim>();
         sim.send(order);
         assert_eq!(sim.refusal(), None);
         for _ in 0..50 {
             app.update();
+            if let Some(grip) = grip {
+                grip.check(app);
+            }
         }
         assert_eq!(marker(app, target), patient);
     };
-    play(&mut app, Command::Stabilise { unit, target });
+    play(&mut app, Command::Stabilise { unit, target }, None);
+    let grip = RescueGrip::bind(&mut app, medic, patient);
     let ground = position(&app, patient);
-    play(&mut app, Command::CarryAgent { unit, target });
+    play(&mut app, Command::CarryAgent { unit, target }, Some(&grip));
     let held = position(&app, patient);
     assert!(held.y > ground.y + 0.4);
     assert_on_shoulder(&mut app, medic, patient);
-    play(&mut app, Command::SetDownAgent { unit, to });
+    play(&mut app, Command::SetDownAgent { unit, to }, Some(&grip));
     let back = position(&app, patient);
     assert!((back.y - ground.y).abs() < 0.05 && back.xz().distance(ground.xz()) < 0.1);
+}
+
+// Use the actual glove and leg transforms after animation and propagation.
+struct RescueGrip {
+    palms: [Entity; 2],
+    legs: [Entity; 4],
+    patient: Entity,
+    resting_y: f32,
+}
+
+impl RescueGrip {
+    fn bind(app: &mut App, medic: Entity, patient: Entity) -> Self {
+        Self {
+            palms: ["left_palm", "right_palm"].map(|name| wait_for_descendant(app, medic, name)),
+            legs: ["thigh_L", "thigh_R", "shin_L", "shin_R"]
+                .map(|name| wait_for_descendant(app, patient, name)),
+            patient,
+            resting_y: app
+                .world()
+                .get::<GlobalTransform>(patient)
+                .unwrap()
+                .translation()
+                .y,
+        }
+    }
+
+    fn check(&self, app: &App) {
+        let pose = |e| app.world().get::<GlobalTransform>(e).unwrap();
+        let height = pose(self.patient).translation().y - self.resting_y;
+        // Ignore the approach and departure while the casualty is resting.
+        if height < 0.0001 {
+            return;
+        }
+        // Mesh centres in squad.glb. Test the rendered gloves, independent
+        // of the hand solver's bind rotations or target coordinates.
+        let left = pose(self.palms[0]).transform_point(Vec3::new(-0.1495, -0.072, 0.036));
+        let right = pose(self.palms[1]).transform_point(Vec3::new(0.1495, -0.072, 0.036));
+        let [a, b, c, d] = self.legs.map(|e| pose(e).translation());
+        let hip = a.midpoint(b);
+        let knees = c.midpoint(d);
+        let line = knees - hip;
+        let along = ((left - hip).dot(line) / line.length_squared()).clamp(0., 1.);
+        let thigh = hip.lerp(knees, along);
+        assert!(
+            left.distance(thigh) < 0.055,
+            "lost the legs at {height}: {left:?} vs {thigh:?}"
+        );
+        if height < 0.14 {
+            assert!(
+                right.distance(hip) < 0.10,
+                "lost the waist near the floor at {height}"
+            );
+        }
+        if height > 0.50 {
+            assert!(
+                along > 0.55 && left.y < thigh.y,
+                "lost the shoulder grip at {height}"
+            );
+        }
+    }
 }
 
 // Check the rendered skeleton in the carrier's local axes, including
@@ -1133,20 +1201,24 @@ fn civilian_stays_on_the_shoulder_through_a_turn_and_a_step() {
         sim.send(command);
         assert_eq!(sim.refusal(), None);
     };
+    let grip = RescueGrip::bind(&mut app, medic, patient);
     send(&mut app, Command::CarryCivilian { unit, civilian });
     for _ in 0..50 {
         app.update();
+        grip.check(&app);
     }
     assert_on_shoulder(&mut app, medic, patient);
     send(&mut app, Command::Move { unit, to: at(3, 2) });
     for _ in 0..25 {
         app.update();
+        grip.check(&app);
         assert_on_shoulder(&mut app, medic, patient);
     }
     let to = at(3, 3);
     send(&mut app, Command::SetDownCivilian { unit, to });
     for _ in 0..50 {
         app.update();
+        grip.check(&app);
     }
     let body = app.world().get::<Transform>(patient).unwrap();
     assert!(body.translation.xz().distance(cell_centre(to).xz()) < 0.15);

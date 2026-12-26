@@ -1167,7 +1167,7 @@ fn carry_agents(
         let Some((_, carrier, _, walk, stance)) = figures.iter().find(|(m, ..)| m.0 == id) else {
             continue;
         };
-        let shoulder = passenger::Shoulder::new(carrier, walk, stance);
+        let shoulder = passenger::Shoulder::new(id, carrier, walk, stance);
         if let Some((_, mut t, mut fall, ..)) =
             figures.iter_mut().find(|(m, ..)| m.0 == patient.id())
         {
@@ -1293,7 +1293,7 @@ fn sync_civilians(
             *transform = lift_patient(
                 ground,
                 &mut fall,
-                passenger::Shoulder::new(carrier, steps, stance),
+                passenger::Shoulder::new(id, carrier, steps, stance),
                 id,
                 &playback,
                 &sim,
@@ -1304,7 +1304,7 @@ fn sync_civilians(
             && let Some((_, carrier, steps, stance)) = carriers.iter().find(|(m, ..)| m.0 == id)
         {
             *walk = WalkMotion::at(c.pos(), sim.generation, storey);
-            let shoulder = passenger::Shoulder::new(carrier, steps, stance);
+            let shoulder = passenger::Shoulder::new(id, carrier, steps, stance);
             let ground = fall.transform(walk.translation(), fall.heading(transform.rotation));
             *transform = shoulder.place(&mut fall, ground, 1. - blend);
             continue;
@@ -1824,7 +1824,7 @@ impl Plugin for BattlePlugin {
                 (
                     crate::models::people::dye.run_if(resource_exists::<Assets<StandardMaterial>>),
                     apply_actor_finishes.run_if(resource_exists::<Assets<StandardMaterial>>),
-                    (hands::animate, passenger::animate)
+                    (passenger::animate, hands::animate)
                         .chain()
                         .after(bevy::app::AnimationSystems)
                         .before(TransformSystems::Propagate),
