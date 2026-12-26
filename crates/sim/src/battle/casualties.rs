@@ -96,6 +96,9 @@ impl Battle {
     }
 
     pub(super) fn lethal(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        if self.walks_on(id, effects) {
+            return;
+        }
         self.drop_agent(id);
         let anonymous = self.extraction_enabled();
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| {

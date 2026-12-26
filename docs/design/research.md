@@ -239,7 +239,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U7 | Gut stone (not built, though the Borer is) | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
 | U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
-| U10 | Husk tissue | Husk tissue | What the founders saw outside: a clue to the third revelation |
+| U10 | Husk tissue (not built, though the Husk is) | Husk tissue | What the founders saw outside: a clue to the third revelation |
 | U11 | Flock dissection | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
 | U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
 | U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
@@ -319,7 +319,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 | Borer (built, without the finding) | Its hide holds until live water or a fall puts it down | Its tunnels: one hidden way into an undercity site |
 | Stoker (built) | It heals until water or a hit to its organ stops it | Its heat follows the city's power draw: a clue to the tap |
 | Keelworm | It has to be cut short first | Which shafts it uses, marked on undercity maps |
-| Husk | A lethal last hit leaves the walking shell; a non-lethal one leaves it whole | What it keeps walking toward: a clue to what happened outside |
+| Husk (built, without the finding) | A lethal last hit leaves the walking shell; a non-lethal one leaves it whole | What it keeps walking toward: a clue to what happened outside |
 | Shepherd | It cannot be harmed until its anchors break | The call that Husks follow: once a mission, turn them away |
 
 **Three entries in the roster are not creatures with hit points.** They are not knocked out, and need no capture rule:

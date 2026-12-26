@@ -20,9 +20,11 @@ mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod borer;
 mod bulwark;
+mod husk;
 mod vatborn;
 pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
+pub use husk::{HUSK_HP, HUSK_SEED, HuskState, SHELL_FACTOR, husk_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
 mod chalk;
@@ -139,6 +141,8 @@ pub enum UnitKind {
     Vatborn,
     /// Bites through walls and floors to reach the squad (ADR 0059).
     Borer,
+    /// Gets up again as a shell when it is killed (ADR 0060).
+    Husk(HuskState),
 }
 
 impl UnitKind {
@@ -151,6 +155,7 @@ impl UnitKind {
                 | Self::Bulwark
                 | Self::Vatborn
                 | Self::Borer
+                | Self::Husk(_)
         )
     }
 }
@@ -1288,7 +1293,7 @@ impl Battle {
     pub fn living(&self, side: Side) -> usize {
         self.units
             .iter()
-            .filter(|(u, _)| u.side == side && u.down.is_none())
+            .filter(|(u, _)| u.side == side && u.down.is_none() && !u.is_shell())
             .count()
     }
 
@@ -2334,6 +2339,14 @@ impl Battle {
         for id in dead {
             self.lethal(id, effects);
         }
+        let broken: Vec<_> = self
+            .units()
+            .filter(|u| u.shell_breaks(grid))
+            .map(Unit::id)
+            .collect();
+        for id in broken {
+            self.remove(id, effects);
+        }
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -3153,6 +3166,8 @@ impl Battle {
             return;
         };
         let remaining = hp.saturating_sub(BURN_DAMAGE);
+        // Fire is what a Husk does not get up from (ADR 0060).
+        let husk = matches!(self.unit(id).map(Unit::kind), Some(UnitKind::Husk(_)));
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.hp = remaining;
             u.conditions.retain(|c| c.status != Status::Burning);
@@ -3163,7 +3178,9 @@ impl Battle {
                 });
             }
         }
-        if remaining == 0 && !self.burn_down_agent(id, effects) {
+        if remaining == 0 && husk {
+            self.remove(id, effects);
+        } else if remaining == 0 && !self.burn_down_agent(id, effects) {
             self.lethal(id, effects);
         }
     }
@@ -3213,7 +3230,8 @@ impl Battle {
         self.drop_agent(id);
         self.drop_register(id);
         let kind = self.unit(id).map(Unit::kind);
-        if let Some(kind) = kind {
+        // A shell was counted when the Husk died.
+        if let Some(kind) = kind.filter(|&k| k != UnitKind::Husk(HuskState::Shell)) {
             self.encounters.defeat(kind);
         }
         let loss = match kind {

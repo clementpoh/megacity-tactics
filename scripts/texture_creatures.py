@@ -47,6 +47,15 @@ def graft(u, v, grain):
     return value, value-0.09*tension, value+0.025-0.09*tension, 0.96+0.13*fold-0.14*fibre
 
 
+def pelt(u, v, grain):
+    # Dry skin: chalky dust settles in broad patches, and fine cracks cross it.
+    patch = noise(4*u, 4*v) + 0.4*noise(11*u, 10*v)
+    crack = line(noise(15*u+5, 13*v), -0.12, 0.035)
+    dust = max(0, min(1, 0.5 + 1.1*patch))
+    value = 0.76 + 0.24*dust + 0.07*grain - 0.16*crack
+    return value, value+0.01*dust, value+0.05*dust, 0.92+0.08*dust
+
+
 def stone(u, v, grain):
     # Split mineral faces, pale fracture edges and oxidised recesses.
     drift = noise(6*u, 7*v)
@@ -70,7 +79,7 @@ def project(recipe, x, y, z):
     # so markings continue over a plate and around the rib cage.
     if recipe in (scute, ivory):
         return x, 0.57*(1-y) + 0.43*z
-    if recipe == graft:
+    if recipe in (graft, pelt):
         return 0.67*x + 0.33*z, 1-y
     if recipe == membrane:
         return z, 0.55*x + 0.45*(1-y)
@@ -82,10 +91,11 @@ SURFACES = {
     "honey scute": scute, "amber edge": scute, "plum hide": graft, "sinew": graft,
     "basalt": stone, "split slate": stone, "clinker": stone, "heat organ": membrane,
     "crust": stone, "rubble": stone, "clay": graft, "alloy": ivory,
+    "hide": pelt, "bone": ivory, "horn": ivory,
 }
 
 
-def bake(path):
+def bake(path, external=None):
     doc, data = read_glb(path)
     recipes = []
     for material in doc["materials"]:
@@ -96,7 +106,7 @@ def bake(path):
             rgb = material["pbrMetallicRoughness"]["baseColorFactor"]
             gain = 1.65 if recipe == stone else 1.22
             rgb[:3] = [min(1., c*gain) for c in rgb[:3]]
-    bake_atlas(path, doc, data, recipes, project)
+    bake_atlas(path, doc, data, recipes, project, external)
 
 
 if __name__ == "__main__":

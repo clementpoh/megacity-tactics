@@ -70,7 +70,7 @@ impl Battle {
         if victim.side != Side::Enemy {
             return Err(BattleError::FriendlyFire);
         }
-        if victim.down == Some(Down::Restrained) {
+        if victim.down == Some(Down::Restrained) || victim.is_shell() {
             return Err(BattleError::Unavailable);
         }
         let (from, at) = actor.contact(grid, victim).ok_or(BattleError::OutOfRange)?;
@@ -141,6 +141,9 @@ impl Battle {
 
     /// Put an enemy out, or restart the count of one that is already out.
     pub(super) fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        if self.unit(id).is_some_and(Unit::is_shell) {
+            return;
+        }
         self.forget(id);
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *ap = Ap::empty();

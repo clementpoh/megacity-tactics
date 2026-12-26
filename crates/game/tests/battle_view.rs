@@ -2254,9 +2254,10 @@ fn creature_breach_and_vent_reveal_rubble_and_steam_at_contact() {
     assert!(app.world().get::<Transform>(cage).unwrap().scale.x < 1.03);
 }
 
-fn creature_kinds() -> [UnitKind; 3] {
+fn creature_kinds() -> [UnitKind; 4] {
     [
         UnitKind::Borer,
+        UnitKind::Husk(sim::battle::HuskState::Living),
         UnitKind::Bulwark,
         UnitKind::Stoker(sim::battle::HeatOrgan::Exposed),
     ]
@@ -2315,7 +2316,9 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 #[test]
 fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
     let id = UnitId(10);
-    for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
+    let husk = UnitKind::Husk(sim::battle::HuskState::Living);
+    let dies = creature_kinds().into_iter().filter(|&kind| kind != husk);
+    for kind in dies.chain([UnitKind::Vatborn]) {
         // One blow has to be enough, and the Borer's hide stops part of it.
         let hp = if kind == UnitKind::Borer { 2 } else { 4 };
         let mut app = app_with_models(state(vec![
@@ -2353,6 +2356,34 @@ fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
         assert!(pose(&app, torso).translation.y < -0.20);
         assert_eq!(app.world().get::<UnitMarker>(root).unwrap().1, at(2, 2));
     }
+}
+
+#[test]
+fn a_killed_husk_gets_up_as_a_shell() {
+    use sim::battle::HuskState;
+    let id = UnitId(10);
+    let state = state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+        Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East)
+            .with_kind(UnitKind::Husk(HuskState::Living)),
+        // The mission goes on for as long as somebody else is up.
+        Unit::new(UnitId(11), Side::Enemy, at(4, 0), 10, 0),
+    ]);
+    let mut app = app_with_models(state);
+    app.update();
+    let root = marker(&mut app, id);
+    wait_for_descendant(&mut app, root, "barrel");
+    send_accepted(
+        &mut app,
+        Command::Attack {
+            unit: UnitId(1),
+            target: id,
+        },
+    );
+    assert!(battle(&app).unit(id).unwrap().is_shell());
+    advance_frames(&mut app, 40);
+    assert_eq!(marker(&mut app, id), root);
+    wait_for_descendant(&mut app, root, "sheet1");
 }
 
 #[test]

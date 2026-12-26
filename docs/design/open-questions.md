@@ -32,6 +32,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0055 | [Collapse and easy breaking](../decisions/0055-collapse-and-easy-breaking.md) | What bears a floor, hit points, falling debris and charges on floors | All playable. Drop a deck on someone and see whether the forecast made it clear. Decide whether the whole office deck in Market hall should hang on one landing. |
 | 0056 | [Raids the Bureau starts](../decisions/0056-raids-the-bureau-starts.md) | Prices, the week on alert, what strongrooms hold, using up proof and the guard rules | Gear and evidence raids are [playable](campaign.md#raids). Check whether a raid is ever worth its price, then decide on seizing a suspect. |
 | 0059 | [Borer](../decisions/0059-borer.md) | All of it: the digging, the hide, how often it turns up | Playable. Check that the sound gives enough warning, that knocking it down feels worth it, and whether to build its study and the Cutting rig next. |
+| 0060 | [Husk](../decisions/0060-husk.md) | All of it: what a shell can do, that the mission does not wait for it, that it appears from day 12 and not in act 3 | Playable. Check that the forecast stops you wasting shots on a shell, and that leading one into a hazard is worth the trouble. |
 
 ## Story and design questions
 

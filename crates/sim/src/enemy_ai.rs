@@ -40,7 +40,8 @@
 //!     patrol keeps clear of it (`sapper`, ADR 0053).
 //! 14. A Borer bites through a wall or the floor under it when that is quicker than walking
 //!     round (`digger`, ADR 0059).
-//! 15. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 15. The shell of a Husk takes the shortest way, through fire and live water (ADR 0060).
+//! 16. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -73,6 +74,9 @@ pub const HAZARD_DETOUR: u32 = 40;
 fn is_hazard(grid: &TileGrid, battle: &Battle, me: &Unit, p: GridPos) -> bool {
     if battle.in_our_blast(me, p) {
         return true;
+    }
+    if me.is_shell() {
+        return false;
     }
     match grid.surface(p) {
         Some(Surface::Fire { .. } | Surface::BurningOil { .. }) => me.kind() != UnitKind::Borer,

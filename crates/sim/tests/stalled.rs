@@ -263,6 +263,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             goods: false,
             breach: false,
             borer: false,
+            husk: false,
             city_seed,
             seed,
             location,

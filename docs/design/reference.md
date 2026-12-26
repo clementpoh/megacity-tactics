@@ -108,6 +108,20 @@ Ordinary human enemies have no card yet. The [Catalogue design](interface/catalo
 | Fire | Does nothing to it | 3 defeated | 0059.fire |
 | Shoves and throws | Moves one tile less | 3 defeated | 0036.resistance |
 
+### Husk
+
+[ADR 0060](../decisions/0060-husk.md)
+
+| Fact | Value | On the player's card | Rule |
+| --- | --- | --- | --- |
+| Hit points | 8 | On sight | 0060.shell |
+| Melee attack | 2 AP, 4 damage, 80% from the front, 100% from a flank | 3 defeated | 0035.flank |
+| Killed | Gets up as a shell with no hit points. No hit hurts it | On sight | 0060.shell |
+| Shell's pace | 2x AP for a step | On sight | 0060.shell |
+| Shell and the mission | Does not count as an enemy left | On sight | 0060.count |
+| Shell stopped by | Fire or live water | On sight | 0060.break |
+| Shell's way | The shortest, through fire and live water | 3 defeated | 0060.path |
+
 ## Surfaces and clouds
 
 ### Water

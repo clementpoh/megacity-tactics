@@ -173,6 +173,8 @@ impl Unit {
                 UnitKind::Bulwark => 6,
                 UnitKind::Vatborn => 7,
                 UnitKind::Borer => 8,
+                UnitKind::Husk(super::HuskState::Living) => 9,
+                UnitKind::Husk(super::HuskState::Shell) => 10,
             });
         }
         if !legacy {

@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 55;
+const VERSION: u8 = 57;
+/// The first version that can field a Husk (ADR 0060).
+const HUSK: u8 = 57;
 /// The first version that can field a Borer (ADR 0059).
 const BORER: u8 = 55;
 /// The first version with helmets (ADR 0024).
@@ -102,6 +104,7 @@ pub enum Study {
     Bulwark,
     Vatborn,
     Borer,
+    Husk,
     Orchard,
     OrchardSearch,
     Founders,
@@ -110,12 +113,13 @@ pub enum Study {
 
 impl Study {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
         Self::Vatborn,
         Self::Borer,
+        Self::Husk,
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
@@ -130,6 +134,7 @@ impl Study {
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
             Self::Borer => sim::battle::borer_study(),
+            Self::Husk => sim::battle::husk_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
@@ -161,6 +166,7 @@ impl Study {
             (Self::Office, _) => "office",
             (Self::Vatborn, _) => "vatborn",
             (Self::Borer, _) => "borer",
+            (Self::Husk, _) => "husk",
             (Self::Stoker | Self::LargeStoker, _) => "stoker",
         }
     }
@@ -176,6 +182,7 @@ impl Study {
             "office" => (Self::Office, Party::Four),
             "vatborn" => (Self::Vatborn, Party::Four),
             "borer" => (Self::Borer, Party::Four),
+            "husk" => (Self::Husk, Party::Four),
             "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
             "stoker" => (Self::Stoker, Party::Four),
             _ => return None,
@@ -188,6 +195,7 @@ impl Study {
             Self::Bulwark => sim::battle::BULWARK_SEED,
             Self::Vatborn => sim::battle::VATBORN_SEED,
             Self::Borer => sim::battle::BORER_SEED,
+            Self::Husk => sim::battle::HUSK_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -536,6 +544,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         goods: false,
         breach: false,
         borer: false,
+        husk: false,
         aid: Default::default(),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -720,6 +729,9 @@ struct Header {
     /// Whether a Borer takes the place of one of the patrol (ADR 0059). Since v55.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     borer: bool,
+    /// The same for a Husk (ADR 0060). Since v57.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    husk: bool,
     /// What allies arranged (ADR 0057), by name. Since v53.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     aid: Vec<Arranged>,
@@ -1261,6 +1273,7 @@ impl Recorder {
             goods: false,
             breach: false,
             borer: false,
+            husk: false,
             aid: Vec::new(),
             east_ward: false,
             trial: None,
@@ -1306,6 +1319,7 @@ impl Recorder {
             goods: mission.goods,
             breach: mission.breach,
             borer: mission.borer,
+            husk: mission.husk,
             aid: Arranged::list(mission.aid),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
@@ -1543,6 +1557,7 @@ fn read_recording(
         goods,
         breach,
         borer,
+        husk,
         aid,
         east_ward,
         trial,
@@ -1717,6 +1732,7 @@ fn read_recording(
         || (goods && (version < GOODS || crew != Some(sim::crews::Crew::Ferrymen)))
         || (breach && (version < BREACH || crew != Some(sim::crews::Crew::OldGarrison)))
         || (borer && (version < BORER || crew.is_none()))
+        || (husk && (version < HUSK || crew.is_none() || borer))
         || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
@@ -1747,6 +1763,7 @@ fn read_recording(
             || (kind == Study::Vatborn && version < 16)
             || (kind == Study::Office && version < OFFICE_RAID)
             || (kind == Study::Borer && version < BORER)
+            || (kind == Study::Husk && version < HUSK)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
@@ -1757,6 +1774,7 @@ fn read_recording(
             || goods
             || breach
             || borer
+            || husk
             || !aid.is_empty()
             || task.is_some()
             || team.is_some()
@@ -1993,6 +2011,7 @@ fn read_recording(
             goods,
             breach,
             borer,
+            husk,
             aid: Arranged::aid(&aid),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
@@ -2193,12 +2212,14 @@ mod targeting_recordings {
         header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("breach");
         header.as_object_mut().unwrap().remove("borer");
+        header.as_object_mut().unwrap().remove("husk");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
             goods: false,
             breach: false,
             borer: false,
+            husk: false,
             lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
@@ -2377,6 +2398,7 @@ mod targeting_recordings {
         third.as_object_mut().unwrap().remove("goods");
         third.as_object_mut().unwrap().remove("breach");
         third.as_object_mut().unwrap().remove("borer");
+        third.as_object_mut().unwrap().remove("husk");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
@@ -2385,6 +2407,7 @@ mod targeting_recordings {
         lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("breach");
         lost.as_object_mut().unwrap().remove("borer");
+        lost.as_object_mut().unwrap().remove("husk");
         lost.as_object_mut().unwrap().remove("fieldcraft");
         for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();

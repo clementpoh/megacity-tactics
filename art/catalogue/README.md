@@ -4,7 +4,7 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
+`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked. So is `husk.jpg`, from [its model](../../scripts/model_husk.py) and [its brief](../concepts/creatures/husk.txt).
 
 The five hired groups use stills of their game models until the [line-up](../concepts/armed-groups/README.md) is painted: `tallymen.jpg`, `sumpers.jpg`, `ferrymen.jpg`, `quiet-hours.jpg` and `old-garrison.jpg`. They come from `crew_scene` at 3840 by 2160, the near view.
 
@@ -30,4 +30,4 @@ See the [enemy roster](../../docs/design/enemies.md#shape-of-the-roster) for spo
 | --- | --- |
 | 1 | Afterimages, Murmurations |
 | 2 | Seep, Keelworm |
-| 3 | Folds, the Regard, Husks, Shepherd |
+| 3 | Folds, the Regard, Shepherd |
