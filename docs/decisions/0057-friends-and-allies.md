@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: accepted 2026-12-25. Discounts, licences, most friendly offers and the standing limit are built
+- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests and favours are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -30,6 +30,16 @@ The details, drafted by Claude and agreed by Clement later that day:
 - The offers, favours, secrets, requests and prices in [Friends and allies](../design/alliances.md).
 
 **Amended the same day** by [ADR 0058](0058-more-gear-from-every-faction.md): the Wellspring and Panorama offers become items that anyone or a friend can buy.
+
+**Gaps filled while building alliances,** chosen by Claude and not yet confirmed by Clement:
+
+- One faction a day at most offers an alliance, and one that was refused waits a week.
+- A request to file a report lapses without blame if no testimony turns up. An ally that finds nothing to ask for within a week lets the favour go.
+- A favour for one case is used up when the squad leaves for it, or lost if the case expires. It can't be used on a case with a story of its own.
+- The two officers are Pax's, have carbines, hold one exit and never leave it.
+- While the water is off, a ward has no Silt, burst mains don't flood and hydrants are dry. Tanks and pools keep what they hold.
+- Buried testimony costs neither money nor secrecy, but the injured are still paid.
+- Older campaigns can make allies from the first day after they are opened in this version.
 
 ## Options considered
 

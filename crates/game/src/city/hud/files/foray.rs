@@ -58,6 +58,9 @@ impl Layout {
             return;
         }
         p.spawn(self.label(price(c, owner), 14., INK, true));
+        if c.is_ally(owner) {
+            p.spawn(self.label("A raid would end our alliance.", 14., SEAL, true));
+        }
         for goal in open {
             p.spawn(row(8.)).with_children(|p| {
                 self.button(p, Action::Raid(goal), goal.name());
@@ -92,6 +95,9 @@ impl Layout {
         p.spawn(self.label(goal.brief(), 16., SEAL, true));
         p.spawn(self.label(format!("Prize: {}", prize(c, owner, goal)), 15., INK, true));
         p.spawn(self.label(price(c, owner), 15., INK, false));
+        if c.is_ally(owner) {
+            p.spawn(self.label("This ends our alliance at once.", 15., SEAL, true));
+        }
         let line = format!(
             "{} guards it with its own people, and will be on alert for {ALERT_DAYS} days.",
             names.name(owner)

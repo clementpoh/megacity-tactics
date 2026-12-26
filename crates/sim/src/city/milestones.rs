@@ -86,6 +86,13 @@ impl Milestone {
             | CityEvent::GraftsKnown { .. }
             | CityEvent::FriendMade(_)
             | CityEvent::FriendLost(_)
+            | CityEvent::RequestMade(_)
+            | CityEvent::RequestDone(_)
+            | CityEvent::RequestBroken { .. }
+            | CityEvent::RequestWithdrawn(_)
+            | CityEvent::AllianceMade(_)
+            | CityEvent::AllianceEnded { .. }
+            | CityEvent::FavourUsed { .. }
             | CityEvent::PatternWithdrawn { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
