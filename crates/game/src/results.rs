@@ -295,7 +295,7 @@ fn consequences(
     }
     lines.extend(property(report, names));
     lines.push(Detail::plain(""));
-    lines.extend(people(report, names));
+    lines.extend(people(report, names, battle));
     lines.push(Detail::plain(""));
     lines.extend(attention(report));
     lines.push(Detail::plain(""));
@@ -336,7 +336,11 @@ fn property(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
 }
 
 /// Who saw it, who got out and who was hurt.
-fn people(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
+fn people(
+    report: &MissionReport,
+    names: &FactionNames,
+    battle: Option<&sim::battle::Battle>,
+) -> Vec<Detail> {
     let mut lines = vec![
         Detail::plain("Witnesses"),
         Detail::symbol(
