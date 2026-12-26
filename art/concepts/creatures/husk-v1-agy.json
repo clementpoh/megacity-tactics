@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T04:23:15+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/creatures/husk.txt",
+  "prompt_sha256": "6f0bc9800b1f0c4fae7b0dcce79466df4d963f5550fb6d27629f364c7d69e647",
+  "prompt": "Use: Creature design painting for an original isometric game, and the source for its square reference picture. One creature, the Husk, an animal from the dead country outside the dome. The horror is that it has already died and has not noticed.\nComposition: Square. The creature fills two thirds of the frame, full body, three quarters toward the left, seen slightly from above. It is mid-stride on pale civic paving, one forefoot lifted. Fine grey dust falls from it and lies in its footprints.\nSubject: A gaunt grazing animal about the height of a person at the horns. Dry grey-brown hide is drawn tight over the shoulders and haunches. A bare pale skull carries two long dark horns that curve back. A row of pale spines runs along its back. The flank is split open and the ribcage inside is empty, with no organs and no blood, only shadow. The legs are thin and end in three long dark claws. The eye sockets are empty.\nFinish: Museum-quality gouache and digital creature production painting, confident broken brush edges, anatomical draftsmanship, large decisive planes. Dry matte hide, chalky bone, a slight polish on the horns. Warm key light from upper right, cool light inside the ribs. Elegant and deeply strange.\nExclude: glowing eyes, tongue, blood, gore, wet flesh, fur, antlers with many points, cute proportions, shiny plastic, toys, machinery, people, text, letters, numbers, logos, annotations or watermarks.\nOutput: 1:1 square.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/catalogue/husk.jpg",
+      "role": "appearance reference",
+      "sha256": "f943073e6ec94f9b640741f51d19f294f8ff40aeec3e6a1eb1a7480988553794",
+      "width": 768,
+      "height": 768,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "a3ca323f730824803489504348b54eed3464c571",
+    "branch": "pictures-stand-ins",
+    "dirty": false
+  },
+  "output": {
+    "path": "art/concepts/creatures/husk-v1-agy.jpg",
+    "sha256": "83cb716cd844d6ef94b558f37d40626677945060ab0b7c30b160639ccfd58e0c",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "71a20f37-cdc4-4e0b-ad47-22808c780207",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/71a20f37-cdc4-4e0b-ad47-22808c780207/husk_creature_design_1798259039255.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/71a20f37-cdc4-4e0b-ad47-22808c780207/husk_creature_design_1798259039255.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

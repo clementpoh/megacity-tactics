@@ -45,9 +45,13 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Water canister | Thrown like steam. Water within 1 step, which puts out fire and carries current | None. 30 funding each, friends only |
 | | Shaped charge | Placed like a breaching charge. 20 damage to the part and none to anyone beside it | None. 30 funding each, friends only |
 | | Warding chalk | 1 AP: no horror walks through a doorway for 2 rounds. +1 spread | None. 30 funding each, friends only |
-| | Crowd stunner | 2 AP: everyone within 2 tiles but the carrier is knocked down, unhurt. Horrors are not | None. 60 funding, [allies of Pax only](alliances.md#three-secrets-in-play) |
+| | Crowd stunner | 2 AP: everyone within 2 tiles but the carrier is knocked down, unhurt. Horrors are not | None. 60 funding, [allies of Pax only](alliances.md#seven-secrets-in-play) |
 | | Mains key | 1 AP beside a water main: floods or drains the room | None. 60 funding, allies of the Conservancy only |
 | | Keystone charge | 1 AP on an adjacent wall: next turn drops the floor above or below it, 2 tiles around | None. 60 funding, allies of Caisson only |
+| | Master seal | 1 AP: locks or unlocks any door or shutter in sight | None. 60 funding, allies of the Senate only |
+| | Daylight lamp | Thrown up to 6 tiles for 2 AP. For 3 rounds the squad sees everyone within 3 tiles, through walls. +3 spread | None. 60 funding, allies of Wellspring only |
+| | Stand-in projector | 2 AP: a copy of the agent up to 6 tiles away, which people attack for one round | None. 60 funding, allies of Panorama only |
+| | Litany | 1 AP: horrors within 6 tiles ignore the squad for one round unless attacked. +5 spread | None. 60 funding, allies of Skyward only |
 | Backpack | Medical pack | Heals someone hurt beside you by 4 HP for 2 AP, twice a mission | 2, then 30 funding for each one more |
 | | Jammer | Press cameras within 4 tiles film nothing. Always on | 2, then 30 funding for each one more |
 | | Spotter drone | 2 AP: fly it up to 8 steps and see from there until your next turn | Any hit breaks it for the mission. 30 funding each, friends only |
@@ -246,7 +250,7 @@ So a cover-up mission favours the suppressed pistol, the rifle and the knife, an
 
 **The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. The medical pack and the jammer are [playable](#what-you-can-play), chosen by Clement on 2026-12-25. The rest are later, each needing its own rule when built:
 
-- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is not covered by movement today (ADR 0007), and Murmurations need flying too (enemies.md), so the two could share one rule for leaving the ground (Murmurations also pass walls; a jetpack would not). Burns Wellspring charge, so it is rationed in the Dimming.
+- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is built for Murmurations only (ADR 0061), and they also pass walls, which a jetpack would not. Burns Wellspring charge, so it is rationed in the Dimming.
 - **Hover pack:** drone-style propellers that hold the wearer in the air, where the jetpack is for jumping. Clement's idea (2026-12-25), wanted eventually. Its maker, cost and rules are open. It needs the same rule for leaving the ground.
 - **Field medical pack** (Amarant, playable): heal an adjacent unit, a few uses per mission.
 - **Cell pack** (Pax energy kit): recharge one energy magazine in the field.

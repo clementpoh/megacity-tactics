@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T00:04:04+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/amarant/terraces.txt",
+  "prompt_sha256": "b5e84c8dc783b75df6b7a9c4bb6a1b053607d2f4e9a8ebf3293e2be99369206e",
+  "prompt": "Use: Original architectural key painting for House Amarant in Daymark, a hopeful retrofuture city.\nScene: Use Image 1 for the brushwork and civic setting. Look down a broad outdoor harvest terrace below the laboratory. Long rows of terracotta troughs and narrow turquoise irrigation channels. Paired vines with enormous heart shaped leaves and gold fruit climb elegant copper trellises. Round ochre woven picking baskets hang from the crossbeams. A warm stone path inset with a repeating pair of green leaves leads to two tiny distant pickers. In the foreground a wooden tray of ivory seed envelopes, sewn shut with one curling living root. Far away the softly glowing opaque city ceiling above stepped buildings.\nFinish: Traditional luminous gouache on warm ivory paper, broad quiet shapes and finely painted details where people work. Rich shadows, subtle unease, restrained brass highlights.\nExclude: open sky, words, letters, numbers, logos, captions, neon, photorealism, collage, watermarks, borders or interface.\nOutput: A single landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/amarant/laboratory-v1-agy.jpg",
+      "role": "House Amarant appearance reference",
+      "sha256": "f088b43284fb7983960099518c58c29f197ed8ee03f792a1d573b80ed5b60ed7",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "1ec5ae69f6c9d5e6ed4af5e8d957897fd02017b4",
+    "branch": "codex/amarant-gardens",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/amarant/terraces-v1-agy.jpg",
+    "sha256": "0bace33dbb19975d375ddcb5d5cdec1708277e9e622acde79c7a05cdbf46bb45",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "945dd6cb-c9c8-4dcc-9209-50d1015e2511",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/945dd6cb-c9c8-4dcc-9209-50d1015e2511/amarant_harvest_terrace_1798243506732.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/945dd6cb-c9c8-4dcc-9209-50d1015e2511/amarant_harvest_terrace_1798243506732.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

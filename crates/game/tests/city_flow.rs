@@ -87,6 +87,7 @@ fn repack(game: &App, path: &std::path::Path) {
     attempt.remove("breach");
     attempt.remove("borer");
     attempt.remove("husk");
+    attempt.remove("murmuration");
     attempt.remove("fieldcraft").unwrap();
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -374,7 +375,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 60);
+    assert_eq!(header["version"], 63);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -438,6 +439,7 @@ fn only_legacy_recordings_default_to_pump_street() {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("borer");
     header.as_object_mut().unwrap().remove("husk");
+    header.as_object_mut().unwrap().remove("murmuration");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for site in [serde_json::Value::Null, "unknown".into()] {
         header["site"] = site;
@@ -787,7 +789,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 60);
+    assert_eq!(old["version"], 63);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -800,6 +802,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     old.as_object_mut().unwrap().remove("breach");
     old.as_object_mut().unwrap().remove("borer");
     old.as_object_mut().unwrap().remove("husk");
+    old.as_object_mut().unwrap().remove("murmuration");
     old.as_object_mut().unwrap().remove("fieldcraft");
     let old_file = dir.path().join("older.jsonl");
     std::fs::write(&old_file, format!("{old}\n{log}")).unwrap();
@@ -1121,6 +1124,7 @@ fn open_range_gear_goes_from_the_shop_to_a_mission_and_back_from_the_save() {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("borer");
     header.as_object_mut().unwrap().remove("husk");
+    header.as_object_mut().unwrap().remove("murmuration");
     header.as_object_mut().unwrap().remove("talents");
     header.as_object_mut().unwrap().remove("reflexes");
     let old = format!("{header}\n{log}");
@@ -1226,6 +1230,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
     let read =
@@ -1246,6 +1251,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
     attempt.remove("breach");
     attempt.remove("borer");
     attempt.remove("husk");
+    attempt.remove("murmuration");
     assert!(attempt.remove("fieldcraft").is_some());
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -1285,6 +1291,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
     let read =
@@ -1304,6 +1311,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
     attempt.remove("breach");
     attempt.remove("borer");
     attempt.remove("husk");
+    attempt.remove("murmuration");
     assert!(attempt.remove("fieldcraft").is_some());
     attempt.insert("start_hash".into(), hash.into());
     attempt.insert("hash".into(), hash.into());
@@ -1340,6 +1348,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
     plan.crew = None;
     let read =
@@ -1359,6 +1368,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     old["active"].as_object_mut().unwrap().remove("breach");
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
+    old["active"].as_object_mut().unwrap().remove("murmuration");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"].as_object_mut().unwrap().remove("named");
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
@@ -1396,6 +1406,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
     let packed = state_hash(&city(&game).campaign.start_operation(plan));
     assert_ne!(packed, spread);
@@ -1415,6 +1426,7 @@ fn a_v45_dispatch_keeps_its_packed_block_and_the_next_one_spreads_out() {
     old["active"].as_object_mut().unwrap().remove("breach");
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
+    old["active"].as_object_mut().unwrap().remove("murmuration");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     old["active"]["start_hash"] = packed.into();
     old["active"]["hash"] = packed.into();
@@ -1479,6 +1491,7 @@ fn a_v46_dispatch_keeps_its_sturdy_map_and_the_next_one_can_collapse() {
     old["active"].as_object_mut().unwrap().remove("breach");
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
+    old["active"].as_object_mut().unwrap().remove("murmuration");
     old["active"].as_object_mut().unwrap().remove("fieldcraft");
     let layout = old["active"]["layout"].as_object_mut().unwrap();
     assert_eq!(layout.remove("collapses"), Some(true.into()));
@@ -1545,6 +1558,9 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
     old_plan.spread = false;
     old_plan.goods = false;
     old_plan.breach = false;
+    old_plan.borer = false;
+    old_plan.husk = false;
+    old_plan.murmuration = false;
     old_plan.lineup = old_plan
         .lineup
         .and_then(sim::soldiers::Lineup::pre_fieldcraft);
@@ -1568,6 +1584,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
     attempt.remove("breach");
     attempt.remove("borer");
     attempt.remove("husk");
+    attempt.remove("murmuration");
     attempt.remove("fieldcraft").unwrap();
     attempt.remove("named").unwrap();
     attempt.insert("start_hash".into(), old_hash.into());
@@ -1764,6 +1781,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
@@ -2050,6 +2068,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         old["active"].as_object_mut().unwrap().remove(field);
     }
@@ -2104,6 +2123,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("borer");
     header.as_object_mut().unwrap().remove("husk");
+    header.as_object_mut().unwrap().remove("murmuration");
     header.as_object_mut().unwrap().remove("fieldcraft");
     header["layout"]
         .as_object_mut()
@@ -2166,6 +2186,7 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         attempt.as_object_mut().unwrap().remove(field);
     }
@@ -2257,7 +2278,8 @@ fn check_staffed_lineup(version: u8) {
         ("goods", 58),
         ("breach", 62),
         ("borer", 70),
-        ("husk", 72),
+        ("husk", 73),
+        ("murmuration", 79),
     ] {
         if version < since {
             attempt.as_object_mut().unwrap().remove(field);
@@ -2299,6 +2321,7 @@ fn check_staffed_lineup(version: u8) {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("borer");
     header.as_object_mut().unwrap().remove("husk");
+    header.as_object_mut().unwrap().remove("murmuration");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for field in ["extraction", "survivor"] {
         header["layout"].as_object_mut().unwrap().remove(field);
@@ -2505,6 +2528,7 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
@@ -2602,6 +2626,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         active.as_object_mut().unwrap().remove(field);
     }
@@ -2677,6 +2702,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     header.as_object_mut().unwrap().remove("breach");
     header.as_object_mut().unwrap().remove("borer");
     header.as_object_mut().unwrap().remove("husk");
+    header.as_object_mut().unwrap().remove("murmuration");
     header.as_object_mut().unwrap().remove("fieldcraft");
     for field in ["extraction", "survivor"] {
         header["layout"].as_object_mut().unwrap().remove(field);
@@ -3043,6 +3069,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft);
     let hash = state_hash(&city(&game).campaign.start_operation(plan));
     let mut journal: serde_json::Value =
@@ -3061,6 +3088,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         "breach",
         "borer",
         "husk",
+        "murmuration",
     ] {
         journal["active"].as_object_mut().unwrap().remove(field);
     }
@@ -3482,6 +3510,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert_eq!(before.battle().unwrap().goods(), None);
@@ -3499,6 +3528,7 @@ fn a_v57_dispatch_meets_ferrymen_without_a_crate() {
     old["active"].as_object_mut().unwrap().remove("breach");
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
+    old["active"].as_object_mut().unwrap().remove("murmuration");
     old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("reflexes");
     old["active"]["start_hash"] = before.into();
@@ -3555,6 +3585,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     plan.breach = false;
     plan.borer = false;
     plan.husk = false;
+    plan.murmuration = false;
     plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_talents);
     let before = city(&game).campaign.start_operation(plan);
     assert!(!armed(&before));
@@ -3571,6 +3602,7 @@ fn a_v61_dispatch_meets_the_old_garrison_without_a_charge() {
     old["active"].as_object_mut().unwrap().remove("breach");
     old["active"].as_object_mut().unwrap().remove("borer");
     old["active"].as_object_mut().unwrap().remove("husk");
+    old["active"].as_object_mut().unwrap().remove("murmuration");
     old["active"].as_object_mut().unwrap().remove("talents");
     old["active"].as_object_mut().unwrap().remove("reflexes");
     old["active"]["start_hash"] = before.into();
@@ -3607,6 +3639,16 @@ fn a_v72_dispatch_meets_no_husk() {
     old_dispatch_meets_none(72, "husk", sim::city::HUSK_DAY, picked, |k| {
         matches!(k, Husk(_))
     });
+}
+
+#[test]
+fn a_v78_dispatch_meets_no_murmuration() {
+    use sim::battle::UnitKind::Murmuration;
+    fn picked(plan: &mut sim::city::MissionPlan) -> &mut bool {
+        &mut plan.murmuration
+    }
+    let first = sim::city::MURMURATION_DAY;
+    old_dispatch_meets_none(78, "murmuration", first, picked, |k| k == Murmuration);
 }
 
 /// A mission with the creature that `picked` names, reopened from a journal of `version`,
@@ -3658,7 +3700,7 @@ fn old_dispatch_meets_none(
     let still = version < 71;
     if still {
         plan.lineup = plan.lineup.and_then(sim::soldiers::Lineup::pre_reflexes);
-    } else {
+    } else if version < 75 {
         plan.lineup = plan.lineup.map(sim::soldiers::Lineup::pre_uncanny_deeds);
     }
     let before = city(&game).campaign.start_operation(plan);

@@ -20,10 +20,15 @@ mod responders;
 pub use responders::{Assignment, ResponseTeam};
 mod borer;
 mod bulwark;
+mod flock;
 mod husk;
 mod vatborn;
 pub use borer::{BORER_HP, BORER_SEED, DIG_DAMAGE, HIDE, borer_study};
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
+pub use flock::{
+    FIRE_FEAR, FLOCK_BIRDS, MURMURATION_SEED, SWOOP_AP, SWOOP_LEVEL, SWOOP_RANGE, flight,
+    murmuration_study, near_fire,
+};
 pub use husk::{HUSK_HP, HUSK_SEED, HuskState, SHELL_FACTOR, husk_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod capture;
@@ -49,14 +54,19 @@ pub use footprint::Footprint;
 pub mod goods;
 mod knacks;
 mod kneeling;
+mod lasting;
 mod patrol;
 pub mod raid;
 mod salvage;
 mod sapper;
 mod secrets;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
+pub use lasting::{
+    LAMP_RADIUS, LAMP_ROUNDS, LAMP_SPREAD, LITANY_AP, LITANY_RADIUS, LITANY_SPREAD, PROJECT_AP,
+    PROJECT_RANGE, in_litany,
+};
 pub use salvage::{Dropped, GearReport, TAKE_AP};
-pub use secrets::{KEY_AP, STUN_AP, STUN_RADIUS};
+pub use secrets::{KEY_AP, SEAL_AP, STUN_AP, STUN_RADIUS};
 mod civic_knacks;
 mod field_knacks;
 mod partners;
@@ -148,6 +158,8 @@ pub enum UnitKind {
     Borer,
     /// Gets up again as a shell when it is killed (ADR 0060).
     Husk(HuskState),
+    /// A flock of birds that flies over walls and between floors (ADR 0061).
+    Murmuration,
 }
 
 impl UnitKind {
@@ -161,6 +173,7 @@ impl UnitKind {
                 | Self::Vatborn
                 | Self::Borer
                 | Self::Husk(_)
+                | Self::Murmuration
         )
     }
 }
@@ -194,6 +207,8 @@ pub fn hit_chance(
 fn face_target(units: &mut [(Unit, Ap)], id: UnitId, from: GridPos, target: GridPos) {
     if let Some(dir) = facing_of_step(from, target)
         && let Some((u, _)) = units.iter_mut().find(|(u, _)| u.id == id)
+        // A flock looks every way at once.
+        && !u.flies()
     {
         u.facing = dir;
     }
@@ -796,6 +811,11 @@ pub enum Command {
         unit: UnitId,
         to: GridPos,
     },
+    /// A Murmuration flies to `to`, over whatever is in the way (ADR 0061).
+    Swoop {
+        unit: UnitId,
+        to: GridPos,
+    },
     /// Discretion: send an adjacent civilian behind cover.
     Shelter {
         unit: UnitId,
@@ -866,9 +886,35 @@ pub enum Command {
         at: GridPos,
         storey: crate::grid::Storey,
     },
+    /// Lock or unlock a door or shutter that the agent can see, with the master seal (ADR 0057).
+    Seal {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Project a copy of the agent, which people take for the real one (ADR 0057).
+    Project {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// Play the litany, so horrors near the agent leave the squad alone (ADR 0057).
+    PlayLitany {
+        unit: UnitId,
+    },
 }
 
 impl Command {
+    /// Who attacks whom, and how for a shot.
+    pub(crate) fn aimed_at(self) -> Option<(UnitId, UnitId, Option<ShotMode>)> {
+        match self {
+            Self::Attack { unit, target } | Self::Subdue { unit, target } => {
+                Some((unit, target, None))
+            }
+            _ => self
+                .unit_shot()
+                .map(|(unit, target, mode)| (unit, target, Some(mode))),
+        }
+    }
+
     /// Only contemporary shots use exposure and seeded strays.
     pub fn unit_shot(self) -> Option<(UnitId, UnitId, ShotMode)> {
         match self {
@@ -916,6 +962,8 @@ pub enum BattleError {
     Untrained,
     /// Legacy missions restricted Silt to flood water (ADR 0020).
     NeedsWater,
+    /// A locked door would leave a civilian with no way out (ADR 0057).
+    LocksIn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1025,6 +1073,7 @@ pub struct Battle {
     beats: Vec<Patrol>,
     charges: Vec<belt::Charge>,
     chalk: chalk::Chalk,
+    lasting: lasting::Lasting,
     /// Where each agent's spotter drone hovers.
     drones: std::collections::BTreeMap<UnitId, GridPos>,
     /// What everyone in a listening headset has heard.
@@ -1118,6 +1167,7 @@ impl Battle {
             beats: Vec::new(),
             charges: Vec::new(),
             chalk: Default::default(),
+            lasting: Default::default(),
             drones: Default::default(),
             ears: Default::default(),
             salvage: None,
@@ -1651,6 +1701,7 @@ impl Battle {
         self.check_hands(grid, command)?;
         self.check_posture(command)?;
         self.check_grapple(grid, command)?;
+        let calm = self.before_blow(command);
         self.apply_command(grid, &mut effects, command, roll)?;
         if matches!(command, Command::Secure { .. } | Command::Abandon { .. }) {
             if self.lineup.is_some_and(|l| l.tracks_talents()) {
@@ -1755,6 +1806,7 @@ impl Battle {
                 self.stand_if_ready(id, &mut effects);
             }
         }
+        self.rouse(&effects.events, calm);
         let arrived = match command {
             Command::Move { unit, .. }
             | Command::PullCivilian { unit, .. }
@@ -1797,6 +1849,7 @@ impl Battle {
         self.advance_raid(grid, finished, &mut effects);
         self.free_the_held(grid, &mut effects);
         self.land_drones();
+        self.end_lasting();
         self.settle_goods(grid, initial, ferrymen, &mut effects);
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
@@ -1836,6 +1889,11 @@ impl Battle {
         command: Command,
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
+        if let Some((unit, target, mode)) = command.aimed_at()
+            && let Some(copy) = self.stand_in(target)
+        {
+            return self.strike_stand_in(grid, effects, unit, copy, mode);
+        }
         match command {
             Command::Passage { unit, order } => self.tap_order(unit, order),
             Command::Trial { unit, order } => self.trial_order(grid, unit, order),
@@ -1939,6 +1997,9 @@ impl Battle {
             }
             Command::Chalk { unit, at } => self.mark_doorway(grid, effects, unit, at),
             Command::Stun { unit } => self.stun(grid, effects, unit),
+            Command::Seal { unit, at } => self.seal(grid, effects, unit, at),
+            Command::Project { unit, at } => self.project(grid, effects, unit, at),
+            Command::PlayLitany { unit } => self.play_litany(effects, unit),
             Command::TurnKey { unit, at, flow } => self.turn_key(grid, effects, unit, at, flow),
             Command::PlaceKeystone { unit, at, storey } => {
                 self.place_keystone(grid, effects, unit, at, storey)
@@ -2038,6 +2099,7 @@ impl Battle {
             Command::DelayAfter { unit, after } => self.delay_after(grid, effects, unit, after),
             Command::Swap { unit, target } => self.swap(grid, effects, unit, target),
             Command::Climb { unit, to } => self.climb(grid, effects, unit, to),
+            Command::Swoop { unit, to } => self.swoop(grid, effects, unit, to),
             Command::Shelter { unit, civilian } => self.shelter(grid, effects, unit, civilian),
             Command::LeadPress { unit, civilian } => self.lead_press(grid, effects, unit, civilian),
             Command::Turn { unit, facing } => self.turn(unit, facing),
@@ -2401,6 +2463,15 @@ impl Battle {
         for id in broken {
             self.remove(id, effects);
         }
+        let scattered: Vec<_> = self
+            .units()
+            .filter(|u| u.scatters(grid))
+            .map(Unit::id)
+            .collect();
+        for id in scattered {
+            effects.events.push(Event::Scattered { unit: id });
+            self.remove(id, effects);
+        }
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -2437,7 +2508,12 @@ impl Battle {
         if !grid.in_bounds(to) {
             return Err(BattleError::OffMap);
         }
-        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
+        let mover = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        // Birds only `Swoop`.
+        if mover.flies() {
+            return Err(BattleError::Unavailable);
+        }
+        let from = mover.pos;
         if !is_step(from, to) {
             return Err(BattleError::NotAdjacent);
         }
@@ -2986,6 +3062,7 @@ impl Battle {
                 }
                 self.expire_marks(id);
                 self.drones.remove(&id);
+                self.lasting.expire(id);
                 if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                     unit.quickdraw_used = false;
                 }
@@ -3093,6 +3170,7 @@ impl Battle {
         let before = burning(grid);
         effects.record(self.round_number, None, grid.tick_surfaces());
         self.chalk.fade();
+        self.lasting.fade();
         self.pulse(grid, &mut effects.events);
         if before || burning(grid) {
             effects.burning_rounds += 1;
@@ -3179,6 +3257,9 @@ impl Battle {
         effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
+        if self.unit(id).is_some_and(Unit::flies) {
+            return Ok(());
+        }
         self.drop_agent(id);
         self.set_watch(id, 0);
         self.clear_prone(id);

@@ -8,9 +8,10 @@
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
     ATTACK_AP, ATTACK_DAMAGE, BASE_HIT_CHANCE, BORER_HP, BULWARK_HP, BULWARK_VALUE, BURN_DAMAGE,
-    BURN_TURNS, DIG_DAMAGE, FLANK_HIT_BONUS, HAYMAKER_TILES, HIDE, HUSK_HP, KNOCKDOWN_TURNS,
-    ORGAN_OBSERVERS, PUNCH_TILES, SHELL_FACTOR, SLAM_DAMAGE, STOKER_HP, STOKER_REGEN, UnitKind,
-    VATBORN_HP, VATBORN_VALUE, VENT_INTERVAL,
+    BURN_TURNS, DIG_DAMAGE, FIRE_FEAR, FLANK_HIT_BONUS, FLOCK_BIRDS, HAYMAKER_TILES, HIDE, HUSK_HP,
+    KNOCKDOWN_TURNS, ORGAN_OBSERVERS, PUNCH_TILES, SHELL_FACTOR, SLAM_DAMAGE, STOKER_HP,
+    STOKER_REGEN, SWOOP_AP, SWOOP_LEVEL, SWOOP_RANGE, UnitKind, VATBORN_HP, VATBORN_VALUE,
+    VENT_INTERVAL,
 };
 use crate::grid::{
     Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, FOAM_ROUNDS, GAS_FLASH, GAS_ROUNDS,
@@ -48,6 +49,7 @@ cards! {
     Vatborn,
     Borer,
     Husk,
+    Murmuration,
     Water,
     LiveWater,
     Fire,
@@ -139,6 +141,18 @@ pub enum Fact {
     /// The mission does not wait for a shell.
     ShellNotCounted,
 
+    FliesOverWalls {
+        ap_units: u16,
+        tiles: u16,
+        level: u16,
+    },
+    OneBirdPerHit,
+    /// It does this much less with every bird lost.
+    WeakensWithLosses,
+    ScatteredByFire,
+    KeepsFromFire(u16),
+    OffTheGround,
+
     CarriesCurrent,
     BoilsToSteam,
     Lasts(u8),
@@ -194,12 +208,16 @@ fn line(learned: Learned, rule: &'static str, fact: Fact) -> Line {
 }
 
 fn melee() -> Line {
+    blow(ATTACK_DAMAGE)
+}
+
+fn blow(damage: u16) -> Line {
     line(
         Learned::Experience,
         "0035.flank",
         Fact::Melee {
             ap_units: u16::from(ATTACK_AP) * UNITS_PER_AP,
-            damage: ATTACK_DAMAGE,
+            damage,
             front: BASE_HIT_CHANCE,
             flank: BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS),
         },
@@ -231,6 +249,7 @@ impl Card {
             UnitKind::Vatborn => Some(Self::Vatborn),
             UnitKind::Borer => Some(Self::Borer),
             UnitKind::Husk(_) => Some(Self::Husk),
+            UnitKind::Murmuration => Some(Self::Murmuration),
         }
     }
 
@@ -260,7 +279,8 @@ impl Card {
             | Self::Bulwark
             | Self::Vatborn
             | Self::Borer
-            | Self::Husk => Subject::Creature,
+            | Self::Husk
+            | Self::Murmuration => Subject::Creature,
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -282,6 +302,7 @@ impl Card {
             Self::Vatborn => "0047",
             Self::Borer => "0059",
             Self::Husk => "0060",
+            Self::Murmuration => "0061",
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -398,6 +419,24 @@ impl Card {
                 line(Sight, "0060.count", ShellNotCounted),
                 line(Sight, "0060.break", ShellBreaks),
                 line(Experience, "0060.path", ShellWalksIntoHazards),
+            ],
+            Self::Murmuration => vec![
+                line(Sight, "0061.birds", Hp(FLOCK_BIRDS)),
+                blow(FLOCK_BIRDS.div_ceil(2)),
+                line(Sight, "0061.birds", OneBirdPerHit),
+                line(Sight, "0061.birds", WeakensWithLosses),
+                line(
+                    Sight,
+                    "0061.fly",
+                    FliesOverWalls {
+                        ap_units: u16::from(SWOOP_AP) * UNITS_PER_AP,
+                        tiles: SWOOP_RANGE,
+                        level: SWOOP_LEVEL,
+                    },
+                ),
+                line(Sight, "0061.fire", ScatteredByFire),
+                line(Experience, "0061.fire", KeepsFromFire(FIRE_FEAR)),
+                line(Experience, "0061.ground", OffTheGround),
             ],
             Self::Water => vec![
                 line(Issued, "0010.water", CarriesCurrent),

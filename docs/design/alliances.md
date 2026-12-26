@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Factions](factions.md) · [Standing today](campaign.md#what-carries-forward) · [Reasoning](../decisions/0057-friends-and-allies.md)
 
-**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [three pieces of secret technology](#three-secrets-in-play). The other six and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
+**Partly playable.** Discounts, licences, friendly offers, alliances, requests and favours [are built](#what-you-can-play), and so are [seven pieces of secret technology](#seven-secrets-in-play). The other two and tip-offs are not. Clement agreed the outline and then this design on 2026-12-25. Every number is a placeholder to tune in play.
 
 ## At a glance
 
@@ -119,14 +119,19 @@ Nobody else in Daymark knows these exist. Each does something no other gear does
 - **It is on loan.** You can't copy, trade or license it. If you lose one, a replacement costs 60 again and the owner takes 4 standing.
 - **Some of these give secrets away.** The Vatborn shows who grows them, and the lamp hints at where the daylight comes from. An ally tells you things an investigation would otherwise have to prove.
 
-### Three secrets in play
+### Seven secrets in play
 
-The crowd stunner, the mains key and the keystone charge can be borrowed. All three go on the belt, work once a mission and are ready again for the next.
+Everything in the table can be borrowed except the Vatborn and the Garrison rifle. The seven go on the belt, work once a mission and are ready again for the next.
 
 - **Nobody mentions them until you are allied.** The Factions page only says that the faction has something it talks about with allies. Then the item appears on the Equipment page, in the Daybook and in the letter that seals the alliance.
 - **Crowd stunner, 2 AP.** It goes off where its carrier stands, and only the carrier stays up. Walls stop it. Enemies and agents lose their footing as they do after a fall, and bystanders miss one turn on the floor, unhurt. It is as loud as breaking furniture, so enemies nearby hear it and the crowd takes fright.
 - **Mains key, 1 AP.** Stand beside a water main that still works and choose to flood or drain. It reaches the room the agent stands in, up to 8 steps, and stops at walls, furniture and doorways. A flood puts out fires and stays for the rest of the mission. Nothing floods while [the Conservancy has the water off](#what-each-faction-offers). The game has no water damage yet, so the danger is live current and Silt.
 - **Keystone charge, 1 AP.** It goes on a wall beside the agent and goes off at the start of that agent's next turn. Every floor tile within 2 steps drops, either above the wall or under it, by the [ordinary rules for falling](tactical.md). The ground can't fall. The Bureau pays for the building, and it counts as an explosion for noise and scrutiny.
+- **Master seal, 1 AP.** Pick a door or shutter the agent can see, at any distance. A locked door or a shutter opens. An ordinary door shuts and stays shut for everybody, your squad included, until somebody breaks it. An open shutter or locked door shuts again. The seal refuses if any civilian would be left with no way to an exit.
+- **Daylight lamp, 2 AP.** Thrown up to 6 tiles. Until three rounds have ended, the squad sees every tile within 3 of it on that level, through walls and steam. Like the drone, it is not a line of fire. It adds 3 spread even if it shows nobody.
+- **Stand-in projector, 2 AP.** The copy appears on an empty tile up to 6 tiles away that the agent can see, and stays until that agent's next turn. Armed people shoot at it and others walk up and swing at it, exactly as if it were one more agent. Everything goes through it, and it stays up for the next one. Horrors never look at it.
+- **The litany, 1 AP.** Until the agent's next turn, horrors within 6 tiles of that agent leave the whole squad alone, and it moves with the agent. A horror that anyone attacks, even with a miss, stops listening. It adds 5 spread. It does nothing to people.
+- **The lamp and the litany make a ward worse.** The debrief says by how much, as it does for [Skyward's chalk](gear-range.md#the-nine-for-friends-in-play).
 - **Each has a preview.** The menu marks the tiles and counts who is there before you confirm.
 - **A lost one costs 4 standing,** and you can borrow another for 60.
 - **It goes home when the alliance ends,** including just before a raid on its owner.
@@ -170,4 +175,4 @@ The policy that answers no cases never made a friend.
 
 1. Discounts, licences, friendly offers and the +20 limit. Built.
 2. Alliances, requests, favours and rivals. Built.
-3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game. The crowd stunner, mains key and keystone charge are built.
+3. Secret technology, a few at a time, starting with the ones that reuse rules already in the game. All but the Vatborn and the Garrison rifle are built.

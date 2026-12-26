@@ -99,6 +99,31 @@ The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in 
 
 The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
+## Reviewing people and creatures
+
+Start with what the player needs to recognise from above. Give each figure a readable outline, a characteristic movement and one detail that rewards a closer look. Keep role, condition and equipment legible when an individual changes pose or moves to a different squad seat. The [coverage table](art-coverage.md) lists the existing studies, tests and gaps.
+
+1. **Save the current view.** Start at deployment with the HUD, fog and neighbouring figures. Pick a pose and a movement that could disprove the design. For a commuter, check whether a player can spot a hidden Window before it turns. For a founder, follow the same person after a change of equipment or seat.
+2. **Study the shape.** Compare the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), [single eye study](../../art/concepts/window-single-eye-lineup-v1-local.png) or [creature studies](../../art/concepts/creatures/README.md) with front, side and overhead views. Sketch the head, ribcage, pelvis and supporting limbs. Check the line of weight through the planted foot or hand. Use broad value changes that survive a small greyscale crop. Keep fine identifiers on the portrait or equipment screen too.
+3. **Fit the rig.** Sculpt in Sculta or Blender. Keep the stance inside the tile and clear of nearby figures. Share geometry and clips where possible. Bake colour and roughness into the figure atlas. Test the worn finish and the status bands separately. Measure geometry, texture count and process memory before paying for new parts.
+4. **Watch the transition.** Check one beat before, at and after contact. Follow both soles, the free hand and the load through a turn, a fall and a recovery. Use the [field studies](art-coverage.md#repeat-the-review) for actions. In a reveal, track the same face, clothes and belongings across the change. Only the simulation can trigger a reveal. Keep a concealed figure indistinguishable from its public counterpart.
+5. **Compare in Bevy.** Review deployment first, then the two movies together at normal and half speed. Record the improvement, a remaining weakness and any change in frame times. Repeat on a busy map and a modest integrated GPU before claiming low-end support. The [performance guidance](#performance-on-ordinary-computers) applies to characters too.
+
+### Matched cast review
+
+Run from the repository root with Cargo, Python 3.11+, FFmpeg with libx264 and /usr/bin/time (GNU time on Linux). Keep each run in a fresh directory. Stop other builds and leave the window visible on the same display.
+
+```sh
+scripts/review-art.sh cast --out playtests/art/cast-before
+# Edit the sources. Rebuild only when the meshes or textures change.
+scripts/build-models.sh --cast
+scripts/review-art.sh cast --baseline playtests/art/cast-before --out playtests/art/cast-after
+```
+
+The rebuild uses Sculta 0.5.1 and BoneDry 0.2.0. It rigs the squad, refits the commuter to the shipped rig and exports the matching Window. Use `--civilian-rigs` first for changes to the commuter skeleton or clips. The [review example](../../crates/game/examples/field_art/cast.rs) runs Orchard Row and three seeds of the same Pump Street scene. Open `index.html` in the latest directory. Keep the earlier directory alongside it. The close camera follows Sera on her actual storey. For the three reveals it keeps the turned subject visible for inspection while the scout faces away. Deployment uses normal fog.
+
+Each two-second film samples every other 60 Hz game tick. For timing, the game runs separately with 90 warm-up frames, 120 deployment intervals and 120 orbit intervals per launch. The report pools all intervals across three launches by default (`--runs`), uses the nearest rank for p95 and reports the median peak resident memory across launches. Compare the same physical resolution and number of runs. Retain the raw traces and increment the recipe version in [review_cast.py](../../scripts/review_cast.py) when the shots or timing change.
+
 ## Tactical interiors and streets
 
 A section should identify itself from the squad entrance. Repeat its materials upstairs and in the adjoining rooms beyond the playable edge. Give each location something a resident would recognise on an ordinary day.
@@ -131,13 +156,54 @@ At the [East apartments](fittings.md#east-apartments-visual-study), look across 
 
 On [Pump Street](fittings.md#pump-street-visual-study), the [market paintings](../../art/concepts/pump-street/README.md) put red and cream canvas above counters faced in turquoise tile. The long aisle has a narrow diamond border on each side. At the counter the dial registers a weight while the brass pan sits empty.
 
-Use the same review process for each major location in Daymark.
+Start with the view the player gets on the first turn. A stronger close-up earns its place when the route, people and cover still read from there.
 
-1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
-2. **Frame the space early.** Check the rough shapes from the squad entrance, at eye level and from above. Include an upper floor where the decks overlap. Pick one destructible fitting for a close view. Save the starting frames and keep the layout, camera positions, resolution and animation timing fixed across passes.
-3. **Compare materials and light.** Put matching frames side by side. Check whether the owner, main route and depth between floors still read at playing distance. Use the close view to catch problems such as brass trim flickering through a glass lid.
-4. **Watch it in play.** Review movement at normal speed. Rotate the camera, change floors and break the fitting. With fog and the HUD on, check that the squad, civilians, cover, exits and movement previews stay legible. Use the [inspection tools](fittings.md#inspection-tools) for motion and frame timing.
-5. **Keep the strongest pass.** Save each pass separately. Record what improved, what regressed and what the next change should preserve. If a new arch hides a route, compare it with the last clear view before adding more detail.
+1. **Write a brief.** Identify a reference for the place, its materials and light. Say who uses it, what they left unfinished and what should draw the eye at deployment. An approved concept painting can guide the work. Record its source.
+2. **Frame the space.** Save a baseline. Block out the entrance, the main route and the layers above it. Check the rough shapes with fog and the HUD before spending time on detail.
+3. **Build reusable pieces.** Use Sculta for modular parts, Blender for shapes that benefit from modelling and BoneDry for character rigs. Fit each piece to its tile and pivot. Keep repeated meshes small and shared.
+4. **Apply materials.** Use the shared finishes, vertex colours or Python texture baking for grain, wear and ornament. Compare matching views to see which marks survive at playing distance.
+5. **Light the route.** Check the sun, shade and gallery separation before adding lamps or effects. Preserve movement outlines and civilian silhouettes. A Blender render can diagnose a surface. Judge the result in Bevy.
+6. **Watch movement.** Give motion a cause such as water or a breeze. Inspect it at normal speed from both sides and check for flicker, clipping and motion in remembered cells.
+7. **Check the playable section.** Rotate around the squad, change floors, preview a move and inspect a broken fitting. Keep cutaways, fog and debris attached to the right cells. The simulation owns movement, sight and damage.
+8. **Compare and decide.** Keep each pass separately. Record what improved, what regressed and what to preserve. Look first at deployment, then the wide map, motion, damage and close-ups. Compare frame intervals and memory on the same machine. Simplify costly details that only show up in a close-up.
+
+#### Matched reviews
+
+For Pump Street or the Glasshouse, run the [review script](../../scripts/review-art.sh) on macOS or Linux with Python 3.11+, Cargo, FFmpeg with libx264, ffprobe and /usr/bin/time (GNU time on Linux). Use a fresh directory for each pass. Omit `--out` to keep timestamped runs under `playtests/art/`.
+
+```sh
+scripts/review-art.sh market --out playtests/art/first
+# After editing the scene and rebuilding any changed assets
+scripts/review-art.sh market --baseline playtests/art/first --out playtests/art/second
+```
+
+Substitute `glasshouse` for both calls to review Seedling Walk. Open `index.html` in the new directory. Slide across each matched view and compare the two movies for each pass. The orbit uses the live squad, HUD and fog. The break uses the same fitting as the intact and broken close-ups on a display copy. These movies run at 30 frames per second regardless of rendering speed. Review notes live in `verdict.md`. Use the [inspection tools](fittings.md#inspection-tools) for other locations.
+
+#### Map atlas and city tour
+
+Use the same [review script](../../scripts/review-art.sh) for the whole map set. These reviews use numbered PNGs and a separate window run. They work without FFmpeg. Keep the two output directories together so the comparison can open the earlier pictures.
+
+```sh
+scripts/review-art.sh atlas --out playtests/art/entrances-before
+scripts/review-art.sh city --out playtests/art/city-before
+# After changing the art
+scripts/review-art.sh atlas --baseline playtests/art/entrances-before --out playtests/art/entrances-after
+scripts/review-art.sh city --baseline playtests/art/city-before --out playtests/art/city-after
+```
+
+**Tactical maps.** The [atlas](playtests/entrances.md#front-and-service-entrances) covers one front and one service dispatch for each area type. For repeated street properties it uses one representative building. Add `--key Archives-service` to both calls to review one wing. Copy a key from the gallery. Pressing Page Up on a one-storey section should leave the level unchanged. The revealed view lifts terrain fog for inspection. The two close cameras inspect the same reception cell before and after damage to a display copy. The tile cursor uses Enter and one arrow step without issuing an order. For motion, append `atlas-orbit Archives-service` to the [example command](fittings.md#inspection-tools) to record 90 frames, or `atlas-stories` for deployment and cursor views of the original mission, standalone studies, special dispatches and trials.
+
+**Strategic map.** Check the overview at playing distance, each landmark, the incident dossier, district conditions and the passage through night. The [Blender source](../../art/blender/city.py) uses the same coordinates as the Hub and Rim. One painted primitive sits in each coordinate frame. Rebuild with `scripts/build-art.sh city` if a building moves. Street-level shading is baked into the housing. The roof colours distinguish the wards, and the separate campaign tint can still darken a ward. The distant housing receives light without casting shadow maps. The city shares the tactical camera's four ambient occlusion samples per pixel and eight contact shadow steps.
+
+Each timing phase collects 40 consecutive wall-clock intervals after warm-up. The game clock advances by 1/30 second per frame. The camera turns through a full circle in the orbit phase, with the last 40 intervals timed. Peak resident memory covers the entire timed process. A single run can miss a stall. Repeat expensive cases with `--key` and repeat the city tour separately. Keep the physical display size and build settings fixed. If the frame recipe changes, bump the version in [review_atlas.py](../../scripts/review_atlas.py).
+
+#### Performance on ordinary computers
+
+Time the default window separately from screenshots. Keep the window visible on the same display, leave the controls alone and stop other builds. The window requests 1280 × 720 logical pixels. The report records physical pixels, which can be higher on a scaled display. Each of three launches measures deployment, a full orbit and the revealed map. Each view gets 45 warm-up frames and 120 wall-clock samples. The report takes the median across runs for the median interval, the 95th percentile and peak process memory. See `timing.csv` for individual frames. Display pacing can hide GPU cost and peak RSS does not isolate video memory.
+
+Use 30 fps (1000 ÷ 30 ≈ 33.3 ms per frame) as an initial review target on a modest integrated GPU. The report also shows the worst frame and counts missed intervals across every run so a single stall remains visible. It highlights a worst frame or 95th percentile over that interval or an increase above 10% in any reported measure. These are prompts to investigate. Repeat a noisy result before attributing it to the art. Check a representative lower-end machine before claiming support. Record the chip, memory, resolution, build settings and any untested hardware in the review.
+
+For a closer comparison, keep two builds of `calyx_landmarks_check` with their corresponding assets in separate worktrees. Use the same camera code, compiler settings and display. Run `scripts/review-art.sh glasshouse --alternate /path/to/previous/example --runs 4` to reverse the order on alternate pairs. Use `--binary` to supply the current example too. Each executable loads assets from its build checkout, so copying the binary alone does not freeze those assets. The checkout field describes where the review ran. Bump the recipe version in [review_art.py](../../scripts/review_art.py) when cameras or timing change.
 
 ### Comparing the five studies
 

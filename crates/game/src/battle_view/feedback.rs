@@ -63,7 +63,11 @@ impl Before {
             .filter(|u| {
                 matches!(
                     u.kind(),
-                    UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_)
+                    UnitKind::Stoker(_)
+                        | UnitKind::Vatborn
+                        | UnitKind::Borer
+                        | UnitKind::Husk(_)
+                        | UnitKind::Murmuration
                 )
             })
             .filter(|u| {
@@ -284,12 +288,17 @@ impl Pending {
                         },
                     ))
                 }
+                Event::StruckStandIn { at, .. } => {
+                    destination = Some((at, ShotEnd::Miss(UnitKind::Standard)))
+                }
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
                 Event::Drying { .. }
                 | Event::Vented { .. }
                 | Event::WalksOn { .. }
+                | Event::Swooped { .. }
+                | Event::Scattered { .. }
                 | Event::GasLeak { .. }
                 | Event::Sprinkler { .. }
                 | Event::Threw { .. }
@@ -305,6 +314,9 @@ impl Pending {
                 | Event::Chalked { .. }
                 | Event::Stunned { .. }
                 | Event::TurnedKey { .. }
+                | Event::Sealed { .. }
+                | Event::Projected { .. }
+                | Event::PlayedLitany { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
                 | Event::DroppedGear { .. }
@@ -394,6 +406,7 @@ impl Pending {
                                     | UnitKind::Vatborn
                                     | UnitKind::Borer
                                     | UnitKind::Husk(_)
+                                    | UnitKind::Murmuration
                             )
                         })
                         .map(|u| {
@@ -429,7 +442,20 @@ impl Pending {
             | Command::SidearmShot { unit, target }
             | Command::Shoot { unit, target }
             | Command::LegacyShoot { unit, target } => {
-                if let (Some(actor), Some(victim)) = (before.actor(unit), before.actor(target)) {
+                let victim = before.actor(target);
+                if let (Some(actor), None, Some((to, end))) =
+                    (before.actor(unit), victim, destination)
+                {
+                    // A stand-in is nobody, so only the event says where it is.
+                    shot = Some(ShotCue {
+                        sidearm: false,
+                        wait_for: None,
+                        from: actor.pos(),
+                        to,
+                        end,
+                    });
+                }
+                if let (Some(actor), Some(victim)) = (before.actor(unit), victim) {
                     let position =
                         reaction.map_or(before.contact.unwrap_or(victim.pos()), |(_, _, at)| at);
                     if events.iter().any(|e| matches!(e, Event::Hit { .. })) {
@@ -470,7 +496,8 @@ impl Pending {
                     | UnitKind::Stoker(_)
                     | UnitKind::Vatborn
                     | UnitKind::Borer
-                    | UnitKind::Husk(_),
+                    | UnitKind::Husk(_)
+                    | UnitKind::Murmuration,
                 ) => {
                     creature = Some(if matches!(action, Command::AttackPart { .. }) {
                         CreatureAction::Breach
@@ -543,7 +570,9 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::StrayCivilian { at }
         | Event::StrayUnit { at, .. } => visible.contains(at),
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
-        Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
+        Event::Moved { unit, to } | Event::Swooped { unit, to } => {
+            seen(*unit) || visible.contains(to)
+        }
         Event::Sabotage { unit, at, .. } => seen(*unit) || visible.contains(at),
         Event::TookHold { at, .. }
         | Event::Freed { at }
@@ -561,6 +590,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::KnockedOut { unit }
         | Event::Killed { unit }
         | Event::WalksOn { unit }
+        | Event::Scattered { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
         | Event::Knelt { unit }

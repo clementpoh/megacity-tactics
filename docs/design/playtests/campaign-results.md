@@ -4,7 +4,7 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-26** · [People who keep striking](#people-who-keep-striking) · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
+- **2026-12-26** · [People who keep striking](#people-who-keep-striking) · [A Murmuration in one case out of four](#a-murmuration-in-one-case-out-of-four) · [Veteran AP training](replacements.md#veteran-ap-training) · [Recurring debt](#recurring-debt-on-2026-12-26) · [Laboratory access](#laboratory-access-on-2026-12-26)
 - **2026-12-25** · [Knack progression](knacks.md) · [A Husk in one case out of four](#a-husk-in-one-case-out-of-four) · [A Borer in one case out of four](#a-borer-in-one-case-out-of-four) · [Early Ward](#early-ward-on-2026-12-25) · [Friendly prices](#friendly-prices-on-2026-12-25) · [Senate votes](#senate-votes-on-2026-12-25) · [Replacement squads](#replacement-squads-on-2026-12-25) · [Oil, gas leaks and sprinklers](#oil-gas-leaks-and-sprinklers-on-2026-12-25) · [Medical packs](#medical-packs-on-2026-12-25) · [Raids](#raids-on-2026-12-25)
 - **2026-12-24** · [Raids on the office](#raids-on-the-office-on-2026-12-24) · [Collapse and easy breaking](#collapse-and-easy-breaking-on-2026-12-24) · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
@@ -23,6 +23,23 @@ The navigation and economy reports run from the latest retest back to the origin
 | Blows of 2 while the AP lasts (chosen) | 128 | 2,890 | 237 | 7.6% | 196 |
 
 The chosen rule is slightly harder (about 2 standard errors) and kills as many agents. The same change at the full 4 damage lost 14.7% on an earlier build. The scripted squad never steps away from someone beside it, so a player should lose fewer.
+
+## A Murmuration in one case out of four
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../../decisions/0061-murmuration.md)
+
+**26 December 2026.** Seeds 1 to 24, 25 days, four active policies, 96 campaigns each way, with Borers and Husks in both. Murmurations appear from day 5.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls | Mean funds at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Without Murmurations (`pre-murmuration`) | 2,159 | 182 | 182 / 2,341 = 7.8% | 164 | 42 | -220 |
+| With Murmurations (`team`) | 2,129 | 215 | 215 / 2,344 = 9.2% | 175 | 44 | -281 |
+
+**Perhaps a little harder.** The gap is 1.4 points, with a standard error of about 0.8 if every mission is independent. Chance can still explain it.
+
+**The missions with one are not the hard ones.** There were 295, about 3 in each campaign. The squad lost 20 of them (6.8%) and 40 agents. That is below the rate for all missions, partly because many fall early, when patrols are poorly armed.
+
+**What the script cannot show.** It never sets a fire on purpose, and it does not keep the squad together when a wall stops being cover.
 
 ## Recurring debt on 2026-12-26
 

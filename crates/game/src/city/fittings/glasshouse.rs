@@ -1,6 +1,7 @@
 //! Seedling Walk. The partitions and plants stay on their destructible
 //! sockets. The winter garden beyond the exits belongs to the edge cutaway.
 use super::*;
+use crate::models::{NURSERY_CASE, NURSERY_LEAVES};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 const fn v(x: f32, y: f32, z: f32) -> Vec3 {
@@ -31,7 +32,24 @@ impl Nursery {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
         images: Option<&mut Assets<Image>>,
+        server: Option<&AssetServer>,
     ) -> Self {
+        // One primitive per socket. Reuse the existing material and moving
+        // entity so the GLB adds neither a scene hierarchy nor another draw.
+        let model = |name: &str, _meshes: &mut Assets<Mesh>| {
+            if let Some(server) = server {
+                return crate::models::fitting(server, name);
+            }
+            // No renderer in headless games. Unit tests still probe the real geometry.
+            #[cfg(test)]
+            {
+                _meshes.add(checked_model(name))
+            }
+            #[cfg(not(test))]
+            Handle::default()
+        };
+        let case = model(NURSERY_CASE, meshes);
+        let foliage = NURSERY_LEAVES.map(|name| model(name, meshes));
         Self {
             film: meshes.add(details::film()),
             glass: [0.26, 0.43].map(|alpha| {
@@ -58,9 +76,9 @@ impl Nursery {
                 },
                 |images| Skin::Brass.material(images),
             )),
-            case: meshes.add(case()),
+            case,
             pots: [false, true].map(|long| meshes.add(pot(long))),
-            foliage: std::array::from_fn(|i| meshes.add(plant(i))),
+            foliage,
         }
     }
 
@@ -120,62 +138,6 @@ pub(super) fn drip(t: f32) -> Transform {
     Transform::from_xyz(0., 0.79 - 0.25 * fall * fall, 0.).with_scale(Vec3::new(1., 1. + fall, 1.))
 }
 
-// Opaline lower panes keep the sight boundary solid. The highlights and
-// beads sit just inside the impact plane used by the crack overlay.
-fn case() -> Mesh {
-    let mut m = Batch::enamel();
-    m.block(up(0.09), v(1., 0.18, 1.), 0., STONE);
-    m.block(up(0.75), v(0.93, 1.14, 0.93), 0., GLASS.tint(0x215159));
-    for (y, h, paint) in [
-        (0.23, 0.14, VERDIGRIS),
-        (1.02, 0.042, IVORY),
-        (1.28, 0.076, VERDIGRIS),
-    ] {
-        m.block(up(y), v(0.998, h, 0.998), 0., paint);
-    }
-    m.block(up(1.331), v(0.89, 0.026, 0.89), 0., GLASS.tint(0x91ccd2));
-    for i in 0..4 {
-        let a = i as f32 * FRAC_PI_2;
-        let point = |x, y, z| tangent(a) * x + up(y) + radial(a) * z;
-        m.block(point(0.46, 0.76, 0.46), v(0.078, 1.06, 0.078), a, IVORY);
-        m.block(point(0., 0.79, 0.484), v(0.031, 0.95, 0.028), a, VERDIGRIS);
-        m.block(point(0., 1.348, 0.22), v(0.035, 0.016, 0.45), a, IVORY);
-        for x in [-0.22, 0.22] {
-            m.block(
-                point(x, 1.13, 0.475),
-                v(0.41, 0.21, 0.001),
-                a,
-                GLASS.tint(0x75b7b6),
-            );
-            // Fine condensation at the cold top edge of each pane.
-            for j in 0..13 {
-                let len = 0.018 + ((j * 7 + i * 3) % 13) as f32 * 0.007;
-                let dx = x + 0.029 * (j as f32 - 6.);
-                let at = |delta, y| point(dx + delta, y, 0.473);
-                m.quad(
-                    [
-                        at(-0.005, 1. - len),
-                        at(0.004, 1. - len),
-                        at(0.008, 1.),
-                        at(-0.011, 1.),
-                    ],
-                    GLASS.tint(0x74adad),
-                );
-                let bead = at(0., 1. - len);
-                m.drum(
-                    bead - up(0.009),
-                    0.004,
-                    0.009,
-                    0.009,
-                    5,
-                    GLASS.tint(0xd9faff),
-                );
-            }
-        }
-    }
-    m.mesh()
-}
-
 fn pot(long: bool) -> Mesh {
     let mut m = Batch::enamel();
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
@@ -227,8 +189,7 @@ fn pot(long: bool) -> Mesh {
     m.mesh()
 }
 
-// A folded blade has a bright ridge and a darker underside. Each whole
-// rosette moves about the existing soil pivot, including its flowers.
+// Taller planting beyond the playable edge is batched with the cutaway.
 fn rosette(m: &mut Batch, p: Vec3, radius: f32, height: f32, seed: usize) {
     let colors = [
         DARK_LEAF,
@@ -285,24 +246,6 @@ fn rosette(m: &mut Batch, p: Vec3, radius: f32, height: f32, seed: usize) {
             m.disk(tip, radius * 0.064, radius * 0.15, BRASS);
         }
     }
-}
-
-fn plant(i: usize) -> Mesh {
-    let mut m = Batch::enamel();
-    if i < 2 {
-        rosette(&mut m, up(0.46), 0.45, if i == 0 { 0.86 } else { 1.12 }, i);
-    } else {
-        for x in [-0.21, 0.21] {
-            rosette(
-                &mut m,
-                v(x, 0.533, 0.),
-                0.26,
-                if i == 2 { 0.43 } else { 0.59 },
-                i,
-            );
-        }
-    }
-    m.mesh()
 }
 
 // Parallel spans over the nursery and the adjoining bays. The outer spans
@@ -510,6 +453,19 @@ pub(super) fn bay(base: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
 }
 
 #[cfg(test)]
+fn checked_model(name: &str) -> Mesh {
+    let mut parts = super::solidity::authored(name);
+    assert_eq!(parts.len(), 1, "{name} must have one primitive");
+    let (mesh, transform) = parts.pop().unwrap();
+    assert_eq!(
+        transform,
+        Transform::IDENTITY,
+        "{name} must use tile coordinates"
+    );
+    mesh
+}
+
+#[cfg(test)]
 mod tests {
     use super::super::measure::vertices;
     use super::*;
@@ -532,19 +488,37 @@ mod tests {
     fn nursery_fits_the_destroyed_cell_and_clears_the_gallery() {
         let ceiling = crate::view::Storey::for_area(Area::Glasshouse).rise() - 0.11;
         for mesh in [
-            case(),
+            checked_model(NURSERY_CASE),
             details::film(),
             details::trim(),
             pot(false),
             pot(true),
-            plant(0),
-            plant(1),
-            plant(2),
-            plant(3),
         ] {
             for p in vertices(&mesh) {
                 assert!(p.x.abs() <= 0.5 && p.z.abs() <= 0.5, "{p:?}");
                 assert!((0.0..ceiling).contains(&p.y));
+            }
+        }
+    }
+
+    #[test]
+    fn nursery_meshes_stay_within_budget_and_clear_the_next_cell_in_wind() {
+        let ceiling = crate::view::Storey::for_area(Area::Glasshouse).rise() - 0.11;
+        let count = |mesh: &Mesh| mesh.indices().unwrap().len() / 3;
+        assert!(count(&checked_model(NURSERY_CASE)) <= 1000);
+        for (i, name) in NURSERY_LEAVES.iter().enumerate() {
+            let mesh = checked_model(name);
+            assert!(count(&mesh) <= [600, 480, 1200, 960][i]);
+            let pivot = if i < 2 {
+                plants::FERN_PIVOT
+            } else {
+                plants::PLANTER_PIVOT
+            };
+            // Bound displacement under both rotations by their combined arc length.
+            for p in vertices(&mesh) {
+                let margin = (p - up(pivot)).length() * motion::MAX_BEND;
+                assert!(p.x.abs().max(p.z.abs()) + margin <= 0.5, "{name} {p:?}");
+                assert!(p.y - margin > 0. && p.y + margin < ceiling, "{name} {p:?}");
             }
         }
     }

@@ -168,7 +168,7 @@ pub struct Embedded {
 mod encoding;
 mod fixtures;
 mod terrain;
-pub use terrain::{DOOR_STEP_UNITS, Device, HYDRANT_FLOOD_RADIUS, RAIL_HP};
+pub use terrain::{DOOR_STEP_UNITS, Device, HYDRANT_FLOOD_RADIUS, Latch, RAIL_HP};
 mod surfaces;
 pub use fixtures::Fixture;
 
@@ -492,6 +492,9 @@ impl TileGrid {
                 }
                 if self.switched(p) != source.switched(p) {
                     self.flip(p);
+                }
+                if source.sealed(p) {
+                    self.terrain.sealed.insert(p);
                 }
                 if source.permanent_pool(p) {
                     self.terrain.pools.insert(p);

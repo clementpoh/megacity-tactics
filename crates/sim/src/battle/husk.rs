@@ -35,16 +35,15 @@ impl Unit {
 impl Battle {
     /// Put a creature in the place of one of the patrol. It keeps that person's id,
     /// initiative and starting place.
-    pub(super) fn recast(&mut self, kind: UnitKind, hp: u16) {
-        if let Some((unit, _)) = self
+    pub(super) fn recast(&mut self, kind: UnitKind, hp: u16) -> Option<UnitId> {
+        let (unit, _) = self
             .units
             .iter_mut()
-            .find(|(u, _)| u.side == Side::Enemy && u.kind == UnitKind::Standard)
-        {
-            unit.kind = kind;
-            unit.hp = hp;
-            unit.full_hp = hp;
-        }
+            .find(|(u, _)| u.side == Side::Enemy && u.kind == UnitKind::Standard)?;
+        unit.kind = kind;
+        unit.hp = hp;
+        unit.full_hp = hp;
+        Some(unit.id)
     }
 
     pub(crate) fn field_husk(&mut self) {

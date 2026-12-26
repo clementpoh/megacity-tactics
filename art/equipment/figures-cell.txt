@@ -1,0 +1,9 @@
+Use: a second version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.
+
+Request: repaint Image 1 with one change, the gun. Every one of the six figures now holds the gun in Image 2 in place of the short carbine, in the same two gloved hands, across the body at waist height, with the stock at the upper left and the barrel pointing down to the lower right. It is the ivory carbine with a glowing cyan cell for a magazine, a row of cyan lights along its side, cyan rings around the end of its short barrel and a small sight on top. It is identical in all six and drawn with the same outlines and soft shading as the figures.
+
+Keep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets with the visor down, torso garments, long sleeves, gloves, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. Leave a clear strip of magenta between neighbours.
+
+Exclude: bare skin, letters, numbers, logos, muzzle flash, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.
+
+Output: one wide image, 16:9.

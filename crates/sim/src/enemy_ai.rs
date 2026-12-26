@@ -42,7 +42,9 @@
 //! 14. A Borer bites through a wall or the floor under it when that is quicker than walking
 //!     round (`digger`, ADR 0059).
 //! 15. The shell of a Husk takes the shortest way, through fire and live water (ADR 0060).
-//! 16. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 16. A Murmuration flies over walls and floors to the nearest agent, and keeps away from
+//!     fire (`flock`, ADR 0061).
+//! 17. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -50,6 +52,7 @@ mod breaker;
 mod collector;
 mod digger;
 mod ferry;
+mod flock;
 mod guards;
 mod gunner;
 mod large;
@@ -96,12 +99,17 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     let Some(me_id) = battle.active() else {
         return plan;
     };
+    let belief = battle.as_believed_by(me_id);
+    let battle = belief.as_ref().unwrap_or(battle);
     let me = battle.unit(me_id);
     if me.is_some_and(|u| u.footprint() == crate::battle::Footprint::Square) {
         return breaker::plan(grid, battle, me_id, large::route);
     }
     if me.is_some_and(|u| u.kind() == UnitKind::Borer) {
         return breaker::plan(grid, battle, me_id, digger::route);
+    }
+    if me.is_some_and(Unit::flies) {
+        return flock::plan(grid, battle, me_id);
     }
     let mut work = battle.clone();
     // `apply` takes the grid mutably (a part attack damages it). The plan never attacks
@@ -363,7 +371,8 @@ fn visible_enemies<'a>(
         u.side().hostile_to(me_side)
             && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
-            && !observer.is_some_and(|actor| ferry::ignores(battle, actor, u))
+            && !observer
+                .is_some_and(|actor| ferry::ignores(battle, actor, u) || battle.is_lulled(actor))
             && observer.is_some_and(|actor| {
                 actor.sees_unit(grid, u) || crate::windows::window_notices(grid, battle, u)
             })

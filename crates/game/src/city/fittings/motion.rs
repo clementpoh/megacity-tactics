@@ -15,6 +15,12 @@ pub(crate) enum Moving {
 
 pub(super) const TRAVEL: f32 = 0.25;
 
+const SWAY: f32 = 0.061;
+const GUST: f32 = 0.32;
+const TILT: f32 = 0.027;
+#[cfg(test)]
+pub(super) const MAX_BEND: f32 = SWAY * (1. + GUST) + TILT;
+
 impl Moving {
     fn pose(&self, p: GridPos, t: f32) -> Transform {
         let phase = 0.63 * f32::from(p.x) + 0.38 * f32::from(p.y);
@@ -31,19 +37,21 @@ impl Moving {
         };
         match piece {
             Fern | Planter => {
-                let gust = (1.7 * t - phase).sin() + 0.32 * (3.2 * t - phase).sin();
+                let gust = (1.7 * t - phase).sin() + GUST * (3.2 * t - phase).sin();
                 let pivot = up(if piece == Fern {
                     plants::FERN_PIVOT
                 } else {
                     plants::PLANTER_PIVOT
                 });
-                let bend = Quat::from_rotation_z(0.061 * gust)
-                    * Quat::from_rotation_x(0.027 * (t + phase).sin());
+                let bend = Quat::from_rotation_z(SWAY * gust)
+                    * Quat::from_rotation_x(TILT * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
             }
             BondPress => reserve::stamp(t),
             Typewriter => reserve::carriage(t),
             CustodyBox => reserve::rattle(t),
+            SlideBench => amarant::index(t),
+            SeedTray => amarant::sway(t),
             WeddingPress => depths::stroke(t),
             FreightCrate => depths::swing(t),
             ShiftMeter => wellspring::reading(t),
@@ -51,6 +59,8 @@ impl Moving {
             WaterGauge => Transform::from_rotation(Quat::from_rotation_y(
                 -2.15 + 0.118 * (t * 1.7).sin() + 0.017 * (t * 9.).sin(),
             )),
+            MaskedCamera => panorama::pan(t),
+            SignalRack => panorama::music(t),
             Machine => Transform::from_rotation(Quat::from_rotation_y(phase + 3.5 * t)),
             Press => Transform::from_translation(up(
                 -0.078 * (0.5 + 0.5 * (3. * t + phase).cos()).powi(3)
@@ -138,9 +148,13 @@ mod tests {
             Moving::Fitting(BondPress),
             Moving::Fitting(Typewriter),
             Moving::Fitting(CustodyBox),
+            Moving::Fitting(SlideBench),
+            Moving::Fitting(SeedTray),
             Moving::Fitting(WeddingPress),
             Moving::Fitting(FreightCrate),
             Moving::Fitting(ShiftMeter),
+            Moving::Fitting(MaskedCamera),
+            Moving::Fitting(SignalRack),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),
             Moving::Fitting(ParcelTable),

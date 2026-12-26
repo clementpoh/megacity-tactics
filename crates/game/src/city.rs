@@ -354,6 +354,13 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             c.headquarters()
                 .price(sim::headquarters::Order::Restore(room))
         ),
+        CityEvent::SecretSpread {
+            district: id,
+            amount,
+        } => format!(
+            "What we borrowed left its mark on {}. Spread +{amount}.",
+            district(id)
+        ),
         CityEvent::ChalkSpread {
             district: id,
             amount,
@@ -2313,6 +2320,7 @@ mod tests {
                 fields.remove("breach");
                 fields.remove("borer");
                 fields.remove("husk");
+                fields.remove("murmuration");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);

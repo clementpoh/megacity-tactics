@@ -23,11 +23,15 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 75;
+pub const VERSION: u8 = 79;
+/// First version in which a Murmuration can come with a patrol (ADR 0061).
+const MURMURATION: u8 = 79;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 75;
 /// First version with the secret technology that allies lend (ADR 0057).
 const SECRETS: u8 = 74;
+/// First version with the seal, the lamp, the stand-in projector and the litany.
+const MORE_SECRETS: u8 = 76;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -108,12 +112,25 @@ const GRAFTS: u8 = 43;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
+/// The three secrets that allies lent first. The others came later.
+pub(crate) fn is_first_secret(item: sim::equipment::Item) -> bool {
+    use sim::equipment::{Belt, Item};
+    let Item::Belt(_, belt) = item else {
+        return false;
+    };
+    matches!(
+        belt,
+        Belt::CrowdStunner | Belt::MainsKey | Belt::KeystoneCharge
+    )
+}
+
 /// The first version whose journals can name `item`. Add a line here with each new range.
 fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
         Item::Helmet(_) => HELMETS,
-        _ if item.is_secret() => SECRETS,
+        _ if is_first_secret(item) => SECRETS,
+        _ if item.is_secret() => MORE_SECRETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,
@@ -183,6 +200,9 @@ struct Attempt {
     /// The same for a Husk. Since v70.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     husk: bool,
+    /// The same for a Murmuration. Since v75.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    murmuration: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -241,6 +261,7 @@ impl Attempt {
             breach: plan.breach,
             borer: plan.borer,
             husk: plan.husk,
+            murmuration: plan.murmuration,
             legacy_uncanny: plan
                 .lineup
                 .is_some_and(|l| l.tracks_veterans() && !l.tracks_uncanny_deeds()),
@@ -313,6 +334,9 @@ impl Attempt {
         }
         if self.husk && (version < HUSK || !self.named || self.borer) {
             return Err(invalid("inconsistent Husk rules"));
+        }
+        if self.murmuration && (version < MURMURATION || !self.named || self.borer || self.husk) {
+            return Err(invalid("inconsistent Murmuration rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -471,6 +495,13 @@ impl Attempt {
                 .recall_husk()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.murmuration {
+            plan
+        } else {
+            city.campaign
+                .recall_murmuration()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
@@ -479,6 +510,7 @@ impl Attempt {
             || plan.breach != self.breach
             || plan.borer != self.borer
             || plan.husk != self.husk
+            || plan.murmuration != self.murmuration
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes

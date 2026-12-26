@@ -316,7 +316,9 @@ pub(super) fn fixture(g: &TileGrid, memory: &FogMemory, p: GridPos, aim: &mut Sh
         }
         Fixture::Door | Fixture::Console { .. } | Fixture::Device(Door | Keypad(_)) => {
             let q = linked.unwrap_or(p);
-            if matches!(f, Fixture::Console { .. }) && g.fixture(q) != Some(Fixture::Door) {
+            if g.sealed(q) {
+                text.push_str("Only breaking it lets anybody through");
+            } else if matches!(f, Fixture::Console { .. }) && g.fixture(q) != Some(Fixture::Door) {
                 text.push_str("Shutter already open or destroyed");
             } else if g.get(q).is_some_and(|s| s.blocks()) {
                 overlay.opens.insert(q);

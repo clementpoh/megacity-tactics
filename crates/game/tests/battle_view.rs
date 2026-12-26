@@ -373,6 +373,33 @@ fn a_silt_darts_between_accepted_water_cells() {
 }
 
 #[test]
+fn orchard_founders_wear_their_own_enamel_in_the_study_and_campaign() {
+    use megacity_tactics::playtest::Study;
+    use sim::orchard::{Party, campaign_search};
+    for standalone in [true, false] {
+        let mut app = app_with_models(campaign_search(Party::Four));
+        if standalone {
+            app.world_mut()
+                .resource_mut::<BattleSim>()
+                .launch_study(Study::Orchard);
+        }
+        app.update();
+        for (id, part, rgb) in [
+            (1, "left_plate", [33, 101, 139]),
+            (2, "right_plate", [185, 85, 40]),
+            (3, "left_plate", [133, 73, 103]),
+            (4, "left_bracer", [85, 123, 172]),
+        ] {
+            let agent = marker(&mut app, UnitId(id));
+            let plate = wait_for_descendant(&mut app, agent, part);
+            app.update();
+            let [r, g, b] = rgb;
+            assert_accent(&mut app, plate, "cream armor", Color::srgb_u8(r, g, b));
+        }
+    }
+}
+
+#[test]
 fn a_window_changes_from_the_same_commuter_to_one_moving_eye() {
     for (seed, expected) in [(0, "witness"), (1, "aperture"), (2, "hollow")] {
         check_window_turn(seed, expected);
@@ -2474,6 +2501,94 @@ fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
         advance_frames(&mut app, 60);
         assert!(pose(&app, torso).translation.y < -0.20);
         assert_eq!(app.world().get::<UnitMarker>(root).unwrap().1, at(2, 2));
+    }
+}
+
+#[test]
+fn a_murmuration_shows_a_bird_for_each_hit_point_it_has_left() {
+    let id = UnitId(10);
+    let mut app = app_with_models(state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+        Unit::with_facing(id, Side::Enemy, at(2, 2), 3, 1, Facing::All)
+            .with_kind(UnitKind::Murmuration),
+    ]));
+    app.update();
+    let root = marker(&mut app, id);
+    let birds = [1, 2, 3, 4, 5].map(|n| wait_for_descendant(&mut app, root, &format!("bird{n}")));
+    let flying = |app: &App| {
+        birds
+            .iter()
+            .filter(|&&bird| app.world().get::<Visibility>(bird) != Some(&Visibility::Hidden))
+            .count()
+    };
+    advance_frames(&mut app, 60);
+    assert_eq!(flying(&app), 3);
+    // The blow would kill three ordinary creatures of this size. It takes one bird.
+    send_accepted(
+        &mut app,
+        Command::Attack {
+            unit: UnitId(1),
+            target: id,
+        },
+    );
+    advance_frames(&mut app, 90);
+    assert_eq!(battle(&app).unit(id).unwrap().hp(), 2);
+    assert_eq!(flying(&app), 2);
+}
+
+#[test]
+fn shooting_the_last_bird_does_not_bring_the_others_back() {
+    let id = UnitId(10);
+    let mut app = app_with_models(state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+        Unit::with_facing(id, Side::Enemy, at(2, 2), 1, 1, Facing::All)
+            .with_kind(UnitKind::Murmuration),
+    ]));
+    app.update();
+    let root = marker(&mut app, id);
+    let others = [2, 3, 4, 5].map(|n| wait_for_descendant(&mut app, root, &format!("bird{n}")));
+    advance_frames(&mut app, 60);
+    send_accepted(
+        &mut app,
+        Command::Attack {
+            unit: UnitId(1),
+            target: id,
+        },
+    );
+    assert!(battle(&app).unit(id).is_none());
+    for _ in 0..90 {
+        app.update();
+        for bird in others {
+            let look = app.world().get::<Visibility>(bird);
+            assert!(look.is_none_or(|v| v == Visibility::Hidden));
+        }
+    }
+}
+
+#[test]
+fn a_dying_unit_keeps_one_figure_while_the_blow_lands() {
+    let id = UnitId(10);
+    for kind in [UnitKind::Standard, UnitKind::Murmuration] {
+        let mut app = app_with_models(state(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), 1, 1, Facing::East).with_kind(kind),
+        ]));
+        app.update();
+        send_accepted(
+            &mut app,
+            Command::Attack {
+                unit: UnitId(1),
+                target: id,
+            },
+        );
+        assert!(battle(&app).unit(id).is_none());
+        for frame in 0..90 {
+            app.update();
+            let world = app.world_mut();
+            let mut markers = world.query::<&UnitMarker>();
+            let figures = markers.iter(world).filter(|m| m.0 == id).count();
+            assert_eq!(figures, 1, "frame {frame}");
+        }
     }
 }
 

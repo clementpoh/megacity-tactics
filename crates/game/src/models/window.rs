@@ -73,7 +73,7 @@ impl Form {
                 (
                     0.35,
                     0.042,
-                    1.22,
+                    1.31,
                     0.39 * scan,
                     0.11 * (phase * 1.3).cos(),
                     0.06 * scan,
@@ -84,7 +84,7 @@ impl Form {
                 (
                     0.345,
                     0.039,
-                    0.72,
+                    0.82,
                     -0.15 + 0.32 * twitch,
                     0.05 * phase.sin(),
                     -0.19 * twitch,
@@ -93,7 +93,7 @@ impl Form {
             Self::Hollow => (
                 0.353,
                 0.047,
-                0.44,
+                0.55,
                 0.09 * (phase * 0.37).sin(),
                 0.05 * (phase * 0.31).cos(),
                 0.,
@@ -308,22 +308,30 @@ pub(crate) fn pose_windows(
             phase,
             free,
         );
+        let recoil = reveal.map_or(0., |r| recoil(r.elapsed));
+        // Neck first, shoulder second. Let the slack arm swing past rest.
+        // The feet stay fixed under the body during the turn.
+        let hang = hunch * free * (1. - stride) * (1. - windup);
         let torso = Quat::from_euler(
             EulerRot::XYZ,
-            0.25 * hunch + 0.14 * stride - 0.22 * windup + 0.53 * lunge,
-            0.18 * windup - 0.18 * lunge,
-            0.10 * hunch + 0.20 * sway,
+            0.32 * hunch - 0.33 * recoil + 0.14 * stride - 0.22 * windup + 0.53 * lunge,
+            0.18 * windup - 0.18 * lunge + 0.37 * recoil,
+            0.16 * hunch + 0.20 * sway - 0.21 * recoil,
         );
         let torso_offset = Vec3::new(-0.016 * sway, -0.012 * lunge, 0.);
         let poses = [
             Transform::from_translation(torso_offset).with_rotation(torso),
             pivot_pose(
                 LEFT_SHOULDER,
-                Quat::from_rotation_x(-0.24 * sway - 0.54 * lunge),
+                Quat::from_rotation_z(-0.31 * hang - 0.43 * recoil)
+                    * Quat::from_rotation_x(0.55 * hang - 0.24 * sway - 0.54 * lunge),
             ),
             pivot_pose(
                 RIGHT_SHOULDER,
-                Quat::from_rotation_x(0.34 * sway + 0.42 * windup - 1.27 * lunge),
+                Quat::from_rotation_z(0.13 * hang + 0.55 * recoil)
+                    * Quat::from_rotation_x(
+                        -0.57 * hang + 0.34 * sway + 0.42 * windup - 1.27 * lunge,
+                    ),
             ),
             pivot_pose(LEFT_HIP, Quat::from_rotation_x(-0.59 * sway + 0.12 * lunge)),
             pivot_pose(RIGHT_HIP, Quat::from_rotation_x(0.49 * sway - 0.19 * lunge)),
@@ -345,6 +353,13 @@ fn pivot_pose(pivot: Vec3, rotation: Quat) -> Transform {
 fn ease(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
+}
+
+fn recoil(t: f32) -> f32 {
+    let pulse = |start: f32, peak: f32, end: f32| {
+        ease((t - start) / (peak - start)) * ease((end - t) / (end - peak))
+    };
+    pulse(HOLD_END, 0.24, 0.38) - 0.38 * pulse(0.36, 0.44, REVEAL_END)
 }
 
 fn head_pose(elapsed: f32) -> Transform {
@@ -369,6 +384,14 @@ fn head_pose(elapsed: f32) -> Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shoulders_follow_the_snap_then_settle_before_play_resumes() {
+        assert_eq!(recoil(HOLD_END), 0.);
+        assert!(recoil(0.24) > recoil(SNAP_END));
+        assert!(recoil(0.44) < 0.);
+        assert_eq!(recoil(REVEAL_END), 0.);
+    }
 
     #[test]
     fn the_reveal_holds_then_snaps_and_returns_to_rest_around_the_neck() {

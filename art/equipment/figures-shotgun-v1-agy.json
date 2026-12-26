@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-26T04:16:56+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/figures-shotgun.txt",
+  "prompt_sha256": "6e5d879288ac42e3b47f8eba809ea6c1f8714548557df1c277a53e9f341cfae0",
+  "prompt": "Use: a second version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.\n\nRequest: repaint Image 1 with one change, the gun. Every one of the six figures now holds the gun in Image 2 in place of the short carbine, in the same two gloved hands, across the body at waist height, with the stock at the upper left and the barrel pointing down to the lower right. It is a pump shotgun: a dark blue-grey stock, a short ivory body with four red shells on its side, a ribbed ivory pump grip under the barrel and a plain dark barrel. It is a little longer than the carbine was. It is identical in all six and drawn with the same outlines and soft shading as the figures.\n\nKeep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets with the visor down, torso garments, long sleeves, gloves, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. Leave a clear strip of magenta between neighbours.\n\nExclude: bare skin, letters, numbers, logos, muzzle flash, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/equipment/figures-carbine-v1-agy.jpg",
+      "role": "sheet to edit",
+      "sha256": "7c3806ae94a150aca7cc71dcebb933c4584f94ebf80ac3f24a81ab16b5b2e63b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/equipment/shotgun-crop-v1-local.png",
+      "role": "shotgun",
+      "sha256": "ca973a870dd3debd213e30912a905b0328b7672c69b2aaabdea4823d9c3ee1ae",
+      "width": 384,
+      "height": 288,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "a3ca323f730824803489504348b54eed3464c571",
+    "branch": "weapon-figures",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/figures-shotgun-v1-agy.jpg",
+    "sha256": "5fb0f3ca80ce19a29181e7dd73531de593a20bfb3609acfa2e6ff5d11f32646d",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "19ed171c-3340-438c-bee3-bf063a8606a4",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/19ed171c-3340-438c-bee3-bf063a8606a4/figures_shotgun_v1_1798258659905.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/19ed171c-3340-438c-bee3-bf063a8606a4/figures_shotgun_v1_1798258659905.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

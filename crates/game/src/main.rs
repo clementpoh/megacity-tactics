@@ -58,6 +58,8 @@ fn main() -> std::io::Result<()> {
                 study = Some(Study::Borer);
             } else if id == "husk" {
                 study = Some(Study::Husk);
+            } else if id == "murmuration" {
+                study = Some(Study::Murmuration);
             } else if id == "office" {
                 study = Some(Study::Office);
             } else if id == "bulwark" {
@@ -76,7 +78,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|borer|husk|office|east-ward|last-tram|dry-ledger|orchard|morning-shift|two-taps|third-shift|early-ward"
+                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|borer|husk|murmuration|office|east-ward|last-tram|dry-ledger|orchard|morning-shift|two-taps|third-shift|early-ward"
                         ))
                     })?;
                 section = Some(plan);

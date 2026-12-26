@@ -187,6 +187,7 @@ impl Unit {
                 UnitKind::Borer => 8,
                 UnitKind::Husk(super::HuskState::Living) => 9,
                 UnitKind::Husk(super::HuskState::Shell) => 10,
+                UnitKind::Murmuration => 11,
             });
         }
         if !legacy {
@@ -394,6 +395,7 @@ impl Battle {
         }
         self.encode_charges(h);
         self.encode_chalk(h);
+        self.encode_lasting(h);
         self.encode_drones(h);
         self.encode_ears(h);
         self.encode_salvage(h);

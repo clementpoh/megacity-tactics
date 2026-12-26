@@ -196,6 +196,7 @@ pub fn kind_name(kind: sim::battle::UnitKind) -> &'static str {
         UnitKind::Vatborn => "Vatborn",
         UnitKind::Borer => "Borer",
         UnitKind::Husk(_) => "Husk",
+        UnitKind::Murmuration => "Murmuration",
     }
 }
 
@@ -826,6 +827,7 @@ mod tests {
             civilians_taken: 0,
             goods: false,
             chalk: 0,
+            secret_spread: 0,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,

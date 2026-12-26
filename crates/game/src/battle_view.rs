@@ -885,7 +885,7 @@ pub fn publish_grid(
 /// retains all its loaded attachments.
 #[derive(Component, PartialEq, Eq)]
 pub struct FieldDress {
-    identity: sim::soldiers::SoldierId,
+    pub(crate) identity: sim::soldiers::SoldierId,
     main: sim::equipment::MainWeapon,
     secondary: sim::equipment::Secondary,
     armour: sim::equipment::Armour,
@@ -893,13 +893,20 @@ pub struct FieldDress {
     helmet: sim::equipment::Helmet,
 }
 impl FieldDress {
-    fn for_unit(battle: &Battle, unit: &sim::battle::Unit) -> Option<Self> {
+    fn for_unit(sim: &BattleSim, unit: &sim::battle::Unit) -> Option<Self> {
         if unit.side() != Side::Squad {
             return None;
         }
         let id = unit.id();
+        // Use the same founder as the HUD in standalone Orchard Row.
+        // A campaign lineup always takes precedence over the seat.
+        let battle = sim.battle()?;
         let identity = field_identity(battle, id)
-            .or_else(|| battle.objective().search().and_then(|_| founder(id)))
+            .or_else(|| {
+                (sim.is_orchard() || battle.objective().search().is_some())
+                    .then(|| founder(id))
+                    .flatten()
+            })
             .unwrap_or(sim::soldiers::SoldierId(u64::from(id.0)));
         let kit = unit.loadout().unwrap_or_default();
         Some(Self {
@@ -952,6 +959,8 @@ pub fn sync_units(
                         playback.generation == sim.generation && playback.holds_target(marker.0)
                     }))
             {
+                // Its body is already on file, and must not get a second marker.
+                seen.insert(marker.0);
                 // Silt can die in the same command that moves it onto live water.
                 if let (Some(mut walk), Some(pending)) = (walk, steps.remove(&marker.0))
                     && let Some(&destination) = pending.destinations.last()
@@ -978,7 +987,7 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
-        if dress != battle.and_then(|b| FieldDress::for_unit(b, unit)).as_ref() {
+        if dress != FieldDress::for_unit(&sim, unit).as_ref() {
             commands.entity(entity).despawn();
             continue;
         }
@@ -1031,6 +1040,7 @@ pub fn sync_units(
                     UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
                     UnitKind::Borer => walk.advance(0.62 * time.delta_secs()),
                     UnitKind::Husk(HuskState::Shell) => walk.advance(0.5 * time.delta_secs()),
+                    UnitKind::Murmuration => walk.advance(2.2 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
                     UnitKind::Standard
                     | UnitKind::Stoker(_)
@@ -1074,7 +1084,7 @@ pub fn sync_units(
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
-                if let Some(dress) = FieldDress::for_unit(battle, unit) {
+                if let Some(dress) = FieldDress::for_unit(&sim, unit) {
                     entity.insert(dress);
                 }
                 if unit.side() == Side::Squad && unit.weapon().is_some() {
@@ -1767,6 +1777,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::NotSquad => "Only the squad can give civilians orders.",
             BattleError::Press => "The press takes no orders from the agency.",
             BattleError::NeedsWater => "Silt can only move through flood water.",
+            BattleError::LocksIn => "Someone in there would have no way out.",
         },
     }
 }
@@ -1872,6 +1883,7 @@ impl Plugin for BattlePlugin {
                     dress_markers,
                     (
                         creatures::stride,
+                        creatures::fly,
                         creatures::animate_organ,
                         creatures::flash,
                     ),
@@ -2139,6 +2151,8 @@ struct ChargeCache {
 
 const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
 const CHALK: Color = Color::srgb(0.96, 0.92, 0.82);
+const LAMP: Color = Color::srgb(1., 0.86, 0.42);
+const LITANY: Color = Color::srgb(0.8, 0.62, 0.95);
 
 #[expect(
     clippy::too_many_arguments,
@@ -2198,6 +2212,61 @@ fn draw_highlights(
             paint.pins.dot(face, body, 0.2, INK);
             paint.pins.dot(face, body, 0.15, hud::MINT);
             paint.pins.dot(face, body, 0.06, INK);
+        }
+    }
+    for (_, at) in battle.stand_ins().filter(|&(_, at)| shown(at)) {
+        let ground = storey.centre(at).with_y(storey.floor(at.z) + 0.08);
+        paint.marks.ring(ground, 0.3, 0.05, hud::MINT);
+        if let Some(face) = face {
+            // Head and shoulders, tapering to nothing where legs would be.
+            let head = ground + Vec3::Y * 1.17;
+            paint.pins.dot(face, head, 0.16, INK);
+            paint.pins.dot(face, head, 0.13, hud::MINT);
+            let body = [
+                (0., -0.7),
+                (0.23, 0.04),
+                (0.23, 0.15),
+                (0.14, 0.24),
+                (-0.14, 0.24),
+                (-0.23, 0.15),
+                (-0.23, 0.04),
+            ];
+            paint
+                .pins
+                .badge(face, ground + Vec3::Y * 0.75, &body, hud::MINT);
+        }
+    }
+    let haloes = battle
+        .lamps()
+        .map(|(at, _)| (at, targeting::lamp_area(grid, at), LAMP))
+        .chain(
+            battle
+                .litany()
+                .and_then(|id| battle.unit(id))
+                .map(|u| (u.pos(), targeting::litany_area(grid, u.pos()), LITANY)),
+        );
+    for (at, area, tint) in haloes.filter(|&(at, ..)| shown(at)) {
+        let floor = storey.floor(at.z) + 0.05;
+        let area: BTreeSet<_> = area.into_iter().map(column).collect();
+        paint.marks.dashes(&area, floor, 2, 0.06, tint);
+        if let Some(face) = face.filter(|_| tint == LAMP) {
+            let lamp = storey.centre(at).with_y(floor + 0.35);
+            paint.pins.dot(face, lamp, 0.24, INK);
+            paint.pins.dot(face, lamp, 0.18, tint);
+        }
+    }
+    for at in grid
+        .sealed_doors()
+        .filter(|&at| shown(at) && memory.visible.contains(&at))
+    {
+        if let Some(face) = face {
+            let lock = storey.centre(at).with_y(storey.floor(at.z) + 1.1);
+            for (more, tint) in [(0.05, INK), (0., LAMP)] {
+                paint
+                    .pins
+                    .hoop(face, face.at(lock, 0., 0.14), 0.12, 0.06 + more, tint);
+                paint.pins.dot(face, lock, 0.16 + more / 2., tint);
+            }
         }
     }
     let revision = Some((sim.generation(), sim.version()));
@@ -3191,12 +3260,26 @@ fn unit_actor(unit: &sim::battle::Unit) -> Actor {
         (UnitKind::Borer, _) => Actor::Borer,
         (UnitKind::Husk(HuskState::Living), _) => Actor::Husk,
         (UnitKind::Husk(HuskState::Shell), _) => Actor::HuskShell,
+        (UnitKind::Murmuration, _) => Actor::Murmuration,
         (UnitKind::Silt, _) => Actor::Silt,
         (UnitKind::Window, _) => Actor::Window,
         (UnitKind::Standard, Side::Squad) => Actor::Squad,
         (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
         (UnitKind::Standard, Side::Faction(_)) => Actor::Staff,
     }
+}
+
+/// The heading from a flock to an agent on the next tile. It has no front of its own.
+fn prey(battle: &Battle, flock: &sim::battle::Unit) -> Option<f32> {
+    let at = flock.pos();
+    battle
+        .units()
+        .filter(|u| u.side() == Side::Squad && u.down().is_none() && u.pos().z == at.z)
+        .find(|u| sim::ranged::distance(u.pos(), at) == 1)
+        .map(|u| {
+            let ahead = |to: u16, from: u16| f32::from(to) - f32::from(from);
+            ahead(u.pos().x, at.x).atan2(ahead(u.pos().y, at.y))
+        })
 }
 
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
@@ -3291,6 +3374,8 @@ fn dress_markers(
                     // the board doesn't drag the planted feet across tile edges.
                     if matches!(unit.kind(), UnitKind::Stoker(_)) {
                         current_yaw
+                    } else if unit.flies() {
+                        prey(battle, unit).unwrap_or(current_yaw)
                     } else {
                         rig.face_camera_yaw()
                     }
@@ -3803,6 +3888,7 @@ fn mouse_click(
         let command = Command::Interact { unit, at: cell };
         let action = fixture_label(fixture);
         let prompt = match sim.battle().map(|b| b.check(grid, command)) {
+            _ if grid.sealed(cell) => Some("Sealed"),
             Some(Err(BattleError::OutOfRange)) => Some("Move alongside"),
             Some(Err(BattleError::Occupied | BattleError::Unavailable))
                 if inspection::hidden_link(grid, &memory, cell) =>

@@ -161,6 +161,29 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             sim::battle::CHALK_ROUNDS
         ),
+        Event::Sealed { unit, latch, .. } => format!(
+            "{} {} a door from a distance",
+            tag(units, *unit),
+            match latch {
+                sim::grid::Latch::Lock => "locked",
+                sim::grid::Latch::Unlock => "unlocked",
+            }
+        ),
+        Event::Projected { unit, .. } => format!(
+            "{} projected a stand-in · until their next turn",
+            tag(units, *unit)
+        ),
+        Event::StruckStandIn {
+            attacker, owner, ..
+        } => format!(
+            "{} attacked {}’s stand-in · nothing there",
+            tag(units, *attacker),
+            tag(units, *owner)
+        ),
+        Event::PlayedLitany { unit } => format!(
+            "{} played the litany · until their next turn",
+            tag(units, *unit)
+        ),
         Event::PlacedCharge { unit, .. } => {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }
@@ -316,6 +339,8 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             "{} drying out · {remaining} dry turn left",
             tag(units, *unit)
         ),
+        Event::Swooped { unit, .. } => format!("{} flies over", tag(units, *unit)),
+        Event::Scattered { unit } => format!("Fire scatters {}", tag(units, *unit)),
         Event::WalksOn { unit } => format!(
             "{} keeps walking · only fire or live water stops it",
             tag(units, *unit)
@@ -438,12 +463,16 @@ impl CombatLog {
                 }
                 continue;
             }
-            if let Event::Killed { unit } = event
-                && events[..i].last()
-                    == Some(&Event::Drying {
-                        unit: *unit,
+            // These lines already say that the unit is gone.
+            if let Event::Killed { unit } = *event
+                && let Some(
+                    &(Event::Drying {
+                        unit: gone,
                         remaining: 0,
-                    })
+                    }
+                    | Event::Scattered { unit: gone }),
+                ) = events[..i].last()
+                && gone == unit
             {
                 continue;
             }

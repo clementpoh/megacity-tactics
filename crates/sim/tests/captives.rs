@@ -71,6 +71,7 @@ fn report(plan: &MissionPlan, kinds: &[UnitKind]) -> MissionReport {
         civilians_taken: 0,
         goods: false,
         chalk: 0,
+        secret_spread: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,

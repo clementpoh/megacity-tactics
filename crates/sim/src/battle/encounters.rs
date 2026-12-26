@@ -25,9 +25,7 @@ impl Battle {
             let seen = (creature.kind.is_horror() || hired.is_some())
                 && (self.units().any(|u| {
                     u.side == Side::Squad && u.down.is_none() && u.sees_unit(grid, creature)
-                }) || self
-                    .drones()
-                    .any(|(_, at)| creature.cells().any(|p| crate::fog::sees(grid, at, p))));
+                }) || creature.cells().any(|p| self.sees_remotely(grid, p)));
             match hired {
                 _ if !seen => {}
                 Some(crew) => self.encounters.meet(crew),

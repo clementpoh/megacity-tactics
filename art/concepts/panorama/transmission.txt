@@ -1,0 +1,5 @@
+Use: Original architectural painting of Panorama's transmission deck high in Daymark. Use Image 1 for the shared design language of the broadcaster.
+Scene: Above the opera-house studio, a cool blue high-level broadcast gallery with a row of enormous ivory concave dishes in brass cradles, their slender feed horns silhouetted against tiers of hazy civic towers. Triangular lattice piers stand between the dishes. Turquoise ceramic ribs and horizontal copper feeder pipes. Three diagonal cyan inlays repeat on a dark navy steel aisle. In the right foreground a compact rack of three analog channel meters and three sockets. The outer sockets have looping black patch cords. The middle channel shines amber though its socket is empty. One distant technician. The light is crisp and clear.
+Finish: Hand-painted mid-century gouache, deep rich shadows, restrained reflective highlights. Hopeful civic architecture with a gentle suggestion of unease.
+Exclude: open sky, modern flat screens, neon, words, letters, logos, labels, numbers, captions, photorealism, watermarks, borders, interface.
+Output: Single landscape painting, 16:9.

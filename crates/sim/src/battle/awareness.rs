@@ -71,6 +71,7 @@ impl Battle {
         self.leads
             .get(&id)
             .filter(|l| self.round_number.saturating_sub(l.round) < MEMORY_ROUNDS)
+            .filter(|_| !self.unit(id).is_some_and(|u| self.is_lulled(u)))
             .map(|l| l.at)
     }
 
@@ -111,6 +112,7 @@ impl Battle {
             .get_mut(&id)
             .is_some_and(|l| std::mem::take(&mut l.turn_to_sound))
             && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && !u.flies()
             && let Some(direction) = crate::fog::Facing::from_step(
                 (i32::from(at.x) - i32::from(u.pos.x)).signum(),
                 (i32::from(at.y) - i32::from(u.pos.y)).signum(),
@@ -133,7 +135,9 @@ impl Battle {
             .units()
             .filter(|u| u.side == Side::Enemy && u.down.is_none())
             .filter_map(|u| {
-                crate::enemy_ai::nearest_enemy(grid, self, u.id, u.side).map(|at| (u, at))
+                let belief = self.as_believed_by(u.id);
+                let battle = belief.as_ref().unwrap_or(self);
+                crate::enemy_ai::nearest_enemy(grid, battle, u.id, u.side).map(|at| (u, at))
             })
             .collect();
         let mut updates = Vec::new();

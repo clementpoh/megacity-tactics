@@ -1,0 +1,5 @@
+Use: Original architectural key painting for House Amarant in Daymark, a hopeful retrofuture city.
+Scene: An elevated botanical research gallery inside an optimistic mid-century city. A procession of tall translucent celadon display cabinets with slender curved ivory crowns, plum enamel bases and brass clips. Backlit pressed leaves behind the glass. A large white and brass microscope on a deep plum bench in the foreground echoes the arches. An avenue of pale lilac terrazzo with a dark plum band inset with cream slide shapes. Warm artificial morning light on one tiny porter in the distance. Keep the gaps between the cases clear.
+Finish: Traditional luminous gouache on warm ivory paper, broad quiet shapes and finely painted details where people work. Rich shadows, subtle unease, restrained brass highlights.
+Exclude: open sky, words, letters, numbers, logos, captions, neon, photorealism, collage, watermarks, borders or interface.
+Output: A single landscape painting, 16:9.

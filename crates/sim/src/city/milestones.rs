@@ -76,6 +76,7 @@ impl Milestone {
             | CityEvent::HeatOrganRecovered(_)
             | CityEvent::GoodsSold(_)
             | CityEvent::ChalkSpread { .. }
+            | CityEvent::SecretSpread { .. }
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
             | CityEvent::FindingLeaked { .. }

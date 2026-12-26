@@ -194,9 +194,12 @@ pub const BREACH_DAY: u64 = 10;
 /// has it (ADR 0059).
 pub const BORER_DAY: u64 = 8;
 pub const BORER_ODDS: u64 = 4;
-/// The same for a Husk (ADR 0060). A case never has both.
+/// The same for a Husk (ADR 0060). A case never has two creatures.
 pub const HUSK_DAY: u64 = 12;
 pub const HUSK_ODDS: u64 = 4;
+/// The same for a Murmuration (ADR 0061).
+pub const MURMURATION_DAY: u64 = 5;
+pub const MURMURATION_ODDS: u64 = 4;
 
 /// The two Amarant incidents share a district and a single progression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,6 +295,8 @@ pub struct MissionPlan {
     pub borer: bool,
     /// The same for a Husk (ADR 0060).
     pub husk: bool,
+    /// The same for a Murmuration (ADR 0061).
+    pub murmuration: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -449,6 +454,11 @@ pub enum CityEvent {
     HeatOrganRecovered(DistrictId),
     /// The Bureau sold the crate that the Ferrymen came for.
     GoodsSold(i32),
+    /// What an ally lent made a district worse (ADR 0057).
+    SecretSpread {
+        district: DistrictId,
+        amount: u8,
+    },
     /// Warding chalk made its district worse (ADR 0058).
     ChalkSpread {
         district: DistrictId,
@@ -770,6 +780,9 @@ impl MissionPlan {
         }
         if self.husk {
             state.field_husk();
+        }
+        if self.murmuration {
+            state.field_murmuration();
         }
         state.prepare(
             self.conditions,
@@ -1376,6 +1389,7 @@ impl Campaign {
             breach: false,
             borer: false,
             husk: false,
+            murmuration: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1411,6 +1425,7 @@ impl Campaign {
         plan.breach = plan.raid.is_none() && plan.crew.is_some_and(Crew::breaches_walls);
         plan.borer = self.meets_borer(plan);
         plan.husk = self.meets_husk(plan);
+        plan.murmuration = self.meets_murmuration(plan);
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1435,6 +1450,14 @@ impl Campaign {
             && !plan.borer
             && self.day() >= HUSK_DAY
             && (plan.seed >> 16).is_multiple_of(HUSK_ODDS)
+    }
+
+    fn meets_murmuration(&self, plan: MissionPlan) -> bool {
+        Self::has_room_for_a_creature(plan)
+            && !plan.borer
+            && !plan.husk
+            && self.day() >= MURMURATION_DAY
+            && (plan.seed >> 24).is_multiple_of(MURMURATION_ODDS)
     }
 
     /// Scripted cases and the earliest rules keep their own enemies.
@@ -1513,6 +1536,13 @@ impl Campaign {
     pub fn recall_husk(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.husk = false;
+        Ok(*plan)
+    }
+
+    /// The same for journals through v74, which never met a Murmuration.
+    pub fn recall_murmuration(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.murmuration = false;
         Ok(*plan)
     }
 
@@ -1777,6 +1807,14 @@ impl Campaign {
             let amount = report.chalk.saturating_mul(crate::battle::CHALK_SPREAD);
             self.pressure.add_spread(plan.district, amount);
             events.push(CityEvent::ChalkSpread {
+                district: plan.district,
+                amount,
+            });
+        }
+        if report.secret_spread > 0 {
+            let amount = report.secret_spread;
+            self.pressure.add_spread(plan.district, amount);
+            events.push(CityEvent::SecretSpread {
                 district: plan.district,
                 amount,
             });
@@ -2208,6 +2246,7 @@ impl crate::battle::trial::TrialKind {
             breach: false,
             borer: false,
             husk: false,
+            murmuration: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

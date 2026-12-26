@@ -64,7 +64,7 @@ Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page h
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
 - The five hired groups are cut from their [painted line-up](../../../art/concepts/armed-groups/README.md). Evenhand shows its [painted branch](../../../art/concepts/armed-groups/README.md#evenhand-branch-v1). The coats on the hooks are there from the start for anyone who looks.
-- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine and seven civic and field subjects. Twelve more items use the [equipment paintings](../../../art/equipment/README.md#daybook-pages). A test tracks any future screenshot stand-ins.
+- [Daybook paintings](../../../art/catalogue/README.md#picked-paintings) cover the seven hazards, the carbine, the Borer, the Husk and seven civic and field subjects. Twelve more items use the [equipment paintings](../../../art/equipment/README.md#daybook-pages). A test tracks any future screenshot stand-ins.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears

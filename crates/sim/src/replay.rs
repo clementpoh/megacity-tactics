@@ -435,6 +435,12 @@ impl SimState {
         }
     }
 
+    pub(crate) fn field_murmuration(&mut self) {
+        if let Some(battle) = &mut self.battle {
+            battle.field_murmuration();
+        }
+    }
+
     pub(crate) fn field_borer(&mut self) {
         if let Some(battle) = &mut self.battle {
             battle.field_borer();

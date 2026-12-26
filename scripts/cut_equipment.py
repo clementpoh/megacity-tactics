@@ -52,33 +52,44 @@ ITEMS = [
     ("friends-v2-local.png", 3, 3, 5, 0.8),  # WaterCanister
     ("friends-v2-local.png", 3, 3, 6, 0.86),  # ShapedCharge
     ("friends-v2-local.png", 3, 3, 7, 0.84),  # WardingChalk
-    ("secrets-v1-local.png", 3, 1, 0, 0.88),  # CrowdStunner
-    ("secrets-v1-local.png", 3, 1, 1, 0.88),  # MainsKey
-    ("secrets-v1-local.png", 3, 1, 2, 0.88),  # KeystoneCharge
+    ("secrets-v1-agy.jpg", 3, 1, 0, 0.88),  # CrowdStunner
+    ("secrets-v1-agy.jpg", 3, 1, 1, 0.88),  # MainsKey
+    ("secrets-v1-agy.jpg", 3, 1, 2, 0.88),  # KeystoneCharge
+    ("secrets-v1-local.png", 4, 2, 4, 0.88),  # MasterSeal
+    ("secrets-v1-local.png", 4, 2, 5, 0.88),  # DaylightLamp
+    ("secrets-v1-local.png", 4, 2, 6, 0.88),  # StandInProjector
+    ("secrets-v1-local.png", 4, 2, 7, 0.88),  # Litany
     ("packs-v1-agy.jpg", 2, 1, 0, 0.9),  # EmptyBackpack, drawn as an outline
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
     ("friends-v2-local.png", 3, 3, 8, 0.94),  # SpotterDrone
-    ("helmets-v1-local.png", 3, 2, 0, 0.96),  # StandardHelmet
-    ("helmets-v1-local.png", 3, 2, 1, 0.96),  # RangeVisor
-    ("helmets-v1-local.png", 3, 2, 2, 0.96),  # TunnelHelmet
-    ("helmets-v1-local.png", 3, 2, 3, 0.96),  # FlashVisor
-    ("helmets-v1-local.png", 3, 2, 4, 0.96),  # ListeningHeadset
-    ("helmets-v1-local.png", 3, 2, 5, 0.96),  # ThermalVisor
+    ("helmets-v1-agy.jpg", 3, 2, 0, 0.96),  # StandardHelmet
+    ("helmets-v1-agy.jpg", 3, 2, 1, 0.96),  # RangeVisor
+    ("helmets-v1-agy.jpg", 3, 2, 2, 0.96),  # TunnelHelmet
+    ("helmets-v1-agy.jpg", 3, 2, 3, 0.96),  # FlashVisor
+    ("helmets-v1-agy.jpg", 3, 2, 4, 0.96),  # ListeningHeadset
+    ("helmets-v1-agy.jpg", 3, 2, 5, 0.96),  # ThermalVisor
 ]
 
 
-# A row for each main weapon, a figure for each armour. The cell carbine, the
-# shotgun and the heavy gun have no row of their own yet.
-FIGURES = ["figures-carbine-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
+# A row for each main weapon, a figure for each armour but the coat.
+FIGURES = [
+    "figures-carbine-v1-agy.jpg",
+    "figures-rifle-v1-agy.jpg",
+    "figures-cell-v1-agy.jpg",
+    "figures-shotgun-v1-agy.jpg",
+    "figures-heavy-v1-agy.jpg",
+]
 ARMOURS = 6
-SEALED_SUIT = 4  # The Watcher's coat has no figure yet, so it is this one dyed.
+# The Watcher's coat, with each main weapon in turn. It is the last figure in every row.
+COATS = "figures-coat-v1-agy.jpg"
+BARE_SHEET = "figures-rifle-v1-agy.jpg"  # The others are painted in long sleeves.
 BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
 
 # Every figure is painted in the standard helmet. The others are drawn over it, so this part of
 # each cell in their sheet lands on `Head` in symbols.rs.
-HELMETS = ("helmets-v1-local.png", 3, 2)
-HEAD = (70, 24, 378, 304)
+HELMETS = ("helmets-v1-agy.jpg", 3, 2)
+HEAD = (12, 28, 404, 384)
 
 
 def keyed(name):
@@ -108,17 +119,6 @@ def sleeved(image):
     skin |= grown & (red - green > 14) & (green > blue)
     light = pixels[..., :3].mean(-1, keepdims=True) / 190
     pixels[..., :3] = np.where(skin[..., None], light * np.array([58.0, 70.0, 94.0]), pixels[..., :3])
-    return Image.fromarray(np.clip(pixels, 0, 255).astype("uint8"), "RGBA")
-
-
-def dyed(image):
-    """The yellow suit as a dark green coat."""
-    pixels = np.asarray(image).astype(float)
-    red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
-    # The ivory gun and knee pads are far less yellow than the suit.
-    cloth = (red - blue > 62) & (green > blue + 40)
-    light = pixels[..., :3].mean(-1, keepdims=True) / 190
-    pixels[..., :3] = np.where(cloth[..., None], light * np.array([72.0, 92.0, 82.0]), pixels[..., :3])
     return Image.fromarray(np.clip(pixels, 0, 255).astype("uint8"), "RGBA")
 
 
@@ -168,38 +168,45 @@ def sheet(pictures, columns, size, path):
     print(f"{path.relative_to(ROOT)} {out.width} x {out.height}")
 
 
-def figures(names, size, path):
+def standing(name, count):
+    """Every figure in a painting, with the middle of its helmet."""
+    image = keyed(name)
+    mask = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
+    solid = np.asarray(mask) > 0
+    rows = np.flatnonzero(solid.any(1))
+    # Helmets stand clear of each other where elbows and barrels may not. Each figure is
+    # everything joined to its helmet.
+    band = solid[rows[0] : rows[0] + (rows[-1] - rows[0]) // 10]
+    columns = np.flatnonzero(band.any(0))
+    helmets = np.split(columns, np.flatnonzero(np.diff(columns) > 1) + 1)
+    helmets = [run for run in helmets if len(run) > 20]
+    if len(helmets) != count:
+        raise SystemExit(f"{name} has {len(helmets)} figures, not {count}")
+    cut = []
+    for helmet in helmets:
+        middle = int(helmet[0] + helmet[-1]) // 2
+        whole = mask.copy()
+        ImageDraw.floodfill(whole, (middle, int(rows[0]) + len(band) // 2), 128)
+        whole = whole.point(lambda v: 255 if v == 128 else 0)
+        box = whole.getbbox()
+        if any(box[0] <= run[0] and run[-1] < box[2] for run in helmets if run is not helmet):
+            raise SystemExit(f"two figures touch in {name}")
+        # A soft edge belongs to the figure it borders.
+        near = whole.filter(ImageFilter.MaxFilter(5))
+        alone = image.copy()
+        alone.putalpha(ImageChops.multiply(image.getchannel("A"), near))
+        cut.append((alone.crop(box), middle - box[0]))
+    return cut
+
+
+def figures(names, coats, size, path):
     """Every figure at one scale, its feet on the floor of the cell and its helmet in the middle."""
     cut = []
-    for name in names:
-        image = keyed(name)
-        mask = image.getchannel("A").point(lambda a: 255 if a > 100 else 0)
-        solid = np.asarray(mask) > 0
-        rows = np.flatnonzero(solid.any(1))
-        # Helmets stand clear of each other where elbows and barrels may not. Each figure is
-        # everything joined to its helmet.
-        band = solid[rows[0] : rows[0] + (rows[-1] - rows[0]) // 10]
-        columns = np.flatnonzero(band.any(0))
-        helmets = np.split(columns, np.flatnonzero(np.diff(columns) > 1) + 1)
-        helmets = [run for run in helmets if len(run) > 20]
-        if len(helmets) != ARMOURS:
-            raise SystemExit(f"{name} has {len(helmets)} figures, not {ARMOURS}")
-        for armour, helmet in enumerate(helmets):
-            middle = int(helmet[0] + helmet[-1]) // 2
-            whole = mask.copy()
-            ImageDraw.floodfill(whole, (middle, int(rows[0]) + len(band) // 2), 128)
-            whole = whole.point(lambda v: 255 if v == 128 else 0)
-            box = whole.getbbox()
-            if any(box[0] <= run[0] and run[-1] < box[2] for run in helmets if run is not helmet):
-                raise SystemExit(f"two figures touch in {name}")
-            # A soft edge belongs to the figure it borders.
-            near = whole.filter(ImageFilter.MaxFilter(5))
-            alone = image.copy()
-            alone.putalpha(ImageChops.multiply(image.getchannel("A"), near))
-            alone = alone.crop(box)
-            cut.append((sleeved(alone) if armour in BARE_ARMS else alone, middle - box[0]))
-        suit, middle = cut[SEALED_SUIT - ARMOURS]
-        cut.append((dyed(suit), middle))
+    for name, coat in zip(names, standing(coats, len(names)), strict=True):
+        row = standing(name, ARMOURS)
+        if name == BARE_SHEET:
+            row = [(sleeved(f) if i in BARE_ARMS else f, middle) for i, (f, middle) in enumerate(row)]
+        cut += [*row, coat]
     across = ARMOURS + 1
     step = tuple(v + 2 * GUTTER for v in size)
     out = Image.new("RGBA", (across * step[0], len(names) * step[1]))
@@ -235,12 +242,12 @@ def heads(size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    for empty in (20, 37):
+    for empty in (20, 41):
         pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.
     sheet(pictures, 4, (64, 48), OUT / "equipment-small.png")
-    figures(FIGURES, (208, 384), OUT / "figure.png")
+    figures(FIGURES, COATS, (208, 384), OUT / "figure.png")
     heads((88, 80), OUT / "helmets.png")
 
 

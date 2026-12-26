@@ -569,6 +569,7 @@ fn repack(app: &App, path: &std::path::Path) {
     attempt.remove("breach");
     attempt.remove("borer");
     attempt.remove("husk");
+    attempt.remove("murmuration");
     if lost_tomas(app) {
         for field in ["issued", "named", "salvage"] {
             attempt.remove(field);
@@ -599,6 +600,7 @@ fn without_issue(journal: &mut serde_json::Value) {
             attempt.remove("breach");
             attempt.remove("borer");
             attempt.remove("husk");
+            attempt.remove("murmuration");
             attempt.remove("fieldcraft");
         }
     }
@@ -1577,8 +1579,11 @@ fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     tap(&mut app, Enter);
     app.update();
     assert_eq!(count(&mut app, "The Early Ward"), 1);
-    // Returning preserves the highlighted ward row. Next page is one row below.
-    for key in [ArrowDown, Enter] {
+    // Returning preserves the highlighted ward row. Next page is one row below, and on that page
+    // it is under the other three.
+    for key in [
+        ArrowDown, Enter, ArrowDown, ArrowDown, ArrowDown, ArrowDown, Enter,
+    ] {
         tap(&mut app, key);
     }
     app.update();
