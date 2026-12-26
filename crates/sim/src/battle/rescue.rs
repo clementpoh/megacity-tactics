@@ -187,7 +187,7 @@ impl Battle {
         let to = self.pull_destination(grid, unit, civilian)?;
         self.move_unit(grid, unit, to, PULL_EXTRA_AP * UNITS_PER_AP)?;
         // Step backwards, keeping the patient in view for immediate aid.
-        face_target(&mut self.units, unit, to, from);
+        self.face(unit, to, from);
         self.crowd.place_patient(civilian, None, from);
         effects.events.push(Event::Moved { unit, to });
         Ok(())
@@ -247,12 +247,9 @@ impl Battle {
             return Ok(());
         }
         self.safe_landing(grid, from, to)?;
-        let left = self
-            .ap_of(unit)
-            .spend(SET_DOWN_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let left = self.price(unit, SET_DOWN_AP * UNITS_PER_AP)?;
         self.crowd.unload(unit, to, false);
-        face_target(&mut self.units, unit, from, to);
+        self.face(unit, from, to);
         self.set_ap(unit, left);
         Ok(())
     }

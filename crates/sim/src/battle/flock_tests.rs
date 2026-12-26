@@ -273,7 +273,7 @@ fn a_flock_on_another_floor_reaches_an_agent_it_heard_and_strikes() {
 fn a_guard_fires_where_it_lands() {
     let mut battle = Battle::new(vec![flock(at(12, 3), 5, 9), agent(at(1, 3), 5)]);
     battle.set_watch(AGENT, 1);
-    if let Some((u, _)) = battle.units.iter_mut().find(|(u, _)| u.id == AGENT) {
+    if let Some(u) = battle.unit_mut(AGENT) {
         u.facing = Facing::East;
     }
     let mut state = SimState::mission(map(1, &[]), 1, battle, 0);

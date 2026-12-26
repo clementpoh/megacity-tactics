@@ -153,7 +153,7 @@ impl Battle {
         }
         if self.crowd.present().iter().any(|c| {
             c.role() == Role::Press && !c.is_hurt() && self.in_order_reach(grid, agent.pos, c.pos())
-        }) && let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        }) && let Some(agent) = self.unit_mut(id)
         {
             agent.contacted_press = true;
         }
@@ -258,12 +258,12 @@ impl Battle {
         self.set_ap(id, ap);
         self.clear_kneel(target);
         for (who, at) in [(id, to), (target, from)] {
-            if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == who) {
+            if let Some(u) = self.unit_mut(who) {
                 u.pos = at;
             }
             self.follow_passengers(who, at);
         }
-        face_target(&mut self.units, id, from, to);
+        self.face(id, from, to);
         effects.events.push(Event::Swapped { unit: id, target });
         for (who, at) in [(id, to), (target, from)] {
             effects.events.push(Event::Moved { unit: who, to: at });
@@ -338,10 +338,10 @@ impl Battle {
             return Err(BattleError::Occupied);
         }
         self.set_ap(id, ap);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.pos = to;
         }
-        face_target(&mut self.units, id, head, to);
+        self.face(id, head, to);
         effects.events.push(Event::Climbed { unit: id, to });
         effects.events.push(Event::Moved { unit: id, to });
         self.step_onto_surface(grid, effects, id);
@@ -399,7 +399,7 @@ impl Battle {
                 EvacuateError::Press => BattleError::Press,
             })?;
         self.set_ap(id, ap);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         effects.events.push(Event::Sheltering { unit: id, at });
         Ok(())
     }
@@ -424,7 +424,7 @@ impl Battle {
         }
         self.crowd.follow_agent(Some(id));
         self.set_ap(id, ap);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         effects.events.push(Event::PressFollows { unit: id, at });
         Ok(())
     }

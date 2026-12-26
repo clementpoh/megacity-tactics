@@ -67,10 +67,10 @@ impl Battle {
 
     fn treated(&mut self, id: UnitId, from: GridPos, at: GridPos, left: Ap) {
         self.set_ap(id, left);
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.pack_uses = unit.pack_uses.saturating_sub(1);
         }
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
     }
 
     /// Treat a hurt agent who is still standing. First aid and stims are for the rest.
@@ -92,7 +92,7 @@ impl Battle {
         }
         let (from, left) = self.medic(grid, id, at)?;
         self.treated(id, from, at, left);
-        if let Some((patient, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        if let Some(patient) = self.unit_mut(target) {
             patient.hp += hp;
             // Treated in time.
             patient.last_stand = None;

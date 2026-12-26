@@ -41,7 +41,7 @@ impl Battle {
     }
 
     pub(super) fn clear_kneel(&mut self, id: UnitId) {
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.clear_kneel();
         }
     }

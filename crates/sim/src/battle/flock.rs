@@ -70,7 +70,7 @@ pub fn flight(a: GridPos, b: GridPos) -> u16 {
 impl Battle {
     pub(crate) fn field_murmuration(&mut self) {
         if let Some(id) = self.recast(UnitKind::Murmuration, FLOCK_BIRDS)
-            && let Some((flock, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(flock) = self.unit_mut(id)
         {
             // Some of the birds are always looking the other way.
             flock.facing = Facing::All;
@@ -112,12 +112,9 @@ impl Battle {
     ) -> Result<(), BattleError> {
         self.require_active(id)?;
         self.can_land(grid, self.unit(id).ok_or(BattleError::UnknownUnit)?, to)?;
-        let left = self
-            .ap_of(id)
-            .spend(u16::from(SWOOP_AP) * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let left = self.price(id, u16::from(SWOOP_AP) * UNITS_PER_AP)?;
         self.set_ap(id, left);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.pos = to;
         }
         self.advance_patrol(id, to);

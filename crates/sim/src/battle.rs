@@ -107,6 +107,7 @@ use crate::ranged::{ShotMode, ShotPreview};
 use crate::soldiers::Knack;
 use crate::turn::{Entry, Round, UnitId};
 
+#[derive(Clone, Copy)]
 enum Contact {
     Direct(Option<ShotMode>),
     Stray,
@@ -213,18 +214,6 @@ pub fn hit_chance(
 
 /// The facing for a one-cell step from `from` to `to` on one level, or `None` for a stair
 /// step between levels or a step that is not one of the eight directions (ADR 0019).
-/// Turn `id` to face the cell `target` from `from` (ADR 0019): an attack or an evacuation order
-/// faces what it acts on. Costs nothing extra; the action's own AP already paid for it.
-fn face_target(units: &mut [(Unit, Ap)], id: UnitId, from: GridPos, target: GridPos) {
-    if let Some(dir) = facing_of_step(from, target)
-        && let Some((u, _)) = units.iter_mut().find(|(u, _)| u.id == id)
-        // A flock looks every way at once.
-        && !u.flies()
-    {
-        u.facing = dir;
-    }
-}
-
 fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
     if from.z != to.z {
         return None;
@@ -2147,11 +2136,7 @@ impl Battle {
                     return Err(BattleError::EmptyCell);
                 }
                 let capacity = actor.guard_capacity();
-                let ap = self
-                    .ap_of(unit)
-                    .spend(ShotMode::Standard.ap_units(weapon))
-                    .ok_or(BattleError::NotEnoughAp)?;
-                self.set_ap(unit, ap);
+                self.pay(unit, ShotMode::Standard.ap_units(weapon))?;
                 self.set_watch(unit, capacity);
                 effects.events.push(Event::Watching { unit });
                 self.end_turn(grid, effects);
@@ -2287,12 +2272,8 @@ impl Battle {
         if !grid.targetable(at) && !down {
             return Err(BattleError::NotTargetable);
         }
-        let ap = self
-            .ap_of(id)
-            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        face_target(&mut self.units, id, from, at);
+        self.pay(id, u16::from(ATTACK_AP) * UNITS_PER_AP)?;
+        self.face(id, from, at);
         if down {
             // It lands on its back with nothing left to get up with.
             self.set_ap(id, Ap::empty());
@@ -2385,10 +2366,7 @@ impl Battle {
             return Err(BattleError::OutOfRange);
         }
         let fixture = grid.fixture(at).ok_or(BattleError::Unavailable)?;
-        let ap = self
-            .ap_of(id)
-            .spend(self.interaction_cost(id, fixture))
-            .ok_or(BattleError::NotEnoughAp)?;
+        let ap = self.price(id, self.interaction_cost(id, fixture))?;
         match fixture {
             Fixture::Door | Fixture::Console { .. } => {
                 let door = if let Fixture::Console { door } = fixture {
@@ -2416,11 +2394,7 @@ impl Battle {
                 if (from != at && self.occupied(at)) || self.occupied(to) {
                     return Err(BattleError::Occupied);
                 }
-                let (actor, _) = self
-                    .units
-                    .iter_mut()
-                    .find(|(actor, _)| actor.id == id)
-                    .ok_or(BattleError::UnknownUnit)?;
+                let actor = self.unit_mut(id).ok_or(BattleError::UnknownUnit)?;
                 actor.pos = to;
                 self.follow_passengers(id, to);
                 effects.events.push(Event::Moved { unit: id, to });
@@ -2455,10 +2429,7 @@ impl Battle {
         if !self.in_order_reach(grid, unit.pos, target_pos) {
             return Err(BattleError::OutOfRange);
         }
-        let ap = self
-            .ap_of(id)
-            .spend(u16::from(EVACUATE_AP) * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let ap = self.price(id, u16::from(EVACUATE_AP) * UNITS_PER_AP)?;
         self.crowd.order_evacuation(civilian).map_err(|e| match e {
             EvacuateError::NotPresent => BattleError::UnknownCivilian,
             EvacuateError::AlreadyEvacuating => BattleError::AlreadyEvacuating,
@@ -2485,7 +2456,7 @@ impl Battle {
                 self.guide(id, other, frightened);
             }
         }
-        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        if let Some(agent) = self.unit_mut(id)
             && agent.deeds.is_some()
             && !agent.has_knack(Knack::Usher)
         {
@@ -2494,7 +2465,7 @@ impl Battle {
         let told: Vec<_> = group.into_iter().chain([civilian]).collect();
         self.orders_given(&told, effects);
         // The order faces the civilian (ADR 0019), once it is accepted.
-        face_target(&mut self.units, id, unit.pos, target_pos);
+        self.face(id, unit.pos, target_pos);
         Ok(())
     }
 
@@ -2621,12 +2592,8 @@ impl Battle {
     fn turn(&mut self, id: UnitId, facing: crate::fog::Facing) -> Result<(), BattleError> {
         self.require_active(id)?;
         self.require_up(id)?;
-        let ap = self
-            .ap_of(id)
-            .spend(TURN_UNITS)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        self.pay(id, TURN_UNITS)?;
+        if let Some(u) = self.unit_mut(id) {
             u.facing = facing;
         }
         Ok(())
@@ -2680,12 +2647,11 @@ impl Battle {
                 .ok_or(BattleError::Blocked)?
         } + extra
             + self.rise_units(id);
-        let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
+        self.pay(id, cost)?;
         if grid.walk_door(to) {
             grid.change_door(to);
         }
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.pos = to;
             u.haymaker = None;
             u.clear_kneel();
@@ -2723,12 +2689,8 @@ impl Battle {
         if attacker.haymaker.is_some_and(|cell| !victim.occupies(cell)) {
             return Err(BattleError::OutOfRange);
         }
-        let ap = self
-            .ap_of(id)
-            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        face_target(&mut self.units, id, from, at);
+        self.pay(id, u16::from(ATTACK_AP) * UNITS_PER_AP)?;
+        self.face(id, from, at);
         // The cloned attacker retains the charge for this hit only.
         if attacker.haymaker.is_some() {
             self.set_haymaker(id, None);
@@ -2806,7 +2768,7 @@ impl Battle {
             self.knock_out(target, effects);
         } else if remaining == 0 {
             self.lethal(target, effects);
-        } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        } else if let Some(u) = self.unit_mut(target) {
             u.hp = remaining;
             // Armour stops the bruise, not the shove.
             if attacker.kind == UnitKind::Vatborn && impact > 0 {
@@ -2847,7 +2809,7 @@ impl Battle {
     }
 
     fn set_watch(&mut self, id: UnitId, reactions: u8) {
-        if let Some((unit, _)) = self.units.iter_mut().find(|(unit, _)| unit.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.reactions = reactions;
         }
     }
@@ -2983,24 +2945,21 @@ impl Battle {
         }
         .map_err(|_| BattleError::OutOfRange)?;
         if let Some(mode) = mode {
-            let ap = self
-                .ap_of(id)
-                .spend(mode.cost_for(weapon, actor))
-                .ok_or(BattleError::NotEnoughAp)?;
+            let ap = self.price(id, mode.cost_for(weapon, actor))?;
             if mode == ShotMode::Quick
                 && actor.quickdraw_ready()
-                && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+                && let Some(u) = self.unit_mut(id)
             {
                 u.quickdraw_used = true;
             }
             self.set_ap(id, ap);
         }
         if weapon.shots().is_some()
-            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(u) = self.unit_mut(id)
         {
             u.charge = u.charge.map(|shots| shots.saturating_sub(1));
         }
-        face_target(&mut self.units, id, from, to);
+        self.face(id, from, to);
         effects.acts.push(Act {
             at: from,
             noise: weapon.noise(),
@@ -3062,46 +3021,8 @@ impl Battle {
         let organ_hit = landed
             && matches!(contact, Contact::Direct(Some(mode))
             if self.unit(attacker).is_some_and(|u| u.targets_heat_organ(victim, mode)));
-        if victim.side == Side::Enemy
-            && landed
-            && let Some((shooter, _)) = self
-                .units
-                .iter_mut()
-                .find(|(u, _)| u.id == attacker && u.soldier.is_some())
-        {
-            shooter.hits = shooter.hits.saturating_add(1);
-            if let Contact::Direct(mode) = contact
-                && self.lineup.is_some_and(|l| l.tracks_proficiency())
-            {
-                shooter.practice.record(mode);
-                match mode {
-                    Some(ShotMode::Aimed)
-                        if self.lineup.is_some_and(|l| l.tracks_specialists()) =>
-                    {
-                        // Give the rarer deed priority if both complete the last slot.
-                        if organ_hit {
-                            shooter.record_deed(Knack::Anatomist);
-                        }
-                        shooter.record_deed(Knack::Deadeye);
-                    }
-                    Some(ShotMode::Quick) => shooter.record_deed(Knack::Quickdraw),
-                    None => shooter.record_deed(Knack::Sentinel),
-                    _ => {}
-                }
-            }
-        }
-        if victim.side == Side::Enemy
-            && landed
-            && matches!(contact, Contact::Direct(_))
-            && self.unit(attacker).is_some_and(Unit::kneeling)
-        {
-            self.practise(attacker, Knack::Steady);
-        }
-        if victim.side == Side::Enemy && landed && matches!(contact, Contact::Direct(None)) {
-            self.react(attacker);
-        }
-        if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
-            self.assist(attacker, target);
+        if landed {
+            self.credit_shot(attacker, victim, contact, organ_hit);
         }
         effects.events.push(if matches!(contact, Contact::Stray) {
             Event::StrayUnit {
@@ -3130,11 +3051,50 @@ impl Battle {
                 });
             }
             self.lethal(target, effects);
-        } else if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        } else if let Some(unit) = self.unit_mut(target) {
             unit.hp -= damage;
             if organ_hit {
                 unit.kind = UnitKind::Stoker(HeatOrgan::Disabled);
             }
+        }
+    }
+
+    /// What an agent learns from a shot that landed, armour or not.
+    fn credit_shot(&mut self, id: UnitId, victim: &Unit, contact: Contact, organ_hit: bool) {
+        if victim.side == Side::Enemy {
+            let learns = self.lineup.is_some_and(|l| l.tracks_proficiency());
+            let specialises = self.lineup.is_some_and(|l| l.tracks_specialists());
+            if let Some(shooter) = self.unit_mut(id).filter(|u| u.soldier.is_some()) {
+                shooter.hits = shooter.hits.saturating_add(1);
+                if let Contact::Direct(mode) = contact
+                    && learns
+                {
+                    shooter.practice.record(mode);
+                    match mode {
+                        Some(ShotMode::Aimed) if specialises => {
+                            // Give the rarer deed priority if both complete the last slot.
+                            if organ_hit {
+                                shooter.record_deed(Knack::Anatomist);
+                            }
+                            shooter.record_deed(Knack::Deadeye);
+                        }
+                        Some(ShotMode::Quick) => shooter.record_deed(Knack::Quickdraw),
+                        None => shooter.record_deed(Knack::Sentinel),
+                        _ => {}
+                    }
+                }
+            }
+            if let Contact::Direct(mode) = contact {
+                if self.unit(id).is_some_and(Unit::kneeling) {
+                    self.practise(id, Knack::Steady);
+                }
+                if mode.is_none() {
+                    self.react(id);
+                }
+            }
+        }
+        if self.unit(id).is_some_and(|u| u.side == Side::Squad) {
+            self.assist(id, victim.id);
         }
     }
 
@@ -3168,7 +3128,7 @@ impl Battle {
         self.finish_uncanny_turn(grid, id);
         self.finish_field_steps(id);
         if self.amphibious_silt
-            && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(unit) = self.unit_mut(id)
             && unit.kind == UnitKind::Silt
             && !crate::silt::is_water(grid, unit.pos)
         {
@@ -3208,7 +3168,7 @@ impl Battle {
                 self.expire_marks(id);
                 self.drones.remove(&id);
                 self.lasting.expire(id);
-                if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+                if let Some(unit) = self.unit_mut(id) {
                     unit.quickdraw_used = false;
                 }
                 self.listen(id);
@@ -3368,12 +3328,7 @@ impl Battle {
     }
 
     fn add_condition(&mut self, id: UnitId, status: Status, turns: u8) -> Result<(), BattleError> {
-        let unit = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == id)
-            .map(|(u, _)| u)
-            .ok_or(BattleError::UnknownUnit)?;
+        let unit = self.unit_mut(id).ok_or(BattleError::UnknownUnit)?;
         if status == Status::Burning && unit.kind == UnitKind::Borer {
             return Ok(());
         }
@@ -3462,7 +3417,7 @@ impl Battle {
         let remaining = hp.saturating_sub(BURN_DAMAGE);
         // Fire is what a Husk does not get up from (ADR 0060).
         let husk = matches!(self.unit(id).map(Unit::kind), Some(UnitKind::Husk(_)));
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.hp = remaining;
             u.conditions.retain(|c| c.status != Status::Burning);
             if turns > 1 {
@@ -3484,7 +3439,7 @@ impl Battle {
         let Some(turns) = self.status_turns(id, Status::KnockedDown) else {
             return;
         };
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.conditions.retain(|c| c.status != Status::KnockedDown);
             if turns > 1 {
                 u.conditions.push(Condition {
@@ -3493,6 +3448,35 @@ impl Battle {
                 });
             }
         }
+    }
+
+    fn unit_mut(&mut self, id: UnitId) -> Option<&mut Unit> {
+        self.units
+            .iter_mut()
+            .find(|(u, _)| u.id == id)
+            .map(|(u, _)| u)
+    }
+
+    /// Turn `id` to face the cell `target` from `from` (ADR 0019): an attack or an evacuation
+    /// order faces what it acts on. Costs nothing extra; the action's own AP already paid for it.
+    fn face(&mut self, id: UnitId, from: GridPos, target: GridPos) {
+        if let Some(dir) = facing_of_step(from, target)
+            // A flock looks every way at once.
+            && let Some(u) = self.unit_mut(id).filter(|u| !u.flies())
+        {
+            u.facing = dir;
+        }
+    }
+
+    /// What `id` has left after spending `units`, which it has not done yet.
+    fn price(&self, id: UnitId, units: u16) -> Result<Ap, BattleError> {
+        self.ap_of(id).spend(units).ok_or(BattleError::NotEnoughAp)
+    }
+
+    fn pay(&mut self, id: UnitId, units: u16) -> Result<(), BattleError> {
+        let left = self.price(id, units)?;
+        self.set_ap(id, left);
+        Ok(())
     }
 
     fn ap_of(&self, id: UnitId) -> Ap {

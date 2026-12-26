@@ -78,10 +78,7 @@ impl Battle {
         civilian: CivilianId,
     ) -> Result<(), BattleError> {
         let from = self.collector_at(id)?;
-        let left = self
-            .ap_of(id)
-            .spend(rescue::PICK_UP_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let left = self.price(id, rescue::PICK_UP_AP * UNITS_PER_AP)?;
         let person = self
             .crowd
             .get(civilian)
@@ -93,7 +90,7 @@ impl Battle {
         if from.z != at.z || !in_melee_reach(grid, from, at) || grid.rail_to(from, at).is_some() {
             return Err(BattleError::NotAdjacent);
         }
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.crowd.place_patient(civilian, Some(id), from);
         self.set_watch(id, 0);
         self.set_ap(id, left);

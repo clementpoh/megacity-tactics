@@ -51,7 +51,7 @@ impl Battle {
         if !self.lineup.is_some_and(|l| l.counts(k)) {
             return;
         }
-        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(agent) = self.unit_mut(id) {
             agent.record_deed(k);
         } else if let Some(agent) = self.withdrawal.as_mut().and_then(|w| w.safe.get_mut(&id)) {
             agent.record_deed(k);

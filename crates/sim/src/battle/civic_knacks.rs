@@ -374,7 +374,7 @@ impl Battle {
                 if !g.slide(at, from) {
                     return Err(Blocked);
                 }
-                if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+                if let Some(agent) = self.unit_mut(id) {
                     agent.pos = to;
                 }
                 e.events.push(Event::Displaced {

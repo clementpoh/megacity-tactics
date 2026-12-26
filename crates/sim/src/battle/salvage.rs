@@ -226,7 +226,7 @@ impl Battle {
             points,
         }));
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         e.events.push(Event::Took {
             unit: id,
             item,

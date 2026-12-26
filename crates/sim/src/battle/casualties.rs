@@ -116,8 +116,7 @@ impl Battle {
         if !self.lineup.is_some_and(Lineup::tracks_reflexes) {
             return;
         }
-        let agents = self.units.iter_mut().map(|(u, _)| u);
-        for agent in agents.filter(|u| u.id == id && u.soldier.is_some()) {
+        if let Some(agent) = self.unit_mut(id).filter(|u| u.soldier.is_some()) {
             agent.reflexes = agent.reflexes.saturating_add(1);
         }
     }
@@ -161,11 +160,7 @@ impl Battle {
         if !self.even_rescue {
             return false;
         }
-        let Some((u, _)) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == id && u.side == Side::Squad)
-        else {
+        let Some(u) = self.unit_mut(id).filter(|u| u.side == Side::Squad) else {
             return false;
         };
         match u.down {
@@ -228,10 +223,7 @@ impl Battle {
         if patient.carrier() != Some(unit) && !in_melee_reach(grid, actor.pos, patient.pos()) {
             return Err(BattleError::NotAdjacent);
         }
-        let ap = self
-            .ap_of(unit)
-            .spend(STABILISE_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let ap = self.price(unit, STABILISE_AP * UNITS_PER_AP)?;
         let at = patient.pos();
         let urgent = patient.care_deadline(grid) == Some(Down::Bleeding(1));
         if !self.crowd.stabilise(civilian) {
@@ -264,17 +256,13 @@ impl Battle {
         let at = patient.pos;
         let urgent = self.care_deadline(grid, target) == Some(Down::Bleeding(1));
         let medic = self.medic_revives(unit, target);
-        let ap = self
-            .ap_of(unit)
-            .spend(STABILISE_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(unit, ap);
+        self.pay(unit, STABILISE_AP * UNITS_PER_AP)?;
         self.assisted_recovery(grid, unit, at, urgent);
         self.credit_guardian(grid, unit, target);
         self.credit_save(unit, target);
         effects.events.push(Event::Stabilised { unit, target });
         let douse = self.even_rescue;
-        if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        if let Some(p) = self.unit_mut(target) {
             if douse {
                 p.conditions.retain(|c| c.status != Status::Burning);
             }
@@ -290,7 +278,7 @@ impl Battle {
     }
 
     pub(super) fn credit_save(&mut self, unit: UnitId, target: UnitId) {
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == unit) {
+        if let Some(u) = self.unit_mut(unit) {
             u.record_deed(Knack::Medic);
         }
         // One shared memory per pair and case, independent of Medic progress.
@@ -327,7 +315,7 @@ impl Battle {
                         && (other.down.is_none() || other.id < id)
                 })
         });
-        let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) else {
+        let Some(u) = self.unit_mut(id) else {
             return false;
         };
         match u.down {

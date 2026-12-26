@@ -135,7 +135,7 @@ impl Battle {
             .min_by_key(|u| (crate::civilians::noise_distance(u.pos, me.pos), u.id));
         let facing = seen.and_then(|u| crate::enemy_ai::heading(me.pos, u.pos));
         let reactions = me.guard_capacity();
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.facing = facing.unwrap_or(unit.facing);
         }
         self.set_watch(id, reactions);
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn a_vatborn_on_loan_keeps_up_with_the_squad_and_stays_out_of_its_way() {
         let (mut grid, mut b) = hall(enemy(15));
-        if let Some((u, _)) = b.units.iter_mut().find(|(u, _)| u.id == LENT) {
+        if let Some(u) = b.unit_mut(LENT) {
             u.pos = at(12, 2);
         }
         for _ in 0..5 {
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn enemies_fight_a_vatborn_on_loan_and_its_death_is_no_kill_of_ours() {
         let (mut grid, mut b) = hall(enemy(6));
-        if let Some((u, _)) = b.units.iter_mut().find(|(u, _)| u.id == LENT) {
+        if let Some(u) = b.unit_mut(LENT) {
             u.pos = at(5, 2);
             u.hp = 1;
         }

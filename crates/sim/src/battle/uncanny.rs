@@ -281,15 +281,11 @@ impl Battle {
         {
             return Err(BattleError::Unavailable);
         }
-        let (u, _) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == id)
-            .ok_or(BattleError::UnknownUnit)?;
+        let u = self.unit_mut(id).ok_or(BattleError::UnknownUnit)?;
         u.pos = to;
         self.uncanny.dodges.remove(&id);
         self.follow_passengers(id, to);
-        face_target(&mut self.units, id, from, to);
+        self.face(id, from, to);
         e.events.push(Event::Moved { unit: id, to });
         self.step_onto_surface(grid, e, id);
         Ok(())

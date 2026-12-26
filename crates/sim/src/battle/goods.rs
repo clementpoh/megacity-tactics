@@ -195,10 +195,7 @@ impl Battle {
         self.require_active(id)?;
         self.require_up(id)?;
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
-        let left = self
-            .ap_of(id)
-            .spend(LIFT_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let left = self.price(id, LIFT_AP * UNITS_PER_AP)?;
         if side != Side::Squad && !self.ferries(id) {
             return Err(BattleError::Unavailable);
         }
@@ -209,7 +206,7 @@ impl Battle {
         if !self.beside_goods(grid, id) {
             return Err(BattleError::NotAdjacent);
         }
-        face_target(&mut self.units, id, from, goods.at);
+        self.face(id, from, goods.at);
         goods.place = Place::Carried(id);
         goods.at = from;
         goods.roused |= side == Side::Squad;

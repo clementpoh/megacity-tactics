@@ -161,7 +161,7 @@ impl Battle {
         let from = unit.pos;
         self.stand_in_fits(grid, unit, at)?;
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.lasting.stand_ins.insert(id, at);
         e.events.push(Event::Projected { unit: id, at });
         Ok(())
@@ -235,12 +235,8 @@ impl Battle {
             if !in_melee_reach(grid, from, at) {
                 return Err(BattleError::NotAdjacent);
             }
-            let ap = self
-                .ap_of(id)
-                .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
-                .ok_or(BattleError::NotEnoughAp)?;
-            self.set_ap(id, ap);
-            face_target(&mut self.units, id, from, at);
+            self.pay(id, u16::from(ATTACK_AP) * UNITS_PER_AP)?;
+            self.face(id, from, at);
         }
         e.events.push(Event::StruckStandIn {
             attacker: id,

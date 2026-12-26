@@ -79,7 +79,7 @@ impl Battle {
         let already_down = victim.down.is_some();
         let takedown = self.takedown(grid, id, target);
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         // As quiet and as visible as any other blow (ADR 0025).
         effects.acts.push(Act {
             at,
@@ -104,7 +104,7 @@ impl Battle {
                 damage,
             });
             if damage < hp {
-                if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+                if let Some(u) = self.unit_mut(target) {
                     u.hp -= damage;
                 }
                 return Ok(());
@@ -128,11 +128,7 @@ impl Battle {
         }
         if victim.down.is_none() {
             self.assist(id, victim.id);
-            if let Some((shooter, _)) = self
-                .units
-                .iter_mut()
-                .find(|(u, _)| u.id == id && u.soldier.is_some())
-            {
+            if let Some(shooter) = self.unit_mut(id).filter(|u| u.soldier.is_some()) {
                 shooter.hits = shooter.hits.saturating_add(1);
             }
         }
@@ -174,8 +170,8 @@ impl Battle {
             .contact(grid, captive)
             .ok_or(BattleError::OutOfRange)?;
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        self.face(id, from, at);
+        if let Some(u) = self.unit_mut(target) {
             u.down = Some(Down::Restrained);
         }
         effects.events.push(Event::Restrained { unit: id, target });
@@ -221,7 +217,7 @@ impl Battle {
         }
         let at = person.pos();
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         effects.acts.push(Act {
             at,
             noise: Noise::Quiet,
@@ -250,7 +246,7 @@ impl Battle {
         }
         let at = person.pos();
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.crowd.restrain(civilian);
         effects
             .events

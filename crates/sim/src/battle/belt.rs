@@ -107,7 +107,7 @@ impl Battle {
         let cost = cost * UNITS_PER_AP;
         let left = if self.sapping(id) {
             self.require_active(id)?;
-            self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?
+            self.price(id, cost)?
         } else {
             self.terrain_actor(id, cost)?.1
         };
@@ -121,7 +121,7 @@ impl Battle {
 
     pub(super) fn use_up(&mut self, id: UnitId, item: Belt, left: Ap) {
         self.set_ap(id, left);
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        if let Some(unit) = self.unit_mut(id)
             && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
         {
             *slot = Belt::None;
@@ -176,7 +176,7 @@ impl Battle {
     pub(super) fn land_throw(&mut self, id: UnitId, item: Belt, at: GridPos, left: Ap) {
         self.use_up(id, item, left);
         if let Some(from) = self.unit(id).map(Unit::pos) {
-            face_target(&mut self.units, id, from, at);
+            self.face(id, from, at);
         }
     }
 
@@ -217,7 +217,7 @@ impl Battle {
         }
         self.fixes_to(grid, from, at)?;
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         let listed = if shaped || theirs {
             Default::default()
         } else if rough {
@@ -265,7 +265,7 @@ impl Battle {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.charges.push(Charge {
             placer: id,
             at,
@@ -309,7 +309,7 @@ impl Battle {
             return Err(BattleError::Occupied);
         }
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         if matches!(down, Some(Down::Bleeding(_))) {
             self.credit_guardian(grid, id, target);
             self.assisted_recovery(
@@ -320,7 +320,7 @@ impl Battle {
             );
             self.credit_save(id, target);
         }
-        if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+        if let Some(p) = self.unit_mut(target) {
             p.down = None;
             p.hp = STIM_HP;
         }

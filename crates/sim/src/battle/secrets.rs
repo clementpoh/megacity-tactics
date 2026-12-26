@@ -80,7 +80,7 @@ impl Battle {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         let changed = grid.turn_key(from, flow);
         if flow == Flow::Flood {
             self.douse(&changed);
@@ -120,7 +120,7 @@ impl Battle {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         e.events.push(Event::Sealed {
             unit: id,
             at,

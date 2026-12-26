@@ -116,7 +116,7 @@ impl Battle {
         }
         let at = person.pos();
         self.use_up(id, Belt::GagOrder, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.crowd.gag(civilian);
         e.events.push(Event::Gagged { unit: id, at });
         Ok(())
@@ -178,7 +178,7 @@ impl Battle {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, Belt::SpareCell, left);
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.charge = Some(CELL_SHOTS);
         }
         e.events.push(Event::Reloaded { unit: id });
@@ -205,11 +205,7 @@ impl Battle {
         if !self.clear_status(id, Status::Tonic) {
             return;
         }
-        let Some((unit, _)) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == id && u.down.is_none())
-        else {
+        let Some(unit) = self.unit_mut(id).filter(|u| u.down.is_none()) else {
             return;
         };
         let lost = unit.hp.min(DOSE_HP);
@@ -222,7 +218,7 @@ impl Battle {
     }
 
     fn clear_status(&mut self, id: UnitId, status: Status) -> bool {
-        let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) else {
+        let Some(unit) = self.unit_mut(id) else {
             return false;
         };
         let before = unit.conditions.len();

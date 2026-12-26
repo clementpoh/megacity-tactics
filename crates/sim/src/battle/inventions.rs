@@ -40,7 +40,7 @@ impl Battle {
         }
         self.fixes_to(grid, from, at)?;
         self.set_ap(id, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         e.events.push(Event::Cut { unit: id, at });
         let first = e.acts.len();
         let damage = grid.cut(at);
@@ -115,7 +115,7 @@ impl Battle {
             (i32::from(to.x) - i32::from(from.x)).signum(),
             (i32::from(to.y) - i32::from(from.y)).signum(),
         );
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.pos = to;
             u.facing = facing.unwrap_or(u.facing);
             u.pack_uses -= 1;
@@ -136,7 +136,7 @@ impl Battle {
     pub(super) fn stands(&mut self, id: UnitId, e: &mut ActionEffects) -> bool {
         let item = Belt::LastStand;
         let acting = self.active() == Some(id);
-        let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) else {
+        let Some(u) = self.unit_mut(id) else {
             return false;
         };
         if u.last_stand.is_some() {
@@ -160,7 +160,7 @@ impl Battle {
 
     /// Count one turn off a last stand. At the end the agent goes down like anyone else.
     pub(super) fn end_stand(&mut self, id: UnitId, e: &mut ActionEffects) {
-        let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) else {
+        let Some(u) = self.unit_mut(id) else {
             return;
         };
         let Some(turns) = u.last_stand else { return };

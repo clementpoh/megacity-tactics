@@ -207,11 +207,7 @@ impl Battle {
         if Self::surface_status(g, from).is_some() {
             return Err(BattleError::Blocked);
         }
-        let (patient, _) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == target)
-            .ok_or(BattleError::UnknownUnit)?;
+        let patient = self.unit_mut(target).ok_or(BattleError::UnknownUnit)?;
         patient.carrier = Some(unit);
         patient.pos = from;
         self.set_watch(unit, 0);

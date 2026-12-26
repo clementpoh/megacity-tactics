@@ -75,7 +75,7 @@ impl Battle {
         let down = roll == AttackRoll::Hit;
         if down {
             self.drones.remove(&owner);
-            if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == owner) {
+            if let Some(u) = self.unit_mut(owner) {
                 u.pack_uses = 0;
             }
         }

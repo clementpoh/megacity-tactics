@@ -52,7 +52,7 @@ impl Battle {
     }
 
     pub(super) fn set_haymaker(&mut self, id: UnitId, cell: Option<GridPos>) {
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.haymaker = cell;
         }
     }
@@ -81,7 +81,7 @@ impl Battle {
                 .unit(target)
                 .and_then(|other| actor.contact(grid, other))
         {
-            face_target(&mut self.units, id, from, at);
+            self.face(id, from, at);
             self.mark_dodge(id, target, at, from);
             self.set_haymaker(id, Some(at));
         }

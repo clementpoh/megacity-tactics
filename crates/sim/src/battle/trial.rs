@@ -307,10 +307,7 @@ impl Battle {
         {
             return Err(BattleError::Unavailable);
         }
-        let left = self
-            .ap_of(unit)
-            .spend(order.ap_units())
-            .ok_or(BattleError::NotEnoughAp)?;
+        let left = self.price(unit, order.ap_units())?;
         if order == TrialOrder::Extract {
             if self.extraction_enabled() {
                 self.depart(unit, actor.pos());

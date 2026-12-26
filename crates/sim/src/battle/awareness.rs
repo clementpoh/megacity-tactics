@@ -111,7 +111,7 @@ impl Battle {
             .leads
             .get_mut(&id)
             .is_some_and(|l| std::mem::take(&mut l.turn_to_sound))
-            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(u) = self.unit_mut(id)
             && !u.flies()
             && let Some(direction) = crate::fog::Facing::from_step(
                 (i32::from(at.x) - i32::from(u.pos.x)).signum(),

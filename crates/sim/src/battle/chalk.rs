@@ -66,7 +66,7 @@ impl Battle {
             return Err(BattleError::Unavailable);
         }
         self.use_up(id, item, left);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.chalk.marks.insert(at, CHALK_ROUNDS);
         self.chalk.used = self.chalk.used.saturating_add(1);
         e.events.push(Event::Chalked { unit: id, at });

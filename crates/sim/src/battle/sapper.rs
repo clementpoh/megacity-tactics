@@ -14,7 +14,7 @@ impl Battle {
         let Some(id) = self.errand_runner() else {
             return;
         };
-        if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(unit) = self.unit_mut(id) {
             unit.belt = [Belt::BreachingCharge, Belt::None];
         }
     }

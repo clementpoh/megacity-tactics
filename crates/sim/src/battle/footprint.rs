@@ -89,7 +89,7 @@ impl Battle {
         let origin = monster.pos;
         let id = monster.id;
         if let Some(at) = self.square_anchor(grid, origin, |_| true)
-            && let Some((monster, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(monster) = self.unit_mut(id)
         {
             monster.sighting = None;
             monster.pos = at;
@@ -131,7 +131,7 @@ impl Battle {
                 .map(|at| (u.id, at))
             });
         if let Some((id, at)) = placement
-            && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(unit) = self.unit_mut(id)
         {
             unit.sighting = None;
             unit.pos = at;

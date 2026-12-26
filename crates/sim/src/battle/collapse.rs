@@ -134,7 +134,7 @@ impl Battle {
                     to: land.at,
                     damage: land.damage,
                 });
-                if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+                if let Some(u) = self.unit_mut(id) {
                     u.pos = land.at;
                 }
                 self.lethal(id, e);

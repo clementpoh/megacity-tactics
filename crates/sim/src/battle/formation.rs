@@ -109,7 +109,7 @@ impl Battle {
         }
         let last = posts.last().map(|&(id, _)| id);
         for (id, post) in posts {
-            if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            if let Some(unit) = self.unit_mut(id) {
                 unit.pos = post;
                 unit.facing = if Some(id) == last { rear } else { ahead };
             }

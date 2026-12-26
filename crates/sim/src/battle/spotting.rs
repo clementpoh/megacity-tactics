@@ -78,20 +78,16 @@ impl Battle {
     }
 
     pub(super) fn assist(&mut self, attacker: UnitId, target: UnitId) {
-        let Some(s) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == target)
-            .and_then(|(u, _)| u.sighting.as_mut())
-        else {
+        let round = self.round_number;
+        let Some(s) = self.unit_mut(target).and_then(|u| u.sighting.as_mut()) else {
             return;
         };
-        if s.assisted || s.scout == attacker || self.round_number.saturating_sub(s.round) > 1 {
+        if s.assisted || s.scout == attacker || round.saturating_sub(s.round) > 1 {
             return;
         }
         s.assisted = true;
         let scout = s.scout;
-        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == scout) {
+        if let Some(agent) = self.unit_mut(scout) {
             agent.record_deed(Knack::Spotter);
         } else if let Some(agent) = self
             .withdrawal

@@ -230,15 +230,15 @@ impl Battle {
                 let (_, ap) = self.terrain_actor(id, SHOVE_AP * UNITS_PER_AP)?;
                 self.set_ap(id, ap);
                 self.field_skills.holds.insert(id, foe);
-                face_target(&mut self.units, id, from, at);
+                self.face(id, from, at);
                 return Ok(());
             }
             _ => return Err(BattleError::Unavailable),
         }
-        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(agent) = self.unit_mut(id) {
             agent.pos = at;
         }
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         self.follow_passengers(id, at);
         effects.events.push(Event::Moved { unit: id, to: at });
         self.step_onto_surface(grid, effects, id);

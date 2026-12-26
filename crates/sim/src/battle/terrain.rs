@@ -145,7 +145,7 @@ impl Battle {
     }
     pub(super) fn hurt_unit(&mut self, e: &mut ActionEffects, id: UnitId, damage: u16) {
         if damage > 0
-            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && let Some(u) = self.unit_mut(id)
         {
             u.hp = u.hp.saturating_sub(u.through_hide(damage));
             if u.hp == 0 {
@@ -186,7 +186,7 @@ impl Battle {
             damage: land.damage,
         });
         if let Some(id) = id {
-            if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            if let Some(u) = self.unit_mut(id) {
                 u.pos = to;
                 u.haymaker = None;
             }
@@ -243,7 +243,7 @@ impl Battle {
             .any(|c| c.pos() == at && c.down().is_none())
     }
     pub(super) fn clear_prone(&mut self, id: UnitId) {
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+        if let Some(u) = self.unit_mut(id) {
             u.conditions.retain(|c| c.status != Status::Prone);
         }
     }
@@ -428,10 +428,7 @@ impl Battle {
         if u.side != Side::Squad {
             return Err(BattleError::NotSquad);
         }
-        Ok((
-            u.pos,
-            self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?,
-        ))
+        Ok((u.pos, self.price(id, cost)?))
     }
     pub(super) fn shove(
         &mut self,
@@ -535,7 +532,7 @@ impl Battle {
             e.events.push(Event::TerrainMiss { unit: id, at });
         }
         self.set_ap(id, ap);
-        face_target(&mut self.units, id, from, at);
+        self.face(id, from, at);
         e.acts.push(Act {
             at,
             noise: Noise::Quiet,
