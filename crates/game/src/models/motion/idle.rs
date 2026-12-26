@@ -7,10 +7,11 @@ use sim::grid::{GridPos, TileGrid};
 use super::stance::{Pivot, around, pivot};
 use crate::{Shade, Shape, part_look};
 
-#[derive(Default)]
+#[derive(Debug, Default, PartialEq)]
 pub(crate) struct Idle {
     pub(crate) yaw: Option<f32>,
     glance: f32,
+    settle: f32,
     inspect: f32,
     gesture: f32,
     bend: f32,
@@ -133,6 +134,9 @@ impl Bystander {
         let yaw = c.home().and_then(|_| stall_yaw(grid, c.pos()));
         let mut idle = Idle {
             yaw,
+            // A commuter leans onto one side, looks, then settles back.
+            // Feet stay on the lower-body rig. A flinch cancels the lean.
+            settle: 0.098 * pulse(0.29, 0.24) - 0.075 * pulse(0.78, 0.21),
             glance: 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15),
             gesture: 0.19 * pulse(0.64, 0.2),
             ..default()
@@ -205,16 +209,19 @@ impl Bystander {
         else {
             return;
         };
+        let settle = idle.settle * weight * (1. - idle.duck);
         *body = around(
             Vec3::Y * 0.071,
-            Quat::from_rotation_y(0.31 * idle.glance)
+            Quat::from_rotation_x(settle)
+                * Quat::from_rotation_y(0.31 * idle.glance)
                 * Quat::from_rotation_z(
                     -0.18 * idle.inspect - 0.72 * idle.duck + 0.34 * idle.crouch,
                 ),
         );
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),
-            Quat::from_rotation_y(idle.glance)
+            Quat::from_rotation_x(-0.65 * settle)
+                * Quat::from_rotation_y(idle.glance)
                 * Quat::from_rotation_z(-0.17 * idle.inspect - 0.34 * idle.duck),
         );
         *arm = around(
@@ -267,6 +274,22 @@ mod tests {
         civilians::Affiliation,
         sites::{CAISSON, PAX, RESERVE},
     };
+
+    #[test]
+    fn the_idle_gives_no_warning_of_a_window() {
+        let grid = sim::prototype_map::prototype_map();
+        let commuter = Civilian::new(
+            CivilianId(5),
+            GridPos { x: 11, y: 13, z: 0 },
+            Affiliation::Public,
+        );
+        let concealed = commuter.with_nature(sim::civilians::Nature::Window);
+        for i in 0..100 {
+            let a = Bystander::idle(&commuter, &grid, i as f32 / 10.);
+            let b = Bystander::idle(&concealed, &grid, i as f32 / 10.);
+            assert_eq!(a, b);
+        }
+    }
 
     #[test]
     fn the_same_public_id_gestures_differently_at_work() {

@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-26T05:21:56+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.4",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/creatures/borer.txt",
+  "prompt_sha256": "88dc5364a4cd2ccd4c68dc9586e501669239fde35cf56d7c4339238f097f3aa3",
+  "prompt": "Use: Creature design painting for an original isometric game, and the source for its square reference picture. One creature, the Borer, a tunneller that comes through walls. The horror is patience and appetite with no face to read.\nComposition: Square. The creature fills two thirds of the frame, full body, three quarters toward the left, seen slightly from above. It has just pushed through a pale concrete wall, and the ragged hole is behind it. Broken masonry lies around its hands.\nSubject: Low and long, about the length of a parked car's bonnet, carried close to the ground. Five overlapping crusts of pale mineral, like settled limestone, lap back along its body with chips of masonry pressed into them. Wet red-brown clay flesh shows between the plates and at the joints. Two huge forelimbs end in broad shovels with four worn brass-coloured claws each. The hind legs are short. There are no eyes and no face, only a round collar of crust around two rings of brass-coloured grinding plates.\nFinish: Museum-quality gouache and digital creature production painting, confident broken brush edges, anatomical draftsmanship, large decisive planes. Matte crust, damp flesh, metal polished only where it digs. Warm key light from upper right, cool light through the hole. Elegant and deeply strange.\nExclude: eyes, tongue, blood, gore, fur, cute proportions, shiny plastic, toys, machinery, vehicles, people, text, letters, numbers, logos, annotations or watermarks.\nOutput: 1:1 square.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/catalogue/borer.jpg",
+      "role": "appearance reference",
+      "sha256": "e3ec5df59071c23e4ff31f3214bfbce51aacf789f7dabb22310191c237a2fd7a",
+      "width": 768,
+      "height": 768,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "a3ca323f730824803489504348b54eed3464c571",
+    "branch": "pictures-stand-ins",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/creatures/borer-v1-agy.jpg",
+    "sha256": "3d983fb07cf1cca7592c3c552f9ffc70cf12a345cba5ca110296805966570243",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "ec7396b5-6699-481a-a094-081d234afaba",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/ec7396b5-6699-481a-a094-081d234afaba/borer_1798262553730.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/ec7396b5-6699-481a-a094-081d234afaba/borer_1798262553730.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

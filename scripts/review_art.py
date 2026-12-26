@@ -147,9 +147,9 @@ def saved_stats(path, count):
     return stats(runs)
 
 
-def build():
+def build(example="calyx_landmarks_check"):
     subprocess.run(
-        ["cargo", "build", "--locked", "--example", "calyx_landmarks_check"],
+        ["cargo", "build", "--locked", "--example", example],
         cwd=ROOT,
         check=True,
     )
@@ -158,7 +158,7 @@ def build():
     )
     return (
         Path(json.loads(meta)["target_directory"])
-        / "debug/examples/calyx_landmarks_check"
+        / "debug/examples" / example
     )
 
 

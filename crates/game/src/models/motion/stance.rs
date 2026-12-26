@@ -83,6 +83,13 @@ impl AgentProfile {
                 drive: 0.11,
             },
         };
+        if id == sim::soldiers::SERA {
+            // A compact forward set and a deliberate check over one shoulder.
+            profile.pitch = 0.104;
+            profile.sway = -0.074;
+            profile.glance = 0.34;
+            profile.drive = 0.16;
+        }
         let variation = ((index / 6) % 8) as f32 / 7.;
         profile.height += 0.024 * variation;
         profile.breadth -= 0.036 * variation;

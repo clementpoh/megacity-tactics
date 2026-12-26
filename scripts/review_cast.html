@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daymark · Field portraits</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1110px;padding:24px;background:#f4eddf;color:#163843;font:16px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{border-bottom:3px solid #174650;padding-bottom:9px}
+b,h1,h2{font:normal 34px/1.15 Georgia,serif;margin:0}b{font-style:italic}h1{font-size:clamp(32px,5vw,51px);margin:18px 0 7px}h2{font-size:27px;margin:26px 0 10px}
+small,label,th{font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}p{margin:8px 0 16px;max-width:82ch}
+button,select{background:none;color:inherit;cursor:pointer;padding:8px 14px;border:1px solid #69847f;border-radius:5px;font:inherit}
+button:hover,button[aria-pressed=true]{background:#18444a;color:#fff4d7}
+.stage{position:relative;background:#0e2b36;aspect-ratio:16/9;overflow:hidden;margin:10px 0;border-radius:5px}
+.stage img{width:100%;position:absolute;inset:0}#rule{position:absolute;top:0;height:100%;width:2px;background:#ffc25b}
+#compare{display:flex;align-items:center;gap:16px}input{flex:1;min-width:70px;accent-color:#14635c}
+figure{flex:1;margin:0;min-width:240px}video{display:block;width:100%;border-radius:4px;margin-top:4px;background:#142c32}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:11px;border-bottom:1px solid #8c9e94}td:first-child,th:first-child{text-align:left}
+[hidden]{display:none!important}@media(max-width:620px){body{padding:13px}button,select{padding:6px 9px}.row{gap:12px}}
+</style>
+<header><b>Daymark</b><small>Art department &nbsp; / &nbsp; Field portraits</small></header>
+<h1 id="title"></h1><nav id="tabs"></nav>
+<p id="note"></p>
+<div class="row"><label for="pose">Field study</label><select id="pose"></select></div>
+<div class="stage"><img alt="Current" id="now"><img alt="Earlier" id="old"><div id="rule"></div></div>
+<div id="compare"><button id="before">Earlier</button><input type="range" min="0" max="100" value="50" id="slide" aria-label="Earlier image width"><button id="after">Current</button></div>
+<h2>In motion</h2>
+<div class="row">
+<figure id="previous"><small>Earlier</small><video muted playsinline loop controls id="v1"></video></figure>
+<figure><small>Current</small><video muted playsinline loop controls id="v2"></video></figure>
+</div>
+<nav style="margin-top:10px"><button id="play">Replay together</button><button id="pause">Pause</button><button id="speed">Half speed</button></nav>
+<p>Deployment uses the gameplay camera and fog. Close views use an inspection camera that keeps the subject visible. Each film spans two seconds of game time.</p>
+<h2>Orchard Row performance</h2>
+<div class="scroll"><table><thead><tr><th>Build</th><th>Median</th><th>95th</th><th>Worst</th><th>Over 33.3 ms</th><th>Peak RSS</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="method"></p>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const names={
+ orchard:["Sera","Read the shoulder and forearm from the lift. Follow the number, helmet and status band as the camera circles."],
+ witness:["The Witness","Follow the commuter’s shawl from one body to the next. Watch the head turn first and the shoulder follow."],
+ aperture:["The Aperture","Watch the hair stay in place as the face opens diagonally. The eye catches halfway through."],
+ hollow:["The Hollow","Look for the dark space around the suspended eye. It comes forward last."]};
+const videos=data.old?[$("v1"),$("v2")]:[$("v2")];
+for(const id of ["previous","old","rule","compare"])$(id).hidden=!data.old;
+if(!data.old)$("play").textContent="Replay";
+let key="orchard",rate=1;
+function split(n){$("slide").value=n;$("old").style.clipPath="inset(0 "+(100-n)+"% 0 0)";$("rule").style.left=n+"%"}
+function show(){
+ const src=key+"-"+$("pose").value.padStart(3,"0")+".png";
+ $("now").src=src;if(data.old)$("old").src=data.base+"/"+src;
+}
+function select(k){
+ key=k;const [name,note]=names[k];$("title").textContent=name;$("note").textContent=note;
+ for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.key===key);
+ const titles=k==="orchard"?["Deployment","Rear quarter","Side","Front quarter","Front"]:["Deployment","Commuter","Hold","Snap","Opening","Gaze","Rest"];
+ $("pose").replaceChildren(...data.shots[k].map((f,i)=>new Option(titles[i],f)));
+ $("pose").value=k==="orchard"?150:190;
+ videos.forEach(v=>{v.pause();v.src=(v.id==="v1"?data.base+"/":"")+key+".mp4";v.playbackRate=rate});
+ show();split(50);
+}
+for(const [k,[name]] of Object.entries(names)){
+ const b=document.createElement("button");b.dataset.key=k;b.textContent=name;b.onclick=()=>select(k);$("tabs").append(b)
+}
+$("slide").oninput=e=>split(e.target.value);$("before").onclick=()=>split(100);$("after").onclick=()=>split(0);$("pose").onchange=show;
+$("play").onclick=()=>videos.forEach(v=>{v.currentTime=0;v.playbackRate=rate;v.play()});
+$("pause").onclick=()=>videos.forEach(v=>v.pause());
+$("speed").onclick=()=>{rate=rate===1?.5:1;videos.forEach(v=>v.playbackRate=rate);$("speed").textContent=rate===1?"Half speed":"Normal speed"};
+for(const [label,r] of [["Earlier",data.old],["Current",data.now]])if(r){
+ const row=$("results").insertRow();for(const v of [label,r.median+" ms",r.p95+" ms",r.worst+" ms",r.missed+" / "+r.count,r.rss+" MiB"])row.insertCell().textContent=v
+}
+$("method").textContent=data.now.pixels.join(" × ")+" physical pixels. Each build ran "+data.now.count/240+" times with 120 deployment and 120 orbit intervals per run. The table pools frame intervals and shows the median peak process memory. Timing runs exclude capture and encoding.";
+select(key);
+</script></html>

@@ -87,7 +87,7 @@ The first four came from the chat on 2026-12-25. Checking them against the rules
 **The equipment screen**
 
 - **A seventh frame holds the helmet.** It is at the top right, beside the agent's head, with the armour under it. The two belt slots stand side by side below, next to the backpack.
-- **The painted agent wears the chosen helmet,** in every suit and with every gun. Each helmet has a [picture](../../art/equipment/README.md) for its card. The pictures are drawn stand-ins, not paintings.
+- **The painted agent wears the chosen helmet,** in every suit and with every gun. Each helmet has a [painted picture](../../art/equipment/README.md) for its card.
 - **The cards compare like the rest:** distance, directions, flash, footsteps, explosions, steam and Silt.
 - **[Saved kits](equipment.md#the-equipment-screen) include the helmet.** Kits and agents from older saves get the standard one.
 

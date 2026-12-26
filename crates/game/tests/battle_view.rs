@@ -373,6 +373,33 @@ fn a_silt_darts_between_accepted_water_cells() {
 }
 
 #[test]
+fn orchard_founders_wear_their_own_enamel_in_the_study_and_campaign() {
+    use megacity_tactics::playtest::Study;
+    use sim::orchard::{Party, campaign_search};
+    for standalone in [true, false] {
+        let mut app = app_with_models(campaign_search(Party::Four));
+        if standalone {
+            app.world_mut()
+                .resource_mut::<BattleSim>()
+                .launch_study(Study::Orchard);
+        }
+        app.update();
+        for (id, part, rgb) in [
+            (1, "left_plate", [33, 101, 139]),
+            (2, "right_plate", [185, 85, 40]),
+            (3, "left_plate", [133, 73, 103]),
+            (4, "left_bracer", [85, 123, 172]),
+        ] {
+            let agent = marker(&mut app, UnitId(id));
+            let plate = wait_for_descendant(&mut app, agent, part);
+            app.update();
+            let [r, g, b] = rgb;
+            assert_accent(&mut app, plate, "cream armor", Color::srgb_u8(r, g, b));
+        }
+    }
+}
+
+#[test]
 fn a_window_changes_from_the_same_commuter_to_one_moving_eye() {
     for (seed, expected) in [(0, "witness"), (1, "aperture"), (2, "hollow")] {
         check_window_turn(seed, expected);

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="820" viewBox="0 0 1320 820" role="img" aria-labelledby="title desc">
+<title id="title">Daymark · Field studies</title>
+<desc id="desc">Sera, a waiting commuter and the Witness. The same striped shawl and satchel identify the commuter through the turn. Dashed lines relate the head, shoulders and planted soles.</desc>
+<defs>
+ <pattern id="paper" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#d9d5c2" stroke-width="1"/></pattern>
+ <linearGradient id="glaze" x2=".5" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#bdbfae"/></linearGradient>
+ <linearGradient id="blue" x2=".6" y2="1"><stop stop-color="#54a3c3"/><stop offset="1" stop-color="#174665"/></linearGradient>
+ <radialGradient id="eye" cx=".3" cy=".28" r=".75"><stop stop-color="#ffffef"/><stop offset="1" stop-color="#a3b4ae"/></radialGradient>
+ <g id="legs" stroke="#243642" stroke-width="3" fill="#51433d">
+  <path d="M-45 0L-44 90L-51 213L-23 215L0 38L14 113L28 215L54 214L51 96L43 2Z"/>
+  <path d="M-51 208Q-84 222-61 225L-21 224L-22 209Z M26 211L26 225L78 225Q82 218 53 209Z" fill="#26363b"/>
+  <path d="M-41 97l14 7M44 103l-15 5" fill="none"/>
+ </g>
+ <g id="coat" stroke="#283e3c" stroke-width="3">
+  <path d="M-44-115Q-62-93-43-40L-55 14Q-5 24 52 13L42-40Q64-95 43-115L13-131L-14-131Z" fill="#667553"/>
+  <path d="M-42-98L-34-57L-47 7M0-66V17" fill="none" stroke="#435342"/>
+  <path d="M-43-100L43-6" stroke="#6c4435" stroke-width="10"/>
+  <path d="M20-8L63-18L69 31L31 38Z" fill="#824c2f"/>
+  <path d="M18-10L63-20L63 2L25 10Z" fill="#ae7341"/>
+  <path d="M45 2L48 13" stroke="#e4c283" stroke-width="6"/>
+  <path d="M-20-108L-32-31L-10-26L3-86L19-45L39-52L24-112Z" fill="#f6e0ab"/>
+  <path d="M-66-95Q-50-119-22-138L23-139Q58-126 67-94Q10-75-66-95Z" fill="#f4e3bb"/>
+  <path d="M-60-101Q-4-86 61-99" fill="none" stroke="#236b72" stroke-width="12"/>
+  <path d="M-47-117Q13-103 49-113" fill="none" stroke="#d99b32" stroke-width="7"/>
+ </g>
+ <g id="axis" fill="none" stroke="#bb723f" stroke-width="2" stroke-dasharray="6 7">
+  <path d="M0-271V238"/>
+  <circle r="6" fill="#bb723f"/>
+ </g>
+</defs>
+<path fill="#f5efdc" d="M0 0H1320V820H0Z"/>
+<path fill="#153a44" d="M0 0H1320V92H0Z"/>
+<g fill="#f5efdc"><text font-family="Georgia,serif" font-size="46" x="45" y="62">Daymark</text><text x="1270" y="55" font-family="sans-serif" font-size="20" letter-spacing="4" text-anchor="end">FIELD STUDIES   /   01</text></g>
+<path fill="url(#paper)" d="M32 114H1288V647H32Z"/>
+<path d="M42 620H1278M42 275H1278M42 394H1278M439 114V648M879 114V648" stroke="#9da99d" stroke-dasharray="6 7"/>
+<g transform="translate(225 395)" stroke="#203540" stroke-linejoin="round" stroke-width="4">
+ <use href="#axis"/>
+ <path fill="#26384b" d="M-58-10L-64 91L-82 207L-132 216L-130 225L-40 225L-27 103L2 33L34 114L50 225H126L122 216L88 202L76 91L53-12Z"/>
+ <path fill="url(#glaze)" d="M-80 114L-48 121L-55 193L-88 187Z M43 115L82 107L94 188L60 197Z M-83 83L-49 77L-38 108L-65 115L-86 103Z M34 82L72 78L84 105L51 113Z"/>
+ <g transform="rotate(6)">
+  <path fill="#253945" d="M-73-115Q-124-72-106-13L-76-3L-53-77L-54 10L56 10L63-74L89-4L115-16L91-110L27-143L-31-145Z"/>
+  <path fill="url(#glaze)" d="M-60-119L-28-134L-8-116L19-130L60-115L55-72L24-44L-28-44L-57-69Z M-39-34H39L43-12H-40Z"/>
+  <path fill="url(#blue)" d="M-112-90Q-108-147-59-144L-44-113L-55-82L-103-69Z M-104-34L-83-61L-23-24L-33 2L-95-10Z"/>
+  <path fill="url(#glaze)" d="M49-131Q89-144 106-92L98-77L62-82L44-101Z M82-50L112-54L122-6L99 7Z"/>
+  <path d="M-109-86L-56-98M59-95L101-90" fill="none"/>
+  <path d="M-104-64L-79-68M82-67L103-66" stroke="#d3a141" stroke-width="11"/>
+  <path fill="url(#glaze)" d="M-43-175Q-53-233-7-240Q39-239 42-188L37-158L22-137L-21-140Z"/>
+  <path fill="url(#blue)" d="M-28-199L44-206L38-170L-4-164L-29-177Z"/>
+  <ellipse cx="-35" cy="-180" rx="14" ry="21" fill="#375369"/>
+  <text x="0" y="-77" text-anchor="middle" fill="#203540" stroke="none" font-family="monospace" font-weight="bold" font-size="22">01</text>
+ </g>
+</g>
+<g transform="translate(664 395)">
+ <use href="#axis"/><use href="#legs"/>
+ <g transform="rotate(-4)">
+  <path d="M35-112Q80-104 72-50L80 26L58 31L44-43Z" fill="#607352" stroke="#253a36" stroke-width="3"/>
+  <use href="#coat"/>
+  <path d="M-56-95L-77-37L-35-79" fill="none" stroke="#485f45" stroke-width="25" stroke-linejoin="round"/>
+  <path d="M-43-80L-20-99L-13-90L-28-69Z" fill="#b07850"/>
+  <path d="M-36-198Q0-226 34-193L27-151L6-132L-19-142L-34-164Z" fill="#bb845d" stroke="#603c2c" stroke-width="3"/>
+  <path d="M-42-146Q-59-205-18-220Q35-238 41-188L36-147L23-141L19-191L-13-180L-28-189L-29-143Z" fill="#713f2e"/>
+  <path d="M-44-192L39-202" stroke="#687955" stroke-width="8"/>
+  <path d="M-23-170L-13-171M7-172L17-173M-11-149L1-150" stroke="#452e28" stroke-width="4"/>
+ </g>
+</g>
+<g transform="translate(1100 395)">
+ <use href="#axis"/><use href="#legs"/>
+ <g transform="rotate(11)">
+  <path d="M-39-103L-106-54L-98 9M39-101L93-41L122 45" stroke="#283e3c" fill="none" stroke-width="33" stroke-linejoin="round"/>
+  <path d="M-39-103L-106-54L-98 9M39-101L93-41L122 45" stroke="#637651" fill="none" stroke-width="26" stroke-linejoin="round"/>
+  <path d="M-98 8L-94 32M122 42L128 68" stroke="#a47150" stroke-width="15" stroke-linecap="round"/>
+  <use href="#coat"/>
+  <g transform="translate(9 -182) rotate(-21)">
+   <path d="M-36 51Q-72 13-60-61L-23-76Q53-54 59 0Q45 73-36 51Z" fill="#493950" stroke="#31253c" stroke-width="5"/>
+   <path d="M-55-18Q6-87 55-15" stroke="#ddc8a7" stroke-width="9" fill="none"/>
+   <circle cx="11" r="52" fill="url(#eye)" stroke="#302638" stroke-width="4"/>
+   <ellipse cx="34" cy="-4" rx="22" ry="31" fill="#dfa23b" stroke="#523f31" stroke-width="3"/>
+   <ellipse cx="37" cy="-4" rx="12" ry="19" fill="#152332"/><circle cx="29" cy="-16" r="7" fill="#fff"/>
+  </g>
+ </g>
+</g>
+<g fill="#173d48" font-family="Georgia,serif" font-size="34">
+ <text x="52" y="696">Sera</text><text x="470" y="696">The commuter</text><text x="910" y="696">The Witness</text>
+</g>
+<g fill="#244550" font-family="sans-serif" font-size="19">
+ <text x="52" y="740">One blue shoulder leads the turn.</text><text x="52" y="769">Keep the weight between the boots.</text>
+ <text x="470" y="740">The hand rests on the strap.</text><text x="470" y="769">The shawl crosses both shoulders.</text>
+ <text x="910" y="740">The neck snaps. The arms lag.</text><text x="910" y="769">Keep the bag and the woven stripes.</text>
+</g>
+</svg>

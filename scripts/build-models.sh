@@ -147,6 +147,10 @@ squad_kits() {
     python3 scripts/texture_figures.py "$staging"/{helmet,pack}-*.glb
 }
 
+squad() {
+    figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
+}
+
 public_coat='0.49 0.59 0.48'
 public_pants='0.65 0.59 0.46'
 window() {
@@ -154,8 +158,12 @@ window() {
     python3 scripts/texture_figures.py "$staging/window.glb"
 }
 
-civilians() {
+commuter() {
     figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
+}
+
+civilians() {
+    commuter
     figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
     figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
 }
@@ -172,6 +180,15 @@ creatures() {
 }
 
 mkdir -p crates/game/assets/models
+# Rebuild the linked field studies together, including the civilian worn by a Window.
+if [[ "${1:-}" == --cast ]]; then
+    squad
+    refit=1 commuter
+    window
+    python3 scripts/texture_figures.py "$staging"/{squad,public}.glb
+    mv "$staging"/{squad.glb,squad-worn.png,public.glb,window.glb} crates/game/assets/models/
+    exit 0
+fi
 if [[ "${1:-}" == --creatures ]]; then
     creatures
     mv "$staging"/*.glb crates/game/assets/models/
@@ -252,7 +269,7 @@ if [[ "${1:-}" == --scenery ]]; then
     exit 0
 fi
 
-figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
+squad
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 civilians

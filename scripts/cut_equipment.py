@@ -53,9 +53,9 @@ ITEMS = [
     ("friends-v2-local.png", 3, 3, 5, 0.8),  # WaterCanister
     ("friends-v2-local.png", 3, 3, 6, 0.86),  # ShapedCharge
     ("friends-v2-local.png", 3, 3, 7, 0.84),  # WardingChalk
-    ("secrets-v1-local.png", 4, 2, 0, 0.88),  # CrowdStunner
-    ("secrets-v1-local.png", 4, 2, 1, 0.88),  # MainsKey
-    ("secrets-v1-local.png", 4, 2, 2, 0.88),  # KeystoneCharge
+    ("secrets-v1-agy.jpg", 3, 1, 0, 0.88),  # CrowdStunner
+    ("secrets-v1-agy.jpg", 3, 1, 1, 0.88),  # MainsKey
+    ("secrets-v1-agy.jpg", 3, 1, 2, 0.88),  # KeystoneCharge
     ("secrets-v1-local.png", 4, 2, 4, 0.88),  # MasterSeal
     ("secrets-v1-local.png", 4, 2, 5, 0.88),  # DaylightLamp
     ("secrets-v1-local.png", 4, 2, 6, 0.88),  # StandInProjector
@@ -64,12 +64,12 @@ ITEMS = [
     ("packs-v1-agy.jpg", 2, 1, 0, 0.98),  # MedicalPack
     ("packs-v1-agy.jpg", 2, 1, 1, 1.0),  # Jammer
     ("friends-v2-local.png", 3, 3, 8, 0.94),  # SpotterDrone
-    ("helmets-v1-local.png", 3, 2, 0, 0.96),  # StandardHelmet
-    ("helmets-v1-local.png", 3, 2, 1, 0.96),  # RangeVisor
-    ("helmets-v1-local.png", 3, 2, 2, 0.96),  # TunnelHelmet
-    ("helmets-v1-local.png", 3, 2, 3, 0.96),  # FlashVisor
-    ("helmets-v1-local.png", 3, 2, 4, 0.96),  # ListeningHeadset
-    ("helmets-v1-local.png", 3, 2, 5, 0.96),  # ThermalVisor
+    ("helmets-v1-agy.jpg", 3, 2, 0, 0.96),  # StandardHelmet
+    ("helmets-v1-agy.jpg", 3, 2, 1, 0.96),  # RangeVisor
+    ("helmets-v1-agy.jpg", 3, 2, 2, 0.96),  # TunnelHelmet
+    ("helmets-v1-agy.jpg", 3, 2, 3, 0.96),  # FlashVisor
+    ("helmets-v1-agy.jpg", 3, 2, 4, 0.96),  # ListeningHeadset
+    ("helmets-v1-agy.jpg", 3, 2, 5, 0.96),  # ThermalVisor
 ]
 
 
@@ -89,8 +89,8 @@ BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
 
 # Every figure is painted in the standard helmet. The others are drawn over it, so this part of
 # each cell in their sheet lands on `Head` in symbols.rs.
-HELMETS = ("helmets-v1-local.png", 3, 2)
-HEAD = (70, 24, 378, 304)
+HELMETS = ("helmets-v1-agy.jpg", 3, 2)
+HEAD = (12, 28, 404, 384)
 
 
 def keyed(name):
