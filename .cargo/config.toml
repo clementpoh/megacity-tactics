@@ -1,0 +1,4 @@
+# Loading a model takes just under 2 MB of stack in the development build, which is all that a
+# new thread gets by default, so Bevy's asset loader sometimes overflowed it and aborted.
+[env]
+RUST_MIN_STACK = "8388608"
