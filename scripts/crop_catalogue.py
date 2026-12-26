@@ -124,10 +124,10 @@ def crop(name, source, left, top, side):
             tile.paste(edge.resize((spare, n)), (n - spare, 0))
     tile = tile.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     # A palette keeps the whole set to a few megabytes.
-    # Maximum coverage speckles the line-up's flat grey backdrop.
-    flat = "armed-groups" in source
-    method = Image.Quantize.MEDIANCUT if flat else Image.Quantize.MAXCOVERAGE
-    tile.quantize(256, method=method).save(OUT / f"{name}.png", optimize=True)
+    # The palette speckles the line-up's flat grey backdrop and dulls its patches of colour.
+    if "armed-groups" not in source:
+        tile = tile.quantize(256, method=Image.Quantize.MAXCOVERAGE)
+    tile.save(OUT / f"{name}.png", optimize=True)
 
 
 if __name__ == "__main__":
