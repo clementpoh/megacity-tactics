@@ -31,7 +31,7 @@ The factions of Daymark do not send their own people to raid each other. They hi
 | **Old Garrison** | A gatehouse on olive | Olive coat, cream webbing and a blanket roll | Steel helmet with a red crest |
 
 - **The outline differs as well as the colour.** The hat is the part the usual camera sees best, and [colour alone never identifies anyone](art-direction.md#symbols-and-crests).
-- **Everyone in a patrol matches.** They wear the patch on the back and on the breast. The armband still turns gold or orange for a unit's state, and damage still marks the coat.
+- **Everyone in a patrol matches.** Only height and breadth vary from one member to the next, because masks hide their faces. They wear the patch on the back and on the breast. The armband still turns gold or orange for a unit's state, and damage still marks the coat.
 - **The patch follows the name.** It appears beside the hover text, on a captive's page, on the ransom and on a statement. The turn order shows it only while an agent can see that enemy, so it never gives away that a hidden one is a creature.
 - **They have a page in the [Daybook](interface/catalogue.md#articles)** from the first time you meet them, with what they do and how to stop it. What [they have noticed](#what-each-group-has-noticed) is added once one of their captives talks.
 - **The client stays hidden.** Nothing on the clothes points to who paid. The gear still can.
