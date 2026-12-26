@@ -14,14 +14,20 @@ impl Unit {
         if self.plated_from(from) || self.is_shell() {
             0
         } else {
-            self.through_hide(amount)
+            self.birds_lost(self.through_hide(amount))
         }
     }
 
     /// A chosen shot. An Aimed one finds the gap between the plates once the Bureau has
     /// studied them (research U12).
     pub(crate) fn shot_damage(&self, shooter: &Unit, mode: ShotMode, amount: u16) -> u16 {
-        if mode == ShotMode::Aimed && shooter.briefing.has(Project::PlateGraft) {
+        // The spread of a shotgun takes more than one bird.
+        let in_full = if self.flies() {
+            shooter.weapon.is_some_and(|w| w.scatter)
+        } else {
+            mode == ShotMode::Aimed && shooter.briefing.has(Project::PlateGraft)
+        };
+        if in_full {
             amount
         } else {
             self.impact_damage(shooter.pos, amount)

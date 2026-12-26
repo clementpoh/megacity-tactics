@@ -71,6 +71,7 @@ impl Battle {
                 u.side == Side::Enemy
                     && u.down.is_none()
                     && u.footprint == Footprint::Single
+                    && !u.flies()
                     && crate::enemy_ai::nearest_enemy(grid, self, target, u.side).is_none()
             })
     }

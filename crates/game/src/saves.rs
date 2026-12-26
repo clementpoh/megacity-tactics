@@ -23,7 +23,9 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 78;
+pub const VERSION: u8 = 81;
+/// First version in which a Murmuration can come with a patrol (ADR 0061).
+const MURMURATION: u8 = 79;
 /// First version with additional ways to earn uncanny Knacks.
 const UNCANNY_DEEDS: u8 = 75;
 /// First version with the secret technology that allies lend (ADR 0057).
@@ -31,9 +33,9 @@ const SECRETS: u8 = 74;
 /// First version with the seal, the lamp, the stand-in projector and the litany.
 const MORE_SECRETS: u8 = 76;
 /// First version with the Garrison rifle and the Vatborn on loan.
-const LAST_SECRETS: u8 = 77;
+const LAST_SECRETS: u8 = 80;
 /// First version in which friends send tip-offs (ADR 0057).
-const TIPS: u8 = 78;
+const TIPS: u8 = 81;
 /// First version in which a Husk can come with a patrol (ADR 0060).
 const HUSK: u8 = 73;
 /// Personal press contact, Veteran slots and AP training.
@@ -203,6 +205,9 @@ struct Attempt {
     /// The same for a Husk. Since v70.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     husk: bool,
+    /// The same for a Murmuration. Since v75.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    murmuration: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
@@ -261,6 +266,7 @@ impl Attempt {
             breach: plan.breach,
             borer: plan.borer,
             husk: plan.husk,
+            murmuration: plan.murmuration,
             legacy_uncanny: plan
                 .lineup
                 .is_some_and(|l| l.tracks_veterans() && !l.tracks_uncanny_deeds()),
@@ -333,6 +339,9 @@ impl Attempt {
         }
         if self.husk && (version < HUSK || !self.named || self.borer) {
             return Err(invalid("inconsistent Husk rules"));
+        }
+        if self.murmuration && (version < MURMURATION || !self.named || self.borer || self.husk) {
+            return Err(invalid("inconsistent Murmuration rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -491,6 +500,13 @@ impl Attempt {
                 .recall_husk()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.murmuration {
+            plan
+        } else {
+            city.campaign
+                .recall_murmuration()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
@@ -499,6 +515,7 @@ impl Attempt {
             || plan.breach != self.breach
             || plan.borer != self.borer
             || plan.husk != self.husk
+            || plan.murmuration != self.murmuration
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
             || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes

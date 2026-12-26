@@ -80,7 +80,7 @@ impl Held {
 
 pub(super) fn ransom_of(kind: UnitKind) -> i32 {
     match kind {
-        UnitKind::Standard | UnitKind::Silt => 10,
+        UnitKind::Standard | UnitKind::Silt | UnitKind::Murmuration => 10,
         UnitKind::Window => 15,
         UnitKind::Stoker(_) | UnitKind::Vatborn | UnitKind::Borer | UnitKind::Husk(_) => 20,
         UnitKind::Bulwark => 30,
@@ -306,7 +306,8 @@ impl Campaign {
                     | UnitKind::Window
                     | UnitKind::Stoker(_)
                     | UnitKind::Borer
-                    | UnitKind::Husk(_) => None,
+                    | UnitKind::Husk(_)
+                    | UnitKind::Murmuration => None,
                 },
                 crew: plan.crew.filter(|_| captive.kind == UnitKind::Standard),
                 host,

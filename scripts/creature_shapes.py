@@ -186,9 +186,10 @@ def export(path, generator, materials, parts, external=None):
             doc["nodes"].append({"name": name, "children": []})
         return doc["nodes"][groups[name]]["children"]
 
-    group("torso")
-    group("head")
-    group("torso").append(groups["head"])
+    if any(owner == "head" for owner, *_ in parts):
+        group("torso")
+        group("head")
+        group("torso").append(groups["head"])
     for owner, name, material, faces in parts:
         points, normals, index = weld(faces)
         attributes = {"POSITION": accessor(points, "<3f", "VEC3", 5126, True),

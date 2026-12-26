@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 80;
+const VARIANTS: usize = 82;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -112,6 +112,8 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Projected { .. } => (77, "Projected"),
         Event::StruckStandIn { .. } => (78, "StruckStandIn"),
         Event::PlayedLitany { .. } => (79, "PlayedLitany"),
+        Event::Swooped { .. } => (80, "Swooped"),
+        Event::Scattered { .. } => (81, "Scattered"),
     }
 }
 
@@ -178,6 +180,11 @@ fn samples() -> Vec<Event> {
             through: false,
         },
         Event::WalksOn { unit: e },
+        Event::Swooped {
+            unit: e,
+            to: at(2, 2),
+        },
+        Event::Scattered { unit: e },
         Event::GasLeak { at: at(1, 2) },
         Event::Sprinkler { at: at(1, 2) },
         Event::Slam {
@@ -449,7 +456,9 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::StrayCivilian { at }
         | Event::StrayUnit { at, .. } => !view.contains(at),
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
-        Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
+        Event::Moved { unit, to } | Event::Swooped { unit, to } => {
+            unseen_unit(*unit) && !view.contains(to)
+        }
         Event::Sabotage { unit, at, .. } => unseen_unit(*unit) && !view.contains(at),
         Event::TookHold { at, .. }
         | Event::Freed { at }
@@ -463,6 +472,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::KnockedOut { unit }
         | Event::Woke { unit }
         | Event::Drying { unit, .. }
+        | Event::Scattered { unit }
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
@@ -578,8 +588,8 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
         {
             shown[k] = true;
             next = k + 1;
-            // The final drying cue also reports the death.
-            if let Event::Drying { unit, remaining: 0 } = raw[k]
+            // The final drying cue and a scattered flock's also report the death.
+            if let Event::Drying { unit, remaining: 0 } | Event::Scattered { unit } = raw[k]
                 && raw.get(next) == Some(&Event::Killed { unit })
             {
                 shown[next] = true;
@@ -829,6 +839,7 @@ fn starts() -> Vec<(&'static str, Start)> {
         ("vatborn", Study::Vatborn),
         ("borer", Study::Borer),
         ("husk", Study::Husk),
+        ("murmuration", Study::Murmuration),
     ] {
         out.push((
             name,

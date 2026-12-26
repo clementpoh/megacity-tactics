@@ -1,12 +1,12 @@
 //! Renders the prototype battle after the squad's second unit fires at the enemy it can see
 //! from the start, so the frame shows the shot and the log shows its line.
-//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn|borer|husk|office]
+//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn|borer|husk|murmuration|office]
 //! Append `walk` after bulwark or stoker-large to capture a moving creature,
 //! one frame per file. Disable the Stoker organ first so steam cannot hide it.
 //! Append `actions` to capture plate deflection and collapse, or a live breach and vent.
 //! Use `vatborn dodge` to evade the swing, or `vatborn haymaker` to step back a tile and wait for a charged strike.
 //! `borer` captures every fourth frame as the creature digs through a wall and comes at the squad.
-//! `husk` captures every eighth frame as the squad shoots one and its shell gets up.
+//! `husk` and `murmuration` capture every eighth frame as the squad shoots at them.
 //! Use `stoker-large defeat` for the disabled Stoker’s final collapse.
 //! The optional Pump Street duel covers a blocked shot, stray risks and a direct map shot.
 
@@ -35,6 +35,7 @@ enum CreatureCapture {
     Haymaker { dodge: bool },
     Borer,
     Husk,
+    Murmuration,
 }
 
 impl CreatureCapture {
@@ -51,9 +52,14 @@ impl CreatureCapture {
             (Self::Borer, 24 | 30 | 100 | 106 | 176 | 182) => keys.press(KeyCode::Space),
             (Self::Borer, _) => {}
             (Self::Husk, 1) => sim.launch_study(megacity_tactics::playtest::Study::Husk),
-            (Self::Husk, 24..) if frame.is_multiple_of(40) => {
+            (Self::Murmuration, 1) => {
+                sim.launch_study(megacity_tactics::playtest::Study::Murmuration)
+            }
+            (Self::Husk | Self::Murmuration, 24..) if frame.is_multiple_of(40) => {
                 let grid = sim.state().grid();
-                let Some(b) = sim.battle() else { return };
+                let Some(b) = sim.battle().filter(|b| b.outcome().is_none()) else {
+                    return;
+                };
                 let Some(unit) = b.active().filter(|&u| {
                     b.unit(u)
                         .is_some_and(|u| u.side() == sim::battle::Side::Squad)
@@ -70,7 +76,7 @@ impl CreatureCapture {
                     .find(|&shot| b.check(grid, shot).is_ok());
                 sim.send(order.unwrap_or(Command::EndTurn));
             }
-            (Self::Husk, _) => {}
+            (Self::Husk | Self::Murmuration, _) => {}
             (Self::Haymaker { .. }, 14) => sim.send(Command::Move {
                 unit: UnitId(1),
                 to: sim::grid::GridPos { x: 3, y: 5, z: 0 },
@@ -140,6 +146,8 @@ fn main() {
         sim::battle::borer_study()
     } else if std::env::args().nth(2).as_deref() == Some("husk") {
         sim::battle::husk_study()
+    } else if std::env::args().nth(2).as_deref() == Some("murmuration") {
+        sim::battle::murmuration_study()
     } else if cover {
         use sim::battle::{Battle, Side, Unit};
         use sim::ranged::CARBINE;
@@ -182,6 +190,8 @@ fn main() {
         app.insert_resource(CreatureCapture::Borer);
     } else if std::env::args().nth(2).as_deref() == Some("husk") {
         app.insert_resource(CreatureCapture::Husk);
+    } else if std::env::args().nth(2).as_deref() == Some("murmuration") {
+        app.insert_resource(CreatureCapture::Murmuration);
     } else if let Some(mode) = std::env::args().nth(3) {
         app.insert_resource(match (std::env::args().nth(2).as_deref(), mode.as_str()) {
             (Some("bulwark"), "walk") => CreatureCapture::Bulwark,
@@ -276,13 +286,14 @@ fn drive(
             }
             CreatureCapture::Borer => ("borer", 12..=252),
             CreatureCapture::Husk => ("husk", 16..=640),
+            CreatureCapture::Murmuration => ("murmuration", 16..=640),
             CreatureCapture::Defeat => ("defeat", 179..=220),
             CreatureCapture::Deflect | CreatureCapture::Vent => ("actions", 12..=124),
             _ => ("walk", 12..=124),
         };
         let every = match name {
             "borer" => 4,
-            "husk" => 8,
+            "husk" | "murmuration" => 8,
             _ => 1,
         };
         if frames.contains(&*frame)
@@ -297,7 +308,10 @@ fn drive(
             let id = UnitId(10);
             if matches!(
                 *study,
-                CreatureCapture::Deflect | CreatureCapture::Defeat | CreatureCapture::Vatborn
+                CreatureCapture::Deflect
+                    | CreatureCapture::Defeat
+                    | CreatureCapture::Vatborn
+                    | CreatureCapture::Murmuration
             ) {
                 assert_eq!(
                     sim.battle().unwrap().outcome(),

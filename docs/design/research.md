@@ -240,7 +240,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
 | U10 | Husk tissue (not built, though the Husk is) | Husk tissue | What the founders saw outside: a clue to the third revelation |
-| U11 | Flock dissection | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
+| U11 | Flock dissection (not built, though the Murmuration is) | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
 | U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
 | U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
 | U14 | The Regard debrief | The account of a soldier it looked at | Its next sweep is shown a round ahead |
@@ -312,7 +312,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 | --- | --- | --- |
 | Window (built) | Nothing special: it has a human body | How many Windows are at each open case, hidden or turned |
 | Afterimage | Only some soldiers can see it, and a lethal hit lets it return | The event as it really happened, whatever the public footage shows |
-| Murmuration | It is fast, and any lethal hit kills a bird | A flock ignores a soldier who has not moved this round |
+| Murmuration (built, without the finding) | It is fast, and only the last bird can be caught | A flock ignores a soldier who has not moved this round |
 | Vatborn (built) | It throws whoever stands next to it | Who made it: proof against House Amarant, to trade, file or hold |
 | Bulwark | The plates stop hits from the front | The command tone: once a mission, a Bulwark loses its turn |
 | Silt (built) | One lethal hit kills it, and it dies if left to dry out | How many Silt are at each open case |

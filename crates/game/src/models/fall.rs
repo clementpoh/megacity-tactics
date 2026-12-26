@@ -100,7 +100,7 @@ impl UnitFall {
         let progress = smooth(elapsed / COLLAPSE_SECONDS);
         // The creature rigs collapse at their own joints, keeping
         // the footprint upright so the knees can fold toward the floor.
-        if has_creature_rig(self.kind) {
+        if has_creature_rig(self.kind) || self.kind == UnitKind::Murmuration {
             self.pose = Pose {
                 limp: progress,
                 ..Pose::default()
@@ -131,7 +131,7 @@ impl UnitFall {
         if let Some(drape) = self.passenger {
             return drape.heading;
         }
-        let upright = if self.kind == UnitKind::Silt {
+        let upright = if matches!(self.kind, UnitKind::Silt | UnitKind::Murmuration) {
             rotation
         } else {
             rotation * self.tilt().inverse()
@@ -147,6 +147,10 @@ impl UnitFall {
     pub(crate) fn transform(&self, centre: Vec3, yaw: f32) -> Transform {
         let pose = self.pose;
         let heading = Quat::from_rotation_y(yaw);
+        // The birds drop one by one, and the tile they circle stays level.
+        if self.kind == UnitKind::Murmuration {
+            return Transform::from_translation(centre).with_rotation(heading);
+        }
         if self.kind == UnitKind::Silt {
             // Its low body is authored around a pivot below the unit centre.
             let amount = (pose.brace + pose.limp).min(1.);

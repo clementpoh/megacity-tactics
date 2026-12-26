@@ -1,8 +1,10 @@
 //! Creature models inherit movement, visibility and defeat from the unit marker.
 mod action;
+mod flock;
 mod gait;
 use super::*;
 use bevy::gltf::GltfMaterialName;
+pub(super) use flock::fly;
 pub(super) use gait::stride;
 use sim::battle::HeatOrgan;
 
@@ -101,7 +103,8 @@ pub(super) fn bind(
         | Actor::Vatborn
         | Actor::Borer
         | Actor::Husk
-        | Actor::HuskShell,
+        | Actor::HuskShell
+        | Actor::Murmuration,
         _,
     )) = actors.get(root)
     else {
@@ -128,6 +131,9 @@ pub(super) fn bind(
         if name.as_str() == "bellows" {
             commands.entity(child).insert(Bellows(root));
         }
+    }
+    if let Some(birds) = flock::Birds::bind(&parts) {
+        commands.entity(root).insert(birds);
     }
     if let Some(rig) = gait::Rig::bind(&parts) {
         commands.entity(root).insert(rig);

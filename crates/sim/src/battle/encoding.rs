@@ -187,6 +187,7 @@ impl Unit {
                 UnitKind::Borer => 8,
                 UnitKind::Husk(super::HuskState::Living) => 9,
                 UnitKind::Husk(super::HuskState::Shell) => 10,
+                UnitKind::Murmuration => 11,
             });
         }
         if !legacy {

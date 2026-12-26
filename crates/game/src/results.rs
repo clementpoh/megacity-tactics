@@ -196,6 +196,7 @@ pub fn kind_name(kind: sim::battle::UnitKind) -> &'static str {
         UnitKind::Vatborn => "Vatborn",
         UnitKind::Borer => "Borer",
         UnitKind::Husk(_) => "Husk",
+        UnitKind::Murmuration => "Murmuration",
     }
 }
 

@@ -113,6 +113,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                         breach: false,
                         borer: false,
                         husk: false,
+                        murmuration: false,
                         ..plan
                     }
                     .start()

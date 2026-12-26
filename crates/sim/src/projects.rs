@@ -176,7 +176,8 @@ impl Project {
             | UnitKind::Stoker(_)
             | UnitKind::Vatborn
             | UnitKind::Borer
-            | UnitKind::Husk(_) => None,
+            | UnitKind::Husk(_)
+            | UnitKind::Murmuration => None,
         }
     }
 

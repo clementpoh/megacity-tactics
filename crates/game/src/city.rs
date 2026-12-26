@@ -2327,6 +2327,7 @@ mod tests {
                 fields.remove("breach");
                 fields.remove("borer");
                 fields.remove("husk");
+                fields.remove("murmuration");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
