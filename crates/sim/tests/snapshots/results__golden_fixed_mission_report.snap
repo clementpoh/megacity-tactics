@@ -14,6 +14,7 @@ MissionReport {
         {
             Window: 1,
         },
+        None,
     ),
     outcome: Some(
         SquadWon,

@@ -1,10 +1,14 @@
 //! The card catalogue on day one, then the mail, the headquarters button and every page
-//! after a campaign that has met three creatures and drawn an inquiry.
+//! after a campaign that has met three creatures and all five hired groups, and drawn an
+//! inquiry.
 use super::*;
 use bevy::ui::UiGlobalTransform;
 use sim::{
     battle::{Battle, Command, HeatOrgan, Outcome, Side, Unit, UnitKind},
-    city::{Campaign, HeatResearch, prototype_districts},
+    catalogue::Encounters,
+    city::{Campaign, HeatResearch, Milestone, prototype_districts},
+    crews::Crew,
+    equipment::{Item, MainWeapon},
     grid::GridPos,
     headquarters::Room,
     replay::{self, SimState, apply_with_roll},
@@ -14,7 +18,7 @@ use sim::{
 };
 
 /// One agent finishing off one creature.
-fn hunt(kind: UnitKind) -> SimState {
+fn hunt(kind: UnitKind) -> Encounters {
     let at = |x| GridPos { x, y: 0, z: 0 };
     let agent = Unit::new(UnitId(1), Side::Squad, at(0), 10, 9);
     let prey = Unit::new(UnitId(2), Side::Enemy, at(1), 1, 1).with_kind(kind);
@@ -38,11 +42,21 @@ fn hunt(kind: UnitKind) -> SimState {
         target: UnitId(2),
     };
     apply_with_roll(&mut state, &replay::Command::Battle(attack), Some(true)).expect("attack");
-    state
+    state.battle().expect("battle").encounters().clone()
 }
 
-/// Win whichever case is open, reporting `kind` as what the team met there.
-fn win(c: &mut Campaign, kind: UnitKind, heat: u32) {
+/// An agent looking at one of a hired group.
+fn meeting(crew: Crew) -> Encounters {
+    let at = |x| GridPos { x, y: 13, z: 0 };
+    let agent = Unit::new(UnitId(1), Side::Squad, at(9), 10, 9);
+    let gunman = Unit::new(UnitId(2), Side::Enemy, at(11), 8, 1);
+    let battle = Battle::new(vec![agent, gunman]).with_crew(crew);
+    let state = SimState::mission(sim::prototype_map::prototype_map(), 1, battle, 0);
+    state.battle().expect("battle").encounters().clone()
+}
+
+/// Win whichever case is open, reporting what the team met there.
+fn win(c: &mut Campaign, met: Encounters, heat: u32) {
     let district = loop {
         if let Some(d) = c.districts().iter().find(|d| c.incident(d.id).is_some()) {
             break d.id;
@@ -56,7 +70,7 @@ fn win(c: &mut Campaign, kind: UnitKind, heat: u32) {
     report.heat_added = heat;
     let squad = plan.lineup.into_iter().flat_map(|l| l.members());
     report.soldiers = squad.map(|s| Service::returned(s, 0, false)).collect();
-    report.encounters = hunt(kind).battle().expect("battle").encounters().clone();
+    report.encounters = met;
     c.debrief_with(&report, Disclosure::Suppress)
         .expect("debrief");
 }
@@ -69,13 +83,17 @@ fn veteran() -> Campaign {
         UnitKind::Window,
     ];
     for kind in kinds.into_iter().cycle() {
-        if c.heat_research() != HeatResearch::Missing && c.catalogue().len() == 8 && c.day() > 9 {
+        let met = c.catalogue().iter().filter(|e| e.file.is_some()).count();
+        if c.heat_research() != HeatResearch::Missing && met == kinds.len() && c.day() > 9 {
             break;
         }
-        win(&mut c, kind, 0);
+        win(&mut c, hunt(kind), 0);
         c.wait().expect("a day");
     }
-    win(&mut c, UnitKind::Silt, sim::heat::INQUIRY_AT);
+    for crew in Crew::ALL {
+        win(&mut c, meeting(crew), 0);
+    }
+    win(&mut c, hunt(UnitKind::Silt), sim::heat::INQUIRY_AT);
     for room in [Room::Quarters, Room::Laboratory] {
         while c.restore(room).is_err() {
             c.wait().expect("a day");
@@ -87,11 +105,20 @@ fn veteran() -> Campaign {
     while !matches!(c.heat_research(), HeatResearch::Complete(_)) {
         c.wait().expect("a day");
     }
+    // Spend enough for Evenhand to write.
+    let rifle = Item::Main(MainWeapon::MarksmanRifle);
+    while c.reached(Milestone::LoanOffered).is_none() {
+        if c.buy(rifle).or_else(|_| c.smuggle(rifle)).is_err() {
+            c.wait().expect("a day");
+        }
+    }
     c
 }
 
-/// Eight cards and every article but the returned, six frames each.
-const END: usize = 114 + 6 * 39 + 5;
+/// Eleven cards, five hired groups, thirty-five items at most and every article but the
+/// returned, six frames
+/// each.
+const END: usize = 114 + 6 * 83 + 5;
 
 pub fn drive(
     mut frame: Local<usize>,

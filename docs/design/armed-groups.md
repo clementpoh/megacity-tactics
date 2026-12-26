@@ -33,6 +33,7 @@ The factions of Daymark do not send their own people to raid each other. They hi
 - **The outline differs as well as the colour.** The hat is the part the usual camera sees best, and [colour alone never identifies anyone](art-direction.md#symbols-and-crests).
 - **Everyone in a patrol matches.** They wear the patch on the back and on the breast. The armband still turns gold or orange for a unit's state, and damage still marks the coat.
 - **The patch follows the name.** It appears beside the hover text, on a captive's page, on the ransom and on a statement. The turn order shows it only while an agent can see that enemy, so it never gives away that a hidden one is a creature.
+- **They have a page in the [Daybook](interface/catalogue.md#articles)** from the first time you meet them, with what they do and how to stop it. What [they have noticed](#what-each-group-has-noticed) is added once one of their captives talks.
 - **The client stays hidden.** Nothing on the clothes points to who paid. The gear still can.
 - **A turned gunman loses the uniform.** They use the [Window](enemies.md) figure, which has no group.
 
@@ -213,7 +214,7 @@ Light on purpose. The numbers and details are Claude's picks.
 
 ## What each group has noticed
 
-Drafts, one line each. They follow [the rule for unreliable accounts](narrative/story.md#accounts-that-disagree): people report what they saw and explain it badly.
+**In the [Daybook](interface/catalogue.md#when-new-pages-arrive)**, as a quote once a captive from that group talks. Drafts, one line each. They follow [the rule for unreliable accounts](narrative/story.md#accounts-that-disagree): people report what they saw and explain it badly.
 
 - **Tallymen:** some debtors come to the door smiling and pay in full. The collectors have stopped calling on them.
 - **Sumpers:** they no longer tap the deepest pipes. The old hands say the water pulls back.
@@ -236,5 +237,5 @@ Drafts, one line each. They follow [the rule for unreliable accounts](narrative/
 - Whether Ferrymen who can be ignored are a welcome rest or a wasted mission. If they are too easy, put the crate nearer the objective, or have them react from further away.
 - Final names. A web search found no obvious clash for Tallymen or Evenhand. The other four are unchecked.
 - Whether an Evenhand loan is a tempting choice or only a trap. For a script in debt it is tempting, and missing the day may be too cheap.
-- Whether the paintings agreed on 2026-12-25 change the clothes. The [prompts](../../art/concepts/armed-groups/README.md) are written.
+- Whether the paintings agreed on 2026-12-25 change the clothes. The [line-up](../../art/concepts/armed-groups/README.md#line-up-v1) is painted; its greyscale and overhead checks are not done.
 - Whether raids become cases the player can join or ignore, as [Factions](factions.md#minor-organizations) suggests.
