@@ -603,12 +603,12 @@ fn taking(
         ));
     }
     if let Gear::Main(main) = item
-        && main.weapon().electric
-        && !actor.briefing().has(sim::projects::Project::HeatCell)
+        && main.weapon().shots().is_some()
+        && !(main.weapon().electric && actor.briefing().has(sim::projects::Project::HeatCell))
     {
         let shots = b.dropped().iter().filter(|d| d.at == at && d.item == item);
         text.push_str(&format!(
-            "\nShots left in its cell {}",
+            "\nShots left in it {}",
             shots.map(|d| d.points).max().unwrap_or_default()
         ));
     }
@@ -1439,7 +1439,9 @@ pub(super) fn choices(
                 let orders = [
                     (armed(Secondary::Loudhailer), Command::Hail { unit }),
                     (
-                        actor.holds(Belt::SpareCell) && actor.charge().is_some(),
+                        actor.holds(Belt::SpareCell)
+                            && actor.charge().is_some()
+                            && actor.weapon().is_some_and(|w| w.electric),
                         Command::Reload { unit },
                     ),
                     (actor.holds(Belt::Tonic), Command::Dose { unit }),
@@ -1515,7 +1517,9 @@ pub(super) fn choices(
         } else if let Some(u) = occupant {
             format!(
                 "{} {}  ·  {} HP",
-                if u.kind() == sim::battle::UnitKind::Vatborn {
+                if b.is_lent(u.id()) {
+                    "Vatborn on loan   ·   A"
+                } else if u.kind() == sim::battle::UnitKind::Vatborn {
                     "Vatborn   ·   E"
                 } else if u.kind() == sim::battle::UnitKind::Borer {
                     "Borer   ·   E"
@@ -1530,7 +1534,7 @@ pub(super) fn choices(
                 } else if u.footprint() == sim::battle::Footprint::Square {
                     "Stoker 2×2   ·   E"
                 } else {
-                    super::unit_role(u.side())
+                    super::unit_role(u)
                 },
                 u.id().0,
                 u.hp()
@@ -2141,6 +2145,69 @@ mod tests {
             "until somebody breaks it",
         );
         assert_eq!(run(Belt::MasterSeal, far, "Lock door"), None);
+    }
+
+    #[test]
+    fn a_garrison_rifle_aims_through_a_wall_and_says_who_is_behind() {
+        use sim::equipment::{Loadout, MainWeapon};
+        let mut map = TileGridBuilder::new(8, 2, 1);
+        for x in 0..8 {
+            for y in 0..2 {
+                let kind = if x == 2 {
+                    PartKind::Wall
+                } else {
+                    PartKind::Floor
+                };
+                let part = MapPart {
+                    kind,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                };
+                map.place(GridPos { x, y, z: 0 }, part);
+            }
+        }
+        let map = map.build();
+        let [behind, at] = [cell(6, 0), cell(4, 0)];
+        let shot = |main| {
+            let armed = |id, at, main| {
+                Unit::with_facing(UnitId(id), Side::Squad, at, 10, 9 - id as u8, Facing::All)
+                    .with_loadout(Loadout {
+                        main,
+                        ..Loadout::default()
+                    })
+            };
+            let battle = Battle::with_civilians(
+                vec![
+                    armed(1, cell(0, 0), main),
+                    armed(2, GridPos { y: 0, ..at }, MainWeapon::Carbine),
+                    Unit::with_facing(UnitId(3), Side::Enemy, at, 8, 1, Facing::West),
+                ],
+                vec![Civilian::new(
+                    CivilianId(1),
+                    behind,
+                    sim::civilians::Affiliation::Public,
+                )],
+            );
+            let sim = BattleSim::new(SimState::mission(map.clone(), 0, battle, 0));
+            let names = crate::results::prototype_faction_names();
+            let mut memory = FogMemory::default();
+            memory.refresh(&sim);
+            let battle = sim.battle().unwrap();
+            let [agent, enemy] = [1, 3].map(|id| battle.unit(UnitId(id)).unwrap());
+            let mut aim = ShotHover::default();
+            let legal = targeting::target(&mut aim, &sim, &memory, &names, agent, enemy);
+            (legal, aim.text.unwrap_or_default())
+        };
+        let (ready, text) = shot(MainWeapon::GarrisonRifle);
+        assert!(ready, "{text}");
+        for words in ["Through the wall", "civilian ×1", "As loud as a blast"] {
+            assert!(text.contains(words), "{words} in {text}");
+        }
+        let (ready, text) = shot(MainWeapon::Carbine);
+        assert!(!ready && text.contains("Wall blocks sight"), "{text}");
     }
 
     #[test]

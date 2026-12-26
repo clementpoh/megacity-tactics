@@ -5,7 +5,7 @@ use super::*;
 use crate::equipment::{Armour, COAT_HIDES, HAMMER_DAMAGE, Loadout, Secondary, UNARMED_DAMAGE};
 use crate::fog::SIGHT_RADIUS;
 use crate::projects::{Briefing, Project};
-use crate::ranged::{CELL_SHOTS, Weapon};
+use crate::ranged::Weapon;
 
 impl Unit {
     pub fn with_loadout(mut self, loadout: Loadout) -> Self {
@@ -14,7 +14,8 @@ impl Unit {
     }
 
     pub(super) fn equip(&mut self, loadout: Loadout) {
-        self.hold(loadout.main.weapon(), CELL_SHOTS);
+        let gun = loadout.main.weapon();
+        self.hold(gun, gun.shots().unwrap_or(0));
         self.armour = loadout.armour.points();
         self.belt = loadout.belt;
         self.pack_uses = loadout.backpack.uses();
@@ -22,9 +23,10 @@ impl Unit {
         self.loadout = Some(loadout);
     }
 
-    /// Take up a gun with `shots` in its cell. A heat cell never runs out (research H4).
+    /// Take up a gun with `shots` left in it. A heat cell never runs out (research H4).
     pub(super) fn hold(&mut self, weapon: Weapon, shots: u8) {
-        let limited = weapon.electric && !self.briefing.has(Project::HeatCell);
+        let endless = weapon.electric && self.briefing.has(Project::HeatCell);
+        let limited = weapon.shots().is_some() && !endless;
         self.weapon = Some(weapon);
         self.charge = limited.then_some(shots);
     }
@@ -43,7 +45,7 @@ impl Unit {
         self.armour
     }
 
-    /// The gun that `mode` fires, or `None` if its cell is empty.
+    /// The gun that `mode` fires, or `None` if it has no shots left.
     pub fn gun(&self, mode: ShotMode) -> Option<Weapon> {
         match mode {
             ShotMode::Sidearm => self.loadout?.secondary.sidearm(),
@@ -144,7 +146,7 @@ impl Unit {
 
     pub fn with_briefing(mut self, briefing: Briefing) -> Self {
         self.briefing = briefing;
-        if briefing.has(Project::HeatCell) {
+        if briefing.has(Project::HeatCell) && self.weapon.is_some_and(|w| w.electric) {
             self.charge = None;
         }
         self

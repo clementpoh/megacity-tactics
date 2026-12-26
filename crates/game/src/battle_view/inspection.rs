@@ -80,7 +80,7 @@ pub(super) fn describe(
             ));
         }
         if let Some(u) = b.occupant(p) {
-            let who = unit_role(u.side());
+            let who = unit_role(u);
             if let Side::Faction(f) = u.side()
                 && let Some(team) = (b.responders().iter())
                     .find(|t| t.faction == f && t.members().any(|id| id == u.id()))

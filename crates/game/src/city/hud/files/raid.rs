@@ -21,7 +21,7 @@ pub(in crate::city) fn wanted(c: &Campaign, target: Target) -> String {
 }
 
 /// How to keep them away once the letter has come.
-fn way_out(target: Target) -> &'static str {
+pub(super) fn way_out(target: Target) -> &'static str {
     match target {
         Target::Captive(_) => "If the captive is gone by then, nobody will come.",
         Target::Papers(_) => "We can't unlearn the work, so expect them.",

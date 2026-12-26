@@ -80,6 +80,7 @@ fn unit_vitals(
     let row = match u.side() {
         Side::Squad => Row::Squad,
         Side::Enemy => Row::Enemy,
+        Side::Faction(_) if battle.is_lent(u.id()) => Row::Squad,
         Side::Faction(_) => Row::Other,
     };
     if hp > u.hp() {

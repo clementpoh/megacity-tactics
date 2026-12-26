@@ -56,6 +56,18 @@ pub fn trace_shot(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obs
     trace_through(grid, from, to, |_| true)
 }
 
+/// The path of a shot from the Garrison rifle: like `trace_shot`, through one tile of wall.
+pub(crate) fn trace_boring(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
+    let mut spent = false;
+    walk(grid, from, to, |at| {
+        let shut = grid.screened(at) || grid.get(at).is_some_and(|p| p.kind == PartKind::Wall);
+        if at != to && shut && std::mem::replace(&mut spent, true) {
+            return Err(Obstruction::Wall(at));
+        }
+        Ok(())
+    })
+}
+
 pub(crate) fn trace_through(
     grid: &TileGrid,
     from: GridPos,

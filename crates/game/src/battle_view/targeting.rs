@@ -164,7 +164,7 @@ fn aim_line(
                 AimError::TooClose => "Too close · a heavy gun cannot fire beside itself".into(),
                 AimError::Facing => "Outside facing · turn toward the target".into(),
                 AimError::Cold => "Unseen · a thermal visor does not show Silt".into(),
-                AimError::Unarmed if agent.charge() == Some(0) => "The cell is empty".into(),
+                AimError::Unarmed if agent.charge() == Some(0) => "No shots left".into(),
                 AimError::Unarmed => "No ranged attack".into(),
                 AimError::Blocked(block) => {
                     let (label, cells) = match block {
@@ -217,6 +217,8 @@ fn gunfire(weapon: ranged::Weapon) -> &'static str {
         "Quiet"
     } else if weapon.suppressed {
         "Suppressed"
+    } else if weapon.boring {
+        "As loud as a blast"
     } else {
         "Gunfire"
     }
@@ -447,7 +449,7 @@ pub(super) fn target(
         }
         risk
     } else if parts.cover == Cover::None {
-        stray_warning(overlay, grid, battle, memory, from, to)
+        stray_warning(overlay, sim, memory, weapon, from, to)
     } else {
         "Cover outside view".to_owned()
     };
@@ -471,6 +473,8 @@ pub(super) fn target(
     if ranged::sight_with(grid, agent, to, hover.mode).is_err() {
         practice.push_str(if agent.feels_heat(grid, to) {
             "   Thermal visor"
+        } else if weapon.boring {
+            "   Through the wall"
         } else {
             "   Linked sights"
         });
@@ -500,16 +504,21 @@ pub(super) fn target(
 
 fn stray_warning(
     overlay: &mut Overlay,
-    grid: &TileGrid,
-    battle: &Battle,
+    sim: &BattleSim,
     memory: &FogMemory,
+    gun: ranged::Weapon,
     from: GridPos,
     to: GridPos,
 ) -> String {
     use ranged::Stray;
+    let Some(battle) = sim.battle() else {
+        return String::new();
+    };
+    let grid = sim.state().grid();
+    let seen = |p| memory.visible.contains(&p);
     let mut risks = BTreeMap::new();
     let mut units = BTreeSet::new();
-    for contact in ranged::strays(grid, battle, from, to, |p| memory.visible.contains(&p)) {
+    for contact in ranged::misses(grid, battle, Some(gun), from, to, seen) {
         let Some(at) = contact.at() else { continue };
         if !overlay.risks.insert(at) {
             continue;
@@ -517,7 +526,10 @@ fn stray_warning(
         let label = match contact {
             Stray::Lost => continue,
             Stray::Combatant(_, id) if !units.insert(id) => continue,
-            Stray::Combatant(_, id) if battle.unit(id).is_some_and(|u| u.side() == Side::Squad) => {
+            Stray::Combatant(_, id)
+                if battle.is_lent(id)
+                    || battle.unit(id).is_some_and(|u| u.side() == Side::Squad) =>
+            {
                 "ally"
             }
             Stray::Combatant(_, id)

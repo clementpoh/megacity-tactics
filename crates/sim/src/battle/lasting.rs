@@ -109,7 +109,8 @@ impl Battle {
 
     /// Whether the litany makes `unit` leave the squad alone.
     pub fn is_lulled(&self, unit: &Unit) -> bool {
-        unit.kind.is_horror()
+        unit.side == Side::Enemy
+            && unit.kind.is_horror()
             && self.lasting.litany.as_ref().is_some_and(|l| {
                 !l.roused.contains(&unit.id)
                     && self

@@ -14,7 +14,7 @@ Clement asked for these on 2026-12-24. They follow the armour and colours of the
 | [The open range](range-v1-agy.jpg) | The [nine items that every faction sells](../../docs/design/gear-range.md): shotgun, hammer, loudhailer, coat, foam, flash, decoy, spare cell and tonic. [Brief](range.txt) and [layout reference](range-v1-local.svg) |
 | [For friends](friends-v2-local.png) | The [nine items sold to friends only](../../docs/design/gear-range.md#the-nine-for-friends-in-play): heavy gun, riot shield, sedative pistol, gag order, gas and water canisters, shaped charge, warding chalk and spotter drone. The [painting](friends-v1-agy.jpg) with its chalk line redrawn. [Brief](friends.txt) and [layout reference](friends-v1-local.svg) |
 | [Three allies' secrets](secrets-v1-agy.jpg) | Crowd stunner, mains key, keystone charge. Painted when these were the only three, so its [record](secrets-v1-agy.json) holds the shorter brief |
-| [Four more secrets](secrets-v1-local.png) | Stand-ins in the second row for the master seal, daylight lamp, stand-in projector and litany, from the [seven secrets that go on the belt](../../docs/design/alliances.md#seven-secrets-in-play). Drawn as [vectors](secrets-v1-local.svg), not painted. The first row was the layout for the painted three |
+| [Five more secrets](secrets-v1-local.png) | Stand-ins for the Garrison rifle, at the end of the first row, and the master seal, daylight lamp, stand-in projector and litany in the second, from the [secrets that agents carry](../../docs/design/alliances.md#the-nine-secrets-in-play). Drawn as [vectors](secrets-v1-local.svg), not painted. The rest of the first row was the layout for the painted three |
 | [Helmets](helmets-v1-agy.jpg) | The [six helmets](../../docs/design/helmets.md). [Brief](helmets.txt) and [layout reference](helmets-v1-local.svg). The same pictures go over the figure's head, so each keeps its place in its cell |
 | [Backpacks](packs-v1-agy.jpg) | Field medical pack, jammer. The empty slot is the first one's outline |
 | [Armour](armour-v1-agy.jpg) | A work shirt for no armour, vest, plate, composite vest, sealed suit, bulwark plate |
@@ -37,6 +37,6 @@ A square painting for an item's page in the [Daybook](../../docs/design/interfac
 
 ## Still to paint
 
-The master seal, daylight lamp, stand-in projector and litany use vector stand-ins. The [brief](secrets.txt) covers all seven secrets, so a new sheet can replace the painted three as well. Every other item's picture is painted. The full-length preview has a painted figure for every armour with every main weapon.
+The Garrison rifle, master seal, daylight lamp, stand-in projector and litany use vector stand-ins. The [brief](secrets.txt) covers all eight that agents carry, so a new sheet can replace the painted three as well. Every other item's picture is painted. The full-length preview has a painted figure for every armour with every main weapon except the Garrison rifle, which borrows the marksman rifle's.
 
 If the helmets are painted again, check `HEAD` in the script so that every one still covers the helmet on the figure. It is in pixels of the painting.

@@ -52,6 +52,7 @@ mod collector;
 mod digger;
 mod ferry;
 mod flock;
+mod friend;
 mod guards;
 mod gunner;
 mod large;
@@ -293,7 +294,8 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             }
             break;
         }
-        let Some(goal) = seen.or(lead).or(errand.map(|(p, _)| p)) else {
+        let goal = seen.or(lead).or(errand.map(|(p, _)| p));
+        let Some(goal) = goal.or_else(|| friend::goal(grid, &work, me_id)) else {
             if let Some(to) = patrol_step(grid, &work, me_id)
                 && !take(&mut work, &mut plan, Command::Move { unit: me_id, to })
             {
@@ -347,10 +349,10 @@ fn visible_enemies<'a>(
 ) -> impl Iterator<Item = &'a Unit> {
     let observer = battle.unit(me);
     battle.units().filter(move |u| {
-        // The adversary's objective is the Bureau. Independent responders
-        // can be caught in the incident without drawing a patrol off its beat.
+        // The adversary's objective is the Bureau, and whatever fights beside it. Independent
+        // responders can be caught in the incident without drawing a patrol off its beat.
         u.side().hostile_to(me_side)
-            && !matches!(u.side(), Side::Faction(_))
+            && (!matches!(u.side(), Side::Faction(_)) || battle.is_lent(u.id()))
             && u.down().is_none()
             && !observer
                 .is_some_and(|actor| ferry::ignores(battle, actor, u) || battle.is_lulled(actor))

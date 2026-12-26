@@ -10,14 +10,17 @@ use sim::{
     },
     civilians::{Affiliation, Civilian, CivilianId, Movement},
     enemy_ai::plan_turn,
-    equipment::{Armour, Belt, Item, Loadout, Pouch},
-    events::{Event, apply_with_events},
+    equipment::{Armour, Belt, Item, Loadout, MainWeapon, Pouch},
+    events::{Event, apply_with_events, apply_with_events_decided},
     fog::{Facing, squad_view},
     grid::{
         Device, Embedded, EmbeddedSystem, FactionId, Flow, GridPos, KEYSTONE_RADIUS, Latch,
         MapPart, Material, PartKind, Storey, Surface, TileGrid, TileGridBuilder,
     },
-    ranged::CARBINE,
+    ranged::{
+        AimError, CARBINE, Cover, GARRISON_RIFLE, GARRISON_SHOTS, ShotMode, Stray, aim_at, misses,
+        shot_details,
+    },
     replay::{Command::Battle as Order, SimState, state_hash},
     results::{MissionContext, Stance, mission_report},
     turn::UnitId,
@@ -640,4 +643,118 @@ fn horrors_near_the_litany_leave_the_squad_alone_for_one_round_unless_attacked()
     sim::replay::apply_with_roll(&mut s, &Order(swing), Some(false)).unwrap();
     assert_eq!(unit(&s, FOE).hp(), 30);
     assert!(hunts(&mut s));
+}
+
+const SHOOT: Command = Command::Shoot {
+    unit: AGENT,
+    target: FOE,
+};
+
+/// The rifle at x 3 facing someone at x 7 along row 3, and perhaps a friend who can see them.
+fn firing(walls: &[GridPos], watched: bool, people: Vec<Civilian>) -> SimState {
+    let kit = Loadout {
+        main: MainWeapon::GarrisonRifle,
+        armour: Armour::None,
+        belt: [Belt::SpareCell, Belt::None],
+        ..Loadout::default()
+    };
+    let shooter = Unit::with_facing(AGENT, Side::Squad, at(3, 3, 0), 10, 20, Facing::East);
+    let mut units = vec![
+        shooter.with_loadout(kit),
+        Unit::with_facing(FOE, Side::Enemy, at(7, 3, 0), 40, 1, Facing::East),
+    ];
+    if watched {
+        let friend = Unit::with_facing(FRIEND, Side::Squad, at(7, 1, 0), 10, 10, Facing::All);
+        units.push(friend);
+    }
+    mission(map(1, walls).build(), units, people)
+}
+
+/// Fire, with the roll decided.
+fn fire(s: &mut SimState, hits: bool) -> Vec<Event> {
+    apply_with_events_decided(s, &Order(SHOOT), hits).unwrap()
+}
+
+#[test]
+fn a_garrison_rifle_shoots_through_one_wall_at_somebody_a_teammate_sees() {
+    let one = [at(5, 3, 0)];
+    let mut s = firing(&one, true, vec![]);
+    fire(&mut s, true);
+    assert_eq!(unit(&s, FOE).hp(), 40 - GARRISON_RIFLE.damage);
+    assert_eq!(
+        s.grid().get(one[0]).unwrap().hp,
+        20,
+        "the wall still stands"
+    );
+    assert_eq!(s.event_scrutiny(), sim::scrutiny::EXPLOSION_ROUND);
+
+    // Nobody else sees them, or there is more than one wall.
+    let alone = firing(&one, false, vec![]);
+    assert!(battle(&alone).check(alone.grid(), SHOOT).is_err());
+    let two = firing(&[at(5, 3, 0), at(6, 3, 0)], true, vec![]);
+    assert!(battle(&two).check(two.grid(), SHOOT).is_err());
+    // An ordinary gun stops at the wall.
+    let carbine = agent(Belt::None, at(3, 3, 0));
+    let foe = unit(&s, FOE);
+    let aim = |shooter| aim_at(s.grid(), battle(&s), shooter, foe, ShotMode::Standard);
+    assert!(aim(unit(&s, AGENT)).is_ok());
+    assert!(matches!(aim(&carbine), Err(AimError::Blocked(_))));
+}
+
+#[test]
+fn a_garrison_rifle_has_two_shots_a_mission_and_no_cell_refills_it() {
+    let mut s = firing(&[], false, vec![]);
+    assert_eq!(unit(&s, AGENT).charge(), Some(GARRISON_SHOTS));
+    for _ in 0..GARRISON_SHOTS {
+        fire(&mut s, true);
+        next_turn(&mut s);
+    }
+    assert_eq!(unit(&s, AGENT).charge(), Some(0));
+    assert!(battle(&s).check(s.grid(), SHOOT).is_err());
+    let reload = Command::Reload { unit: AGENT };
+    assert_eq!(refused(&s, reload), BattleError::Unavailable);
+}
+
+#[test]
+fn a_miss_from_a_garrison_rifle_hits_whoever_is_behind() {
+    let behind = at(9, 3, 0);
+    let person = || vec![Civilian::new(CivilianId(1), behind, Affiliation::Public)];
+    // Cover does nothing, so every miss flies on.
+    let mut s = firing(&[at(5, 3, 0)], true, person());
+    let events = fire(&mut s, false);
+    assert!(
+        events.contains(&Event::StrayCivilian { at: behind }),
+        "{events:?}"
+    );
+    assert_eq!(unit(&s, FOE).hp(), 40);
+
+    // A wall stops it, and the owner has something to complain about.
+    let mut s = firing(&[at(5, 3, 0), at(8, 3, 0)], true, person());
+    fire(&mut s, false);
+    assert_eq!(
+        s.grid().get(at(8, 3, 0)).unwrap().hp,
+        20 - GARRISON_RIFLE.damage
+    );
+    let seen = |s: &SimState, known: &dyn Fn(GridPos) -> bool| {
+        let gun = Some(GARRISON_RIFLE);
+        misses(s.grid(), battle(s), gun, at(3, 3, 0), at(7, 3, 0), known)
+    };
+    assert_eq!(seen(&s, &|_| true), [Stray::Part(at(8, 3, 0)); 8]);
+    assert_eq!(
+        seen(&s, &|p| p.x < 8),
+        [Stray::Lost; 8],
+        "a forecast stops at the fog"
+    );
+}
+
+#[test]
+fn no_wall_or_prop_is_cover_against_a_garrison_rifle() {
+    let s = firing(&[at(6, 3, 0)], true, vec![]);
+    let foe = Unit::with_facing(FOE, Side::Enemy, at(7, 3, 0), 40, 1, Facing::East);
+    let cover = |kit: Unit| {
+        let (_, parts) = shot_details(s.grid(), &kit, &foe, ShotMode::Standard).unwrap();
+        parts.cover
+    };
+    assert_eq!(cover(agent(Belt::None, at(3, 3, 0))), Cover::Full);
+    assert_eq!(cover(unit(&s, AGENT).clone()), Cover::None);
 }

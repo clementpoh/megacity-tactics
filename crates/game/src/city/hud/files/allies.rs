@@ -4,15 +4,16 @@ use super::captives::{changes, paired};
 use super::*;
 use crate::saves::Pact;
 use sim::city::{
-    ALLIED, ALLY_DISCOUNT, Aid, Broken, CityEvent, DRY_DAYS, Errand as Wish, FRIENDLY, Favour,
-    IGNORED_STANDING, LEAVING_STANDING, LOST_LOAN_STANDING, Parting, REFUSED_STANDING,
-    REQUEST_DAYS, RIVAL_LIMIT, Request, rivals,
+    ALLIED, ALLY_DISCOUNT, Aid, Broken, CityError, CityEvent, DRY_DAYS, Errand as Wish, FRIENDLY,
+    Favour, IGNORED_STANDING, LEAVING_STANDING, LOST_LOAN_STANDING, LOST_VATBORN_STANDING, Parting,
+    REFUSED_STANDING, REQUEST_DAYS, RIVAL_LIMIT, Request, Tip, rivals,
 };
 use sim::equipment::Item;
 use sim::factions::TEAMS;
 use sim::grid::FactionId;
 use sim::heat::DistrictId;
 use sim::makers::SECRET_PRICE;
+use sim::prototype_map::BIOTECH_HOUSE;
 use sim::sites::{CAISSON, PAX, RESERVE, SENATE, SKYWARD};
 
 /// What the ledger button says, or `None` while no faction has anything to discuss.
@@ -115,7 +116,7 @@ fn price(c: &Campaign, names: &FactionNames, request: Request) -> Vec<String> {
 
 /// What an ally gives, apart from its favour.
 fn ally_terms(faction: FactionId, by: Voice) -> String {
-    use sim::prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY};
+    use sim::prototype_map::WATER_MONOPOLY;
     let (its, title) = (by.pick("its", "our"), by.pick("Its", "Our"));
     let (ours, our) = (by.pick("ours", "yours"), by.pick("our", "your"));
     let off = |what: &str| format!("{ALLY_DISCOUNT}% off {what}");
@@ -203,6 +204,7 @@ pub(super) fn arranged(aid: Aid) -> Vec<&'static str> {
         (aid.emptied, "A gas leak has sent the bystanders home"),
         (aid.marked, "Skyward has marked every Window"),
         (aid.dry, "The water is off. No flooding and no Silt"),
+        (aid.vatborn, "Amarant’s Vatborn will fight beside the squad"),
     ]
     .into_iter()
     .filter_map(|(given, line)| given.then_some(line))
@@ -225,6 +227,19 @@ pub(in crate::city) fn news(
     names: &FactionNames,
 ) -> Option<String> {
     Some(match *event {
+        CityEvent::TipOff { from, tip } => {
+            let what = match tip {
+                Tip::Case { district, task } => format!(
+                    "Tomorrow’s new case is in {}: {}",
+                    captives::ward(c, district),
+                    task.name().to_lowercase()
+                ),
+                Tip::Raid(target) => {
+                    format!("Raiders come in two days for {}", raid::wanted(c, target))
+                }
+            };
+            format!("A tip from {}. {what}.", names.name(from))
+        }
         CityEvent::RequestMade(request) => {
             let why = if request.seals {
                 "would be our ally"
@@ -274,6 +289,10 @@ pub(in crate::city) fn news(
             lent_name(item),
             signed(standing)
         ),
+        CityEvent::VatbornLost { standing } => format!(
+            "Amarant’s Vatborn was killed. Standing {}.",
+            signed(standing)
+        ),
         CityEvent::LoanReturned(item) => {
             format!("{} has gone back to its owner.", lent_name(item))
         }
@@ -314,6 +333,21 @@ fn secret(faction: FactionId) -> Option<Item> {
 pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> Option<String> {
     let feud = |ally| listed(names, rivals(ally));
     Some(match *event {
+        CityEvent::TipOff { from, tip } => {
+            let name = names.name(from);
+            match tip {
+                Tip::Case { district, task } => format!(
+                    "Someone at {name} rang our night desk. A new case will come in from {} tomorrow. It will be marked {}. Keep a rested squad for it if you can.",
+                    captives::ward(c, district),
+                    task.name(),
+                ),
+                Tip::Raid(target) => format!(
+                    "Someone at {name} rang our night desk. Raiders will be at our office the day after tomorrow for {}. That is a day more than we would have had. {}",
+                    raid::wanted(c, target),
+                    raid::way_out(target)
+                ),
+            }
+        }
         CityEvent::RequestMade(request) if request.seals => format!(
             "We think well of the Bureau, and would like to stand beside it. First, one thing. {} by day {}. Do it and we are allies. While we are, {} will never think better of you than {}. Declining costs you nothing. Open Factions at HQ to answer.",
             wish(c, names, request, Voice::Faction),
@@ -341,6 +375,13 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
                     favour_name(favour).to_lowercase()
                 )
             });
+            let lent = if faction == BIOTECH_HOUSE {
+                format!(
+                    " For {SECRET_PRICE} funds a mission we will also lend you something we grew. It does not talk, and neither should you."
+                )
+            } else {
+                String::new()
+            };
             let shown = secret(faction).map_or_else(String::new, |item| {
                 format!(
                     " For {SECRET_PRICE} funds we will also lend you a {}. You have never heard of it.",
@@ -348,13 +389,17 @@ pub(super) fn letter(event: &CityEvent, c: &Campaign, names: &FactionNames) -> O
                 )
             });
             format!(
-                "The papers are signed and we are allies. {}{favour}{shown} {} will have heard by now, and will keep a distance.",
+                "The papers are signed and we are allies. {}{favour}{shown}{lent} {} will have heard by now, and will keep a distance.",
                 ally_terms(faction, Voice::Faction),
                 feud(faction)
             )
         }
         CityEvent::LoanLost { standing, .. } => format!(
             "We lent you something that does not exist, and now somebody else has it. Our standing changes by {}. You may borrow another at the same price. Take better care of it.",
+            signed(standing)
+        ),
+        CityEvent::VatbornLost { standing } => format!(
+            "What we lent you is dead. Our standing changes by {}. We have collected what was left, and there was never anything to collect.",
             signed(standing)
         ),
         CityEvent::LoanReturned(item) => format!(
@@ -525,12 +570,16 @@ impl Layout {
                 );
                 p.spawn(self.label(line, 15., INK, false));
             }
+            if faction == BIOTECH_HOUSE {
+                heading(p, "BETWEEN US ONLY");
+                self.vatborn(p, c);
+            }
         } else {
             heading(p, &format!("FRIENDS, FROM {}", signed(FRIENDLY)));
             p.spawn(self.label(research::friend_terms(faction), 15., INK, false));
             heading(p, &format!("ALLIES, FROM {} WHEN THEY ASK", signed(ALLIED)));
             p.spawn(self.label(ally_terms(faction, Voice::Bureau), 15., INK, false));
-            if secret(faction).is_some() {
+            if secret(faction).is_some() || faction == BIOTECH_HOUSE {
                 let hint = "They also have something that they only talk about with allies.";
                 p.spawn(self.label(hint, 15., INK, false));
             }
@@ -614,6 +663,41 @@ impl Layout {
             &[refusal(request)],
             &[],
         );
+    }
+
+    /// Borrow the Vatborn, for whichever of today's cases can use it.
+    fn vatborn(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        let line = format!(
+            "A Vatborn on loan · It fights by itself beside the squad in one case. {SECRET_PRICE} funds each time. Whoever sees it is a horror witness, and if it is killed we lose {} standing.",
+            LOST_VATBORN_STANDING.unsigned_abs()
+        );
+        p.spawn(self.label(line, 15., INK, false));
+        let wards = || {
+            c.districts()
+                .iter()
+                .map(|d| (d, c.can_borrow_vatborn(d.id)))
+        };
+        for (ward, _) in wards().filter(|(d, _)| c.aid(d.id).vatborn) {
+            let line = format!("Waiting for our case in {}.", ward.name);
+            p.spawn(self.label(line, 14., GREEN, true));
+        }
+        if wards().all(|(_, can)| can == Err(CityError::NoUse)) {
+            p.spawn(self.label("None of today’s cases can use it.", 14., SEAL, true));
+        }
+        if wards().any(|(_, can)| can == Err(CityError::InsufficientFunds)) {
+            let line = format!("We need {SECRET_PRICE} funds.");
+            p.spawn(self.label(line, 14., SEAL, true));
+        }
+        p.spawn(Node {
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(4),
+            ..row(6.)
+        })
+        .with_children(|p| {
+            for (ward, _) in wards().filter(|(_, can)| can.is_ok()) {
+                self.button(p, Action::Ally(Pact::Vatborn(ward.id)), ward.name);
+            }
+        });
     }
 
     fn favour(&self, p: &mut ChildSpawnerCommands, c: &Campaign, favour: Favour) {

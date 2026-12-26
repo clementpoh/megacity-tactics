@@ -41,6 +41,7 @@ fn report(plan: &MissionPlan, outcome: Outcome, heat_added: u32) -> MissionRepor
         goods: false,
         chalk: 0,
         secret_spread: 0,
+        vatborn_lost: false,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,

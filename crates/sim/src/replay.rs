@@ -298,6 +298,9 @@ impl SimState {
             if aid.officers {
                 b.post_officers(&self.grid);
             }
+            if aid.vatborn {
+                b.field_lent_vatborn(&self.grid);
+            }
         }
     }
 
@@ -562,14 +565,14 @@ fn resolve_roll(
     battle: &Battle,
     hits: bool,
     cover: Option<GridPos>,
-    path: Option<(GridPos, GridPos)>,
+    path: Option<(Option<crate::ranged::Weapon>, GridPos, GridPos)>,
 ) -> AttackRoll {
     if hits {
         AttackRoll::Hit
     } else if cover.is_none()
-        && let Some((from, to)) = path
+        && let Some((gun, from, to)) = path
     {
-        let paths = crate::ranged::strays(grid, battle, from, to, |_| true);
+        let paths = crate::ranged::misses(grid, battle, gun, from, to, |_| true);
         AttackRoll::Stray(paths[(rng.next_u64() % 8) as usize])
     } else {
         AttackRoll::Miss { cover }
@@ -610,9 +613,10 @@ pub(crate) fn apply_recording_effects(
                     let hits =
                         roll.unwrap_or_else(|| state.rng.next_u64() % 100 < u64::from(chance));
                     decided = Some(hits);
-                    let path = battle_command.unit_shot().and_then(|(id, target, _)| {
+                    let path = battle_command.unit_shot().and_then(|(id, target, mode)| {
                         let actor = battle.unit(id)?;
                         Some((
+                            actor.gun(mode),
                             actor.pos(),
                             crate::ranged::target_cell(&state.grid, actor, battle.unit(target)?),
                         ))
@@ -637,7 +641,8 @@ pub(crate) fn apply_recording_effects(
                             hits,
                             preview.cover(),
                             matches!(preview, crate::battle::Reaction::Shot(_)).then(|| {
-                                (actor.pos(), crate::ranged::target_cell(grid, actor, mover))
+                                let to = crate::ranged::target_cell(grid, actor, mover);
+                                (actor.weapon(), actor.pos(), to)
                             }),
                         )
                     },

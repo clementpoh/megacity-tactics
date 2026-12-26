@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|lasting|drop|heal] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|friends|friends-battle|packs|kits|daybook|range|market|restricted|helmets|battle|helmets-battle|belt|gadgets|secrets|lasting|last-secrets|drop|heal] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::input::{
@@ -309,6 +309,47 @@ fn lasting() -> SimState {
     SimState::mission(rooms(), 3, Battle::new(units), 0)
 }
 
+/// A Garrison rifle on the near side of a wall from its target, and a Vatborn on loan.
+fn last_secrets() -> SimState {
+    let agent = |id: u16, (x, y), main| {
+        let initiative = 40 - id as u8;
+        let post = at(x, y);
+        Unit::with_facing(UnitId(id), Side::Squad, post, 10, initiative, Facing::East).with_loadout(
+            Loadout {
+                main,
+                ..Loadout::default()
+            },
+        )
+    };
+    let gunman = |id, (x, y), facing| {
+        Unit::with_facing(UnitId(id), Side::Enemy, at(x, y), 12, 1, facing)
+            .with_weapon(sim::ranged::PISTOL)
+    };
+    let amarant = Side::Faction(sim::prototype_map::BIOTECH_HOUSE);
+    let units = vec![
+        agent(1, (6, 10), MainWeapon::GarrisonRifle),
+        agent(2, (11, 12), MainWeapon::Carbine),
+        gunman(11, (12, 10), Facing::West),
+        gunman(12, (8, 12), Facing::West),
+        Unit::with_facing(
+            UnitId(97),
+            amarant,
+            at(6, 12),
+            sim::battle::VATBORN_HP,
+            5,
+            Facing::East,
+        )
+        .with_kind(sim::battle::UnitKind::Vatborn),
+    ];
+    let person = Civilian::new(
+        CivilianId(1),
+        at(14, 10),
+        sim::civilians::Affiliation::Public,
+    );
+    let battle = Battle::with_civilians(units, vec![person]);
+    SimState::mission(rooms(), 3, battle, 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -339,12 +380,12 @@ fn main() {
         }),
     )
     .add_plugins(MapViewPlugin {
-        grid: if mode == "lasting" {
+        grid: if matches!(mode.as_str(), "lasting" | "last-secrets") {
             rooms()
         } else {
             prototype_map()
         },
-        focus: if mode == "lasting" {
+        focus: if matches!(mode.as_str(), "lasting" | "last-secrets") {
             (7.0, 7.0)
         } else {
             (10.0, 13.0)
@@ -360,6 +401,7 @@ fn main() {
             "helmets-battle" => helmets(),
             "secrets" => secrets(),
             "lasting" => lasting(),
+            "last-secrets" => last_secrets(),
             "belt" => scene((10, 12)),
             "drop" => dropped(),
             _ => scene((8, 13)),
@@ -476,6 +518,13 @@ fn main() {
         app.add_systems(
             PreUpdate,
             drive_lasting
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode == "last-secrets" {
+        app.add_systems(
+            PreUpdate,
+            drive_last_secrets
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -869,6 +918,49 @@ fn drive_lasting(
     if menus.iter().any(|(from, _)| *frame == 60 + 16 * from + 4) {
         mouse.press(MouseButton::Right);
     }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Fire the Garrison rifle through a wall, then watch the Vatborn on loan take its turns.
+fn drive_last_secrets(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let steps = [
+        (F24, None),
+        (Tab, None),
+        (F24, Some("1-through-the-wall")),
+        (Enter, None),
+        (F24, None),
+        (F24, Some("2-fired")),
+        (Space, None),
+        (Space, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("3-vatborn")),
+        (F24, None),
+        (F24, None),
+        (Space, None),
+        (Space, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("4-vatborn-fights")),
+        (KeyL, Some("5-log")),
+    ];
     if play(
         *frame,
         &steps,

@@ -85,6 +85,7 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
         goods: false,
         chalk: 0,
         secret_spread: 0,
+        vatborn_lost: false,
         standing: standing_change(mission, Some(Outcome::SquadWon), 200),
         scrutiny: 7,
         heat_added: 7,

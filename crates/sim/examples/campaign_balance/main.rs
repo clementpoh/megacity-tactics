@@ -514,6 +514,7 @@ fn simulate(
     }
     if variant != Variant::Raids {
         city.preserve_raids_from(u64::from(days) + 2);
+        city.preserve_tips_from(u64::from(days) + 2);
     }
     let mut m = Metrics::default();
     for day in 1..=days {

@@ -393,7 +393,7 @@ fn used_places(held: Held) -> &'static str {
     }
 }
 
-fn ward(c: &Campaign, id: DistrictId) -> &str {
+pub(super) fn ward(c: &Campaign, id: DistrictId) -> &str {
     c.district(id).map_or("an unknown district", |d| d.name)
 }
 

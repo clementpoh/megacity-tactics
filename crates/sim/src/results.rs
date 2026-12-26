@@ -222,6 +222,8 @@ pub struct MissionReport {
     pub chalk: u8,
     /// What borrowed secrets add to the spread in the district (ADR 0057).
     pub secret_spread: u8,
+    /// The Vatborn on loan from House Amarant was killed (ADR 0057).
+    pub vatborn_lost: bool,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -392,6 +394,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         goods: battle.is_some_and(Battle::goods_secured),
         chalk: battle.map_or(0, Battle::chalk_used),
         secret_spread: battle.map_or(0, Battle::secret_spread),
+        vatborn_lost: battle.is_some_and(Battle::lost_loan),
         standing: StandingChange {
             from_deaths: i32::try_from(civilians_dead)
                 .unwrap_or(i32::MAX)

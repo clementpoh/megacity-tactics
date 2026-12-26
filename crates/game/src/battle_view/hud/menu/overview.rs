@@ -211,6 +211,7 @@ fn known(sim: &BattleSim, memory: &FogMemory, level: u8) -> Vec<(Sign, Vec3, boo
         let sign = match u.side() {
             Side::Squad if u.pos().z == level => Sign::Agent,
             Side::Enemy if u.cells().any(|p| seen(&p)) => Sign::Enemy,
+            Side::Faction(_) if b.is_lent(u.id()) && seen(&u.pos()) => Sign::Agent,
             Side::Faction(_) if seen(&u.pos()) => Sign::Person,
             _ => continue,
         };

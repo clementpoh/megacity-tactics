@@ -120,6 +120,7 @@ impl Item {
                 }
                 MainWeapon::Shotgun => open(Greaves),
                 MainWeapon::HeavyGun => for_friends(Greaves),
+                MainWeapon::GarrisonRifle => lent(Greaves),
             },
             Self::Secondary(secondary) => match secondary {
                 Secondary::Knife => issue(Caisson),

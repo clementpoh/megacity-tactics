@@ -13,7 +13,7 @@ use sim::{
         helmet::{FOOTSTEP_RADIUS, HEAT_RADIUS, RINGING_AP},
     },
     city::{CityError, FRIENDLY, Supply},
-    civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
+    civilians::MUFFLED_RADIUS,
     equipment::{
         Armour, BULK_STEP, Backpack, Belt, COAT_HIDES, HAMMER_DAMAGE, Helmet, Item, Loadout,
         MainWeapon, PACK_USES, Pouch, SHIELD_AIM, Secondary, Slot, UNARMED_DAMAGE,
@@ -22,7 +22,7 @@ use sim::{
     grid::{CHARGE_BLAST, GAS_FLASH, GAS_ROUNDS, KEYSTONE_RADIUS, STEAM_ROUNDS},
     makers::Maker,
     projects::Project,
-    ranged::{CELL_SHOTS, CLOSE_RANGE, Weapon},
+    ranged::{CELL_SHOTS, CLOSE_RANGE, GARRISON_SHOTS, Weapon},
 };
 
 fn gun(w: Weapon) -> String {
@@ -68,6 +68,13 @@ pub(super) fn effect(c: &Campaign, item: Item) -> String {
                 w.damage_at(w.max_range),
                 w.ap,
                 w.accuracy
+            )
+        }
+        Item::Main(main) if main.weapon().boring => {
+            let w = main.weapon();
+            format!(
+                "{} damage · {} AP · {}% · {GARRISON_SHOTS} shots a mission · Shoots through a wall at anyone a teammate sees",
+                w.damage, w.ap, w.accuracy
             )
         }
         Item::Main(MainWeapon::HeavyGun) => {
@@ -252,11 +259,7 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
         }
     };
     let shot = |w: Weapon| {
-        let heard = if w.suppressed {
-            MUFFLED_RADIUS
-        } else {
-            GUNFIRE_RADIUS
-        };
+        let heard = w.noise().radius().unwrap_or_default();
         vec![
             ("Damage", reach(w)),
             ("AP", w.ap.to_string()),
@@ -290,6 +293,13 @@ pub(super) fn numbers(item: Item) -> Vec<(&'static str, String)> {
                 tiles => format!("{tiles} tile within {CLOSE_RANGE}"),
             };
             lines.push(("Push", push));
+            let shots = match main.weapon().shots() {
+                // A heat cell never runs out, so this is what the cell holds.
+                Some(n) if main.weapon().electric => format!("cell of {n}"),
+                Some(n) => format!("{n} a mission"),
+                None => "no limit".to_owned(),
+            };
+            lines.push(("Shots", shots));
             lines.push(("Extra AP per step", steps(main.bulk()).to_string()));
             let belt = if main.fills_belt() { "1" } else { "2" };
             lines.push(("Belt slots", belt.into()));
@@ -1000,6 +1010,10 @@ impl Layout {
                 Slot::Main if rack.card == Some(Item::Main(MainWeapon::HeavyGun)) => {
                     Some("Its ammunition fills Belt 2. Anything there goes back to the stores.".to_owned())
                 }
+                Slot::Main if rack.card == Some(Item::Main(MainWeapon::GarrisonRifle)) => Some(
+                    "Nothing they hide behind helps them. A miss flies on and hits whoever is next."
+                        .to_owned(),
+                ),
                 Slot::Main => rack
                     .card
                     .filter(|_| !city.campaign.researched(Project::HeatCell))

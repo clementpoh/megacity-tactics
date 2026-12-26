@@ -41,6 +41,7 @@ fn report(damage: u32) -> MissionReport {
         goods: false,
         chalk: 0,
         secret_spread: 0,
+        vatborn_lost: false,
         standing: standing_change(mission, None, damage),
         scrutiny: 0,
         heat_added: 0,

@@ -244,6 +244,9 @@ pub(crate) fn bind(
         .filter(|(look, _)| look.0 == Actor::Window);
     let responder = units.get(actor).ok().and_then(|(_, marker)| {
         let unit = sim.as_ref()?.start().battle()?.unit(marker.0)?;
+        if unit.kind() != sim::battle::UnitKind::Standard {
+            return None;
+        }
         let sim::battle::Side::Faction(f) = unit.side() else {
             return None;
         };

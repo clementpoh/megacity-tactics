@@ -6,7 +6,12 @@ impl Battle {
     /// Whether a conscious teammate sees `target` for an agent trained in Linked sights. What a
     /// thermal visor finds in steam is its wearer's alone.
     pub(crate) fn shares_sight(&self, grid: &TileGrid, agent: &Unit, target: &Unit) -> bool {
-        agent.briefing.has(Project::LinkedSights)
+        agent.briefing.has(Project::LinkedSights) && self.teammate_sees(grid, agent, target)
+    }
+
+    /// Whether another conscious agent sees `target`. A drone or a lamp is no line of fire.
+    pub(crate) fn teammate_sees(&self, grid: &TileGrid, agent: &Unit, target: &Unit) -> bool {
+        agent.side == Side::Squad
             && self.units().any(|u| {
                 u.side == Side::Squad
                     && u.id != agent.id

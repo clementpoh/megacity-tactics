@@ -17,6 +17,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Cell carbine | The carbine's numbers, 4 shots a mission. A hit makes the water under its target live | None. 30 funding each |
 | | Shotgun | 2 AP, 80%, range 5. 6 damage and a push of one tile within 2 tiles, 3 damage beyond | None. 15 funding each |
 | | Heavy gun | 3 AP, 12 damage, 65%, range 8. Cannot fire at anyone adjacent, slows each step and fills Belt 2 | None. 30 funding each, friends only |
+| | Garrison rifle | 3 AP, 8 damage, 80%, range 8. Two shots a mission, through one wall, at an enemy a teammate sees. As loud as a blast | None. 60 funding, [allies of the Reserve only](alliances.md#the-nine-secrets-in-play) |
 | Secondary | Knife | 4 damage in melee | Unlimited |
 | | Stun baton | Subdue: 2 AP, 3 damage. An ordinary attack is still an unarmed strike: 2 AP, 2 damage. Neither kills, and Subdue is the quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
@@ -45,7 +46,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Water canister | Thrown like steam. Water within 1 step, which puts out fire and carries current | None. 30 funding each, friends only |
 | | Shaped charge | Placed like a breaching charge. 20 damage to the part and none to anyone beside it | None. 30 funding each, friends only |
 | | Warding chalk | 1 AP: no horror walks through a doorway for 2 rounds. +1 spread | None. 30 funding each, friends only |
-| | Crowd stunner | 2 AP: everyone within 2 tiles but the carrier is knocked down, unhurt. Horrors are not | None. 60 funding, [allies of Pax only](alliances.md#seven-secrets-in-play) |
+| | Crowd stunner | 2 AP: everyone within 2 tiles but the carrier is knocked down, unhurt. Horrors are not | None. 60 funding, [allies of Pax only](alliances.md#the-nine-secrets-in-play) |
 | | Mains key | 1 AP beside a water main: floods or drains the room | None. 60 funding, allies of the Conservancy only |
 | | Keystone charge | 1 AP on an adjacent wall: next turn drops the floor above or below it, 2 tiles around | None. 60 funding, allies of Caisson only |
 | | Master seal | 1 AP: locks or unlocks any door or shutter in sight | None. 60 funding, allies of the Senate only |

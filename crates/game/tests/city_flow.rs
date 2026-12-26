@@ -375,7 +375,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 63);
+    assert_eq!(header["version"], 64);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -789,7 +789,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 63);
+    assert_eq!(old["version"], 64);
     old["version"] = 16.into();
     old.as_object_mut().unwrap().remove("issue");
     old.as_object_mut().unwrap().remove("crew");
@@ -1985,6 +1985,7 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             std::fs::write(&path, old.to_string()).unwrap();
             let mut legacy = original.clone();
             legacy.preserve_pre_helmets();
+            legacy.preserve_tips_from(3);
             legacy
                 .debrief_with(&report, sim::results::Disclosure::Selective)
                 .unwrap();
@@ -2927,6 +2928,7 @@ fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
     expected.preserve_pre_contract_days(days as u64);
     expected.preserve_pre_helmets();
     expected.preserve_escape_from(days as u64 + 3);
+    expected.preserve_tips_from(days as u64 + 2);
     for _ in 0..days {
         expected.wait().unwrap();
     }
@@ -3010,6 +3012,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
     .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
     expected.preserve_pre_helmets();
+    expected.preserve_tips_from(3);
     expected.wait().unwrap();
     for _ in 0..2 {
         let mut game = app();
@@ -3032,6 +3035,7 @@ fn the_first_campaign_slot_opens_the_documented_campaign() {
     megacity_tactics::saves::install_seeded(&mut game, path, false, 99).unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
     expected.preserve_pre_helmets();
+    expected.preserve_tips_from(2);
     assert_eq!(city(&game).campaign, expected);
 }
 

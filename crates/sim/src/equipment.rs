@@ -2,8 +2,8 @@
 //! of armour, two belt items, one backpack and one helmet.
 use crate::fog::{Arc, SIGHT_RADIUS};
 use crate::ranged::{
-    CARBINE, CELL_CARBINE, HEAVY_GUN, MARKSMAN_RIFLE, PISTOL, SEDATIVE_PISTOL, SHOTGUN,
-    SUPPRESSED_PISTOL, Weapon,
+    CARBINE, CELL_CARBINE, GARRISON_RIFLE, HEAVY_GUN, MARKSMAN_RIFLE, PISTOL, SEDATIVE_PISTOL,
+    SHOTGUN, SUPPRESSED_PISTOL, Weapon,
 };
 
 /// Melee damage without a knife. Non-lethal (ADR 0027).
@@ -35,6 +35,7 @@ pub enum MainWeapon {
     CellCarbine,
     Shotgun,
     HeavyGun,
+    GarrisonRifle,
 }
 
 /// A sidearm or a melee weapon, never both.
@@ -67,12 +68,13 @@ pub enum Armour {
 }
 
 impl MainWeapon {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Carbine,
         Self::MarksmanRifle,
         Self::CellCarbine,
         Self::Shotgun,
         Self::HeavyGun,
+        Self::GarrisonRifle,
     ];
 
     pub fn weapon(self) -> Weapon {
@@ -82,6 +84,7 @@ impl MainWeapon {
             Self::CellCarbine => CELL_CARBINE,
             Self::Shotgun => SHOTGUN,
             Self::HeavyGun => HEAVY_GUN,
+            Self::GarrisonRifle => GARRISON_RIFLE,
         }
     }
 
@@ -424,6 +427,7 @@ impl Item {
             Self::Main(MainWeapon::CellCarbine) => "cell-carbine",
             Self::Main(MainWeapon::Shotgun) => "shotgun",
             Self::Main(MainWeapon::HeavyGun) => "heavy-gun",
+            Self::Main(MainWeapon::GarrisonRifle) => "garrison-rifle",
             Self::Secondary(Secondary::Knife) => "knife",
             Self::Secondary(Secondary::Baton) => "baton",
             Self::Secondary(Secondary::Pistol) => "pistol",

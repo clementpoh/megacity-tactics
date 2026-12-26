@@ -1,6 +1,6 @@
 # 0057: Friends and allies
 
-- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests, favours and seven of the nine secrets are built
+- Status: accepted 2026-12-25. Discounts, licences, friendly offers, the standing limit, alliances, requests, favours, the nine secrets and tip-offs are built
 - Date: 2026-12-25
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -60,6 +60,23 @@ The details, drafted by Claude and agreed by Clement later that day:
 - The litany follows its carrier and covers the whole squad. Attacking a horror frees only that one.
 - A stand-in and the litany stop if their agent goes down.
 - The Vatborn, Bulwark and Windows count as horrors here, as they do for witnesses.
+
+**Gaps filled while building the Garrison rifle and the Vatborn** on 2026-12-26, chosen by Claude and not yet confirmed by Clement:
+
+- The rifle ignores all cover but a carried shield, because it goes through what cover is made of. It leaves the wall standing.
+- A drone or a lamp doesn't count as the teammate who sees the target, as with linked sights.
+- The Vatborn is paid for by the mission, since the design lends it "for one mission". The other secrets are paid for once and kept until the alliance ends.
+- Nobody gives it orders. It fights on the squad's side but is not an agent, so it can't carry, operate doors or be healed.
+- It is no kill, sample or captive for the Bureau if it dies, and Amarant sends no bill beyond the 6 standing.
+- It counts as a horror to bystanders, Windows, the crowd stunner and chalked doorways. The litany and the Bad feeling knack ignore it.
+
+**Gaps filled while building tip-offs** on 2026-12-26, chosen by Claude and not yet confirmed by Clement:
+
+- Once a week has passed, a friend tells of a case on about one day in three, so the week isn't always spent before a raid comes up. A raid is always told of.
+- The best friend tells, or the owner of the address if they are a friend too. The faction that pays the raiders never does.
+- What was told is settled that evening and opens the next morning, before any story case. Only an inquiry in that ward stops it, and nobody writes to say so.
+- A tip-off costs nothing and doesn't change when raiders come.
+- Older campaigns get tip-offs from the first new day in this version.
 
 ## Options considered
 
