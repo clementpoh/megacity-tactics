@@ -11,7 +11,7 @@ Raids happen in a campaign, and the fight is also playable on its own. [ADR 0017
 | A gunman in Containment for two days or more | The [gang or company](armed-groups.md) they belong to | Their colleague back |
 | A finding that copies a faction's design, once standing with that faction is −6 or worse | A group hired by that faction | The papers in the Evidence office |
 
-- **You get a warning.** A letter arrives the day before and says what they are after, but not who paid. If the captive is gone by morning, nobody comes.
+- **You get a warning.** A letter arrives the day before and says what they are after, but not who paid. A [friendly faction](alliances.md#friendly) may warn you a day sooner. If the captive is gone by morning, nobody comes.
 - **It stays rare.** The first letter comes on day 8 at the earliest, and there are 14 days between one raid and the next letter. A Bureau that holds nothing is never raided. A save from before raids starts them after the days already played.
 
 ## The day they come

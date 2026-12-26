@@ -55,7 +55,7 @@ The draft rows keep the earlier act order until each creature gets its own answe
 - **Creatures are the bulk of most fights.** The strange ones are mixed in and carry the rule-breaking (see [Tactical layer](tactical.md#tactical-layer)).
 - **Escalate by kind, not stats** ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)). Creatures met early stay beatable in later acts. Enemies do not adapt to the player's tactics.
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
-- **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
+- **Hordes die fast.** Swarming kinds have low HP and resolve their turns as a group, so enemy turns stay short. A Murmuration already moves as one unit. Silt still act one by one.
 - **The sleeper is never fought.** Showing it fully would shrink it.
 - **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)). Proposed: every kind also leads to its own [technology](research.md#technology-by-creature).
 - **Every kind can be captured alive,** using the same [unconscious rules](research.md#live-specimens) as people (Clement, 2026-12-22). Seep, Folds and the Regard have no body to knock out.
@@ -243,9 +243,9 @@ Each needs its own ADR before it is built:
 - **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
 - **Amphibious movement** is built under [ADR 0020](../decisions/0020-silt-water-only-movement.md). Silt prefer water, can crawl between pools and die in live water. Spawning is still proposed.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
-- **Unit loadouts** are built for agents ([equipment.md](equipment.md)). Enemies carry one gun and one piece of armour, set by their employer.
+- **Unit loadouts** are built for agents ([equipment.md](equipment.md)). On a patrol one person carries the gun, and from day 14 everyone wears the employer's protection. One of the Old Garrison also brings a breaching charge ([ADR 0053](../decisions/0053-armed-groups.md)).
 - **Gear verbs** (ADR 0022): each gear item that changes play (smoke, breaching, electrifying, jamming) is a rule change with its own ADR when built, not a number in a table.
-- **Black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Nothing records a sale yet.
+- **Black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Traded findings are recorded and [reach the buyer's gunmen](research.md#sharing-a-finding). Gear cannot be sold yet.
 
 ## Prototype order
 

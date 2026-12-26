@@ -36,7 +36,7 @@ This page covers what the player sees before and after an action. Check the [rul
 
 ### Tactical action icons
 
-The tile menu, targeting panel, footer, controls and battle key bindings share 75 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
+The tile menu, targeting panel, footer, controls and battle key bindings share one set of pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
 
 The menu chooses each symbol together with its action. A hidden bridge, hatch or utility line gets a neutral toggle until the squad can see the other end. Evacuating a civilian, handing over a patient and extracting an agent have distinct symbols.
 
@@ -118,7 +118,7 @@ See [civilian harm and transport](../tactical.md#civilian-harm) for costs and de
 
 ### Callouts
 
-**Built.** A [stamped word](../../../crates/game/src/battle_view/callouts.rs) appears over the place where something changed state and fades within two seconds. It never carries a number, and nothing out of the squad's sight gets one.
+**Built.** A [stamped word](../../../crates/game/src/battle_view/callouts.rs) appears over the place where something changed state and fades within two seconds. It never carries a number, and nothing out of the squad's sight gets one. The words include:
 
 - **Combat:** Miss, Hit cover, Stray, Blocked, Armour holds, Armour gone, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
 - **Fire beside a down unit.** The countdown pips the fire is about to take off flash gold.

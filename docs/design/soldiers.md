@@ -2,11 +2,11 @@
 
 [Design guide](README.md) · [Campaign](campaign.md) · [Knack catalogue](knacks.md) · [Rules and tests](implemented.md#squad-and-headquarters)
 
-The roster, rescue, Aim, Toughness, mode proficiency and earned knacks are playable. [ADR 0037](../decisions/0037-campaign-soldiers.md) defines this subset of the [wider progression design](../decisions/0029-soldier-progression.md). Values are tunable.
+The roster, rescue, Aim, Toughness, Reflex, mode proficiency, [Veteran AP training](#veteran-ap-training) and earned knacks are playable. [ADR 0037](../decisions/0037-campaign-soldiers.md) defines this subset of the [wider progression design](../decisions/0029-soldier-progression.md). Values are tunable.
 
 ## In the campaign
 
-**B** opens the roster. Hire a green agent for 40 funding without spending the day. The ordinary campaign starts with four ready agents and space for two more. The [connected opening](opening-chapter.md#play-the-connected-campaign) starts the city clock with up to five returnees. S1 to S6 show the ready agents in joining order. Squad review opens when more than four are ready or a personal rescue comes in. Use **Dossier → Choose squad** to review any ordinary case. Select one to six ready people in deployment order. See [A call from the tunnels](personnel.md#a-call-from-the-tunnels). With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
+**B** opens the roster. Hire a green agent for 40 funding without spending the day. The ordinary campaign starts with four ready agents and space for two more. The [connected opening](opening-chapter.md#play-the-connected-campaign) starts the city clock with up to four founders. Ren and Cass are the first two applicants. S1 to S6 show the ready agents in joining order. Squad review opens when more than four are ready or a personal rescue comes in. Use **Dossier → Choose squad** to review any ordinary case. Select one to six ready people in deployment order. See [A call from the tunnels](personnel.md#a-call-from-the-tunnels). With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
 
 **Names and portraits.** The six founders have their own names and portraits. Regular files 0001 through 0048 each have a distinct first name and portrait. From file 0049 onward, repeated first names include the service number in squad lists, starting with “Mara 49”. Applications can skip file numbers when the day advances.
 
@@ -24,7 +24,7 @@ Filing awards growth once to returning agents and records [who helped whom](rela
 
 ## Stats
 
-New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Aim, Toughness and Reflex grow through field work. Veterans can [train their AP](#veteran-ap-training). Open **File** to see all [five attributes](personnel.md#playable-files).
+New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Ren and Cass start without a bonus. Aim, Toughness and Reflex grow through field work. Veterans can [train their AP](#veteran-ap-training). Open **File** to see all [five attributes](personnel.md#playable-files).
 
 | Stat | Does | Grows from | Cap |
 | --- | --- | --- | --- |
@@ -94,12 +94,12 @@ These goals include the wider design for staff and mental exposure.
 - **You get better at what you do,** as in X-COM: Apocalypse. No menus and no class picker: a soldier's role comes from how the player used them.
 - **Veterans clearly outgrow the enemies they started against.** Clement, 2026-12-17: enemies feeling weaker over time is fine, because it feels earned. New threats stay hard because they come as new kinds with new rules, not as bigger numbers (see [Fun to the end](narrative/campaign-structure.md#fun-to-the-end)).
 - **Growth also comes as verbs.** Besides stats, soldiers earn knacks: new things they can do.
-- **Personal histories.** Follow individual soldiers across deployments. The [original headquarters proposal](../decisions/0017-headquarters-and-outposts.md) modelled scientists and engineers as salaried pools. [ADR 0048](../decisions/0048-bureau-personnel.md) replaces those pools with individual staff in the future design.
+- **Personal histories.** Follow individual soldiers across deployments. The [original headquarters proposal](../decisions/0017-headquarters-and-outposts.md) modelled scientists and engineers as salaried pools. [ADR 0048](../decisions/0048-bureau-personnel.md) replaces those pools with individual staff. A [first payroll](campaign.md#staff-and-outposts) is playable.
 - **The veteran is the most capable and the most fragile.** Contact with the horror teaches fastest and wears soldiers down (mental exposure, its own ADR later).
 
 ## Recruits, wounds and death
 
-The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanent loss. The following extensions remain proposals.
+The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanent loss. From day 15 a generated applicant brings one knack from their old job. The following extensions remain proposals.
 
 - **Backgrounds.** A former Pax Mutual officer, Caisson diver, Amarant orderly or garden-district marshal could start closer to a relevant knack.
 

@@ -80,7 +80,7 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 | Kind | Backing | Used for |
 | --- | --- | --- |
 | Order | None | Something the player can do: the [tactical pictograms](interface/tactical-ux.md#tactical-action-icons) and the three filing choices |
-| State | Square tag | Something true of a unit: guarding, burning, bleeding, unconscious, knocked down, prone, marked, drying |
+| State | Square tag | Something true of a unit: guarding, burning, bleeding, unconscious, knocked down, prone, restrained, marked, drying |
 | Hazard | Diamond | Something on the ground or in the air: fire, water, electrified water, steam |
 | Contract | Ticket | The six contracts |
 | Creature | Arched niche | Window, Silt, Stoker, Bulwark, Vatborn |

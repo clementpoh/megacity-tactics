@@ -17,7 +17,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has nine drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions, hired hands and the city. The creature and hired hands drawers stay out of sight until there is a page in them. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Daybook** button. It has nine drawers: creatures, the field manual, weapons, armour and packs, the belt, the Bureau, factions, hired hands and the city. The creature and hired hands drawers stay out of sight until there is a page in them. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -50,7 +50,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 
 ## Equipment
 
-**Built 2026-12-25.** Every item has a page, 41 in all, in three drawers: 13 weapons, 15 pieces of armour, helmets and packs, and 13 things for the belt.
+**Built 2026-12-25.** Every item has a page, in three drawers: weapons, armour with helmets and packs, and things for the belt. An ally's secrets stay hidden until the Bureau knows of them.
 
 - **The picture is the item's own,** the same one as on the [equipment screen](../equipment.md#the-equipment-screen), the research page and the floor of a battle. The carbine is the exception: it has its own painting. Squares for nine more items [are painted](../../../art/equipment/README.md#daybook-pages) but not used, because the rest have none.
 - **The page says what the equipment screen says:** the same numbers, less the lines where it is no different from ordinary issue, the maker with its crest, and how many are in stores today. Only the sentence at the top is written for the page. The sentences are drafts for Clement to review.
@@ -72,7 +72,7 @@ Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page h
 | Subject | Appears | Reason |
 | --- | --- | --- |
 | Issued weapons | Day one | The Bureau bought them |
-| Water, live water, fire, steam | Day one | Everyone in Daymark knows what they do |
+| Every surface and cloud | Day one | Everyone in Daymark knows what they do |
 | A creature | When an agent first sees it | The team reports it, even if the mission fails |
 | The rest of a creature's card | Line by line, as below | The Bureau learns by watching, by experience and in the laboratory |
 
@@ -105,10 +105,10 @@ The day-one articles stay short and the campaign adds to them. New entries come 
 
 | Source | What arrives | State |
 | --- | --- | --- |
-| Something new in the field | A creature card at its first sighting, five so far. Weapon and fixture cards wait for those things to be built | Built for creatures |
+| Something new in the field | A creature card at its first sighting. Fixture cards wait | Built for creatures |
 | A campaign event | Four articles: exposés, inquiries, the laboratory and the returned | Built |
 | A hired group | A page when a team first sees them, and what they have noticed themselves once one of their captives talks | Built |
-| A page the campaign already has | One more signed quote after an event, which sits badly with the first two. Thirteen pages have one | Built |
+| A page the campaign already has | One more signed quote after an event, which sits badly with the first two. Most articles and some creatures have one | Built |
 | The story | Articles at the calendar anchors and the three act revelations | Waits for the [acts](../narrative/campaign-structure.md) |
 
 | First time this happens | New article | Page that gains a quote |
@@ -134,7 +134,7 @@ The day-one articles stay short and the campaign adds to them. New entries come 
 - **A quote never announces itself early.** It waits for both its event and its page.
 - **A changed page counts as news.** New and changed pages carry a dot until they are opened. The headquarters button counts them and the mail names up to three. What the player has read is kept in the save. A campaign from before this change shows its earned pages as new once.
 - **Aim for something new or changed about every second mission** (a placeholder). In 32 scripted campaigns of 25 days, 2026-12-23, something arrived on about 7 days: 4 or 5 of them in the first 8 days and fewer than 1 in the last 9. The scripts never order a study and skip the opening, so a player sees a little more. The later weeks are thin until the story acts and more creatures exist.
-- **For development, a page ships with its feature.** A new creature, surface or cloud already fails to compile without a card or a stated exemption, and any page fails its test without a picture. Weapons join when loadouts give them an identity.
+- **For development, a page ships with its feature.** A new creature, surface or cloud already fails to compile without a card or a stated exemption, and any page fails its test without a picture.
 
 ## First version
 

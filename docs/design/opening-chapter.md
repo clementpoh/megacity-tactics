@@ -23,13 +23,13 @@ By the end of the chapter the player should know a place in Daymark, recognise s
 | Scene | What the player sees |
 | --- | --- |
 | [The empty lift](#2-the-empty-lift) | Tomas taps twice and the car comes up empty. Tomas stays with the team and everyone searches. The lift stops responding. |
-| Starting squad (proposed) | Sera, Tomas, Imani and Vale. Ren and Cass are the first two people you can hire. |
+| Starting squad (built, awaiting approval) | Sera, Tomas, Imani and Vale. Ren and Cass are the first two people you can hire. |
 | [Okoro's testimony](#the-missing-inspector) | "Someone held the door. I didn't look back." |
 | [Two Taps](#two-taps) | The lift log identifies the worker. Following the signal, copying the ledger and holding the lift are separate choices. |
 | [The Third Shift](#below--the-third-shift) | A captive worker's badge opens the gate. If free, the worker opens the gate and later takes the roll. |
 | Headquarters | **Crew file** lists the five names. The worker's own entry carries sightings, evidence and custody. |
 
-**Why four (proposed).** Fewer turns in the first mission, fewer names to learn at once and two free places to hire into. In [scripted openings](playtests/campaign-results.md#four-founders-on-2026-12-24) a player who lost someone could still hire back to six on day one.
+**Why four (built, awaiting approval).** Fewer turns in the first mission, fewer names to learn at once and two free places to hire into. In [scripted openings](playtests/campaign-results.md#four-founders-on-2026-12-24) a player who lost someone could still hire back to six on day one.
 
 **How the changed worker behaves.** They tap twice, hold doors open for people and clock in at 06:42. They never say what they want or why. The map marks the next action, so the player can plan around it. The habits are planted in the first mission, where the lift recording has a worker tapping twice.
 
@@ -218,7 +218,7 @@ Use these as paper-test time budgets, not measured completion times or timers in
 | 105–145 min | A private request, then a competing claim | Try [The missing night shift](political-missions.md#playtest-1--the-missing-night-shift). Let the player bring evidence home without giving it to either party. |
 | 145–180 min | A familiar face | A lead brings the squad to a service concourse. Put a name to one of the missing and decide how much to risk to stop them. |
 
-**Access and teaching differ.** Keep day-one [starting research](research.md#starting-projects-6) available in the campaign design. Introduce it when the first useful choice arises. If the player already started a project, show its progress. Headquarters restoration and hiring are available at the first city visit. None requires a tutorial purchase. The prototype supports restoration and hiring today. The [heat organ study](research.md#heat-organ-study) is playable. Staffing and starting projects are still future work.
+**Access and teaching differ.** Keep day-one [starting research](research.md#starting-projects-6) available in the campaign design. Introduce it when the first useful choice arises. If the player already started a project, show its progress. Headquarters restoration and hiring are available at the first city visit. None requires a tutorial purchase. The prototype supports restoration and hiring today. The [heat organ study](research.md#heat-organ-study) is playable. Staff and three of the six starting projects are playable too.
 
 **The city starts moving.** For the campaign trial, open competing calls after the introductory operation settles, with their full response windows. Let a short visit to headquarters cost no extra day. Subsequent waits and debriefs advance the ordinary campaign clock. The example cases are opportunities, never a mandatory sequence. If the hospital goes unanswered, use the next relevant case to introduce conflicting requests.
 
