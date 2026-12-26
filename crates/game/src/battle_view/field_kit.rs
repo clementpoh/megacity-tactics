@@ -1,7 +1,10 @@
 //! Small, rigid accessories in the shared figure's joint space. All geometry
 //! inherits the figure's visibility. Worn pouches follow live inventory.
+mod profile;
 use super::{BattleSim, GunVisual, UnitAssets, UnitId};
+use Profile::*;
 use bevy::prelude::*;
+pub(super) use profile::Profile;
 use sim::equipment::{Armour, Backpack, Belt, MainWeapon, Pouch, Secondary};
 
 #[derive(Clone, Copy)]
@@ -18,6 +21,7 @@ use Finish::*;
 
 pub(super) struct Parts {
     block: Handle<Mesh>,
+    profiles: [Handle<Mesh>; 5],
     round: Handle<Mesh>,
     finishes: [Handle<StandardMaterial>; 7],
 }
@@ -45,6 +49,7 @@ impl Parts {
             block: server.add(Cuboid::default().into()),
             round: server.add(Cylinder::new(0.5, 1.).into()),
             finishes,
+            profiles: Profile::ALL.map(|shape| server.add(shape.mesh())),
         }
     }
 
@@ -62,6 +67,41 @@ impl Parts {
         } else {
             &self.block
         };
+        self.attach(commands, parent, (label, finish), mesh, at, size);
+    }
+
+    pub(super) fn mesh(&self, shape: Profile) -> &Handle<Mesh> {
+        &self.profiles[shape as usize]
+    }
+
+    fn trim(
+        &self,
+        commands: &mut Commands,
+        parent: Entity,
+        name: &'static str,
+        style: (Finish, Profile),
+        at: Vec3,
+        size: Vec3,
+    ) {
+        self.attach(
+            commands,
+            parent,
+            (name, style.0),
+            self.mesh(style.1),
+            at,
+            size,
+        );
+    }
+
+    fn attach(
+        &self,
+        commands: &mut Commands,
+        parent: Entity,
+        (label, finish): (&'static str, Finish),
+        mesh: &Handle<Mesh>,
+        at: Vec3,
+        size: Vec3,
+    ) {
         commands.spawn((
             ChildOf(parent),
             Name::new(label),
@@ -82,6 +122,12 @@ pub(super) enum Prop {
     Tool(UnitId),
 }
 
+pub(super) fn tool_visible(playback: &super::CombatPlayback, id: UnitId) -> bool {
+    playback
+        .melee_phase(id)
+        .is_some_and(|t| (0.07..0.9).contains(&t))
+}
+
 pub(super) fn held_props(
     sim: Res<BattleSim>,
     playback: Res<super::CombatPlayback>,
@@ -97,9 +143,7 @@ pub(super) fn held_props(
                 battle.unit(id).is_some_and(|u| u.pack_uses() > 0)
                     && !battle.drones().any(|(owner, _)| owner == id)
             }
-            Prop::Tool(id) => playback
-                .melee_phase(id)
-                .is_some_and(|t| (0.07..0.9).contains(&t)),
+            Prop::Tool(id) => tool_visible(&playback, id),
         };
         visibility.set_if_neq(if showing {
             Visibility::Inherited
@@ -134,19 +178,19 @@ pub(super) fn suit(
                 Prop::Cell(id),
             ))
             .id();
-        kit.piece(
+        kit.trim(
             commands,
             cell,
             "Fresh cell",
-            Glass,
+            (Glass, Case),
             V::ZERO,
             V::new(0.065, 0.092, 0.066),
         );
-        kit.piece(
+        kit.trim(
             commands,
             cell,
             "Cell cap",
-            Brass,
+            (Brass, Case),
             V::Y * 0.031,
             V::new(0.07, 0.018, 0.072),
         );
@@ -274,7 +318,19 @@ pub(super) fn suit(
             Secondary::Baton => (V::new(0.029, 0.107, 0.029), Jade),
             _ => (V::new(0.027, 0.084, 0.014), Porcelain),
         };
-        kit.piece(commands, grip, "Tool enamel", finish, V::Y * 0.111, cap);
+        let surface = match dress.secondary {
+            Secondary::Knife => Leaf,
+            Secondary::Hammer => Crest,
+            _ => Case,
+        };
+        kit.trim(
+            commands,
+            grip,
+            "Tool enamel",
+            (finish, surface),
+            V::Y * 0.111,
+            cap,
+        );
     }
     let (label, ink, w, h, d) = match dress.secondary {
         Secondary::RiotShield => ("Shield", Midnight, 0.056, 0.326, 0.232),
@@ -287,36 +343,36 @@ pub(super) fn suit(
         Secondary::SedativePistol => ("Medical holster", Porcelain, 0.058, 0.103, 0.036),
     };
     if dress.secondary == Secondary::RiotShield {
-        kit.piece(
+        kit.trim(
             commands,
             chest,
             label,
-            ink,
+            (ink, Case),
             V::new(0., -0.041, 0.192),
             V::new(d, h, w),
         );
-        kit.piece(
+        kit.trim(
             commands,
             chest,
             "Shield band",
-            Brass,
+            (Brass, Stream),
             V::new(0., 0.013, 0.221),
             V::new(d, 0.035, 0.008),
         );
     } else {
-        kit.piece(
+        kit.trim(
             commands,
             hips,
             label,
-            ink,
+            (ink, Case),
             V::new(-0.022, -0.036, -0.109),
             V::new(w, h, d),
         );
-        kit.piece(
+        kit.trim(
             commands,
             hips,
             "Retainer",
-            Brass,
+            (Brass, Case),
             V::new(-0.022, 0.006, -0.109),
             V::new(w + 0.005, 0.016, d + 0.005),
         );
@@ -331,32 +387,67 @@ pub(super) fn held(
     dress: &super::FieldDress,
 ) {
     use MainWeapon::*;
-    let (scale, label, finish, size) = match dress.main {
-        Carbine => (V::ONE, "Carbine", Midnight, V::ZERO),
+    let (scale, trim) = match dress.main {
+        Carbine => (V::ONE, None),
         MarksmanRifle => (
             V::new(0.91, 1., 1.32),
-            "Survey glass",
-            Brass,
-            V::new(0.042, 0.039, 0.141),
+            Some((
+                "Survey glass",
+                Brass,
+                Stream,
+                Glass,
+                0.079,
+                0.054,
+                V::new(0.042, 0.039, 0.141),
+            )),
         ),
-        CellCarbine => (V::ONE, "Cell jacket", Glass, V::new(0.079, 0.04, 0.115)),
+        CellCarbine => (
+            V::ONE,
+            Some((
+                "Cell jacket",
+                Glass,
+                Crest,
+                Brass,
+                0.074,
+                0.091,
+                V::new(0.079, 0.04, 0.115),
+            )),
+        ),
         Shotgun => (
             V::new(1.4, 1.12, 0.86),
-            "Twin casing",
-            Ember,
-            V::new(0.065, 0.037, 0.17),
+            Some((
+                "Twin casing",
+                Ember,
+                Crest,
+                Porcelain,
+                0.057,
+                0.107,
+                V::new(0.065, 0.037, 0.17),
+            )),
         ),
         HeavyGun => (
             V::new(1.52, 1.31, 1.16),
-            "Heavy cowl",
-            Midnight,
-            V::new(0.103, 0.053, 0.193),
+            Some((
+                "Heavy cowl",
+                Midnight,
+                Stream,
+                Ember,
+                0.066,
+                0.103,
+                V::new(0.103, 0.053, 0.193),
+            )),
         ),
         GarrisonRifle => (
             V::new(1.24, 1.16, 1.4),
-            "Garrison action",
-            Brass,
-            V::new(0.082, 0.045, 0.16),
+            Some((
+                "Garrison action",
+                Brass,
+                Wing,
+                Midnight,
+                0.077,
+                0.085,
+                V::new(0.082, 0.045, 0.16),
+            )),
         ),
     };
     let root = commands
@@ -368,22 +459,18 @@ pub(super) fn held(
             Visibility::Inherited,
         ))
         .id();
-    if size != V::ZERO {
-        assets.parts.piece(
-            commands,
-            root,
-            label,
-            finish,
-            V::new(0., 0.079, 0.079),
-            size,
-        );
-        assets.parts.piece(
+    if let Some((label, finish, shape, stripe, y, z, size)) = trim {
+        let at = V::new(0., y, z);
+        assets
+            .parts
+            .trim(commands, root, label, (finish, shape), at, size);
+        assets.parts.trim(
             commands,
             root,
             "Index stripe",
-            Porcelain,
-            V::new(0., 0.081, 0.098),
-            V::new(size.x + 0.004, size.y + 0.004, 0.014),
+            (stripe, Wing),
+            at + V::new(0., -0.004, 0.006),
+            V::new(size.x * 1.1, size.y * 0.43, size.z * 0.87),
         );
     }
     if dress.secondary.sidearm().is_some() {
@@ -407,11 +494,11 @@ pub(super) fn held(
         } else {
             Brass
         };
-        assets.parts.piece(
+        assets.parts.trim(
             commands,
             root,
             "Sidearm enamel",
-            accent,
+            (accent, Wing),
             V::new(0., 0.04, 0.048),
             V::new(0.032, 0.017, 0.086),
         );

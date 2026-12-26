@@ -2943,3 +2943,37 @@ fn the_sidearm_appears_only_for_its_own_shot() {
     }
     assert_eq!(held(&app), Visibility::Hidden);
 }
+
+#[test]
+fn a_hand_tool_and_main_prop_never_share_the_swing() {
+    use sim::equipment::{Loadout, MainWeapon, Secondary};
+    let (unit, target) = (UnitId(1), UnitId(2));
+    let kit = Loadout {
+        main: MainWeapon::CellCarbine,
+        secondary: Secondary::Knife,
+        ..default()
+    };
+    let mut app = app_with_models(state(vec![
+        Unit::with_facing(unit, Side::Squad, at(1, 1), 10, 9, Facing::East).with_loadout(kit),
+        Unit::new(target, Side::Enemy, at(2, 1), 10, 5),
+    ]));
+    app.update();
+    let root = marker(&mut app, unit);
+    let jacket = wait_for_descendant(&mut app, root, "Cell jacket");
+    let tool = wait_for_descendant(&mut app, root, "Tool enamel");
+    let visible = |app: &App, child| {
+        let parent = app.world().get::<ChildOf>(child).unwrap().parent();
+        app.world().get::<Visibility>(parent) == Some(&Visibility::Inherited)
+    };
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack { unit, target });
+    assert_eq!(app.world().resource::<BattleSim>().refusal(), None);
+    let mut drew_tool = false;
+    for _ in 0..32 {
+        app.update();
+        drew_tool |= visible(&app, tool);
+        assert_ne!(visible(&app, jacket), visible(&app, tool));
+    }
+    assert!(drew_tool && visible(&app, jacket));
+}

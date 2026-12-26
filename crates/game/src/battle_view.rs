@@ -2826,7 +2826,7 @@ pub struct UnitAssets {
     kits: BTreeMap<&'static str, Handle<WorldAsset>>,
     parts: field_kit::Parts,
     carbine: Handle<WorldAsset>,
-    pistol: (Handle<Mesh>, Handle<StandardMaterial>),
+    pistol: Handle<StandardMaterial>,
 }
 
 impl UnitAssets {
@@ -2867,15 +2867,12 @@ fn unit_assets(
         kits,
         parts: field_kit::Parts::new(&server),
         carbine: crate::models::scene(&server, "carbine"),
-        pistol: (
-            server.add(Cuboid::default().into()),
-            server.add(StandardMaterial {
-                base_color: Color::srgb(0.11, 0.12, 0.14),
-                metallic: 0.6,
-                perceptual_roughness: 0.42,
-                ..default()
-            }),
-        ),
+        pistol: server.add(StandardMaterial {
+            base_color: Color::srgb(0.11, 0.12, 0.14),
+            metallic: 0.6,
+            perceptual_roughness: 0.42,
+            ..default()
+        }),
     });
 }
 
@@ -3121,6 +3118,7 @@ fn free_hands(
             .shot()
             .is_some_and(|(id, shot, _)| id == prop.0 && shot.sidearm);
         let hidden = small != drawn
+            || field_kit::tool_visible(&playback, prop.0)
             || battle.carrying(prop.0)
             || battle.unit(prop.0).is_some_and(|u| u.carrier().is_some())
             || playback
@@ -3134,9 +3132,11 @@ fn free_hands(
     }
 }
 
-/// A gun made of plain blocks, pointing along +Z from the hand.
+use field_kit::Profile;
+
+/// Shared tapered profiles in the existing hand socket.
 struct GunModel {
-    parts: &'static [(Vec3, Vec3)],
+    parts: &'static [(Profile, Vec3, Vec3)],
     muzzle: Vec3,
 }
 
@@ -3151,11 +3151,11 @@ impl GunModel {
         let grip = commands
             .spawn((ChildOf(parent), root, Visibility::Inherited))
             .id();
-        for &(size, at) in self.parts {
+        for &(shape, size, at) in self.parts {
             commands.spawn((
                 ChildOf(grip),
-                Mesh3d(assets.pistol.0.clone()),
-                MeshMaterial3d(assets.pistol.1.clone()),
+                Mesh3d(assets.parts.mesh(shape).clone()),
+                MeshMaterial3d(assets.pistol.clone()),
                 Transform::from_translation(at).with_scale(size),
             ));
         }
@@ -3165,19 +3165,47 @@ impl GunModel {
 /// A slide and a grip, small enough to read as a sidearm next to the carbine.
 const PISTOL: GunModel = GunModel {
     parts: &[
-        (Vec3::new(0.026, 0.032, 0.125), Vec3::new(0., 0.022, 0.045)),
-        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
+        (
+            Profile::Stream,
+            Vec3::new(0.026, 0.032, 0.125),
+            Vec3::new(0., 0.022, 0.045),
+        ),
+        (
+            Profile::Case,
+            Vec3::new(0.022, 0.066, 0.034),
+            Vec3::new(0., -0.022, 0.),
+        ),
     ],
     muzzle: Vec3::new(0., 0.022, 0.11),
 };
 /// A stock, a long barrel and a scope, to stand out from a pistol across the street.
 const LONG_GUN: GunModel = GunModel {
     parts: &[
-        (Vec3::new(0.026, 0.042, 0.20), Vec3::new(0., 0.022, 0.03)),
-        (Vec3::new(0.014, 0.014, 0.26), Vec3::new(0., 0.030, 0.25)),
-        (Vec3::new(0.022, 0.060, 0.10), Vec3::new(0., 0.004, -0.11)),
-        (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
-        (Vec3::new(0.020, 0.020, 0.09), Vec3::new(0., 0.058, 0.04)),
+        (
+            Profile::Stream,
+            Vec3::new(0.026, 0.042, 0.21),
+            Vec3::new(0., 0.022, 0.03),
+        ),
+        (
+            Profile::Stream,
+            Vec3::new(0.014, 0.014, 0.26),
+            Vec3::new(0., 0.030, 0.25),
+        ),
+        (
+            Profile::Crest,
+            Vec3::new(0.022, 0.060, 0.10),
+            Vec3::new(0., 0.004, -0.11),
+        ),
+        (
+            Profile::Case,
+            Vec3::new(0.022, 0.066, 0.034),
+            Vec3::new(0., -0.022, 0.),
+        ),
+        (
+            Profile::Stream,
+            Vec3::new(0.020, 0.020, 0.09),
+            Vec3::new(0., 0.046, 0.04),
+        ),
     ],
     muzzle: Vec3::new(0., 0.030, 0.38),
 };
