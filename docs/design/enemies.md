@@ -102,7 +102,8 @@ The [rules](../decisions/0061-murmuration.md) are built and await review.
 - Fewer birds do less damage, from 3 with a full flock down to 1.
 - They never land near a fire. Set their tile alight and the whole flock scatters at once.
 - Try it with `cargo run -- --section murmuration`.
-- Not built: the cover story of an animal attack, the lead bird as evidence, and the [Flight harness](research.md) it leads to.
+- Its body opens the [Flock dissection study](research.md#what-you-can-research). After it, an Aimed shot that hits scatters the whole flock. It leads to the [Flight harness](research.md#flight-harness).
+- Not built: the cover story of an animal attack.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
 - The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. The campaign uses the same creature in the Isolation Wing.
@@ -130,7 +131,7 @@ The breach follows the Vatborn case regardless of how it ended. Clear the packin
 - It cannot tell what is inside a wall. Let it bite through a conduit beside a puddle.
 - It drops through a raised floor to reach someone below, and spends its next moments on its back.
 - Try it with `cargo run -- --section borer`. It has no eyes and no face, only a ring of grinding plates between two shovels.
-- Not built: the evidence, a gut stone of founding-era alloy that gives a clue toward the Veil facility, and the [Cutting rig](research.md) it leads to.
+- Its body opens the [Gut stone study](research.md#what-you-can-research), a clue toward the Veil facility. After it, a Borer is marked through walls. It leads to the [Cutting rig](research.md#cutting-rig).
 
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
@@ -155,7 +156,8 @@ Before prototyping, decide how long the trail lasts, whether it conducts electri
 - The mission does not wait for a shell. Walking away from one is a fair answer.
 - One that burns to death leaves no shell, and one that is knocked out can be taken alive.
 - Try it with `cargo run -- --section husk`.
-- Not built: the evidence and the [two technologies](research.md) it leads to.
+- Its body opens the [Husk tissue study](research.md#what-you-can-research). After it, a shell's next steps are marked. It leads to [Last stand](research.md#last-stand).
+- Not built: the Replacement Veil source, its other technology.
 
 The evidence is tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation. It shows that the founders told the truth about what they saw, not what caused it.
 
@@ -235,7 +237,7 @@ Each needs its own ADR before it is built:
 - **Windows share live sight** with all enemies under ADR 0021. Standard enemies can communicate a recent position locally under [ADR 0038](../decisions/0038-campaign-pressure.md). They still need current sight to attack.
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
-- **Flying** is built for Murmurations under [ADR 0061](../decisions/0061-murmuration.md). A jetpack in the agency's backpack slot (ADR 0024) would still need its own rule, since it does not pass walls.
+- **Flying** is built for Murmurations under [ADR 0061](../decisions/0061-murmuration.md). The agency's [flight harness](research.md#flight-harness) leaps instead and does not pass walls.
 - **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
 - **Amphibious movement** is built under [ADR 0020](../decisions/0020-silt-water-only-movement.md). Silt prefer water, can crawl between pools and die in live water. Spawning is still proposed.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.

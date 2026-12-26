@@ -38,9 +38,9 @@ All numbers are placeholders.
 - From day 5, one ordinary case in four has a Murmuration in the place of one member of the patrol. It keeps that person's starting place and initiative. Scripted cases, cases with a Stoker, a [Borer](0059-borer.md) or a [Husk](0060-husk.md), raids on the office and the Bureau's own raids have none.
 - Day 5 is this record's choice. The roster has it in act 1, and it is the easiest of the three new creatures.
 
-### Not built yet
+### What its body gives
 
-The Flock dissection study (U11) and the Flight harness (H10) are [designed](../design/research.md) but not in the game. Until they are, a bird's body opens no research. The lead bird that steers the flock and the animal attack cover story are not built either.
+Its body opens the [Flock dissection study (U11)](../design/research.md#what-you-can-research), added on 2026-12-26. After it, an Aimed shot that hits finds the lead bird and scatters the whole flock. With the Drone pattern (C10) it leads to the [Flight harness (H10)](../design/research.md#flight-harness). The animal attack cover story is not built.
 
 ## Consequences
 

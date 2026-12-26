@@ -9,6 +9,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | ADR | Title | Still open | Needs |
 | --- | --- | --- | --- |
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
+| 0016 | [The three newest creatures](../decisions/0016-research-structure.md#implementation-note-2026-12-26-the-borer-the-husk-and-the-murmuration) | All of it: the three human projects, what each study shows, and every number on the cutting rig, Last stand and flight harness | Playable. Check that a rig without a use limit leaves breaching charges worth carrying, and that two extra turns change what you do rather than only delay a loss. |
 | 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | The [boards](research.md#case-boards) are playable. Test whether the questions can be reasoned out, whether 5 spread is enough to stop guessing, and what else should wait for an act. |
 | 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Three leases are [playable](campaign.md#staff-and-outposts). Decide in play whether two at once is right. |
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and first appearances | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and both Amarant incidents. |

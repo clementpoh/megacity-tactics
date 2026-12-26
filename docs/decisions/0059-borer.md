@@ -40,9 +40,9 @@ All numbers are placeholders.
 - It does not depend on [spread](0038-campaign-pressure.md), because an active squad rarely lets any district reach 10.
 - A captured Borer can be held, sold or put down under the [usual rules](0027-unconscious-bleeding-out-and-captives.md). Nobody claims to own it.
 
-### Not built yet
+### What its body gives
 
-Clement wants every creature to give something. The [Gut stone study (U7) and the Cutting rig (H5)](../design/research.md) are designed, but the rig needs the Home-built charges study (S5), which is not in the game. Until they are built a Borer's body opens no research.
+Clement wants every creature to give something. Its body opens the [Gut stone study (U7)](../design/research.md#what-you-can-research), added on 2026-12-26. After it, a Borer on its feet is marked through any number of walls. With Home-made charges (S5) it leads to the [Cutting rig (H5)](../design/research.md#cutting-rig). The lead to the Veil facility is evidence on the act 2 [case board](../design/research.md#case-boards).
 
 ## Consequences
 

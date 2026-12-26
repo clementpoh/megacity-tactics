@@ -217,7 +217,9 @@ Claude's choices, open to review:
 - **Neither slows the wearer.** Section 1's heavy backpacks have no example yet.
 - **Panorama can now pay for a finding in gear** ([ADR 0016](0016-research-structure.md)), because it makes something the Bureau can run out of.
 
-**Not built:** the jetpack, cell pack, ammo pack and cordon kit, drones for the jammer to hide from, and the research that would let the Bureau make its own of either.
+The jetpack is built as the Flight harness (H10), under [ADR 0016](0016-research-structure.md#implementation-note-2026-12-26-the-borer-the-husk-and-the-murmuration).
+
+**Not built:** the cell pack, ammo pack and cordon kit, drones for the jammer to hide from, and the research that would let the Bureau make its own of either.
 
 ## Amendment (2026-12-25): a helmet slot
 
