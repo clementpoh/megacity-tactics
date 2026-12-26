@@ -27,6 +27,12 @@ python3 scripts/check_docs.py
 step "art review comparisons"
 python3 scripts/test_review_art.py
 
+step "playtest summary scripts"
+python3 scripts/test_summarize_campaign.py
+python3 scripts/test_summarize_connected.py
+python3 scripts/test_summarize_knacks.py
+python3 scripts/test_summarize_senate.py
+
 step "implemented rules table"
 python3 scripts/check_implemented.py
 

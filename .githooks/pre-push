@@ -19,7 +19,8 @@ if git fetch --quiet "$remote" main; then
     fi
   done
 else
-  echo "pre-push: could not fetch $remote/main; skipping the up-to-date check." >&2
+  echo "pre-push: could not fetch $remote/main; refusing to push without the ancestry check." >&2
+  exit 1
 fi
 
 # 2. Run the full local gates.
