@@ -11,7 +11,7 @@ use sim::{
     civilians::{Affiliation, Civilian, CivilianId, Movement},
     equipment::{
         Armour, Belt, COAT_HIDES, COAT_POINTS, HAMMER_DAMAGE, Item, Loadout, MainWeapon, Pouch,
-        Secondary,
+        Secondary, Slot,
     },
     events::{Event, apply_with_events_decided},
     factions::TEAMS,
@@ -124,8 +124,10 @@ fn every_faction_sells_one_new_item_to_anybody_at_one_price() {
     let range: Vec<_> = Item::all()
         .filter(|i| i.is_open_range() && first(i))
         .collect();
+    // Four of them sell a helmet as well.
     let mut sellers: Vec<_> = range
         .iter()
+        .filter(|i| i.slot() != Slot::Helmet)
         .map(|&item| maker(item).unwrap().faction().unwrap())
         .collect();
     sellers.sort_unstable_by_key(|f| f.0);

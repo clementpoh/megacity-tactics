@@ -419,6 +419,12 @@ impl SimState {
         }
     }
 
+    pub(crate) fn field_borer(&mut self) {
+        if let Some(battle) = &mut self.battle {
+            battle.field_borer();
+        }
+    }
+
     pub(crate) fn prepare(
         &mut self,
         conditions: Option<crate::pressure::Conditions>,
@@ -480,6 +486,7 @@ impl SimState {
         battle.scout(&state.grid, None);
         battle.observe_organ(&state.grid);
         battle.record_sightings(&state.grid);
+        battle.put_on_headsets();
         state.battle = Some(battle);
         state.district_heat = district_heat;
         // A district already past the threshold has the press waiting: no travel.

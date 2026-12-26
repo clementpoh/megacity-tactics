@@ -7,9 +7,10 @@
 
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
-    ATTACK_AP, ATTACK_DAMAGE, BASE_HIT_CHANCE, BULWARK_HP, BULWARK_VALUE, BURN_DAMAGE, BURN_TURNS,
-    FLANK_HIT_BONUS, HAYMAKER_TILES, KNOCKDOWN_TURNS, ORGAN_OBSERVERS, PUNCH_TILES, SLAM_DAMAGE,
-    STOKER_HP, STOKER_REGEN, UnitKind, VATBORN_HP, VATBORN_VALUE, VENT_INTERVAL,
+    ATTACK_AP, ATTACK_DAMAGE, BASE_HIT_CHANCE, BORER_HP, BULWARK_HP, BULWARK_VALUE, BURN_DAMAGE,
+    BURN_TURNS, DIG_DAMAGE, FLANK_HIT_BONUS, HAYMAKER_TILES, HIDE, KNOCKDOWN_TURNS,
+    ORGAN_OBSERVERS, PUNCH_TILES, SLAM_DAMAGE, STOKER_HP, STOKER_REGEN, UnitKind, VATBORN_HP,
+    VATBORN_VALUE, VENT_INTERVAL,
 };
 use crate::grid::{
     Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, FOAM_ROUNDS, GAS_FLASH, GAS_ROUNDS,
@@ -45,6 +46,7 @@ cards! {
     Stoker,
     Bulwark,
     Vatborn,
+    Borer,
     Water,
     LiveWater,
     Fire,
@@ -117,6 +119,16 @@ pub enum Fact {
     HaymakerTiles(u16),
     WallSlamDamage(u16),
     ResistsDisplacement,
+
+    /// What the hide takes off a hit while the creature is on its feet.
+    HideStops(u16),
+    /// Damage to a wall or raised floor with one bite.
+    Digs {
+        ap_units: u16,
+        damage: u16,
+    },
+    DoesNotBurn,
+    HideFailsOffItsFeet,
 
     CarriesCurrent,
     BoilsToSteam,
@@ -208,6 +220,7 @@ impl Card {
             UnitKind::Stoker(_) => Some(Self::Stoker),
             UnitKind::Bulwark => Some(Self::Bulwark),
             UnitKind::Vatborn => Some(Self::Vatborn),
+            UnitKind::Borer => Some(Self::Borer),
         }
     }
 
@@ -231,9 +244,12 @@ impl Card {
     pub fn subject(self) -> Subject {
         match self {
             Self::Carbine => Subject::Weapon,
-            Self::Silt | Self::Window | Self::Stoker | Self::Bulwark | Self::Vatborn => {
-                Subject::Creature
-            }
+            Self::Silt
+            | Self::Window
+            | Self::Stoker
+            | Self::Bulwark
+            | Self::Vatborn
+            | Self::Borer => Subject::Creature,
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -253,6 +269,7 @@ impl Card {
             Self::Stoker => "0041",
             Self::Bulwark => "0046",
             Self::Vatborn => "0047",
+            Self::Borer => "0059",
             Self::Water
             | Self::LiveWater
             | Self::Fire
@@ -344,6 +361,22 @@ impl Card {
                 line(Experience, "0047.throw", WallSlamDamage(SLAM_DAMAGE)),
                 line(Experience, "0036.resistance", ResistsDisplacement),
                 line(Study, "0047.body", AmarantLoss(VATBORN_VALUE)),
+            ],
+            Self::Borer => vec![
+                line(Sight, "0059.hide", Hp(BORER_HP)),
+                melee(),
+                line(
+                    Sight,
+                    "0059.dig",
+                    Digs {
+                        ap_units: u16::from(ATTACK_AP) * UNITS_PER_AP,
+                        damage: DIG_DAMAGE,
+                    },
+                ),
+                line(Sight, "0059.hide", HideStops(HIDE)),
+                line(Sight, "0059.hide", HideFailsOffItsFeet),
+                line(Experience, "0059.fire", DoesNotBurn),
+                line(Experience, "0036.resistance", ResistsDisplacement),
             ],
             Self::Water => vec![
                 line(Issued, "0010.water", CarriesCurrent),

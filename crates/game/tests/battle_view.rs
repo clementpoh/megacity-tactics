@@ -1311,6 +1311,71 @@ fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
 }
 
 #[test]
+fn agents_wear_the_helmet_they_carry_and_change_it_in_the_field() {
+    use sim::equipment::{Helmet, Item, Loadout};
+    let agent = |id: u16, helmet| {
+        let kit = Loadout {
+            helmet,
+            ..Loadout::default()
+        };
+        Unit::new(UnitId(id), Side::Squad, at(1, id), 10, 10 - id as u8).with_loadout(kit)
+    };
+    let striker = Unit::new(UnitId(6), Side::Enemy, at(3, 1), 10, 30);
+    let victim = Unit::new(UnitId(7), Side::Squad, at(2, 1), 1, 1).with_loadout(Loadout {
+        helmet: Helmet::RangeVisor,
+        ..Loadout::default()
+    });
+    let units = vec![
+        agent(1, Helmet::TunnelHelmet),
+        agent(2, Helmet::RangeVisor),
+        agent(3, Helmet::ListeningHeadset),
+        agent(4, Helmet::FlashVisor),
+        agent(5, Helmet::ThermalVisor),
+        striker,
+        victim,
+    ];
+    let mut start = SimState::mission(arena(), 1, Battle::new(units).with_salvage(), 0);
+    for command in [
+        Command::Attack {
+            unit: UnitId(6),
+            target: UnitId(7),
+        },
+        Command::EndTurn,
+    ] {
+        sim::replay::apply(&mut start, &sim::replay::Command::Battle(command)).unwrap();
+    }
+    assert_eq!(start.battle().unwrap().active(), Some(UnitId(1)));
+    let mut app = app_with_models(start);
+    app.update();
+    for (id, part) in [
+        (1, "mirror_left"),
+        (1, "ember_brim"),
+        (2, "chin_panel"),
+        (3, "iris_crest"),
+        (4, "mirrored_visor"),
+        (5, "lens"),
+        (5, "stripe"),
+    ] {
+        let figure = marker(&mut app, UnitId(id));
+        let head = wait_for_descendant(&mut app, figure, "helmet_socket");
+        wait_for_descendant(&mut app, head, part);
+    }
+    // Somebody else's helmet, put down beside the first agent.
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Take {
+            unit: UnitId(1),
+            at: at(2, 1),
+            item: Item::Helmet(Helmet::RangeVisor),
+        });
+    app.update();
+    let figure = marker(&mut app, UnitId(1));
+    let head = wait_for_descendant(&mut app, figure, "helmet_socket");
+    wait_for_descendant(&mut app, head, "chin_panel");
+    assert!(named_descendant(&mut app, head, "ember_brim").is_none());
+}
+
+#[test]
 fn an_evacuating_civilian_recolors_its_existing_figure() {
     let mut grid = TileGridBuilder::new(14, 1, 1);
     for x in 0..14 {
@@ -2189,8 +2254,9 @@ fn creature_breach_and_vent_reveal_rubble_and_steam_at_contact() {
     assert!(app.world().get::<Transform>(cage).unwrap().scale.x < 1.03);
 }
 
-fn creature_kinds() -> [UnitKind; 2] {
+fn creature_kinds() -> [UnitKind; 3] {
     [
+        UnitKind::Borer,
         UnitKind::Bulwark,
         UnitKind::Stoker(sim::battle::HeatOrgan::Exposed),
     ]
@@ -2250,9 +2316,11 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
     let id = UnitId(10);
     for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
+        // One blow has to be enough, and the Borer's hide stops part of it.
+        let hp = if kind == UnitKind::Borer { 2 } else { 4 };
         let mut app = app_with_models(state(vec![
             Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
-            Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East).with_kind(kind),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), hp, 1, Facing::East).with_kind(kind),
         ]));
         app.update();
         let root = marker(&mut app, id);
@@ -2500,6 +2568,7 @@ fn reloading_spends_the_visible_cell_without_replacing_the_skeleton() {
             armour: Armour::SealedSuit,
             belt: [Belt::SpareCell, Belt::None],
             backpack: Backpack::SpotterDrone,
+            ..default()
         }),
         Unit::new(target, Side::Enemy, at(4, 1), 10, 5),
     ]));

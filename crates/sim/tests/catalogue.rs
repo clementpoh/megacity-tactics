@@ -1,4 +1,5 @@
 //! The Catalogue's facts describe the units the game really fields (ADR 0050).
+mod support;
 use sim::{
     battle::{
         Battle, Command, Footprint, Side, Unit, UnitKind, bulwark_study, large_stoker_study,
@@ -15,6 +16,7 @@ use sim::{
     turn::UnitId,
 };
 use std::collections::BTreeSet;
+use support::at;
 
 fn creature(state: &SimState) -> Option<Unit> {
     let mut units = state.battle()?.units();
@@ -52,6 +54,7 @@ fn every_creature_surface_and_cloud_has_a_card() {
         UnitKind::Stoker(HeatOrgan::Unknown),
         UnitKind::Bulwark,
         UnitKind::Vatborn,
+        UnitKind::Borer,
     ]
     .into_iter()
     .filter_map(Card::of_unit)
@@ -71,10 +74,6 @@ fn every_creature_surface_and_cloud_has_a_card() {
 }
 
 const AGENT: GridPos = at(0, 0);
-
-const fn at(x: u16, y: u16) -> GridPos {
-    GridPos { x, y, z: 0 }
-}
 
 /// A dry floor. A wall across x = 4 hides everything beyond it from the agent.
 fn floor(walled: bool) -> TileGrid {

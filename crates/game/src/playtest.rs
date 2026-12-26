@@ -29,7 +29,13 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 53;
+const VERSION: u8 = 56;
+/// The first version whose Reflex grows in the field.
+const REFLEXES: u8 = 56;
+/// The first version that can field a Borer (ADR 0059).
+const BORER: u8 = 55;
+/// The first version with helmets (ADR 0024).
+const HELMETS: u8 = 54;
 /// The first version with help from allies (ADR 0057).
 const ALLIANCES: u8 = 53;
 /// The first version whose Old Garrison brings a breaching charge.
@@ -97,6 +103,7 @@ pub enum Study {
     LargeStoker,
     Bulwark,
     Vatborn,
+    Borer,
     Orchard,
     OrchardSearch,
     Founders,
@@ -105,11 +112,12 @@ pub enum Study {
 
 impl Study {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Stoker,
         Self::LargeStoker,
         Self::Bulwark,
         Self::Vatborn,
+        Self::Borer,
         Self::Orchard,
         Self::OrchardSearch,
         Self::Founders,
@@ -123,6 +131,7 @@ impl Study {
             Self::Office => sim::office::mission(sim::office::SEED),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Vatborn => sim::battle::vatborn_study(),
+            Self::Borer => sim::battle::borer_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
@@ -153,6 +162,7 @@ impl Study {
             (Self::Bulwark, _) => "bulwark",
             (Self::Office, _) => "office",
             (Self::Vatborn, _) => "vatborn",
+            (Self::Borer, _) => "borer",
             (Self::Stoker | Self::LargeStoker, _) => "stoker",
         }
     }
@@ -167,6 +177,7 @@ impl Study {
             "bulwark" => (Self::Bulwark, Party::Four),
             "office" => (Self::Office, Party::Four),
             "vatborn" => (Self::Vatborn, Party::Four),
+            "borer" => (Self::Borer, Party::Four),
             "stoker" if large_stoker => (Self::LargeStoker, Party::Four),
             "stoker" => (Self::Stoker, Party::Four),
             _ => return None,
@@ -178,6 +189,7 @@ impl Study {
             Self::Office => sim::office::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             Self::Vatborn => sim::battle::VATBORN_SEED,
+            Self::Borer => sim::battle::BORER_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -525,6 +537,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         spread: false,
         goods: false,
         breach: false,
+        borer: false,
         aid: Default::default(),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -706,6 +719,9 @@ struct Header {
     /// Whether the Old Garrison brings a breaching charge (ADR 0053). Since v50.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// Whether a Borer takes the place of one of the patrol (ADR 0059). Since v55.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    borer: bool,
     /// What allies arranged (ADR 0057), by name. Since v53.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     aid: Vec<Arranged>,
@@ -742,6 +758,9 @@ struct Header {
     /// Individual counts and flags for each pair of seats, since v51.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     talents: Option<(Vec<[u8; 28]>, [u8; 15])>,
+    /// Credit towards the next point of Reflex, in squad order. Since v56.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reflexes: Option<Vec<u8>>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -1246,6 +1265,7 @@ impl Recorder {
             spread: false,
             goods: false,
             breach: false,
+            borer: false,
             aid: Vec::new(),
             east_ward: false,
             trial: None,
@@ -1260,6 +1280,7 @@ impl Recorder {
             fieldcraft: None,
             streetcraft: None,
             talents: None,
+            reflexes: None,
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -1290,6 +1311,7 @@ impl Recorder {
             spread: mission.spread,
             goods: mission.goods,
             breach: mission.breach,
+            borer: mission.borer,
             aid: Arranged::list(mission.aid),
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
@@ -1351,6 +1373,9 @@ impl Recorder {
                     .collect();
                 (counts, l.pairs())
             }),
+            reflexes: (mission.lineup)
+                .filter(|l| l.tracks_reflexes())
+                .map(|l| l.members().map(|s| s.reflex_credit).collect()),
             streetcraft: (mission.lineup)
                 .filter(|l| l.tracks_streetcraft())
                 .map(|l| {
@@ -1526,6 +1551,7 @@ fn read_recording(
         spread,
         goods,
         breach,
+        borer,
         aid,
         east_ward,
         trial,
@@ -1541,6 +1567,7 @@ fn read_recording(
         fieldcraft,
         streetcraft,
         talents,
+        reflexes,
         layout,
         version,
         site,
@@ -1568,6 +1595,9 @@ fn read_recording(
         .is_some_and(|all| version < FIELDCRAFT || Some(all.len()) != members)
         || talents.as_ref().is_some_and(|(all, _)| {
             version < TALENTS || streetcraft.is_none() || Some(all.len()) != members
+        })
+        || reflexes.as_ref().is_some_and(|all| {
+            version < REFLEXES || talents.is_none() || Some(all.len()) != members
         })
         || streetcraft.as_ref().is_some_and(|all| {
             version < STREETCRAFT || fieldcraft.is_none() || Some(all.len()) != members
@@ -1699,6 +1729,7 @@ fn read_recording(
         || (spread && (version < SPREAD || squad.is_none()))
         || (goods && (version < GOODS || crew != Some(sim::crews::Crew::Ferrymen)))
         || (breach && (version < BREACH || crew != Some(sim::crews::Crew::OldGarrison)))
+        || (borer && (version < BORER || crew.is_none()))
         || (!aid.is_empty() && (version < ALLIANCES || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
@@ -1728,6 +1759,7 @@ fn read_recording(
             || (kind == Study::Bulwark && version < 15)
             || (kind == Study::Vatborn && version < 16)
             || (kind == Study::Office && version < OFFICE_RAID)
+            || (kind == Study::Borer && version < BORER)
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
@@ -1737,6 +1769,7 @@ fn read_recording(
             || spread
             || goods
             || breach
+            || borer
             || !aid.is_empty()
             || task.is_some()
             || team.is_some()
@@ -1847,6 +1880,7 @@ fn read_recording(
                         let slots = match version {
                             ..BELTS => 3,
                             BELTS..BACKPACKS => 5,
+                            BACKPACKS..HELMETS => 6,
                             _ => Slot::ALL.len(),
                         };
                         let items = keys.iter().map(|k| Item::from_key(k));
@@ -1883,6 +1917,10 @@ fn read_recording(
                         aim,
                         toughness,
                         credit,
+                        reflex_credit: (reflexes.as_ref())
+                            .and_then(|all| all.get(i))
+                            .copied()
+                            .unwrap_or_default(),
                         grafted: grafted.contains(&id),
                         knacks: sim::soldiers::Knacks::checked(counts).ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
@@ -1906,7 +1944,12 @@ fn read_recording(
                     if !specialists {
                         Err(invalid())
                     } else if let Some((_, flags)) = &talents {
-                        lineup.with_pairs(*flags).ok_or_else(invalid)
+                        let lineup = lineup.with_pairs(*flags).ok_or_else(invalid)?;
+                        if reflexes.is_some() {
+                            Ok(lineup)
+                        } else {
+                            lineup.pre_reflexes().ok_or_else(invalid)
+                        }
                     } else if streetcraft.is_some() {
                         lineup.pre_talents().ok_or_else(invalid)
                     } else {
@@ -1971,6 +2014,7 @@ fn read_recording(
             spread,
             goods,
             breach,
+            borer,
             aid: Arranged::aid(&aid),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
@@ -2155,24 +2199,29 @@ mod targeting_recordings {
         assert_eq!(header["salvage"], true);
         assert_eq!(header["spread"], true);
         header["version"] = 34.into();
-        // Nor could it name a backpack.
+        // Nor could it name a backpack or a helmet.
         for agent in header["squad"].as_array_mut().unwrap() {
             let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
-            assert_eq!(kit.as_array_mut().unwrap().pop().unwrap(), "no-backpack");
+            let kit = kit.as_array_mut().unwrap();
+            assert_eq!(kit.pop().unwrap(), "standard-helmet");
+            assert_eq!(kit.pop().unwrap(), "no-backpack");
         }
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
         header.as_object_mut().unwrap().remove("spread");
         header.as_object_mut().unwrap().remove("talents");
+        header.as_object_mut().unwrap().remove("reflexes");
         header.as_object_mut().unwrap().remove("streetcraft");
         header.as_object_mut().unwrap().remove("goods");
         header.as_object_mut().unwrap().remove("breach");
+        header.as_object_mut().unwrap().remove("borer");
         header.as_object_mut().unwrap().remove("fieldcraft");
         let packed = MissionPlan {
             spread: false,
             goods: false,
             breach: false,
+            borer: false,
             lineup: plan.lineup.and_then(sim::soldiers::Lineup::pre_fieldcraft),
             ..plan
         };
@@ -2258,6 +2307,48 @@ mod targeting_recordings {
         assert!(replay_file(&path).is_err(), "older games had no allies");
     }
 
+    #[test]
+    fn a_recording_keeps_credit_towards_reflex() {
+        use sim::soldiers::{FIELD_SIZE, Lineup, Soldier};
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let mut plan = city.launch(district).unwrap();
+        let squad = plan.lineup.unwrap();
+        let mut slots = [None; FIELD_SIZE];
+        for (i, soldier) in squad.members().enumerate() {
+            slots[i] = Some(Soldier {
+                reflex_credit: i as u8 % 3,
+                ..soldier
+            });
+        }
+        let kits = std::array::from_fn(|i| squad.loadout(UnitId(i as u16 + 1)).unwrap_or_default());
+        plan.lineup = Some(Lineup::checked(slots).unwrap().with_loadouts(kits));
+        let start = city.start_operation(plan);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        drop(recorder);
+        let mut files = fs::read_dir(dir.path()).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&start));
+        let credit = |id| actual.battle()?.unit(UnitId(id))?.soldier();
+        assert_eq!(credit(3).unwrap().reflex_credit, 2);
+
+        let text = fs::read_to_string(&path).unwrap();
+        let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        let mut old = header.clone();
+        old["version"] = 55.into();
+        fs::write(&path, format!("{old}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "older games had no credit");
+        let mut wrong = header;
+        wrong["reflexes"][0] = 3.into();
+        fs::write(&path, format!("{wrong}\n")).unwrap();
+        assert!(replay_file(&path).is_err(), "three deeds make a point");
+    }
+
     /// Version 44 counted deeds towards the first seven knacks only, and 45 and 46 towards fourteen.
     #[test]
     fn a_recording_keeps_the_later_sets_of_knacks() {
@@ -2314,11 +2405,19 @@ mod targeting_recordings {
 
         let text = fs::read_to_string(&path).unwrap();
         let header: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
-        let mut legacy = header.clone();
+        // Helmets came later than each of these older versions.
+        let mut bare = header.clone();
+        for agent in bare["squad"].as_array_mut().unwrap() {
+            let kit = agent.as_array_mut().unwrap().last_mut().unwrap();
+            let helmet = kit.as_array_mut().unwrap().pop();
+            assert_eq!(helmet.unwrap(), "standard-helmet");
+        }
+        let mut legacy = bare.clone();
         legacy["version"] = 50.into();
         fs::write(&path, format!("{legacy}\n")).unwrap();
         assert!(replay_file(&path).is_err());
         legacy.as_object_mut().unwrap().remove("talents");
+        legacy.as_object_mut().unwrap().remove("reflexes");
         counts[Knack::Plumber as usize] = 0;
         slots[1].as_mut().unwrap().knacks = Knacks::checked(counts).unwrap();
         plan.lineup = Lineup::checked(slots)
@@ -2334,22 +2433,26 @@ mod targeting_recordings {
         assert!(legacy_knacks.has(Knack::BorrowedEyes));
         assert!(!legacy_knacks.has(Knack::Plumber));
 
-        let mut old = header.clone();
+        let mut old = bare.clone();
         old["version"] = 44.into();
-        let mut prior = header.clone();
+        let mut prior = bare;
         prior["version"] = 46.into();
         let mut third = header.clone();
         third.as_object_mut().unwrap().remove("talents");
+        third.as_object_mut().unwrap().remove("reflexes");
         third.as_object_mut().unwrap().remove("streetcraft");
         third.as_object_mut().unwrap().remove("goods");
         third.as_object_mut().unwrap().remove("breach");
+        third.as_object_mut().unwrap().remove("borer");
         let mut short = header.clone();
         short["fieldcraft"].as_array_mut().unwrap().pop();
         let mut lost = header;
         lost.as_object_mut().unwrap().remove("talents");
+        lost.as_object_mut().unwrap().remove("reflexes");
         lost.as_object_mut().unwrap().remove("streetcraft");
         lost.as_object_mut().unwrap().remove("goods");
         lost.as_object_mut().unwrap().remove("breach");
+        lost.as_object_mut().unwrap().remove("borer");
         lost.as_object_mut().unwrap().remove("fieldcraft");
         for altered in [old, prior, third, short, lost] {
             fs::write(&path, format!("{altered}\n")).unwrap();

@@ -269,7 +269,7 @@ impl Campaign {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::equipment::{Belt, MainWeapon, Pouch, Secondary};
+    use crate::equipment::{Belt, MainWeapon, Pouch, Secondary, Slot};
     use crate::makers::Maker;
     use crate::sites::{CAISSON, PAX, RESERVE};
 
@@ -372,7 +372,7 @@ mod tests {
     }
 
     #[test]
-    fn every_faction_keeps_one_item_for_its_friends() {
+    fn every_faction_keeps_something_for_its_friends() {
         let first = |item: &Item| !matches!(item, Item::Belt(Pouch::Second, _));
         let range: Vec<_> = Item::all()
             .filter(|i| i.is_for_friends() && first(i))
@@ -382,7 +382,9 @@ mod tests {
             .map(|&item| makers::maker(item).unwrap().faction().unwrap())
             .collect();
         assert_eq!(sellers, crate::factions::TEAMS.into_iter().collect());
-        assert_eq!(range.len(), sellers.len());
+        // One item each, and Wellspring a helmet as well.
+        let helmets = range.iter().filter(|i| i.slot() == Slot::Helmet).count();
+        assert_eq!((range.len() - helmets, helmets), (sellers.len(), 1));
 
         for item in range {
             let maker = makers::maker(item).unwrap();

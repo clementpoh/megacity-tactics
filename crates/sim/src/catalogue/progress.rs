@@ -4,6 +4,7 @@
 //! Both are derived from replayed commands, so neither is hashed or saved.
 use super::{Card, Learned, Line, Subject};
 use crate::battle::UnitKind;
+use crate::crews::Crew;
 use crate::projects::Project;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,7 +17,7 @@ impl Card {
     pub fn experience(self) -> u32 {
         match self {
             Self::Bulwark | Self::Vatborn => RARE_EXPERIENCE,
-            Self::Silt | Self::Window | Self::Stoker => EXPERIENCE,
+            Self::Silt | Self::Window | Self::Stoker | Self::Borer => EXPERIENCE,
             // Issued cards have nothing left to learn.
             Self::Carbine
             | Self::Water
@@ -30,12 +31,21 @@ impl Card {
     }
 }
 
-/// One mission's sightings and defeats.
+/// One mission's sightings and defeats, and the hired group the team saw, if any.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Encounters(BTreeMap<Card, u32>);
+pub struct Encounters(BTreeMap<Card, u32>, Option<Crew>);
 
 impl Encounters {
-    /// Whether the squad has seen nothing worth a card.
+    pub(crate) fn meet(&mut self, crew: Crew) {
+        self.1 = Some(crew);
+    }
+
+    /// The gang or private force whose people the team saw (ADR 0053).
+    pub fn crew(&self) -> Option<Crew> {
+        self.1
+    }
+
+    /// Whether the squad has seen no creature worth a card.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -69,7 +79,7 @@ impl Encounters {
 
 impl FromIterator<(Card, u32)> for Encounters {
     fn from_iter<I: IntoIterator<Item = (Card, u32)>>(cards: I) -> Self {
-        Self(cards.into_iter().collect())
+        Self(cards.into_iter().collect(), None)
     }
 }
 

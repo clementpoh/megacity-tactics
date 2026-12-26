@@ -302,17 +302,8 @@ pub(super) fn bay(low: &mut Batch, high: &mut Batch, p: Vec3, area: Area) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::vertices;
     use super::*;
-
-    fn points(mesh: &Mesh) -> impl Iterator<Item = Vec3> + '_ {
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-            .iter()
-            .copied()
-            .map(Vec3::from_array)
-    }
 
     #[test]
     fn wellspring_meters_and_reels_clear_the_aisle_in_every_pose() {
@@ -320,13 +311,13 @@ mod tests {
         let in_cell = |p: Vec3| {
             p.is_finite() && p.x.abs() <= 0.5 && p.z.abs() <= 0.5 && (0.0..=1.0).contains(&p.y)
         };
-        assert!(points(&desk).all(in_cell));
-        assert!(points(&mesh(SealedReel).0).all(in_cell));
+        assert!(vertices(&desk).all(in_cell));
+        assert!(vertices(&mesh(SealedReel).0).all(in_cell));
         let hand = hand.unwrap();
         for i in 0..90 {
             let pose = reading(i as f32 * 0.07);
             assert!(pose.transform_point(PIVOT).distance(PIVOT) < 0.00001);
-            for v in points(&hand) {
+            for v in vertices(&hand) {
                 let p = pose.transform_point(v);
                 assert!(in_cell(p) && (p - PIVOT).dot(NORMAL) > 0.01, "{p:?}");
             }
@@ -339,8 +330,8 @@ mod tests {
             let (mut low, mut high) = (Batch::enamel(), Batch::enamel());
             bay(&mut low, &mut high, Vec3::NEG_Z * 12., area);
             let within = |p: Vec3| p.is_finite() && p.x.abs() <= 1.7251 && p.z < -12. && p.z > -16.;
-            assert!(points(&low.mesh()).all(|p| within(p) && p.y < 0.65));
-            assert!(points(&high.mesh()).all(within));
+            assert!(vertices(&low.mesh()).all(|p| within(p) && p.y < 0.65));
+            assert!(vertices(&high.mesh()).all(within));
         }
     }
 }

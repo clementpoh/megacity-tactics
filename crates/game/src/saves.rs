@@ -23,7 +23,15 @@ use std::{
 };
 
 /// What a journal is saved as now.
-pub const VERSION: u8 = 67;
+pub const VERSION: u8 = 71;
+/// First version in which Reflex grows in the field (ADR 0029).
+const REFLEXES: u8 = 71;
+/// First version in which a Borer can come with a patrol (ADR 0059).
+const BORER: u8 = 70;
+/// Older laboratory work orders keep their original price on every replay.
+const LAB_PRICE: u8 = 69;
+/// First version with helmets to choose (ADR 0024).
+const HELMETS: u8 = 68;
 /// First version with alliances (ADR 0057).
 const ALLIANCES: u8 = 67;
 /// First journal that can commission civilian suppression therapy.
@@ -96,6 +104,7 @@ const RESEARCH: u8 = 32;
 fn introduced(item: sim::equipment::Item) -> u8 {
     use sim::equipment::Item;
     match item {
+        Item::Helmet(_) => HELMETS,
         _ if item.is_open_range() => OPEN_RANGE,
         _ if item.is_for_friends() => FRIENDS_RANGE,
         Item::Backpack(_) => BACKPACKS,
@@ -159,12 +168,18 @@ struct Attempt {
     /// Whether the Old Garrison brought a breaching charge. Since v62.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     breach: bool,
+    /// Whether a Borer took the place of one of the patrol. Since v68.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    borer: bool,
     /// The same for the third set. Since v56.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     streetcraft: bool,
     /// Track personal and shared deeds from the expanded catalogue since v63.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     talents: bool,
+    /// Whether quick reactions counted towards Reflex. Since v71.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reflexes: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -206,7 +221,9 @@ impl Attempt {
             fieldcraft: plan.lineup.is_some_and(|l| l.tracks_fieldcraft()),
             goods: plan.goods,
             breach: plan.breach,
+            borer: plan.borer,
             talents: plan.lineup.is_some_and(|l| l.tracks_talents()),
+            reflexes: plan.lineup.is_some_and(|l| l.tracks_reflexes()),
             streetcraft: plan.lineup.is_some_and(|l| l.tracks_streetcraft()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -251,16 +268,20 @@ impl Attempt {
             return Err(invalid("inconsistent starting positions"));
         }
         if (self.fieldcraft && (version < FIELDCRAFT || !self.specialists))
+            || (self.reflexes && (version < REFLEXES || !self.talents))
             || (self.talents && (version < TALENTS || !self.streetcraft))
             || (self.streetcraft && (version < STREETCRAFT || !self.fieldcraft))
         {
-            return Err(invalid("inconsistent knack rules"));
+            return Err(invalid("inconsistent growth rules"));
         }
         if self.goods && (version < GOODS || !self.named) {
             return Err(invalid("inconsistent crate rules"));
         }
         if self.breach && (version < BREACH || !self.named) {
             return Err(invalid("inconsistent charge rules"));
+        }
+        if self.borer && (version < BORER || !self.named) {
+            return Err(invalid("inconsistent Borer rules"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -357,8 +378,12 @@ impl Attempt {
                 .recall_spread()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
-        let plan = if self.talents {
+        let plan = if self.reflexes {
             plan
+        } else if self.talents {
+            city.campaign
+                .recall_reflexes()
+                .map_err(|_| invalid("invalid dispatch"))?
         } else if self.streetcraft {
             city.campaign
                 .recall_talents()
@@ -386,14 +411,23 @@ impl Attempt {
                 .recall_breach()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.borer {
+            plan
+        } else {
+            city.campaign
+                .recall_borer()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
             || plan.spread != self.spread
             || plan.goods != self.goods
             || plan.breach != self.breach
+            || plan.borer != self.borer
             || plan.lineup.is_some_and(|l| l.tracks_fieldcraft()) != self.fieldcraft
             || plan.lineup.is_some_and(|l| l.tracks_talents()) != self.talents
+            || plan.lineup.is_some_and(|l| l.tracks_reflexes()) != self.reflexes
             || plan.lineup.is_some_and(|l| l.tracks_streetcraft()) != self.streetcraft
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
@@ -681,6 +715,9 @@ enum Decision {
     LegacyWait,
     Wait,
     Restore(String),
+    LegacyLab {
+        depth: Option<u8>,
+    },
     Dig,
     Build {
         depth: u8,
@@ -735,6 +772,9 @@ struct Journal {
     /// How many decisions were taken before friendly factions gave better terms.
     #[serde(default, skip_serializing_if = "is_zero")]
     pre_friends: usize,
+    /// Whether the campaign began before helmets, so the Ferrymen never have one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pre_helmets: bool,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -885,6 +925,10 @@ impl Journal {
             }
             city.campaign.preserve_raids_from(day);
         }
+        self.pre_helmets |= self.version < HELMETS;
+        if self.pre_helmets {
+            city.campaign.preserve_pre_helmets();
+        }
         if self.version < FRIENDS {
             self.pre_friends = self.history.len();
         }
@@ -912,6 +956,19 @@ impl Journal {
             }
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
+            }
+            if self.version < LAB_PRICE {
+                match action {
+                    Decision::Restore(name) if name == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab { depth: None };
+                    }
+                    Decision::Build { depth, room } if room == Room::Laboratory.name() => {
+                        *action = Decision::LegacyLab {
+                            depth: Some(*depth),
+                        };
+                    }
+                    _ => {}
+                }
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
@@ -1156,6 +1213,15 @@ impl Journal {
                 Decision::Wait => {
                     let news = city.campaign.wait();
                     city.report(news.map_err(|_| invalid("invalid wait"))?);
+                    continue;
+                }
+                Decision::LegacyLab { depth } => {
+                    if depth.is_some() && self.version < DIGGING {
+                        return Err(invalid("digging requires journal 31"));
+                    }
+                    city.campaign
+                        .replay_legacy_lab(*depth)
+                        .map_err(|_| invalid("invalid laboratory work order"))?;
                     continue;
                 }
                 Decision::Restore(name) => {
@@ -1434,6 +1500,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         breach_from: Some(sim::city::BREACH_DAY),
         raids_from: None,
         pre_friends: 0,
+        pre_helmets: false,
         pre_alliances: 0,
         history: vec![],
         active: None,
@@ -1668,6 +1735,47 @@ mod tests {
     use super::*;
     use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
 
+    #[test]
+    fn laboratory_orders_keep_the_price_paid_across_upgrades() {
+        for (version, upgrade_before_bay, house, bay) in [
+            (66, false, 90, 90),
+            (66, true, 90, 60),
+            (67, false, 90, 90),
+            (67, true, 90, 60),
+            (68, false, 90, 90),
+            (68, true, 90, 60),
+            (VERSION, false, 60, 60),
+        ] {
+            let mut journal = fresh(false, PROTOTYPE_SEED);
+            journal.version = version;
+            journal.history.extend([
+                Decision::Restore(Room::Quarters.name().into()),
+                Decision::Wait,
+                Decision::Restore(Room::Laboratory.name().into()),
+            ]);
+            if upgrade_before_bay {
+                assert_eq!(
+                    journal.restore().unwrap().campaign.funding(),
+                    200 - 50 + 10 - house
+                );
+            }
+            // Finish the room, dig a level and wait until either price is affordable.
+            journal
+                .history
+                .extend([Decision::Wait, Decision::Wait, Decision::Dig]);
+            journal.history.extend((0..6).map(|_| Decision::Wait));
+            journal.history.push(Decision::Build {
+                depth: 1,
+                room: Room::Laboratory.name().into(),
+            });
+            let expected = 200 + 9 * 10 - 50 - house - 60 - bay;
+            assert_eq!(journal.restore().unwrap().campaign.funding(), expected);
+            let mut loaded: Journal =
+                serde_json::from_slice(&serde_json::to_vec(&journal).unwrap()).unwrap();
+            assert_eq!(loaded.restore().unwrap().campaign.funding(), expected);
+        }
+    }
+
     /// Before the shutters were solid, Sera could walk through the dead lift.
     /// A campaign saved after doing that must still load.
     #[test]
@@ -1717,6 +1825,7 @@ mod tests {
         journal.version = ALLIANCES - 1;
         journal.history = (0..3).map(|_| Decision::Wait).collect();
         let restored = journal.restore().unwrap();
+        city.campaign.preserve_pre_helmets();
         for _ in 0..3 {
             city.campaign.wait().unwrap();
         }

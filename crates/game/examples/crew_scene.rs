@@ -1,6 +1,6 @@
 //! Stands three members of a gang or private force in the street, to compare their clothes,
 //! headgear and patches by eye (ADR 0053):
-//!   cargo run -p megacity-tactics --example crew_scene -- <output-dir> tallymen
+//!   cargo run -p megacity-tactics --example crew_scene -- <output-dir> tallymen [width height]
 //! The other keys are `sumpers`, `ferrymen`, `quiet-hours` and `old-garrison`.
 
 use bevy::prelude::*;
@@ -45,10 +45,12 @@ fn main() {
     let out = args.next().unwrap_or_else(|| ".".into());
     let key = args.next().unwrap_or_else(|| "tallymen".into());
     let crew = Crew::from_key(&key).expect("a group's key, such as old-garrison");
+    let size: Vec<u32> = args.filter_map(|a| a.parse().ok()).collect();
+    let [width, height] = size.try_into().unwrap_or([1280, 720]);
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                resolution: WindowResolution::new(1280, 720).with_scale_factor_override(1.),
+                resolution: WindowResolution::new(width, height).with_scale_factor_override(1.),
                 ..default()
             }),
             ..default()

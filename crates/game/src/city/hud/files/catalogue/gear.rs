@@ -4,7 +4,7 @@ use super::super::loadout::{cell_shots, effect, numbers};
 use super::*;
 use sim::{
     city::Supply,
-    equipment::{Armour, Backpack, Belt, MainWeapon, Pouch, Secondary},
+    equipment::{Armour, Backpack, Belt, Helmet, MainWeapon, Pouch, Secondary},
 };
 
 /// Every item with a page of its own. The carbine has a card, and an empty slot has nothing
@@ -25,9 +25,28 @@ pub(super) fn listed(c: &Campaign) -> impl Iterator<Item = Item> {
 pub(super) fn drawer(item: Item) -> Drawer {
     match item {
         Item::Main(_) | Item::Secondary(_) => Drawer::Weapons,
-        Item::Armour(_) | Item::Backpack(_) => Drawer::Armour,
+        Item::Armour(_) | Item::Helmet(_) | Item::Backpack(_) => Drawer::Armour,
         Item::Belt(..) => Drawer::Belt,
     }
+}
+
+/// The items with a painting. The rest show their picture from the equipment screen.
+pub(super) fn picture(item: Item) -> Option<&'static str> {
+    Some(match item {
+        Item::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
+        Item::Secondary(Secondary::Knife) => "knife",
+        Item::Secondary(Secondary::Baton) => "baton",
+        Item::Secondary(Secondary::Pistol) => "pistol",
+        Item::Secondary(Secondary::SuppressedPistol) => "suppressed-pistol",
+        Item::Armour(Armour::Vest) => "vest",
+        Item::Armour(Armour::Plate) => "plate",
+        Item::Armour(Armour::Composite) => "composite-vest",
+        Item::Armour(Armour::SealedSuit) => "sealed-suit",
+        Item::Armour(Armour::BulwarkPlate) => "bulwark-plate",
+        Item::Belt(_, Belt::SteamCanister) => "steam-canister",
+        Item::Belt(_, Belt::BreachingCharge) => "breaching-charge",
+        _ => return None,
+    })
 }
 
 /// No digits: every number comes from the rules.
@@ -86,6 +105,24 @@ pub(super) fn description(item: Item) -> &'static str {
         }
         Item::Armour(Armour::WatchersCoat) => {
             "Skyward makes them for the night watch. Some things are slower to notice whoever is wearing one."
+        }
+        Item::Helmet(Helmet::Standard) => {
+            "Everyone starts with one. It keeps the dust out and leaves the rest to you."
+        }
+        Item::Helmet(Helmet::RangeVisor) => {
+            "For whoever watches the far end of the street. Have someone else watch the near end."
+        }
+        Item::Helmet(Helmet::TunnelHelmet) => {
+            "Caisson crews hang mirrors on the brim, because in a tunnel trouble comes from behind."
+        }
+        Item::Helmet(Helmet::FlashVisor) => {
+            "It is dark enough for a flash, and so it is dark the rest of the time too."
+        }
+        Item::Helmet(Helmet::ListeningHeadset) => {
+            "Panorama made it for studio work. Keep the shooting down, or all you hear is shooting."
+        }
+        Item::Helmet(Helmet::ThermalVisor) => {
+            "It finds the warm ones. Not everything down there is warm."
         }
         Item::Belt(_, Belt::SteamCanister) => {
             "A white wall when you need one. It hides both sides."
@@ -147,6 +184,7 @@ pub(super) fn lines(c: &Campaign, item: Item) -> Vec<(&'static str, String)> {
             lines
         }
         Item::Armour(_) => unusual(item, Item::Armour(Armour::Vest), 1),
+        Item::Helmet(_) => unusual(item, Item::Helmet(Helmet::Standard), 2),
         Item::Secondary(Secondary::Knife | Secondary::Pistol | Secondary::SuppressedPistol) => {
             numbers(item)
         }

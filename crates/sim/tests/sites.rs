@@ -61,9 +61,9 @@ fn a_quicker_agent_takes_the_front_whatever_their_seat() {
     for (slot, member) in slots.iter_mut().zip(plan.lineup.expect("squad").members()) {
         *slot = Some(member);
     }
-    // Seat 4 is the slowest. Four points of Reflex take it from 6 to 10, past seat 1.
-    if let Some(last) = &mut slots[3] {
-        last.reflex = 4;
+    // Three points of Reflex take seat 3 from 7 to 10, past seat 1's 9.
+    if let Some(quick) = &mut slots[2] {
+        quick.reflex = sim::soldiers::REFLEX_CAP;
     }
     plan.lineup = Lineup::checked(slots);
     let at = |plan: sim::city::MissionPlan, seat| {
@@ -71,11 +71,11 @@ fn a_quicker_agent_takes_the_front_whatever_their_seat() {
         let b = state.battle().expect("mission");
         b.unit(UnitId(seat)).expect("seat").pos()
     };
-    let front = at(plan, 4);
-    slots[3] = slots[3].map(|s| sim::soldiers::Soldier { reflex: 0, ..s });
+    let front = at(plan, 3);
+    slots[2] = slots[2].map(|s| sim::soldiers::Soldier { reflex: 0, ..s });
     plan.lineup = Lineup::checked(slots);
     assert_eq!(front, at(plan, 1), "the first to act takes the first post");
-    assert_ne!(front, at(plan, 4));
+    assert_ne!(front, at(plan, 3));
 
     // Missions recorded before this rule keep the packed block.
     let old = campaign.recall_spread().expect("under way");
@@ -397,7 +397,9 @@ fn restoration_is_paid_once_and_runs_during_waits_and_missions() {
             .expect("return")
             .contains(&CityEvent::RoomOpened(Quarters))
     );
+    let before_lab = c.funding();
     c.restore(Laboratory).expect("order");
+    assert_eq!(c.funding(), before_lab - 60);
     c.wait().expect("day");
     assert_eq!(
         c.headquarters().status(Laboratory, c.day()),

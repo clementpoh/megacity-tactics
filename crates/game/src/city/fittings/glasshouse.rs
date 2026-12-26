@@ -511,17 +511,8 @@ pub(super) fn bay(base: &mut Batch, high: &mut Batch, p: Vec3, j: i32) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::vertices;
     use super::*;
-
-    fn points(mesh: &Mesh) -> impl Iterator<Item = Vec3> + '_ {
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap()
-            .iter()
-            .copied()
-            .map(Vec3::from_array)
-    }
 
     #[test]
     fn irrigation_accelerates_then_rests_inside_the_bed() {
@@ -551,7 +542,7 @@ mod tests {
             plant(2),
             plant(3),
         ] {
-            for p in points(&mesh) {
+            for p in vertices(&mesh) {
                 assert!(p.x.abs() <= 0.5 && p.z.abs() <= 0.5, "{p:?}");
                 assert!((0.0..ceiling).contains(&p.y));
             }
@@ -568,7 +559,7 @@ mod tests {
                 bay(&mut base, &mut high, v(j as f32 * 3.45, 0., -12.), j);
             }
             for mesh in [base.mesh(), high.mesh()] {
-                assert!(points(&mesh).all(|p| p.is_finite() && p.z <= -12.));
+                assert!(vertices(&mesh).all(|p| p.is_finite() && p.z <= -12.));
             }
         }
     }

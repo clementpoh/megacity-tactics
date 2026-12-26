@@ -50,4 +50,8 @@ The summary also accepts multiple CSV files with distinct seeds. It requires one
 
 The ward columns persist from the filing day. Count each case once, on the first row with `ward=1`. Read the result there. `door` means the log was checked, `transferred` means the team visited Amarant’s desk and `patients` counts evacuees excluding the nurse. `screened` and `stabilised` count completed work. See the [matched ward runs](campaign-results.md#early-ward-on-2026-12-25).
 
+For the [Laboratory comparison](campaign-results.md#laboratory-access-on-2026-12-26), use `16 60 1 --city`. Repeat with `--lab-first` in place of `--city` to test a saving strategy. It still replaces missing agents and restores Quarters first. Until the lab order goes in, hiring a scientist, starting projects and leasing rooms must leave enough for the lab or one replacement, whichever costs more. This is a trial strategy only. To compare prices, change only `Room::Laboratory` in [Room::price](../../../crates/sim/src/headquarters.rs) between builds and summarise each group separately.
+
+The trace reports the room price (`lab_price`), saving strategy (`lab_first`) and whether the lab is open at the end of the day (`lab_open`). Read `lab_budget` before paying for the first lab, after recruiting and trying to hire a scientist. A blank means the crew did not consider the order that day. Zero is a real balance. Count a staffed lab when both the room and the scientist are present on the same day.
+
 For a quick human check, stop after the first loss, the next report with witnesses and the Two Taps lead. Ask what the player wants to do, which relationship matters and which interruptions they would remove. Record the version of the economy. The original three-choice test used the grant of 5.

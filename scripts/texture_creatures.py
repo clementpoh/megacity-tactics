@@ -81,6 +81,7 @@ SURFACES = {
     "ivory": ivory, "worn bone": ivory, "graft": graft, "tendon": graft,
     "honey scute": scute, "amber edge": scute, "plum hide": graft, "sinew": graft,
     "basalt": stone, "split slate": stone, "clinker": stone, "heat organ": membrane,
+    "crust": stone, "rubble": stone, "clay": graft, "alloy": ivory,
 }
 
 

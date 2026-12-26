@@ -330,7 +330,6 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        use sim::equipment::Slot;
         let Rack { slot, card } = selection.rack;
         let previous = pressed(Bind::Previous);
         let next = pressed(Bind::Next);
@@ -485,13 +484,13 @@ fn city_keys(
             selection.rack.card = Some(card);
             city.look_at(card);
         } else if up || down {
-            let count = Slot::ALL.len();
+            let count = hud::SLOT_ORDER.len();
             let by = if up { count - 1 } else { 1 };
-            let at = Slot::ALL
+            let at = hud::SLOT_ORDER
                 .iter()
                 .position(|&s| s == slot)
                 .unwrap_or_default();
-            selection.rack.slot = Slot::ALL[(at + by) % count];
+            selection.rack.slot = hud::SLOT_ORDER[(at + by) % count];
         }
         return;
     }
@@ -3237,9 +3236,11 @@ mod tests {
                 fields.remove("salvage");
                 fields.remove("spread");
                 fields.remove("talents");
+                fields.remove("reflexes");
                 fields.remove("streetcraft");
                 fields.remove("goods");
                 fields.remove("breach");
+                fields.remove("borer");
                 fields.remove("fieldcraft");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
@@ -3257,7 +3258,15 @@ mod tests {
         app
     }
 
-    /// A campaign that has spent everything on the office and owes Evenhand for it.
+    // These fixtures also replay as journals 36 and 56. Leave enough for
+    // Containment even when the earlier lab order is charged at 90.
+    fn affordable_in_both_journals(mut c: Campaign, room: sim::headquarters::Room) -> bool {
+        use sim::headquarters::Room;
+        c.restore(room).is_ok()
+            && (room != Room::Containment || c.funding() >= 90 - Room::Laboratory.price())
+    }
+
+    /// A campaign that has spent most of its money on the office and owes Evenhand for it.
     #[test]
     fn a_loan_is_offered_when_money_is_short_and_survives_a_reload() {
         use sim::city::{LOAN, LOAN_DAYS, REPAYMENT, SHORT_OF_FUNDS};
@@ -3270,14 +3279,10 @@ mod tests {
         click(&mut app, Action::Office);
         assert!(!shows(&mut app, "Evenhand"), "nothing to borrow for");
         for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
-            while campaign(&app).funding() >= SHORT_OF_FUNDS
-                && campaign(&app).restore(room).is_err()
-            {
+            while !affordable_in_both_journals(campaign(&app), room) {
                 click(&mut app, Action::Wait);
             }
-            if campaign(&app).funding() >= SHORT_OF_FUNDS {
-                click(&mut app, Action::Restore(room));
-            }
+            click(&mut app, Action::Restore(room));
         }
         let before = campaign(&app);
         assert!(before.funding() < SHORT_OF_FUNDS);
@@ -3305,7 +3310,8 @@ mod tests {
         old["version"] = 56.into();
         let v56 = dir.path().join("v56.json");
         std::fs::write(&v56, old.to_string()).unwrap();
-        assert!(crate::saves::install(&mut city_app(), v56).is_err());
+        let error = crate::saves::install(&mut city_app(), v56).unwrap_err();
+        assert!(error.to_string().contains("lender"), "{error}");
 
         while campaign(&app).funding() < REPAYMENT {
             click(&mut app, Action::Wait);
@@ -3457,7 +3463,7 @@ mod tests {
 
         // Restore Containment, waiting on the map for money and for the crew.
         for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
-            while campaign(&app).restore(room).is_err() {
+            while !affordable_in_both_journals(campaign(&app), room) {
                 click(&mut app, Action::Wait);
             }
             click(&mut app, Action::Office);
@@ -3525,7 +3531,10 @@ mod tests {
                 sim::city::Held { crew: None, ..held }
             );
             assert!(old.fates(held.id).contains(&sim::city::Fate::Return));
-            assert_eq!(old.funding(), campaign(&app).funding());
+            assert_eq!(
+                old.funding(),
+                campaign(&app).funding() + Room::Laboratory.price() - 90
+            );
         }
 
         let question = Action::Question(held.id);

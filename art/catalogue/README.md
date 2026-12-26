@@ -4,7 +4,13 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-No screenshot stand-ins remain. If a new page needs one, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
+`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
+
+The five hired groups use stills of their game models until the [line-up](../concepts/armed-groups/README.md) is painted: `tallymen.jpg`, `sumpers.jpg`, `ferrymen.jpg`, `quiet-hours.jpg` and `old-garrison.jpg`. They come from `crew_scene` at 3840 by 2160, the near view.
+
+If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
+
+Evenhand's page shows its counter flyer, which is drawn in `evenhand.svg` and rendered to `evenhand.png`. The [painted branch](../concepts/armed-groups/README.md) can replace it.
 
 The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 
@@ -14,7 +20,10 @@ The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 | --- | --- |
 | [Hazards](../concepts/daybook/hazards-v1-agy.jpg) · [brief](../concepts/daybook/hazards.txt) | Water, live water, fire, steam, oil, foam, gas, filing a report, heat and secrecy |
 | [City life](../concepts/daybook/city-life-v1-agy.jpg) · [brief](../concepts/daybook/city-life.txt) | Reservoir ward, shooting and cover, action points, exposés, inquiries. The tram square is spare. |
-| [Issued equipment](../equipment/daybook-guns-v1-agy.jpg) · [brief](../equipment/daybook-guns.txt) | The upper left square supplies the carbine. See the [other equipment paintings](../equipment/README.md#daybook-pages). |
+| [Issued equipment](../equipment/daybook-guns-v1-agy.jpg) · [brief](../equipment/daybook-guns.txt) | Carbine, marksman rifle, pistol, suppressed pistol. See the [other equipment paintings](../equipment/README.md#daybook-pages). |
+| [Tools](../equipment/daybook-tools-v1-agy.jpg) · [brief](../equipment/daybook-tools.txt) | Knife, stun baton, steam canister, breaching charge |
+| [Armour](../equipment/daybook-armour-v1-agy.jpg) · [brief](../equipment/daybook-armour.txt) | Vest, plate, composite vest, sealed suit, bulwark plate. The work shirt is spare. |
+| [Caisson assembly halls](../concepts/caisson-depths/halls-v1-agy.jpg) · [brief](../concepts/caisson-depths/halls.txt) | Caisson Syndicate |
 
 ## Designed, not in the game yet
 
@@ -23,5 +32,5 @@ See the [enemy roster](../../docs/design/enemies.md#shape-of-the-roster) for spo
 | Act | Creatures without a picked painting |
 | --- | --- |
 | 1 | Afterimages, Murmurations |
-| 2 | Seep, Borers, Keelworm |
+| 2 | Seep, Keelworm |
 | 3 | Folds, the Regard, Husks, Shepherd |

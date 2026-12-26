@@ -370,20 +370,8 @@ pub(super) fn skyline(m: &mut Batch) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::measure::check;
     use super::*;
-
-    fn check(mesh: &Mesh, within: impl Fn(Vec3) -> bool) {
-        let vertices = mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .unwrap()
-            .as_float3()
-            .unwrap();
-        assert!(!vertices.is_empty());
-        for &xyz in vertices {
-            let p = Vec3::from_array(xyz);
-            assert!(p.is_finite() && within(p), "{p:?}");
-        }
-    }
 
     #[test]
     fn residence_furniture_fits_the_cell_and_cutaway() {

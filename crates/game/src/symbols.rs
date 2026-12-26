@@ -6,7 +6,7 @@ use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
     crews::Crew,
-    equipment::{Armour, Backpack, Belt, Item, MainWeapon, Secondary},
+    equipment::{Armour, Backpack, Belt, Helmet, Item, Loadout, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
     makers::Maker,
@@ -83,6 +83,7 @@ sheet! {
         Kneeling,
         Dazzled,
         Tonic,
+        Footsteps,
     }
 }
 
@@ -174,6 +175,12 @@ sheet! {
         MedicalPack,
         Jammer,
         SpotterDrone,
+        StandardHelmet,
+        RangeVisor,
+        TunnelHelmet,
+        FlashVisor,
+        ListeningHeadset,
+        ThermalVisor,
     }
 }
 
@@ -218,6 +225,12 @@ impl From<Item> for Gear {
             Item::Backpack(Backpack::MedicalPack) => Self::MedicalPack,
             Item::Backpack(Backpack::Jammer) => Self::Jammer,
             Item::Backpack(Backpack::SpotterDrone) => Self::SpotterDrone,
+            Item::Helmet(Helmet::Standard) => Self::StandardHelmet,
+            Item::Helmet(Helmet::RangeVisor) => Self::RangeVisor,
+            Item::Helmet(Helmet::TunnelHelmet) => Self::TunnelHelmet,
+            Item::Helmet(Helmet::FlashVisor) => Self::FlashVisor,
+            Item::Helmet(Helmet::ListeningHeadset) => Self::ListeningHeadset,
+            Item::Helmet(Helmet::ThermalVisor) => Self::ThermalVisor,
         }
     }
 }
@@ -250,6 +263,21 @@ impl Figure {
             MainWeapon::MarksmanRifle => 1,
         };
         grid_cell(row * columns + armour as usize, columns, Self::SIZE)
+    }
+}
+
+/// A helmet for the figure's head, from `ui/helmets.png`. The figures are painted in the standard
+/// one, which is not in the sheet.
+pub(crate) struct Head;
+
+impl Head {
+    const SIZE: Vec2 = Vec2::new(88., 80.);
+    /// Its top left corner on the figure. The headset's crest stands above the painted helmet.
+    const AT: Vec2 = Vec2::new(60.7, -8.);
+
+    fn rect(helmet: Helmet) -> Option<Rect> {
+        let index = (helmet as usize).checked_sub(1)?;
+        Some(grid_cell(index, Helmet::ALL.len() - 1, Self::SIZE))
     }
 }
 
@@ -382,6 +410,12 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Backpack(Backpack::MedicalPack) => "Medical pack",
         Item::Backpack(Backpack::Jammer) => "Jammer",
         Item::Backpack(Backpack::SpotterDrone) => "Spotter drone",
+        Item::Helmet(Helmet::Standard) => "Standard helmet",
+        Item::Helmet(Helmet::RangeVisor) => "Range visor",
+        Item::Helmet(Helmet::TunnelHelmet) => "Tunnel helmet",
+        Item::Helmet(Helmet::FlashVisor) => "Flash visor",
+        Item::Helmet(Helmet::ListeningHeadset) => "Listening headset",
+        Item::Helmet(Helmet::ThermalVisor) => "Thermal visor",
     }
 }
 
@@ -428,6 +462,7 @@ pub struct Symbols {
     gear: Handle<Image>,
     small_gear: Handle<Image>,
     figure: Handle<Image>,
+    helmets: Handle<Image>,
 }
 
 impl FromWorld for Symbols {
@@ -445,6 +480,7 @@ impl FromWorld for Symbols {
             gear: load("ui/equipment.png"),
             small_gear: load("ui/equipment-small.png"),
             figure: load("ui/figure.png"),
+            helmets: load("ui/helmets.png"),
         }
     }
 }
@@ -491,22 +527,39 @@ impl Symbols {
         )
     }
 
-    pub(crate) fn figure(
-        &self,
-        armour: Armour,
-        main: MainWeapon,
-        height: f32,
-    ) -> impl Bundle + use<> {
-        let size = Figure::SIZE * (height / Figure::SIZE.y);
-        (
-            Name::new(format!("{armour:?} and {main:?} figure")),
+    /// An agent in what they carry.
+    pub(crate) fn figure(&self, p: &mut ChildSpawnerCommands, kit: Loadout, height: f32) {
+        let scale = height / Figure::SIZE.y;
+        let rect = Figure::rect(kit.armour, kit.main);
+        let (armour, main, helmet) = (kit.armour, kit.main, kit.helmet);
+        let mut body = p.spawn((
+            Name::new(format!("{armour:?}, {main:?} and {helmet:?} figure")),
             frame(
                 self.figure.clone(),
-                Figure::rect(armour, main),
-                size,
+                rect,
+                Figure::SIZE * scale,
                 Color::WHITE,
             ),
-        )
+        ));
+        if let Some(rect) = Head::rect(helmet) {
+            let size = Head::SIZE * scale;
+            body.with_child((
+                Name::new(format!("{helmet:?} on the figure")),
+                ImageNode {
+                    image: self.helmets.clone(),
+                    rect: Some(rect),
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(Head::AT.x * scale),
+                    top: px(Head::AT.y * scale),
+                    width: px(size.x),
+                    height: px(size.y),
+                    ..default()
+                },
+            ));
+        }
     }
 
     pub fn ribbon(&self, ribbon: Ribbon, size: f32) -> impl Bundle + use<> {
@@ -654,12 +707,12 @@ mod tests {
             (
                 &include_bytes!("../assets/ui/equipment.png")[..],
                 Gear::SIZE,
-                UVec2::new(1040, 1960),
+                UVec2::new(1040, 2156),
             ),
             (
                 &include_bytes!("../assets/ui/equipment-small.png")[..],
                 Gear::SMALL,
-                UVec2::new(272, 520),
+                UVec2::new(272, 572),
             ),
         ] {
             let named = |g: &Gear| (format!("{g:?}"), g.rect(cell));
@@ -672,6 +725,14 @@ mod tests {
             include_bytes!("../assets/ui/figure.png"),
             UVec2::new(1484, 776),
             &figures.collect::<Vec<_>>(),
+        );
+        let heads = Helmet::ALL
+            .into_iter()
+            .filter_map(|h| Some((format!("{h:?}"), Head::rect(h)?)));
+        check_cells(
+            include_bytes!("../assets/ui/helmets.png"),
+            UVec2::new(460, 84),
+            &heads.collect::<Vec<_>>(),
         );
     }
 

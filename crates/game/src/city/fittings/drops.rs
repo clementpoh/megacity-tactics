@@ -50,18 +50,7 @@ fn heights(world: &mut World, game: BattleSim, level: u8) -> Ground {
         .collect();
     let mut out = BTreeMap::new();
     for (mesh, pose) in drawn {
-        let points: Vec<Vec3> = mesh
-            .attribute(Mesh::ATTRIBUTE_POSITION)
-            .and_then(|a| a.as_float3())
-            .unwrap()
-            .iter()
-            .map(|p| pose.transform_point(Vec3::from(*p)))
-            .collect();
-        let index: Vec<usize> = mesh
-            .indices()
-            .map_or_else(|| (0..points.len()).collect(), |i| i.iter().collect());
-        for tri in index.as_chunks::<3>().0 {
-            let [a, b, c] = tri.map(|i| points[i]);
+        for [a, b, c] in measure::triangles(mesh, &pose) {
             if !DEPTH.contains(&a.y) || (a.y - b.y).abs().max((a.y - c.y).abs()) > 1e-4 {
                 continue;
             }

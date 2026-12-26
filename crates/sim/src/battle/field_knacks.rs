@@ -63,6 +63,16 @@ impl Battle {
         }
     }
 
+    /// Whether this mission counts deeds towards the full set of knacks.
+    pub(super) fn tracks_talents(&self) -> bool {
+        self.lineup.is_some_and(|l| l.tracks_talents())
+    }
+
+    /// Whether `unit` is an agent on their feet, free to lend a hand.
+    fn can_help(&self, unit: &Unit) -> bool {
+        unit.side == Side::Squad && unit.down.is_none() && !self.is_knocked_down(unit.id)
+    }
+
     pub(super) fn finish_field_steps(&mut self, id: UnitId) {
         self.field_skills.dodge.remove(&id);
         self.field_skills.advance.remove(&id);
@@ -242,7 +252,7 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let partner = self
             .occupant(at)
-            .filter(|u| u.side == Side::Squad && u.down.is_none() && !self.is_knocked_down(u.id))
+            .filter(|u| self.can_help(u))
             .ok_or(BattleError::Unavailable)?;
         let other = partner.id;
         let (_, left) = self.terrain_actor(id, UNITS_PER_AP)?;
@@ -290,7 +300,7 @@ impl Battle {
         to: GridPos,
         mut reaction: impl FnMut(&Battle, &TileGrid, &Unit, &Unit, Reaction) -> AttackRoll,
     ) {
-        if !self.lineup.is_some_and(|l| l.tracks_talents()) {
+        if !self.tracks_talents() {
             return;
         }
         let Some(mover) = self.unit(id) else { return };
@@ -300,9 +310,7 @@ impl Battle {
             let ready: Vec<_> = self
                 .units()
                 .filter(|u| {
-                    u.side == Side::Squad
-                        && u.down.is_none()
-                        && !self.is_knocked_down(u.id)
+                    self.can_help(u)
                         && !self.carrying(u.id)
                         && u.has_knack(Knack::Opportunist)
                         && self.field_skills.reacted.get(&u.id) != Some(&self.round_number)
@@ -441,11 +449,7 @@ impl Battle {
 
     pub(super) fn keeping_alive(&self, grid: &TileGrid, pos: GridPos) -> bool {
         self.units().any(|u| {
-            u.side == Side::Squad
-                && u.down.is_none()
-                && !self.is_knocked_down(u.id)
-                && u.has_knack(Knack::StayWithMe)
-                && in_melee_reach(grid, u.pos, pos)
+            self.can_help(u) && u.has_knack(Knack::StayWithMe) && in_melee_reach(grid, u.pos, pos)
         })
     }
 
@@ -456,7 +460,7 @@ impl Battle {
         at: GridPos,
         urgent: bool,
     ) {
-        if !self.lineup.is_some_and(|l| l.tracks_talents()) {
+        if !self.tracks_talents() {
             return;
         }
         if urgent {
@@ -464,13 +468,7 @@ impl Battle {
         }
         let helpers: Vec<_> = self
             .units()
-            .filter(|u| {
-                u.id != id
-                    && u.side == Side::Squad
-                    && u.down.is_none()
-                    && !self.is_knocked_down(u.id)
-                    && in_melee_reach(grid, u.pos, at)
-            })
+            .filter(|u| u.id != id && self.can_help(u) && in_melee_reach(grid, u.pos, at))
             .map(Unit::id)
             .collect();
         for helper in helpers {

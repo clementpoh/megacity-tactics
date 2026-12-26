@@ -111,6 +111,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                         spread: false,
                         goods: false,
                         breach: false,
+                        borer: false,
                         ..plan
                     }
                     .start()

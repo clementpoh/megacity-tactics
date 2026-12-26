@@ -149,6 +149,7 @@ fn scene(mode: Scene) -> SimState {
             .with_loadout(Loadout {
                 armour,
                 backpack,
+                helmet: sim::equipment::Helmet::ALL[i],
                 main: {
                     use sim::equipment::MainWeapon::*;
                     [
