@@ -28,7 +28,7 @@ Choosing gear before a mission has [its own agreed screen](../equipment.md#the-e
 
 ## Mission results
 
-**Proposed additions.** Account for recovered gear by provenance, and show Reflex gains. The report already lists injured and dead civilians, split into accidental and deliberate harm, and gear lost or recovered.
+**Proposed additions.** Account for recovered gear by provenance. The report already lists injured and dead civilians, split into accidental and deliberate harm, Reflex gains, and gear lost or recovered.
 
 ### The captive choice
 

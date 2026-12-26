@@ -174,7 +174,7 @@ Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civili
 
 ## Mission results
 
-**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. Civilian harm is split into accidental and deliberate. Restrained civilians are counted as released to medics, without naming anyone. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. Gear lost or recovered is listed without provenance. Captives are settled at [headquarters](../campaign.md#captives). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results).
+**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. Civilian harm is split into accidental and deliberate. Restrained civilians are counted as released to medics, without naming anyone. It lists Aim, Reflex and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). A mint **One away** label flags a new chance to earn an individual or shared Knack on the next deployment. Open the [HQ shortlist](../knacks.md) with **B → 3** to see the deed and reward. Gear lost or recovered is listed without provenance. Captives are settled at [headquarters](../campaign.md#captives). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results).
 
 ## Tooltips
 
