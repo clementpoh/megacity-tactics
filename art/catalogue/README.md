@@ -8,8 +8,6 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
 
-Evenhand's page shows its counter flyer, which is drawn in `evenhand.svg` and rendered to `evenhand.png`. The [painted branch](../concepts/armed-groups/README.md) can replace it.
-
 The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 
 ## Picked paintings
@@ -23,6 +21,7 @@ The finished VIGIL mark in `vigil.png` comes from `art/ui/crests.svg`.
 | [Armour](../equipment/daybook-armour-v1-agy.jpg) · [brief](../equipment/daybook-armour.txt) | Vest, plate, composite vest, sealed suit, bulwark plate. The work shirt is spare. |
 | [Hired groups](../concepts/armed-groups/lineup-v1-agy.jpg) · [brief](../concepts/armed-groups/lineup.txt) | Tallymen, Sumpers, Ferrymen, Quiet Hours, Old Garrison |
 | [Murmurations](../concepts/murmurations-v1-agy.jpg) · [brief](../concepts/murmurations.txt) | Murmuration |
+| [Evenhand branch](../concepts/armed-groups/evenhand-branch-v1-agy.jpg) · [brief](../concepts/armed-groups/evenhand-branch.txt) | Evenhand Household Credit |
 | [Caisson assembly halls](../concepts/caisson-depths/halls-v1-agy.jpg) · [brief](../concepts/caisson-depths/halls.txt) | Caisson Syndicate |
 
 ## Places on case files
