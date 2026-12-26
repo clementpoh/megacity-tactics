@@ -55,6 +55,7 @@ fn every_creature_surface_and_cloud_has_a_card() {
         UnitKind::Bulwark,
         UnitKind::Vatborn,
         UnitKind::Borer,
+        UnitKind::Husk(sim::battle::HuskState::Living),
     ]
     .into_iter()
     .filter_map(Card::of_unit)

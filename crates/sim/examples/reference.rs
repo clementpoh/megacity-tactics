@@ -95,6 +95,7 @@ fn name(card: Card) -> &'static str {
         Card::Bulwark => "Bulwark",
         Card::Vatborn => "Vatborn",
         Card::Borer => "Borer",
+        Card::Husk => "Husk",
         Card::Water => "Water",
         Card::LiveWater => "Live water",
         Card::Fire => "Fire",
@@ -233,6 +234,20 @@ fn words(fact: Fact) -> (&'static str, String) {
                 "{}, {damage} damage to a wall, a prop or the raised floor under it",
                 ap(ap_units)
             ),
+        ),
+        Fact::WalksOn => (
+            "Killed",
+            "Gets up as a shell with no hit points. No hit hurts it".into(),
+        ),
+        Fact::ShellPace(times) => ("Shell's pace", format!("{times}x AP for a step")),
+        Fact::ShellNotCounted => (
+            "Shell and the mission",
+            "Does not count as an enemy left".into(),
+        ),
+        Fact::ShellBreaks => ("Shell stopped by", "Fire or live water".into()),
+        Fact::ShellWalksIntoHazards => (
+            "Shell's way",
+            "The shortest, through fire and live water".into(),
         ),
         Fact::DoesNotBurn => ("Fire", "Does nothing to it".into()),
         Fact::CarriesCurrent => (

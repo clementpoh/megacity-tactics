@@ -12,7 +12,8 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
 | Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. The [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) follows in the Glasshouse from day 10. |
 | Campaign cases from day 8 | One ordinary case in four has a [Borer](#below) on the patrol. Listen for the digging. |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md), the [Vatborn](../decisions/0047-vatborn.md) and the [Borer](../decisions/0059-borer.md). |
+| Campaign cases from day 12 | One ordinary case in four, never one with a Borer, has a [Husk](#outside) on the patrol. Killing it is only half the job. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md), the [Vatborn](../decisions/0047-vatborn.md), the [Borer](../decisions/0059-borer.md) and the [Husk](../decisions/0060-husk.md). |
 
 ## Shape of the roster
 
@@ -38,10 +39,11 @@ There is no alien army and no invasion plan. The Bureau's working account is tha
 | Bulwark | From day 10, after the Vatborn case | Built |
 | Stoker | From 10 spread in a district, in Combat and Investigation | Built |
 | Borer | From day 8, in one ordinary case out of four | Built |
+| Husk | From day 12, in one ordinary case out of four | Built |
 | Afterimages, Murmurations | Act 1 | Draft |
 | Seep | Act 2 | Draft |
 | Keelworm | Act 2 set piece | Draft |
-| Folds, the Regard, Husks | Act 3 | Draft |
+| Folds, the Regard | Act 3 | Draft |
 | Shepherd | Act 3 set piece | Draft |
 
 The draft rows keep the earlier act order until each creature gets its own answer.
@@ -60,7 +62,7 @@ The draft rows keep the earlier act order until each creature gets its own answe
 
 Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible. How to fight a creature is always learnable. What it is never is (proposed, [ADR 0051](../decisions/0051-unexplained-horror.md)).
 
-Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the six creatures already playable:
+Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the creatures already playable:
 
 | Creature | The line at the end of its file |
 | --- | --- |
@@ -70,6 +72,7 @@ Each study ends with one observation that the Bureau's account cannot hold. It i
 | Vatborn | It answers to a name. Nobody at Amarant gave it one. |
 | Bulwark | The plates have growth rings. There are more rings than the Glasshouse has years. |
 | Borer | Every tunnel we followed back begins at a wall, with solid ground behind it. |
+| Husk | The stomach is packed with grass. Nothing has grown out there since before the city. |
 
 ## Within
 
@@ -136,7 +139,16 @@ Before prototyping, decide how long the trail lasts, whether it conducts electri
 
 **The Regard.** A moving cone of the sleeper's attention. It cannot be killed, only blocked by walls, steam and, later, darkness. Anything in the cone takes exposure and becomes a witness. A positional puzzle for the Station Zero set pieces. Evidence: the squad's own soldiers, debriefed at a cost to their sanity.
 
-**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation. It shows that the founders told the truth about what they saw, not what caused it.
+**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. The [rules](../decisions/0060-husk.md) are built and await review.
+
+- At 0 HP a Husk becomes a shell that keeps walking. Bullets, blades and blasts do nothing to a shell. Fire or live water breaks it at once.
+- A shell pays double for each step and still hits as hard. It takes the shortest way to someone and never steers round fire or live water, so it can be led.
+- The mission does not wait for a shell. Walking away from one is a fair answer.
+- One that burns to death leaves no shell, and one that is knocked out can be taken alive.
+- Try it with `cargo run -- --section husk`.
+- Not built: the evidence and the [two technologies](research.md) it leads to.
+
+The evidence is tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation. It shows that the founders told the truth about what they saw, not what caused it.
 
 **Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence. Evidence: its body, or a broken anchor.
 

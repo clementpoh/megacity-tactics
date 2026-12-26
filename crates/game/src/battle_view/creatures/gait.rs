@@ -72,6 +72,16 @@ impl Leg {
                 knee: point(0.33, -0.025, 0.315),
                 ankle: point(0.352, -0.295, 0.385),
             },
+            (Actor::Husk | Actor::HuskShell, true) => Self {
+                socket: point(0.110, 0.075, 0.175),
+                knee: point(0.142, -0.105, 0.110),
+                ankle: point(0.150, -0.33, 0.190),
+            },
+            (Actor::Husk | Actor::HuskShell, false) => Self {
+                socket: point(0.100, 0.070, 0.250),
+                knee: point(0.145, -0.103, 0.213),
+                ankle: point(0.150, -0.33, 0.290),
+            },
             _ => Self {
                 socket: point(0.309, -0.12, 0.277),
                 knee: point(0.433, 0.113, 0.354),
@@ -214,6 +224,8 @@ pub(in crate::battle_view) fn stride(
             Vec3::new(0., 0.26, 0.19)
         } else if actor.0 == Actor::Borer {
             Vec3::new(0., -0.05, 0.24)
+        } else if matches!(actor.0, Actor::Husk | Actor::HuskShell) {
+            Vec3::new(0., 0.11, 0.21)
         } else {
             Vec3::new(0., 0.08, 0.28)
         };

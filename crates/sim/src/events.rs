@@ -206,6 +206,10 @@ pub enum Event {
     Killed {
         unit: UnitId,
     },
+    /// A Husk was killed, and its shell is still walking.
+    WalksOn {
+        unit: UnitId,
+    },
     Prone {
         unit: UnitId,
     },

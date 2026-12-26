@@ -123,6 +123,7 @@ enum Variant {
     /// Rules from before the Old Garrison brought a charge.
     PreBreach,
     PreBorer,
+    PreHusk,
     Research,
     /// Every patrol comes from this group, so two groups can be compared.
     Hired(Crew),
@@ -280,6 +281,10 @@ struct Metrics {
     borer_losses: u32,
     borer_damage: u64,
     borer_dead: u32,
+    husks: u32,
+    husk_losses: u32,
+    husk_damage: u64,
+    husk_dead: u32,
     evacuated: u32,
     forays: u32,
     forays_won: u32,
@@ -639,6 +644,10 @@ fn simulate(
                     borer: false,
                     ..plan
                 },
+                Variant::PreHusk => sim::city::MissionPlan {
+                    husk: false,
+                    ..plan
+                },
                 _ if variant.pre_goods() => sim::city::MissionPlan {
                     goods: false,
                     breach: false,
@@ -677,6 +686,7 @@ fn simulate(
                 | Variant::PreGoods
                 | Variant::PreBreach
                 | Variant::PreBorer
+                | Variant::PreHusk
                 | Variant::Ordinary
                 | Variant::PreLoadouts => start,
             };
@@ -737,6 +747,18 @@ fn simulate(
                         .map(u64::from)
                         .sum::<u64>();
                     m.borer_dead += report
+                        .soldiers
+                        .iter()
+                        .filter(|r| r.after().is_none())
+                        .count() as u32;
+                }
+                if plan.husk {
+                    m.husks += 1;
+                    m.husk_losses += u32::from(report.outcome != Some(Outcome::SquadWon));
+                    m.husk_damage += (report.collateral.values().copied())
+                        .map(u64::from)
+                        .sum::<u64>();
+                    m.husk_dead += report
                         .soldiers
                         .iter()
                         .filter(|r| r.after().is_none())
@@ -846,7 +868,7 @@ fn main() -> Result<(), String> {
     if args.peek().map(String::as_str) == Some("senate") {
         return senate::run(args.skip(1));
     }
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|pre-borer|a group such as quiet-hours] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|pre-spread|pre-collapse|pre-spills|pre-goods|research|sharing|licensing|bureau|captives|raids|raid-gear|raid-papers|raid-weekly|loans|ordinary|pre-breach|pre-borer|pre-husk|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -896,6 +918,7 @@ fn main() -> Result<(), String> {
         "ordinary" => Variant::Ordinary,
         "pre-breach" => Variant::PreBreach,
         "pre-borer" => Variant::PreBorer,
+        "pre-husk" => Variant::PreHusk,
         key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -1050,6 +1073,10 @@ fn main() -> Result<(), String> {
                 ("borer_losses", m.borer_losses.to_string()),
                 ("borer_damage", m.borer_damage.to_string()),
                 ("borer_dead", m.borer_dead.to_string()),
+                ("husks", m.husks.to_string()),
+                ("husk_losses", m.husk_losses.to_string()),
+                ("husk_damage", m.husk_damage.to_string()),
+                ("husk_dead", m.husk_dead.to_string()),
                 ("evacuated", m.evacuated.to_string()),
                 ("raids", m.raids.to_string()),
                 ("raids_held", m.raids_held.to_string()),

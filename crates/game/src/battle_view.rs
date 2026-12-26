@@ -38,7 +38,9 @@ use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
-use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind, in_melee_reach};
+use sim::battle::{
+    Battle, BattleError, Command, HuskState, Outcome, Side, Status, UnitKind, in_melee_reach,
+};
 use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
@@ -1023,8 +1025,11 @@ pub fn sync_units(
                     UnitKind::Window => {}
                     UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
                     UnitKind::Borer => walk.advance(0.62 * time.delta_secs()),
+                    UnitKind::Husk(HuskState::Shell) => walk.advance(0.5 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
-                    UnitKind::Standard | UnitKind::Stoker(_) => walk.advance(time.delta_secs()),
+                    UnitKind::Standard
+                    | UnitKind::Stoker(_)
+                    | UnitKind::Husk(HuskState::Living) => walk.advance(time.delta_secs()),
                 }
             }
             let translation =
@@ -1480,7 +1485,11 @@ pub fn hud_text(
 /// A unit's HP and any statuses (ADR 0009), for the turn order: "10 HP" with no status,
 /// "10 HP, burning 3" or "10 HP, down" with one, both when it has both.
 fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
-    let mut text = format!("{} HP", u.hp());
+    let mut text = if u.is_shell() {
+        "shell".to_owned()
+    } else {
+        format!("{} HP", u.hp())
+    };
     if u.armour() > 0 {
         text.push_str(&format!(", {} armour", u.armour()));
     }
@@ -2674,6 +2683,9 @@ pub struct MarkerLook {
     pub lying: bool,
 }
 
+/// What the forecasts say about hitting the shell of a Husk (ADR 0060).
+const SHELL_NOTE: &str = "Shell · 0 damage";
+
 /// The look for a unit (ADR 0009). Burning beats the active highlight and the side colour,
 /// since a fire on a unit is what the player most needs to spot. A knocked-down unit lies
 /// flat and keeps its colour, so its side still shows.
@@ -3172,6 +3184,8 @@ fn unit_actor(unit: &sim::battle::Unit) -> Actor {
         (UnitKind::Bulwark, _) => Actor::Bulwark,
         (UnitKind::Vatborn, _) => Actor::Vatborn,
         (UnitKind::Borer, _) => Actor::Borer,
+        (UnitKind::Husk(HuskState::Living), _) => Actor::Husk,
+        (UnitKind::Husk(HuskState::Shell), _) => Actor::HuskShell,
         (UnitKind::Silt, _) => Actor::Silt,
         (UnitKind::Window, _) => Actor::Window,
         (UnitKind::Standard, Side::Squad) => Actor::Squad,
@@ -3251,10 +3265,17 @@ fn dress_markers(
             Tint::Burning => Accent::Burning,
         };
         if let Some(assets) = &assets {
+            // The shell gets up once the shot that killed the Husk has landed.
+            let actor = match unit_actor(unit) {
+                Actor::HuskShell if current.is_some() && playback.holds_target(marker.0) => {
+                    Actor::Husk
+                }
+                actor => actor,
+            };
             assets.dress(
                 &mut commands.entity(entity),
                 current,
-                ActorLook(unit_actor(unit), accent),
+                ActorLook(actor, accent),
             );
         }
         if let Some(mut t) = transform {
@@ -3861,7 +3882,9 @@ fn mouse_click(
     {
         let (_, cell) = agent.contact(grid, victim).unwrap_or((agent.pos(), cell));
         let chance = victim.melee_chance(agent.pos(), cell);
-        let style = if victim.plated_from(agent.pos()) {
+        let style = if victim.is_shell() {
+            SHELL_NOTE
+        } else if victim.plated_from(agent.pos()) {
             "Front plate · 0 damage"
         } else if chance == sim::battle::BASE_HIT_CHANCE {
             "Melee"

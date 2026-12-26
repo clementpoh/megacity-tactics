@@ -4,7 +4,7 @@ The [Daybook](../../docs/design/interface/catalogue.md#pictures) has one square 
 
 ## No painting
 
-`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked.
+`borer.jpg` is a render of the [game model](../../scripts/model_borer.py), until a painting from [this brief](../concepts/creatures/borer.txt) is picked. So is `husk.jpg`, from [its model](../../scripts/model_husk.py) and [its brief](../concepts/creatures/husk.txt).
 
 If a new page needs a still, put its JPEG here and list the filename in backticks under this heading. The catalogue test compares that list with this directory. Remove both when the painting lands.
 
@@ -44,4 +44,4 @@ See the [enemy roster](../../docs/design/enemies.md#shape-of-the-roster) for spo
 | --- | --- |
 | 1 | Afterimages, Murmurations |
 | 2 | Seep, Keelworm |
-| 3 | Folds, the Regard, Husks, Shepherd |
+| 3 | Folds, the Regard, Shepherd |
